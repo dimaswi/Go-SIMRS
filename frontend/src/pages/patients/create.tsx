@@ -26,11 +26,6 @@ import {
   Loader2,
   Save,
   User,
-  MapPin,
-  Phone,
-  Users,
-  Shield,
-  Heart,
   Keyboard,
   X,
   CheckCircle2,
@@ -634,7 +629,7 @@ export default function PatientCreate() {
           onClick={() => setShowShortcuts(false)}
         >
           <div
-            className="bg-background rounded-lg shadow-xl p-6 max-w-md w-full mx-4"
+            className="bg-background rounded-none border border-neutral-200 dark:border-neutral-800 shadow-xl p-6 max-w-md w-full mx-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -733,7 +728,7 @@ export default function PatientCreate() {
             }
           />
 
-          <PageContent noPadding>
+          <PageContent noPadding className="flex-none min-w-0">
             <form
               ref={formRef}
               onSubmit={(e) => {
@@ -741,12 +736,11 @@ export default function PatientCreate() {
                 handleSubmit();
               }}
             >
-              <div className="p-3 sm:p-4 space-y-5 [&_label]:tracking-[0.01em] [&_input]:h-8 [&_[role=combobox]]:h-8">
+              <div className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_label]:tracking-[0.01em] [&_input]:h-9 [&_input]:rounded-none [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_textarea]:rounded-none">
                 {/* Section: Identitas */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <User className="h-3 w-3" />
-                    DATA IDENTITAS
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Data Identitas
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -788,7 +782,7 @@ export default function PatientCreate() {
 
                         {/* BPJS Lookup Result */}
                         {bpjsData && !bpjsApplied && (
-                          <div className="mt-2 rounded-lg border border-green-200 bg-green-50 p-3 space-y-2">
+                          <div className="mt-2 rounded-none border border-green-200 bg-green-50 p-3 space-y-2">
                             <div className="flex items-start justify-between">
                               <div className="flex items-center gap-2">
                                 <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
@@ -1114,15 +1108,14 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Alamat KTP */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <MapPin className="h-3 w-3" />
-                    ALAMAT KTP
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Alamat KTP
                   </div>
-                  <div className="p-3 sm:p-4 space-y-4">
+                  <div className="space-y-4">
                     <div className="space-y-1">
                       <Label htmlFor="alamat_ktp" className="text-xs font-medium">
                         Alamat Lengkap *
@@ -1255,14 +1248,13 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Alamat Domisili */}
-                <div className="space-y-3">
-                  <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-3 w-3" />
-                      ALAMAT DOMISILI
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                      Alamat Domisili
                     </div>
                     <div className="flex items-center space-x-2">
                       <Checkbox
@@ -1280,7 +1272,7 @@ export default function PatientCreate() {
                       </Label>
                     </div>
                   </div>
-                  <div className="p-3 sm:p-4 space-y-4">
+                  <div className="space-y-4">
                     <div className="space-y-1">
                       <Label
                         htmlFor="alamat_domisili"
@@ -1437,13 +1429,12 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Kontak */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Phone className="h-3 w-3" />
-                    DATA KONTAK
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Data Kontak
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1520,13 +1511,12 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Keluarga */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Users className="h-3 w-3" />
-                    DATA PENANGGUNG JAWAB
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Data Penanggung Jawab
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1777,13 +1767,12 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Jaminan */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Shield className="h-3 w-3" />
-                    DATA JAMINAN/PEMBAYARAN
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Data Jaminan / Pembayaran
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1925,13 +1914,12 @@ export default function PatientCreate() {
                       )}
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Section: Medis */}
-                <div className="space-y-3">
-                  <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Heart className="h-3 w-3" />
-                    RIWAYAT MEDIS
+                <section className="p-4 sm:p-5 space-y-4">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Riwayat Medis
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -2094,10 +2082,10 @@ export default function PatientCreate() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
               </div>
 
-              <div className="px-4 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+              <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"

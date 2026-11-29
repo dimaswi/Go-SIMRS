@@ -12,12 +12,6 @@ import {
   Pencil,
   Trash2,
   User,
-  Phone,
-  Briefcase,
-  Stethoscope,
-  GraduationCap,
-  Building2,
-  Heart,
   Lock,
 } from 'lucide-react';
 import { setPageTitle } from '@/lib/page-title';
@@ -193,254 +187,232 @@ export default function EmployeeShow() {
         }
       />
 
-      <PageContent>
-        <div className="mx-auto w-full max-w-full flex-1 space-y-6 pb-6">
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {/* Data Pribadi */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <User className="h-3 w-3" />
-              DATA PRIBADI
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Data Pribadi
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama Lengkap</label>
-                  <p className="font-medium text-sm">{employee.nama_lengkap}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">NIK</label>
-                  <p className="font-medium text-sm">{employee.nik}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">NIP</label>
-                  <p className="font-medium text-sm">{employee.nip || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Tempat, Tanggal Lahir</label>
-                  <p className="font-medium text-sm">
-                    {employee.tempat_lahir || '-'}, {formatDate(employee.tanggal_lahir)}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Jenis Kelamin</label>
-                  <p className="font-medium text-sm">{getMasterDataName('gender', employee.jenis_kelamin)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Agama</label>
-                  <p className="font-medium text-sm">{getMasterDataName('religion', employee.agama)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Status Perkawinan</label>
-                  <p className="font-medium text-sm">{getMasterDataName('marital_status', employee.status_perkawinan)}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Lengkap</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">{employee.nama_lengkap}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">NIK</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.nik}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">NIP</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.nip || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tempat, Tanggal Lahir</div>
+                <div className="mt-1 text-xs text-foreground">
+                  {employee.tempat_lahir || "-"}, {formatDate(employee.tanggal_lahir)}
                 </div>
               </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jenis Kelamin</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("gender", employee.jenis_kelamin)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Agama</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("religion", employee.agama)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 md:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status Perkawinan</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("marital_status", employee.status_perkawinan)}</div>
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Kontak & Alamat */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Phone className="h-3 w-3" />
-              KONTAK & ALAMAT
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Kontak & Alamat
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">No. Telepon</label>
-                  <p className="font-medium text-sm">{employee.no_telepon || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">No. HP</label>
-                  <p className="font-medium text-sm">{employee.no_hp || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Email</label>
-                  <p className="font-medium text-sm">{employee.email || '-'}</p>
-                </div>
-                <div className="md:col-span-2 lg:col-span-4">
-                  <label className="text-xs text-muted-foreground">Alamat</label>
-                  <p className="font-medium text-sm">
-                    {employee.alamat || '-'}
-                    {employee.kota && `, ${employee.kota}`}
-                    {employee.provinsi && `, ${employee.provinsi}`}
-                    {employee.kode_pos && ` ${employee.kode_pos}`}
-                  </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Telepon</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.no_telepon || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. HP</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.no_hp || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 lg:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Email</div>
+                <div className="mt-1 text-xs text-foreground">{employee.email || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 md:col-span-2 lg:col-span-4">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alamat</div>
+                <div className="mt-1 text-xs text-foreground">
+                  {employee.alamat || "-"}
+                  {employee.kota && `, ${employee.kota}`}
+                  {employee.provinsi && `, ${employee.provinsi}`}
+                  {employee.kode_pos && ` ${employee.kode_pos}`}
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Data Kepegawaian */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Briefcase className="h-3 w-3" />
-              DATA KEPEGAWAIAN
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Data Kepegawaian
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Tipe Karyawan</label>
-                  <p className="font-medium text-sm">{getMasterDataName('employee_type', employee.tipe_karyawan)}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tipe Karyawan</div>
+                <div className="mt-1 text-xs font-medium text-foreground">{getMasterDataName("employee_type", employee.tipe_karyawan)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status Kepegawaian</div>
+                <div className="mt-1">
+                  <Badge variant="outline" className="rounded-none text-[10px] font-semibold px-1.5 py-0.5">
+                    {getMasterDataName("employment_status", employee.status_kepegawaian)}
+                  </Badge>
                 </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Status Kepegawaian</label>
-                  <br />
-                  <Badge variant="outline" className="">{getMasterDataName('employment_status', employee.status_kepegawaian)}</Badge>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Departemen</label>
-                  <p className="font-medium text-sm">{employee.departemen || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Jabatan</label>
-                  <p className="font-medium text-sm">{employee.jabatan || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Tanggal Masuk</label>
-                  <p className="font-medium text-sm">{formatDate(employee.tanggal_masuk)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Tanggal Keluar</label>
-                  <p className="font-medium text-sm">{formatDate(employee.tanggal_keluar)}</p>
-                </div>
-                {employee.spesialisasi && (
-                  <div>
-                    <label className="text-xs text-muted-foreground">Spesialisasi</label>
-                    <p className="font-medium text-sm">{employee.spesialisasi}</p>
-                  </div>
-                )}
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Departemen</div>
+                <div className="mt-1 text-xs text-foreground">{employee.departemen || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jabatan</div>
+                <div className="mt-1 text-xs text-foreground">{employee.jabatan || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tanggal Masuk</div>
+                <div className="mt-1 text-xs text-foreground">{formatDate(employee.tanggal_masuk)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tanggal Keluar</div>
+                <div className="mt-1 text-xs text-foreground">{formatDate(employee.tanggal_keluar)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 md:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Spesialisasi</div>
+                <div className="mt-1 text-xs text-foreground">{employee.spesialisasi || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Surat Izin Praktik (Medical Staff) */}
           {isMedicalStaff && (
-            <div className="space-y-4">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                <Stethoscope className="h-3 w-3" />
-                SURAT IZIN PRAKTIK
+            <section className="p-4 sm:p-5 space-y-4">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Surat Izin Praktik
               </div>
-              <div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  <div>
-                    <label className="text-xs text-muted-foreground">No. STR</label>
-                    <p className="font-medium text-sm">{employee.no_str || '-'}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Tanggal STR</label>
-                    <p className="font-medium text-sm">{formatDate(employee.tanggal_str)}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Masa Berlaku STR</label>
-                    <p className="font-medium text-sm">{formatDate(employee.masa_berlaku_str)}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">No. SIP</label>
-                    <p className="font-medium text-sm">{employee.no_sip || '-'}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Tanggal SIP</label>
-                    <p className="font-medium text-sm">{formatDate(employee.tanggal_sip)}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Masa Berlaku SIP</label>
-                    <p className="font-medium text-sm">{formatDate(employee.masa_berlaku_sip)}</p>
-                  </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. STR</div>
+                  <div className="mt-1 text-xs font-mono text-foreground">{employee.no_str || "-"}</div>
+                </div>
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tanggal STR</div>
+                  <div className="mt-1 text-xs text-foreground">{formatDate(employee.tanggal_str)}</div>
+                </div>
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Masa Berlaku STR</div>
+                  <div className="mt-1 text-xs text-foreground">{formatDate(employee.masa_berlaku_str)}</div>
+                </div>
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. SIP</div>
+                  <div className="mt-1 text-xs font-mono text-foreground">{employee.no_sip || "-"}</div>
+                </div>
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tanggal SIP</div>
+                  <div className="mt-1 text-xs text-foreground">{formatDate(employee.tanggal_sip)}</div>
+                </div>
+                <div className="bg-background px-3.5 py-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Masa Berlaku SIP</div>
+                  <div className="mt-1 text-xs text-foreground">{formatDate(employee.masa_berlaku_sip)}</div>
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
           {/* Pendidikan */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <GraduationCap className="h-3 w-3" />
-              PENDIDIKAN
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Pendidikan
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Pendidikan Terakhir</label>
-                  <p className="font-medium text-sm">{getMasterDataName('education_level', employee.pendidikan_terakhir)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama Institusi</label>
-                  <p className="font-medium text-sm">{employee.nama_institusi || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Tahun Lulus</label>
-                  <p className="font-medium text-sm">{employee.tahun_lulus || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Pendidikan Terakhir</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("education_level", employee.pendidikan_terakhir)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Institusi</div>
+                <div className="mt-1 text-xs text-foreground">{employee.nama_institusi || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tahun Lulus</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.tahun_lulus || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Informasi Bank */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Building2 className="h-3 w-3" />
-              INFORMASI BANK
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Bank
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama Bank</label>
-                  <p className="font-medium text-sm">{getMasterDataName('bank', employee.nama_bank)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">No. Rekening</label>
-                  <p className="font-medium text-sm">{employee.no_rekening || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Atas Nama</label>
-                  <p className="font-medium text-sm">{employee.atas_nama_rekening || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Bank</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("bank", employee.nama_bank)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Rekening</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.no_rekening || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Atas Nama</div>
+                <div className="mt-1 text-xs text-foreground">{employee.atas_nama_rekening || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Kontak Darurat */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Heart className="h-3 w-3" />
-              KONTAK DARURAT
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Kontak Darurat
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama</label>
-                  <p className="font-medium text-sm">{employee.nama_kontak_darurat || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Hubungan</label>
-                  <p className="font-medium text-sm">{getMasterDataName('relationship', employee.hubungan_kontak_darurat)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">No. Telepon</label>
-                  <p className="font-medium text-sm">{employee.telepon_kontak_darurat || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama</div>
+                <div className="mt-1 text-xs text-foreground">{employee.nama_kontak_darurat || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Hubungan</div>
+                <div className="mt-1 text-xs text-foreground">{getMasterDataName("relationship", employee.hubungan_kontak_darurat)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Telepon</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{employee.telepon_kontak_darurat || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Informasi Sistem */}
-          <div className="space-y-4">
-            <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              INFORMASI SISTEM
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Sistem
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Dibuat</label>
-                  <p className="font-medium text-sm">{formatDate(employee.created_at)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Terakhir Diperbarui</label>
-                  <p className="font-medium text-sm">{formatDate(employee.updated_at)}</p>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dibuat</div>
+                <div className="mt-1 text-xs text-foreground">{formatDate(employee.created_at)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Terakhir Diperbarui</div>
+                <div className="mt-1 text-xs text-foreground">{formatDate(employee.updated_at)}</div>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </PageContent>
 

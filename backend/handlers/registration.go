@@ -16,6 +16,20 @@ import (
 	bpjsService "starter/backend/services/bpjs"
 )
 
+type RegistrationBPJSQueueInfo struct {
+	ID          uint   `json:"id"`
+	KodeBooking string `json:"kode_booking"`
+	Status      string `json:"status"`
+}
+
+type RegistrationIndexItem struct {
+	models.Registration
+	BPJSQueue      *RegistrationBPJSQueueInfo `json:"bpjs_queue,omitempty"`
+	SPRINumber     string                     `json:"spri_number,omitempty"`
+	SPRIIsBPJS     bool                       `json:"spri_is_bpjs,omitempty"`
+	SEPRanapNumber string                     `json:"sep_ranap_number,omitempty"`
+}
+
 // GetRegistrations godoc
 // @Summary Get all registrations
 // @Description Get list of registrations with optional filters
@@ -31,11 +45,17 @@ import (
 // @Success 200 {object} map[string]interface{}
 // @Router /registrations [get]
 func GetRegistrations(c *gin.Context) {
+	includeIndexSummary := c.Query("include_index_summary") == "true"
+
 	var registrations []models.Registration
 	query := database.DB.Preload("Patient").Preload("DestinationRoom").
-		Preload("Doctor").Preload("RegisteredBy").Preload("Queue").
+		Preload("Doctor").
 		Preload("Visit").Preload("Visit.RoomQueue").
 		Preload("Visits").Preload("Visits.Room")
+
+	if !includeIndexSummary {
+		query = query.Preload("RegisteredBy").Preload("Queue")
+	}
 
 	// Filter by exact registration number
 	if regNum := c.Query("registration_number"); regNum != "" {
@@ -49,12 +69,15 @@ func GetRegistrations(c *gin.Context) {
 	}
 
 	// Filter by date
+	var dateStart, dateEnd time.Time
+	hasDateFilter := false
 	if dateStr := c.Query("date"); dateStr != "" {
 		parsed, err := ParseLocalDate(dateStr)
 		if err == nil {
-			startOfDay := time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location())
-			endOfDay := startOfDay.Add(24 * time.Hour)
-			query = query.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", startOfDay, endOfDay)
+			dateStart = time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location())
+			dateEnd = dateStart.Add(24 * time.Hour)
+			hasDateFilter = true
+			query = query.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
 		}
 	}
 
@@ -77,7 +100,13 @@ func GetRegistrations(c *gin.Context) {
 	}
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+	if limit < 1 {
+		limit = 10
+	}
 	offset := (page - 1) * limit
 
 	var total int64
@@ -85,15 +114,290 @@ func GetRegistrations(c *gin.Context) {
 
 	query.Order("registrations.created_at DESC").Limit(limit).Offset(offset).Find(&registrations)
 
+	meta := gin.H{
+		"page":       page,
+		"limit":      limit,
+		"total":      total,
+		"total_page": (total + int64(limit) - 1) / int64(limit),
+	}
+
+	if !includeIndexSummary {
+		c.JSON(http.StatusOK, gin.H{
+			"data": registrations,
+			"meta": meta,
+		})
+		return
+	}
+
+	enriched := buildRegistrationIndexItems(registrations)
+	tabCounts, scheduledTodayCount, pendingAdmissionCount := loadRegistrationIndexSummary(hasDateFilter, dateStart, dateEnd)
+	meta["tab_counts"] = tabCounts
+	meta["scheduled_today_count"] = scheduledTodayCount
+	meta["pending_admission_count"] = pendingAdmissionCount
+
 	c.JSON(http.StatusOK, gin.H{
-		"data": registrations,
-		"meta": gin.H{
-			"page":       page,
-			"limit":      limit,
-			"total":      total,
-			"total_page": (total + int64(limit) - 1) / int64(limit),
-		},
+		"data": enriched,
+		"meta": meta,
 	})
+}
+
+func buildRegistrationIndexItems(registrations []models.Registration) []RegistrationIndexItem {
+	items := make([]RegistrationIndexItem, len(registrations))
+	if len(registrations) == 0 {
+		return items
+	}
+
+	regIDs := make([]uint, 0, len(registrations))
+	bpjsInpatientRegIDs := make([]uint, 0)
+	sourceVisitIDSet := make(map[uint]struct{})
+	inpatientVisitIDSet := make(map[uint]struct{})
+	assignedSEPNumberSet := make(map[string]struct{})
+	sourceVisitByReg := make(map[uint]uint)
+	inpatientVisitByReg := make(map[uint]uint)
+
+	for _, reg := range registrations {
+		regIDs = append(regIDs, reg.ID)
+		if reg.PaymentMethod == "bpjs" && reg.RegistrationType == "inpatient" {
+			bpjsInpatientRegIDs = append(bpjsInpatientRegIDs, reg.ID)
+			if reg.SEPNumber != "" {
+				assignedSEPNumberSet[reg.SEPNumber] = struct{}{}
+			}
+			for _, v := range reg.Visits {
+				if v.VisitType != "inpatient" {
+					if _, exists := sourceVisitByReg[reg.ID]; !exists {
+						sourceVisitByReg[reg.ID] = v.ID
+						sourceVisitIDSet[v.ID] = struct{}{}
+					}
+				} else if v.VisitType == "inpatient" {
+					if _, exists := inpatientVisitByReg[reg.ID]; !exists {
+						inpatientVisitByReg[reg.ID] = v.ID
+						inpatientVisitIDSet[v.ID] = struct{}{}
+					}
+				}
+			}
+		}
+	}
+
+	// Batch load active MJKN queues (booking / checkin) for visible registrations
+	bpjsQueueMap := make(map[uint]*RegistrationBPJSQueueInfo)
+	if len(regIDs) > 0 {
+		var bpjsQueues []models.BPJSQueue
+		database.DB.Select("id, registration_id, kode_booking, status").
+			Where("registration_id IN ? AND status IN ?", regIDs, []string{"booking", "checkin"}).
+			Order("id DESC").
+			Find(&bpjsQueues)
+		for _, q := range bpjsQueues {
+			if q.RegistrationID == nil {
+				continue
+			}
+			existing, exists := bpjsQueueMap[*q.RegistrationID]
+			if !exists || (existing.Status != "checkin" && q.Status == "checkin") {
+				bpjsQueueMap[*q.RegistrationID] = &RegistrationBPJSQueueInfo{
+					ID:          q.ID,
+					KodeBooking: q.KodeBooking,
+					Status:      q.Status,
+				}
+			}
+		}
+	}
+
+	// Batch load active SPRI & inpatient SEP for BPJS inpatient registrations
+	spriByVisitID := make(map[uint]models.SPRI)
+	spriByRegID := make(map[uint]models.SPRI)
+	sepByVisitID := make(map[uint]string)
+	sepByRegID := make(map[uint]string)
+	sepByNo := make(map[string]string)
+
+	if len(bpjsInpatientRegIDs) > 0 {
+		sourceVisitIDs := make([]uint, 0, len(sourceVisitIDSet))
+		for id := range sourceVisitIDSet {
+			sourceVisitIDs = append(sourceVisitIDs, id)
+		}
+
+		var spris []models.SPRI
+		spriQuery := database.DB.Select("registration_id, visit_id, no_spri, is_bpjs, created_at").
+			Where("status = ?", "active")
+		if len(sourceVisitIDs) > 0 {
+			spriQuery = spriQuery.Where("(registration_id IN ? OR visit_id IN ?)", bpjsInpatientRegIDs, sourceVisitIDs)
+		} else {
+			spriQuery = spriQuery.Where("registration_id IN ?", bpjsInpatientRegIDs)
+		}
+		spriQuery.Order("created_at DESC").Find(&spris)
+		for _, s := range spris {
+			if s.VisitID != nil && *s.VisitID > 0 {
+				if _, exists := spriByVisitID[*s.VisitID]; !exists {
+					spriByVisitID[*s.VisitID] = s
+				}
+			}
+			if s.RegistrationID != nil && *s.RegistrationID > 0 {
+				if _, exists := spriByRegID[*s.RegistrationID]; !exists {
+					spriByRegID[*s.RegistrationID] = s
+				}
+			}
+		}
+
+		inpatientVisitIDs := make([]uint, 0, len(inpatientVisitIDSet))
+		for id := range inpatientVisitIDSet {
+			inpatientVisitIDs = append(inpatientVisitIDs, id)
+		}
+		assignedSEPNumbers := make([]string, 0, len(assignedSEPNumberSet))
+		for no := range assignedSEPNumberSet {
+			assignedSEPNumbers = append(assignedSEPNumbers, no)
+		}
+
+		var seps []models.SEP
+		sepQuery := database.DB.Select("registration_id, visit_id, no_sep, created_at").
+			Where("status = ? AND jns_pelayanan = ?", "active", "1")
+		condClauses := []string{"registration_id IN ?"}
+		condArgs := []interface{}{bpjsInpatientRegIDs}
+		if len(inpatientVisitIDs) > 0 {
+			condClauses = append(condClauses, "visit_id IN ?")
+			condArgs = append(condArgs, inpatientVisitIDs)
+		}
+		if len(assignedSEPNumbers) > 0 {
+			condClauses = append(condClauses, "no_sep IN ?")
+			condArgs = append(condArgs, assignedSEPNumbers)
+		}
+		sepQuery.Where("("+strings.Join(condClauses, " OR ")+")", condArgs...).
+			Order("created_at DESC").
+			Find(&seps)
+		for _, s := range seps {
+			if s.NoSEP != "" {
+				sepByNo[s.NoSEP] = s.NoSEP
+			}
+			if s.VisitID != nil && *s.VisitID > 0 {
+				if _, exists := sepByVisitID[*s.VisitID]; !exists {
+					sepByVisitID[*s.VisitID] = s.NoSEP
+				}
+			}
+			if s.RegistrationID != nil && *s.RegistrationID > 0 {
+				if _, exists := sepByRegID[*s.RegistrationID]; !exists {
+					sepByRegID[*s.RegistrationID] = s.NoSEP
+				}
+			}
+		}
+	}
+
+	for i, reg := range registrations {
+		item := RegistrationIndexItem{
+			Registration: reg,
+			BPJSQueue:    bpjsQueueMap[reg.ID],
+		}
+		if reg.PaymentMethod == "bpjs" && reg.RegistrationType == "inpatient" {
+			if svID := sourceVisitByReg[reg.ID]; svID > 0 {
+				if spri, ok := spriByVisitID[svID]; ok {
+					item.SPRINumber = spri.NoSPRI
+					item.SPRIIsBPJS = spri.IsBPJS
+				}
+			}
+			if item.SPRINumber == "" {
+				if spri, ok := spriByRegID[reg.ID]; ok {
+					item.SPRINumber = spri.NoSPRI
+					item.SPRIIsBPJS = spri.IsBPJS
+				}
+			}
+
+			if reg.SEPNumber != "" {
+				if noSEP, ok := sepByNo[reg.SEPNumber]; ok {
+					item.SEPRanapNumber = noSEP
+				}
+			}
+			if item.SEPRanapNumber == "" {
+				if ivID := inpatientVisitByReg[reg.ID]; ivID > 0 {
+					if noSEP, ok := sepByVisitID[ivID]; ok {
+						item.SEPRanapNumber = noSEP
+					}
+				}
+			}
+			if item.SEPRanapNumber == "" {
+				if noSEP, ok := sepByRegID[reg.ID]; ok {
+					item.SEPRanapNumber = noSEP
+				}
+			}
+		}
+		items[i] = item
+	}
+
+	return items
+}
+
+func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Time) (map[string]int64, int64, int64) {
+	activeStatuses := []string{
+		models.RegistrationStatusRegistered,
+		models.RegistrationStatusInQueue,
+		models.RegistrationStatusInProgress,
+	}
+
+	type tabRoomCountRow struct {
+		ServiceType string
+		RoomType    string
+		Total       int64
+	}
+
+	var rows []tabRoomCountRow
+	countQuery := database.DB.Table("registrations").
+		Select("COALESCE(LOWER(rooms.service_type), '') AS service_type, COALESCE(LOWER(rooms.room_type), '') AS room_type, COUNT(*) AS total").
+		Joins("LEFT JOIN rooms ON rooms.id = registrations.destination_room_id").
+		Where("registrations.deleted_at IS NULL AND registrations.status IN ?", activeStatuses)
+
+	if hasDateFilter {
+		countQuery = countQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+	}
+
+	countQuery.Group("COALESCE(LOWER(rooms.service_type), ''), COALESCE(LOWER(rooms.room_type), '')").Scan(&rows)
+
+	var pendingAdmissionCount int64
+	database.DB.Model(&models.AdmissionRequest{}).
+		Where("status = ?", models.AdmissionRequestStatusPending).
+		Count(&pendingAdmissionCount)
+
+	today := time.Now().Truncate(24 * time.Hour)
+	var scheduledTodayCount int64
+	database.DB.Model(&models.Registration{}).
+		Where("is_follow_up = ? AND scheduled_date = ? AND status = ?", true, today, models.RegistrationStatusScheduled).
+		Count(&scheduledTodayCount)
+
+	tabCounts := map[string]int64{
+		"__all__":            0,
+		"rawat_jalan":        0,
+		"gawat_darurat":      0,
+		"laboratory":         0,
+		"radiology":          0,
+		"pharmacy":           0,
+		"admission_requests": pendingAdmissionCount,
+	}
+
+	labTypes := map[string]bool{
+		"laboratorium": true, "laboratorium_pk": true, "laboratorium_pa": true, "lab": true, "laboratory": true,
+	}
+	radTypes := map[string]bool{
+		"radiologi": true, "radiology": true,
+	}
+	pharmTypes := map[string]bool{
+		"farmasi": true, "depo_farmasi": true, "gudang_farmasi": true, "apotek": true, "pharmacy": true,
+	}
+
+	for _, row := range rows {
+		tabCounts["__all__"] += row.Total
+		st, rt := row.ServiceType, row.RoomType
+		if st == "rawat_jalan" || rt == "rawat_jalan" {
+			tabCounts["rawat_jalan"] += row.Total
+		}
+		if st == "gawat_darurat" || rt == "gawat_darurat" {
+			tabCounts["gawat_darurat"] += row.Total
+		}
+		if labTypes[st] || labTypes[rt] {
+			tabCounts["laboratory"] += row.Total
+		}
+		if radTypes[st] || radTypes[rt] {
+			tabCounts["radiology"] += row.Total
+		}
+		if pharmTypes[st] || pharmTypes[rt] {
+			tabCounts["pharmacy"] += row.Total
+		}
+	}
+
+	return tabCounts, scheduledTodayCount, pendingAdmissionCount
 }
 
 // GetRegistration godoc

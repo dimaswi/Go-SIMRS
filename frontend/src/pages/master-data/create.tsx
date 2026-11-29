@@ -211,174 +211,220 @@ export default function CreateMasterDataPage() {
       <PageHeader
         icon={Database}
         title="Tambah Referensi Data"
-        description="Tambahkan data referensi baru"
+        description="Tambahkan data referensi master baru"
         onBack={() => navigate(-1)}
       />
-      <PageContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="category">Kategori <span className="text-destructive">*</span></Label>
-              <Combobox
-                options={CATEGORY_OPTIONS}
-                value={formData.category}
-                onValueChange={(value) => handleChange('category', value)}
-                placeholder="Pilih kategori"
-                searchPlaceholder="Cari kategori..."
-                emptyText="Kategori tidak ditemukan"
-                disabled={!!categoryFromUrl}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="code">Kode</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="code"
-                  value={formData.code}
-                  onChange={(e) => handleChange('code', e.target.value.toUpperCase())}
-                  placeholder="Contoh: L, P, ISLAM, S1 (otomatis terisi)"
-                  className="flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => handleChange('code', generateMasterDataCode(formData.name || ''))}
-                  title="Generate Kode Otomatis"
-                  className="shrink-0"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </Button>
+      <PageContent noPadding className="flex-none">
+        <form onSubmit={handleSubmit} className="flex flex-col">
+          <fieldset
+            disabled={loading}
+            className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+          >
+            <section className="p-4 sm:p-5 space-y-4">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Informasi Referensi Data
               </div>
-            </div>
-          </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">Nama <span className="text-destructive">*</span></Label>
-              <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => handleChange('name', e.target.value)}
-                placeholder="Nama data"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sort_order">Urutan</Label>
-              <Input
-                id="sort_order"
-                type="number"
-                value={formData.sort_order}
-                onChange={(e) => handleChange('sort_order', parseInt(e.target.value) || 0)}
-                placeholder="0"
-              />
-            </div>
-          </div>
-
-          {isBodyMarkerImageCategory && (
-            <>
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Kategori Gambar Marker <span className="text-destructive">*</span></Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="category" className="text-[11px] font-medium text-muted-foreground">
+                    Kategori <span className="text-destructive">*</span>
+                  </Label>
                   <Combobox
-                    options={markerCategories.map((item) => ({
-                      value: String(item.id),
-                      label: item.name,
-                    }))}
-                    value={formData.parent_id ? String(formData.parent_id) : ''}
-                    onValueChange={(value) => handleChange('parent_id', value ? Number(value) : undefined)}
-                    placeholder="Pilih kategori gambar"
+                    options={CATEGORY_OPTIONS}
+                    value={formData.category}
+                    onValueChange={(value) => handleChange('category', value)}
+                    placeholder="Pilih kategori"
                     searchPlaceholder="Cari kategori..."
-                    emptyText="Kategori marker belum tersedia"
+                    emptyText="Kategori tidak ditemukan"
+                    disabled={!!categoryFromUrl}
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="marker-image-upload">Upload Gambar Marker <span className="text-destructive">*</span></Label>
-                  <Input
-                    id="marker-image-upload"
-                    type="file"
-                    accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
-                    onChange={(e) => handleUploadImage(e.target.files?.[0])}
-                    disabled={uploadingImage}
-                  />
-                  {uploadingImage && (
-                    <p className="text-xs text-muted-foreground">Mengunggah gambar...</p>
-                  )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="code" className="text-[11px] font-medium text-muted-foreground">Kode</Label>
+                  <div className="flex items-stretch">
+                    <Input
+                      id="code"
+                      value={formData.code}
+                      onChange={(e) => handleChange('code', e.target.value.toUpperCase())}
+                      placeholder="Contoh: L, P, ISLAM, S1 (otomatis terisi)"
+                      className="flex-1 font-mono"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => handleChange('code', generateMasterDataCode(formData.name || ''))}
+                      title="Generate Kode Otomatis"
+                      className="h-9 w-9 rounded-none border-l-0 shrink-0 shadow-none"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="marker-image-url">URL Gambar</Label>
-                <Input
-                  id="marker-image-url"
-                  value={bodyMarkerImageUrl}
-                  onChange={(e) => setBodyMarkerImageUrl(e.target.value)}
-                  placeholder="/uploads/master-data/your-image.png"
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+                    Nama <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => handleChange('name', e.target.value)}
+                    placeholder="Nama data"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sort_order" className="text-[11px] font-medium text-muted-foreground">Urutan</Label>
+                  <Input
+                    id="sort_order"
+                    type="number"
+                    value={formData.sort_order}
+                    onChange={(e) => handleChange('sort_order', parseInt(e.target.value) || 0)}
+                    placeholder="0"
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">Deskripsi</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description || ''}
+                  onChange={(e) => handleChange('description', e.target.value)}
+                  placeholder="Deskripsi data (opsional)"
+                  rows={2}
                 />
-                {bodyMarkerImageUrl && (
-                  <div className="rounded-md border bg-muted/20 p-3">
-                    <img
-                      src={resolveBackendFileUrl(bodyMarkerImageUrl)}
-                      alt="Preview marker"
-                      className="max-h-48 w-auto rounded border bg-white"
+              </div>
+            </section>
+
+            {isBodyMarkerImageCategory && (
+              <section className="p-4 sm:p-5 space-y-4">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Pengaturan Gambar Marker
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-medium text-muted-foreground">
+                      Kategori Gambar Marker <span className="text-destructive">*</span>
+                    </Label>
+                    <Combobox
+                      options={markerCategories.map((item) => ({
+                        value: String(item.id),
+                        label: item.name,
+                      }))}
+                      value={formData.parent_id ? String(formData.parent_id) : ''}
+                      onValueChange={(value) => handleChange('parent_id', value ? Number(value) : undefined)}
+                      placeholder="Pilih kategori gambar"
+                      searchPlaceholder="Cari kategori..."
+                      emptyText="Kategori marker belum tersedia"
                     />
                   </div>
-                )}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="marker-image-upload" className="text-[11px] font-medium text-muted-foreground">
+                      Upload Gambar Marker <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="marker-image-upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                      onChange={(e) => handleUploadImage(e.target.files?.[0])}
+                      disabled={uploadingImage}
+                    />
+                    {uploadingImage && (
+                      <p className="text-[11px] text-muted-foreground">Mengunggah gambar...</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="marker-image-url" className="text-[11px] font-medium text-muted-foreground">URL Gambar</Label>
+                  <Input
+                    id="marker-image-url"
+                    value={bodyMarkerImageUrl}
+                    onChange={(e) => setBodyMarkerImageUrl(e.target.value)}
+                    placeholder="/uploads/master-data/your-image.png"
+                    className="font-mono"
+                  />
+                  {bodyMarkerImageUrl && (
+                    <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 p-3">
+                      <img
+                        src={resolveBackendFileUrl(bodyMarkerImageUrl)}
+                        alt="Preview marker"
+                        className="max-h-48 w-auto border border-neutral-200 dark:border-neutral-800 bg-white"
+                      />
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {isO2TypeCategory && (
+              <section className="p-4 sm:p-5 space-y-3">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Tarif Oksigen
+                </div>
+                <div className="space-y-1.5 max-w-sm">
+                  <Label htmlFor="o2-price" className="text-[11px] font-medium text-muted-foreground">
+                    Harga per Liter (Rp) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="o2-price"
+                    type="number"
+                    min="0"
+                    value={o2Price}
+                    onChange={(e) => setO2Price(e.target.value)}
+                    placeholder="Contoh: 120000"
+                    className="font-mono"
+                  />
+                </div>
+              </section>
+            )}
+
+            <section className="p-4 sm:p-5 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Status &amp; Pengaturan
               </div>
-            </>
-          )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2">
+                  <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">Aktif</Label>
+                  <Switch
+                    id="is_active"
+                    checked={formData.is_active}
+                    onCheckedChange={(checked) => handleChange('is_active', checked)}
+                  />
+                </div>
+                <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2">
+                  <Label htmlFor="is_default" className="text-xs font-medium cursor-pointer">Jadikan Default</Label>
+                  <Switch
+                    id="is_default"
+                    checked={formData.is_default}
+                    onCheckedChange={(checked) => handleChange('is_default', checked)}
+                  />
+                </div>
+              </div>
+            </section>
+          </fieldset>
 
-          {isO2TypeCategory && (
-            <div className="space-y-2">
-              <Label htmlFor="o2-price">Harga per Liter (Rp) <span className="text-destructive">*</span></Label>
-              <Input
-                id="o2-price"
-                type="number"
-                min="0"
-                value={o2Price}
-                onChange={(e) => setO2Price(e.target.value)}
-                placeholder="Contoh: 120000"
-              />
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="description">Deskripsi</Label>
-            <Textarea
-              id="description"
-              value={formData.description || ''}
-              onChange={(e) => handleChange('description', e.target.value)}
-              placeholder="Deskripsi data (opsional)"
-              rows={3}
-            />
-          </div>
-
-          <div className="flex items-center gap-8">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="is_active"
-                checked={formData.is_active}
-                onCheckedChange={(checked) => handleChange('is_active', checked)}
-              />
-              <Label htmlFor="is_active" className="cursor-pointer">Aktif</Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                id="is_default"
-                checked={formData.is_default}
-                onCheckedChange={(checked) => handleChange('is_default', checked)}
-              />
-              <Label htmlFor="is_default" className="cursor-pointer">Jadikan default</Label>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate(-1)}
+              className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+            >
               Batal
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              <Save className="mr-2 h-4 w-4" />
+            <Button
+              type="submit"
+              disabled={loading}
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+            >
+              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Simpan
             </Button>
           </div>

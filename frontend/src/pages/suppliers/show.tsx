@@ -14,42 +14,11 @@ import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Loader2,
   Pencil,
   Building2,
-  Phone,
-  Mail,
-  MapPin,
-  User,
-  CreditCard,
-  FileText,
   AlertTriangle,
 } from "lucide-react";
-
-function SummaryMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone: string;
-}) {
-  return (
-    <div className={`border border-border/70 bg-gradient-to-br ${tone} px-4 py-3 shadow-sm`}>
-      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-lg font-semibold text-foreground">{value}</div>
-    </div>
-  );
-}
 
 export default function SupplierShow() {
   const { id } = useParams<{ id: string }>();
@@ -82,7 +51,7 @@ export default function SupplierShow() {
 
       setSupplierPurchases(filteredPurchases);
       setPageTitle(`Supplier - ${supplierData.name}`);
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -124,11 +93,12 @@ export default function SupplierShow() {
   );
 
   const latestPurchases = useMemo(
-    () => [...supplierPurchases].sort((left, right) => {
-      const leftDate = new Date(left.invoice_date || left.order_date || left.created_at).getTime();
-      const rightDate = new Date(right.invoice_date || right.order_date || right.created_at).getTime();
-      return rightDate - leftDate;
-    }),
+    () =>
+      [...supplierPurchases].sort((left, right) => {
+        const leftDate = new Date(left.invoice_date || left.order_date || left.created_at).getTime();
+        const rightDate = new Date(right.invoice_date || right.order_date || right.created_at).getTime();
+        return rightDate - leftDate;
+      }),
     [supplierPurchases]
   );
 
@@ -144,10 +114,10 @@ export default function SupplierShow() {
   };
 
   const paymentStatusColors: Record<string, string> = {
-    unpaid: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
-    partial: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    paid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-    overdue: "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200",
+    unpaid: "bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-neutral-800 dark:text-neutral-200 dark:border-neutral-700",
+    partial: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800",
+    paid: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800",
+    overdue: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800",
   };
 
   if (loading) {
@@ -161,9 +131,9 @@ export default function SupplierShow() {
   if (!supplier) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4">
-        <AlertTriangle className="h-12 w-12 text-destructive" />
-        <p className="text-muted-foreground">Data tidak ditemukan</p>
-        <Button onClick={() => navigate("/suppliers")}>
+        <AlertTriangle className="h-10 w-10 text-destructive" />
+        <p className="text-sm text-muted-foreground">Data tidak ditemukan</p>
+        <Button onClick={() => navigate("/suppliers")} className="rounded-none h-8 text-xs">
           Kembali ke Daftar
         </Button>
       </div>
@@ -173,247 +143,201 @@ export default function SupplierShow() {
   return (
     <PageShell>
       <PageHeader
-        title="Detail Supplier"
-        description="Tinjau identitas supplier, PIC, rekening, dan status dalam satu halaman yang lebih ringkas."
+        title={supplier.name}
+        description={`Kode: ${supplier.code || "-"}`}
         icon={Building2}
         onBack={() => navigate("/suppliers")}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {hasPermission("suppliers.update") && (
-              <Button variant="outline" size="sm" onClick={() => navigate(`/suppliers/${id}/edit`)}>
-                <Pencil className="h-4 w-4" />
-                Edit
-              </Button>
-            )}
-          </div>
+        badges={
+          <Badge
+            className={
+              supplier.is_active
+                ? "rounded-none bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+                : "rounded-none bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+            }
+          >
+            {supplier.is_active ? "Aktif" : "Non-Aktif"}
+          </Badge>
         }
-      >
-        <div className="flex flex-wrap gap-2 pb-3">
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Profil supplier lengkap</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">PIC dan bank terhubung</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Aksi cepat di header</div>
-        </div>
-      </PageHeader>
+        actions={
+          hasPermission("suppliers.update") ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/suppliers/${id}/edit`)}
+              className="rounded-none h-8 px-3 text-xs font-medium gap-1.5"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <PageContent className="flex-none pb-8">
-        <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryMetric label="Status" tone="from-background via-background to-sky-50/40" value={<span className="text-sm">{supplier.is_active ? "Aktif" : "Non-Aktif"}</span>} />
-          <SummaryMetric label="Outstanding" tone="from-background via-background to-amber-50/50" value={<span className="text-sm">{formatCurrency(outstandingTotal)}</span>} />
-          <SummaryMetric label="Overdue" tone="from-background via-background to-rose-50/40" value={<span className="text-sm">{formatCurrency(overduePurchases.reduce((sum, purchase) => sum + (purchase.remaining_amount || 0), 0))}</span>} />
-          <SummaryMetric label="Total Pembelian" tone="from-background via-background to-emerald-50/40" value={<span className="text-sm">{formatCurrency(totalPurchaseValue)}</span>} />
-        </div>
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          {/* Ringkasan */}
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Supplier & Kontak
+            </div>
 
-      <div className="flex-1 space-y-6 [&_label]:tracking-[0.01em] [&_input]:h-11 [&_[role=combobox]]:h-11">
-        {/* Basic Info */}
-        <div className="border border-border/70">
-          <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-2">
-            <Building2 className="h-3 w-3" />
-            Informasi Dasar
-          </div>
-          <div className="p-3 sm:p-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
-              <div className="flex items-start gap-3 md:col-span-2">
-                <Building2 className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm text-muted-foreground">Nama Supplier</p>
-                    <Badge
-                      variant={supplier.is_active ? "default" : "secondary"}
-                      className={
-                        supplier.is_active
-                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 h-5 text-[10px]"
-                          : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 h-5 text-[10px]"
-                      }
-                    >
-                      {supplier.is_active ? "Aktif" : "Non-Aktif"}
-                    </Badge>
-                  </div>
-                  <p className="font-medium text-base">{supplier.name}</p>
-                  <p className="text-xs font-mono text-muted-foreground mt-0.5">{supplier.code}</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Supplier</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">{supplier.name}</div>
+                <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{supplier.code}</div>
               </div>
-              <div className="flex items-start gap-3">
-                <Phone className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Telepon</p>
-                  <p className="font-medium">{supplier.phone || "-"}</p>
-                </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Telepon</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{supplier.phone || "-"}</div>
               </div>
-              <div className="flex items-start gap-3">
-                <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Email</p>
-                  <p className="font-medium">{supplier.email || "-"}</p>
-                </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Email</div>
+                <div className="mt-1 text-xs text-foreground break-all">{supplier.email || "-"}</div>
               </div>
-              <div className="flex items-start gap-3">
-                <FileText className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">NPWP</p>
-                  <p className="font-medium">{supplier.npwp || "-"}</p>
-                </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">NPWP</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{supplier.npwp || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alamat</div>
+                <div className="mt-1 text-xs text-foreground">{supplier.address || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama PIC</div>
+                <div className="mt-1 text-xs font-medium text-foreground">{supplier.contact_person || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. HP PIC</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{supplier.contact_phone || "-"}</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Informasi Bank & Catatan */}
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Bank{supplier.notes ? " & Catatan" : ""}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Bank</div>
+                <div className="mt-1 text-xs font-medium text-foreground">{supplier.bank_name || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nomor Rekening</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{supplier.bank_account || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Atas Nama</div>
+                <div className="mt-1 text-xs font-medium text-foreground">{supplier.bank_account_name || "-"}</div>
               </div>
             </div>
 
-            {supplier.address && (
-              <div className="flex items-start gap-3 mb-6 p-4 bg-muted/50 rounded-lg">
-                <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Alamat</p>
-                  <p className="font-medium">{supplier.address}</p>
-                </div>
+            {supplier.notes && (
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Catatan</div>
+                <p className="mt-1 text-xs text-foreground whitespace-pre-wrap">{supplier.notes}</p>
               </div>
             )}
-          </div>
-        </div>
+          </section>
 
-        {/* Contact Person */}
-        <div className="border border-border/70">
-          <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-2">
-            <User className="h-3 w-3" />
-            Contact Person
-          </div>
-          <div className="p-3 sm:p-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="flex items-start gap-3">
-                <User className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Nama PIC</p>
-                  <p className="font-medium">{supplier.contact_person || "-"}</p>
-                </div>
+          {/* Ledger Hutang Supplier */}
+          <section className="p-4 sm:p-5 space-y-4 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Ledger Hutang Supplier
               </div>
-              <div className="flex items-start gap-3">
-                <Phone className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">No. HP PIC</p>
-                  <p className="font-medium">{supplier.contact_phone || "-"}</p>
-                </div>
-              </div>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                {supplierPurchases.length} dokumen pembelian
+              </span>
             </div>
-          </div>
-        </div>
 
-        {/* Bank Info */}
-        <div className="border border-border/70">
-          <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-2">
-            <CreditCard className="h-3 w-3" />
-            Informasi Bank
-          </div>
-          <div className="p-3 sm:p-4">
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="flex items-start gap-3">
-                <CreditCard className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Nama Bank</p>
-                  <p className="font-medium">{supplier.bank_name || "-"}</p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Total Pembelian</div>
+                <div className="mt-1 text-sm font-bold font-mono text-foreground">{formatCurrency(totalPurchaseValue)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Total Dibayar</div>
+                <div className="mt-1 text-sm font-bold font-mono text-emerald-600">{formatCurrency(paidTotal)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Outstanding ({payablePurchases.length})</div>
+                <div className="mt-1 text-sm font-bold font-mono text-amber-600">{formatCurrency(outstandingTotal)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Overdue ({overduePurchases.length} Dok)</div>
+                <div className="mt-1 text-sm font-bold font-mono text-rose-600">
+                  {formatCurrency(overduePurchases.reduce((sum, purchase) => sum + (purchase.remaining_amount || 0), 0))}
                 </div>
               </div>
-              <div className="flex items-start gap-3">
-                <CreditCard className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">No. Rekening</p>
-                  <p className="font-medium">{supplier.bank_account || "-"}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <CreditCard className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Atas Nama</p>
-                  <p className="font-medium">{supplier.bank_account_name || "-"}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {supplier.notes && (
-          <div className="border border-border/70">
-            <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-2">
-              <FileText className="h-3 w-3" />
-              Catatan
-            </div>
-            <div className="p-3 sm:p-4">
-              <p className="text-sm text-muted-foreground mb-1">Catatan</p>
-              <p className="text-sm">{supplier.notes}</p>
-            </div>
-          </div>
-        )}
-
-        <div className="border border-border/70">
-          <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-2">
-            <CreditCard className="h-3 w-3" />
-            Ledger Hutang Supplier
-          </div>
-          <div className="space-y-4 p-3 sm:p-4">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <SummaryMetric label="Dokumen" tone="from-background via-background to-sky-50/40" value={<span className="text-sm">{supplierPurchases.length.toLocaleString("id-ID")}</span>} />
-              <SummaryMetric label="Belum Lunas" tone="from-background via-background to-amber-50/50" value={<span className="text-sm">{payablePurchases.length.toLocaleString("id-ID")}</span>} />
-              <SummaryMetric label="Total Dibayar" tone="from-background via-background to-emerald-50/40" value={<span className="text-sm">{formatCurrency(paidTotal)}</span>} />
-              <SummaryMetric label="Overdue Doc" tone="from-background via-background to-rose-50/40" value={<span className="text-sm">{overduePurchases.length.toLocaleString("id-ID")}</span>} />
             </div>
 
             {latestPurchases.length === 0 ? (
-              <div className="border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">
+              <div className="border border-dashed border-neutral-300 dark:border-neutral-700 px-4 py-8 text-center text-xs text-muted-foreground">
                 Belum ada pembelian yang terhubung ke supplier ini.
               </div>
             ) : (
-              <div className="overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>No. Pembelian</TableHead>
-                      <TableHead>Faktur</TableHead>
-                      <TableHead>Metode</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead className="text-right">Dibayar</TableHead>
-                      <TableHead className="text-right">Sisa</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+              <div className="border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                      <th className="py-2 px-3 text-left">No. Pembelian</th>
+                      <th className="py-2 px-3 text-left">Faktur</th>
+                      <th className="py-2 px-3 text-left">Metode</th>
+                      <th className="py-2 px-3 text-right">Total</th>
+                      <th className="py-2 px-3 text-right">Dibayar</th>
+                      <th className="py-2 px-3 text-right">Sisa</th>
+                      <th className="py-2 px-3 text-left">Status</th>
+                      <th className="py-2 px-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {latestPurchases.map((purchase) => (
-                      <TableRow key={purchase.id}>
-                        <TableCell>
-                          <div>
-                            <div className="font-mono font-medium">{purchase.purchase_number}</div>
-                            <div className="text-xs text-muted-foreground">{formatDate(purchase.order_date || purchase.created_at)}</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div>{purchase.invoice_number || "-"}</div>
-                            <div className="text-xs text-muted-foreground">JT {formatDate(purchase.due_date)}</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div>{purchasePaymentMethodLabels[purchase.payment_method] || purchase.payment_method || "-"}</div>
-                            <div className="text-xs text-muted-foreground">Termin {purchase.payment_term_days || 0} hari</div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">{formatCurrency(purchase.total_amount)}</TableCell>
-                        <TableCell className="text-right text-emerald-600">{formatCurrency(purchase.paid_amount)}</TableCell>
-                        <TableCell className="text-right text-amber-600">{formatCurrency(purchase.remaining_amount)}</TableCell>
-                        <TableCell>
-                          <Badge className={paymentStatusColors[purchase.payment_status] || paymentStatusColors.unpaid}>
+                      <tr key={purchase.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
+                        <td className="py-2 px-3">
+                          <div className="font-mono font-semibold text-foreground">{purchase.purchase_number}</div>
+                          <div className="text-[11px] text-muted-foreground">{formatDate(purchase.order_date || purchase.created_at)}</div>
+                        </td>
+                        <td className="py-2 px-3">
+                          <div>{purchase.invoice_number || "-"}</div>
+                          <div className="text-[11px] text-muted-foreground">JT {formatDate(purchase.due_date)}</div>
+                        </td>
+                        <td className="py-2 px-3">
+                          <div>{purchasePaymentMethodLabels[purchase.payment_method] || purchase.payment_method || "-"}</div>
+                          <div className="text-[11px] text-muted-foreground">Termin {purchase.payment_term_days || 0} hari</div>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-medium">{formatCurrency(purchase.total_amount)}</td>
+                        <td className="py-2 px-3 text-right font-mono text-emerald-600">{formatCurrency(purchase.paid_amount)}</td>
+                        <td className="py-2 px-3 text-right font-mono text-amber-600">{formatCurrency(purchase.remaining_amount)}</td>
+                        <td className="py-2 px-3">
+                          <Badge
+                            variant="outline"
+                            className={`rounded-none text-[10px] font-semibold px-1.5 py-0.5 ${paymentStatusColors[purchase.payment_status] || paymentStatusColors.unpaid}`}
+                          >
                             {purchasePaymentStatusLabels[purchase.payment_status] || purchase.payment_status}
                           </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="outline" size="sm" onClick={() => navigate(`/purchases/${purchase.id}`)}>
+                        </td>
+                        <td className="py-2 px-3 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigate(`/purchases/${purchase.id}`)}
+                            className="rounded-none h-7 px-2.5 text-[11px]"
+                          >
                             Detail
                           </Button>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
             )}
-          </div>
+          </section>
         </div>
-      </div>
       </PageContent>
     </PageShell>
   );

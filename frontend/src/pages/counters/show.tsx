@@ -8,7 +8,7 @@ import { counterApi } from "@/lib/api/counters";
 import { usePermission } from "@/hooks/usePermission";
 import { setPageTitle } from "@/lib/page-title";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Monitor, Pencil, Trash2 } from "lucide-react";
 
 export default function CounterShow() {
   const navigate = useNavigate();
@@ -79,22 +79,26 @@ export default function CounterShow() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageShell>
+        <PageHeader title="Detail Loket" description="Memuat data loket..." icon={Monitor} onBack={() => navigate("/counters")} />
+        <PageContent noPadding className="p-8 flex items-center justify-center min-h-[220px]">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </PageContent>
+      </PageShell>
     );
   }
 
   if (!counter) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <p className="text-lg font-semibold">Loket tidak ditemukan</p>
-          <Button onClick={() => navigate("/counters")} className="mt-4">
+      <PageShell>
+        <PageHeader title="Loket Tidak Ditemukan" icon={Monitor} onBack={() => navigate("/counters")} />
+        <PageContent noPadding className="p-8 text-center space-y-3">
+          <p className="text-sm font-medium text-foreground">Data loket tidak ditemukan</p>
+          <Button onClick={() => navigate("/counters")} variant="outline" className="rounded-none h-8 text-xs">
             Kembali ke Daftar Loket
           </Button>
-        </div>
-      </div>
+        </PageContent>
+      </PageShell>
     );
   }
 
@@ -103,9 +107,13 @@ export default function CounterShow() {
       <PageHeader
         title={`${counter.code} - ${counter.name}`}
         description={counter.description || "Tidak ada deskripsi"}
+        icon={Monitor}
         onBack={() => navigate("/counters")}
         badges={
-          <Badge variant={counter.is_active ? "default" : "secondary"}>
+          <Badge
+            variant={counter.is_active ? "default" : "secondary"}
+            className="rounded-none text-[10px] font-mono uppercase tracking-wider h-5 px-2"
+          >
             {counter.is_active ? "Aktif" : "Tidak Aktif"}
           </Badge>
         }
@@ -116,8 +124,9 @@ export default function CounterShow() {
                 variant="outline"
                 size="sm"
                 onClick={() => navigate(`/counters/${id}/edit`)}
+                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none border-neutral-900 dark:border-white"
               >
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil className="h-3.5 w-3.5" />
                 Edit
               </Button>
             )}
@@ -127,12 +136,9 @@ export default function CounterShow() {
                 size="sm"
                 onClick={handleDelete}
                 disabled={deleting}
+                className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
               >
-                {deleting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="mr-2 h-4 w-4" />
-                )}
+                {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                 Hapus
               </Button>
             )}
@@ -140,70 +146,66 @@ export default function CounterShow() {
         }
       />
 
-      <PageContent>
-        <div className="mx-auto w-full max-w-full flex-1 space-y-8">
-          {/* Informasi Loket */}
-          <section className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-              INFORMASI LOKET
-            </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                  <label className="text-xs text-muted-foreground">Kode Loket</label>
-                  <p className="font-medium text-sm font-mono">{counter.code}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama Loket</label>
-                  <p className="font-medium text-sm">{counter.name}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Status</label>
-                  <div className="mt-1">
-                    <Badge variant={counter.is_active ? "default" : "secondary"}>
-                      {counter.is_active ? "Aktif" : "Tidak Aktif"}
-                    </Badge>
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Deskripsi</label>
-                  <p className="font-medium text-sm">{counter.description || "-"}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Lokasi</label>
-                  <p className="font-medium text-sm">{counter.location || "-"}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Urutan Tampilan</label>
-                  <p className="font-medium text-sm">{counter.display_order ?? 0}</p>
-                </div>
-              </div>
-            </div>
-          </section>
+      <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        {/* Informasi Loket */}
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Informasi Loket
+          </div>
 
-          {/* Informasi Sistem */}
-          <section className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-              INFORMASI SISTEM
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Loket</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{counter.code}</p>
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                  <label className="text-xs text-muted-foreground">ID Loket</label>
-                  <p className="font-medium text-sm">#{counter.id}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Dibuat</label>
-                  <p className="font-medium text-sm">{formatDate(counter.created_at)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Terakhir Diperbarui</label>
-                  <p className="font-medium text-sm">{formatDate(counter.updated_at)}</p>
-                </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Loket</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{counter.name}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status</p>
+              <div className="mt-1">
+                <Badge variant={counter.is_active ? "default" : "secondary"} className="rounded-none text-[10px] h-5 px-1.5">
+                  {counter.is_active ? "Aktif" : "Tidak Aktif"}
+                </Badge>
               </div>
             </div>
-          </section>
-        </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Lokasi</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{counter.location || "-"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Urutan Tampilan</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{counter.display_order ?? 0}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Deskripsi</p>
+              <p className="text-xs text-foreground mt-0.5">{counter.description || "-"}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Informasi Sistem */}
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Informasi Sistem
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">ID Loket</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">#{counter.id}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dibuat</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{formatDate(counter.created_at)}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Terakhir Diperbarui</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{formatDate(counter.updated_at)}</p>
+            </div>
+          </div>
+        </section>
       </PageContent>
 
       <ConfirmDialog

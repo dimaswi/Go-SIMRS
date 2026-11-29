@@ -20,19 +20,10 @@ import { ParameterManagement } from "./components/parameter-management";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Pencil, Trash2, Clock, Syringe, AlertTriangle } from "lucide-react";
+import { Pencil, Trash2, Clock, Syringe, AlertTriangle, Activity } from "lucide-react";
 
 export default function ProcedureShow() {
   const { id } = useParams<{ id: string }>();
@@ -58,7 +49,7 @@ export default function ProcedureShow() {
     try {
       const res = await proceduresApi.getById(Number(id));
       setProcedure(res.data.data);
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -104,22 +95,33 @@ export default function ProcedureShow() {
 
   if (loading) {
     return (
-      <div className="flex flex-1 flex-col px-4">
-        <div className="rounded-lg border p-6">
-            <div className="flex items-center gap-4 mb-6">
-              <Skeleton className="h-9 w-9" />
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-4 w-32" />
-              </div>
+      <PageShell>
+        <PageHeader
+          title="Detail Tindakan"
+          description="Memuat data tindakan..."
+          icon={Activity}
+          onBack={() => navigate("/procedures")}
+        />
+        <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="p-4 sm:p-5 space-y-4">
+            <Skeleton className="h-4 w-36 rounded-none" />
+            <div className="flex gap-2">
+              <Skeleton className="h-6 w-28 rounded-none" />
+              <Skeleton className="h-6 w-20 rounded-none" />
             </div>
-            <div className="space-y-4">
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Skeleton className="h-12 w-full rounded-none" />
+              <Skeleton className="h-12 w-full rounded-none" />
+              <Skeleton className="h-12 w-full rounded-none" />
+              <Skeleton className="h-12 w-full rounded-none" />
             </div>
-        </div>
-      </div>
+          </div>
+          <div className="p-4 sm:p-5 space-y-3">
+            <Skeleton className="h-4 w-44 rounded-none" />
+            <Skeleton className="h-56 w-full rounded-none" />
+          </div>
+        </PageContent>
+      </PageShell>
     );
   }
 
@@ -132,9 +134,13 @@ export default function ProcedureShow() {
       <PageHeader
         title={procedure.name}
         description={`Kode: ${procedure.code}`}
+        icon={Activity}
         onBack={() => navigate("/procedures")}
         badges={
-          <Badge variant={procedure.is_active ? "default" : "secondary"}>
+          <Badge
+            variant={procedure.is_active ? "default" : "secondary"}
+            className="rounded-none text-[10px] font-mono uppercase tracking-wider h-5 px-2"
+          >
             {procedure.is_active ? "Aktif" : "Nonaktif"}
           </Badge>
         }
@@ -144,14 +150,19 @@ export default function ProcedureShow() {
               variant="outline"
               size="sm"
               asChild
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none border-neutral-900 dark:border-white"
             >
               <Link to={`/procedures/${id}/edit`}>
                 <Pencil className="size-3.5" />
                 Edit
               </Link>
             </Button>
-            <Button variant="destructive" size="sm" className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none" onClick={() => setShowDelete(true)}>
+            <Button
+              variant="destructive"
+              size="sm"
+              className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              onClick={() => setShowDelete(true)}
+            >
               <Trash2 className="size-3.5" />
               Hapus
             </Button>
@@ -159,159 +170,159 @@ export default function ProcedureShow() {
         }
       />
 
-      <PageContent>
-        <div className="mx-auto w-full max-w-full flex-1 space-y-6">
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-              DETAIL TINDAKAN
+      <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        {/* Detail & Klasifikasi Tindakan */}
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Detail Tindakan
             </div>
-            <div className="space-y-6">
-              {/* Badges */}
-              <div className="flex flex-wrap gap-2">
-                {procedure.procedure_type && (
-                  <Badge variant="default">{getProcedureTypeLabel(procedure.procedure_type)}</Badge>
-                )}
-                {procedure.is_surgical && (
-                  <Badge variant="outline" className="flex items-center gap-1">
-                    <Syringe className="h-3 w-3" />
-                    Tindakan Bedah
-                  </Badge>
-                )}
-                {procedure.is_emergency && (
-                  <Badge variant="destructive" className="flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" />
-                    Tindakan Darurat
-                  </Badge>
-                )}
-                {procedure.duration > 0 && (
-                  <Badge variant="outline" className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {procedure.duration} menit
-                  </Badge>
-                )}
-                {procedure.procedure_group && (
-                  <Badge variant="secondary">{getProcedureGroupLabel(procedure.procedure_group)}</Badge>
-                )}
-                {procedure.specialty && (
-                  <Badge variant="secondary">{getSpecialtyLabel(procedure.specialty)}</Badge>
-                )}
-                {procedure.service_type && (
-                  <Badge variant="secondary">{getServiceTypeLabel(procedure.service_type)}</Badge>
-                )}
-              </div>
-
-              {/* Description */}
-              {procedure.description && (
-                <>
-                  <div>
-                    <h3 className="text-sm font-medium text-muted-foreground mb-1">Deskripsi</h3>
-                    <p className="text-sm">{procedure.description}</p>
-                  </div>
-                  <Separator />
-                </>
+            <div className="flex flex-wrap gap-1.5">
+              {procedure.procedure_type && (
+                <Badge variant="default" className="rounded-none text-[10px] h-5 px-2">
+                  {getProcedureTypeLabel(procedure.procedure_type)}
+                </Badge>
               )}
-
-              {/* Classification Codes */}
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-3">Klasifikasi INA-CBG</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {procedure.inacbg_code && (
-                    <div>
-                      <p className="text-xs text-muted-foreground">Kode INA-CBG</p>
-                      <p className="text-sm font-medium font-mono">{procedure.inacbg_code}</p>
-                    </div>
-                  )}
-                  {procedure.inacbg_name && (
-                    <div>
-                      <p className="text-xs text-muted-foreground">Nama INA-CBG</p>
-                      <p className="text-sm font-medium">{procedure.inacbg_name}</p>
-                    </div>
-                  )}
-                  {procedure.icd9cm_code && (
-                    <div>
-                      <p className="text-xs text-muted-foreground">Kode ICD-9-CM</p>
-                      <p className="text-sm font-medium font-mono">{procedure.icd9cm_code}</p>
-                    </div>
-                  )}
-                  {procedure.icd10pcs_code && (
-                    <div>
-                      <p className="text-xs text-muted-foreground">Kode ICD-10-PCS</p>
-                      <p className="text-sm font-medium font-mono">{procedure.icd10pcs_code}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <Separator />
-
-              {/* Tariff Table */}
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-3">Tarif Per Kelas Pasien</h3>
-                <div className="border rounded-lg overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/50">
-                        <TableHead className="font-semibold min-w-[120px] sticky left-0 bg-muted/50">Kelas Pasien</TableHead>
-                        {TARIFF_COMPONENTS.map((comp) => (
-                          <TableHead key={comp.key} className="text-right min-w-[110px]">
-                            {comp.label}
-                          </TableHead>
-                        ))}
-                        <TableHead className="text-right min-w-[130px] font-semibold bg-muted/50">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {PATIENT_CLASSES.map((patientClass) => (
-                        <TableRow key={patientClass}>
-                          <TableCell className="font-medium sticky left-0 bg-background">
-                            {getPatientClassLabel(patientClass)}
-                          </TableCell>
-                          {TARIFF_COMPONENTS.map((comp) => (
-                            <TableCell key={comp.key} className="text-right text-sm">
-                              {formatCurrency(getTariffValue(patientClass, comp.key))}
-                            </TableCell>
-                          ))}
-                          <TableCell className="text-right font-semibold bg-muted/30">
-                            {formatCurrency(getRowTotal(patientClass))}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-
-              {/* Anesthesia Info */}
-              {procedure.requires_anesthesia && (
-                <>
-                  <Separator />
-                  <div>
-                    <h3 className="text-sm font-medium text-muted-foreground mb-3">Informasi Anestesi</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Memerlukan Anestesi</p>
-                        <p className="text-sm font-medium">Ya</p>
-                      </div>
-                      {procedure.anesthesia_type && (
-                        <div>
-                          <p className="text-xs text-muted-foreground">Jenis Anestesi</p>
-                          <p className="text-sm font-medium">{getAnesthesiaTypeLabel(procedure.anesthesia_type)}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
+              {procedure.service_type && (
+                <Badge variant="secondary" className="rounded-none text-[10px] h-5 px-2">
+                  {getServiceTypeLabel(procedure.service_type)}
+                </Badge>
+              )}
+              {procedure.procedure_group && (
+                <Badge variant="secondary" className="rounded-none text-[10px] h-5 px-2">
+                  {getProcedureGroupLabel(procedure.procedure_group)}
+                </Badge>
+              )}
+              {procedure.specialty && (
+                <Badge variant="secondary" className="rounded-none text-[10px] h-5 px-2">
+                  {getSpecialtyLabel(procedure.specialty)}
+                </Badge>
+              )}
+              {procedure.is_surgical && (
+                <Badge variant="outline" className="rounded-none text-[10px] h-5 px-2 gap-1">
+                  <Syringe className="h-3 w-3" />
+                  Tindakan Bedah
+                </Badge>
+              )}
+              {procedure.is_emergency && (
+                <Badge variant="destructive" className="rounded-none text-[10px] h-5 px-2 gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  Tindakan Darurat
+                </Badge>
+              )}
+              {procedure.duration > 0 && (
+                <Badge variant="outline" className="rounded-none text-[10px] font-mono h-5 px-2 gap-1">
+                  <Clock className="h-3 w-3" />
+                  {procedure.duration} menit
+                </Badge>
               )}
             </div>
           </div>
 
-          {/* Parameter Management */}
-          <ParameterManagement
-            procedureId={procedure.id}
-            procedureType={procedure.procedure_type}
-            procedureName={procedure.name}
-          />
-        </div>
+          {procedure.description && (
+            <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 px-3.5 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Deskripsi</p>
+              <p className="text-xs text-foreground mt-1 leading-relaxed">{procedure.description}</p>
+            </div>
+          )}
+
+          {/* Classification INA-CBG & Anesthesia */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode INA-CBG</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{procedure.inacbg_code || "-"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama INA-CBG</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{procedure.inacbg_name || "-"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode ICD-9-CM</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{procedure.icd9cm_code || "-"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode ICD-10-PCS</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{procedure.icd10pcs_code || "-"}</p>
+            </div>
+          </div>
+
+          {procedure.requires_anesthesia && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Memerlukan Anestesi</p>
+                <p className="text-xs font-medium text-foreground mt-0.5">Ya</p>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jenis Anestesi</p>
+                <p className="text-xs font-medium text-foreground mt-0.5">
+                  {procedure.anesthesia_type ? getAnesthesiaTypeLabel(procedure.anesthesia_type) : "-"}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Tariff Table */}
+        <section className="p-4 sm:p-5 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Tarif Per Kelas Pasien
+            </div>
+            <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+              {PATIENT_CLASSES.length} kelas pasien
+            </span>
+          </div>
+
+          <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-neutral-50 dark:bg-neutral-900 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
+                  <th className="px-2.5 py-2 text-left w-[125px] border-r border-neutral-200 dark:border-neutral-800">
+                    Kelas Pasien
+                  </th>
+                  {TARIFF_COMPONENTS.map((comp) => (
+                    <th key={comp.key} className="px-2 py-2 text-right leading-tight">
+                      {comp.label}
+                    </th>
+                  ))}
+                  <th className="px-2.5 py-2 text-right w-[95px] font-bold text-foreground bg-neutral-100/80 dark:bg-neutral-800/80 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {PATIENT_CLASSES.map((patientClass) => (
+                  <tr
+                    key={patientClass}
+                    className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/30 transition-colors"
+                  >
+                    <td className="px-2.5 py-2 font-medium text-foreground border-r border-neutral-200 dark:border-neutral-800 leading-tight">
+                      {getPatientClassLabel(patientClass)}
+                    </td>
+                    {TARIFF_COMPONENTS.map((comp) => (
+                      <td
+                        key={comp.key}
+                        className="px-2 py-2 text-right font-mono tabular-nums text-[11px] text-muted-foreground whitespace-nowrap"
+                      >
+                        {formatCurrency(getTariffValue(patientClass, comp.key))}
+                      </td>
+                    ))}
+                    <td className="px-2.5 py-2 text-right font-mono font-semibold tabular-nums text-[11px] text-foreground bg-neutral-50/70 dark:bg-neutral-900/40 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                      {formatCurrency(getRowTotal(patientClass))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Parameter Management */}
+        <ParameterManagement
+          procedureId={procedure.id}
+          procedureType={procedure.procedure_type}
+          procedureName={procedure.name}
+        />
       </PageContent>
 
       <ConfirmDialog

@@ -153,7 +153,7 @@ var BPJSConfigKeys = []IntegrationConfigKey{
 // Per-service BPJS Config Keys
 var BPJSAntrianConfigKeys = createBPJSConfigKeys(IntegrationTypeBPJSAntrian, "Antrian Online")
 var BPJSVClaimConfigKeys = append(
-	createBPJSConfigKeys(IntegrationTypeBPJSVClaim, "VClaim"),
+	createBPJSConfigKeysCustomURL(IntegrationTypeBPJSVClaim, "VClaim", "https://dvlp.bpjs-kesehatan.go.id/VClaim-Rest-2.0", "https://apijkn.bpjs-kesehatan.go.id"),
 	IntegrationConfigKey{Integration: IntegrationTypeBPJSVClaim, Key: "fingerprint_username", Description: "Username aplikasi sidik jari BPJS", IsEncrypted: false, IsSecret: false, Default: ""},
 	IntegrationConfigKey{Integration: IntegrationTypeBPJSVClaim, Key: "fingerprint_password", Description: "Password aplikasi sidik jari BPJS", IsEncrypted: false, IsSecret: true, Default: ""},
 )
@@ -165,7 +165,7 @@ var BPJSApotekConfigKeys = []IntegrationConfigKey{
 	{Integration: IntegrationTypeBPJSApotek, Key: "kode_ppk", Description: "Kode Faskes/PPK", IsEncrypted: false, IsSecret: false, Default: ""},
 	{Integration: IntegrationTypeBPJSApotek, Key: "nama_ppk", Description: "Nama Faskes", IsEncrypted: false, IsSecret: false, Default: ""},
 	{Integration: IntegrationTypeBPJSApotek, Key: "environment", Description: "Environment: development atau production", IsEncrypted: false, IsSecret: false, Default: "development"},
-	{Integration: IntegrationTypeBPJSApotek, Key: "base_url_dev", Description: "Base URL Development", IsEncrypted: false, IsSecret: false, Default: "https://apijkn-dev.bpjs-kesehatan.go.id/apotek-rest-dev"},
+	{Integration: IntegrationTypeBPJSApotek, Key: "base_url_dev", Description: "Base URL Development", IsEncrypted: false, IsSecret: false, Default: "https://dvlp.bpjs-kesehatan.go.id/apotek-rest/"},
 	{Integration: IntegrationTypeBPJSApotek, Key: "base_url_prod", Description: "Base URL Production", IsEncrypted: false, IsSecret: false, Default: "https://apijkn.bpjs-kesehatan.go.id/apotek-rest"},
 	{Integration: IntegrationTypeBPJSApotek, Key: "sync_interval_minutes", Description: "Interval sinkronisasi dalam menit", IsEncrypted: false, IsSecret: false, Default: "5"},
 	{Integration: IntegrationTypeBPJSApotek, Key: "auto_sync_enabled", Description: "Enable auto sync", IsEncrypted: false, IsSecret: false, Default: "false"},

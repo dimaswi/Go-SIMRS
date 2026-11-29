@@ -77,6 +77,9 @@ func NewVClaimClient() (*VClaimClient, error) {
 
 	if baseURL != "" {
 		baseURL = strings.TrimRight(baseURL, "/")
+		if environment != "production" && strings.EqualFold(baseURL, "https://dvlp.bpjs-kesehatan.go.id") {
+			baseURL += "/VClaim-Rest-2.0"
+		}
 	}
 
 	fmt.Printf("[VClaim Client] Environment=%s, BaseURL=%s\n", environment, baseURL)

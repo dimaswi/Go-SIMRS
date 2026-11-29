@@ -494,62 +494,62 @@ export function PharmacyReview({
   };
 
   const renderMedicineListPanel = () => (
-    <div className="flex min-h-0 flex-col rounded border border-border/70 bg-background">
-      <div className="flex items-center justify-between border-b border-border/70 bg-muted/30 px-3 py-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 px-4 sm:px-5 py-3 shrink-0">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
           List Obat ({activeItems.length})
-        </p>
+        </div>
         <Badge
           variant={getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").variant}
-          className={`h-5 px-1.5 py-0 text-[10px] ${getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").className}`}
+          className={`rounded-none px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").className}`}
         >
           {getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").label}
         </Badge>
       </div>
 
-      <div className="overflow-auto">
-        <table className="w-full table-fixed text-xs">
-          <thead className="bg-muted/40">
+      <div className="flex-1 min-h-0 overflow-auto">
+        <table className="w-full border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
             <tr>
-              <th className="w-[35%] px-2 py-1.5 text-left font-medium">Obat</th>
-              <th className="w-[25%] px-2 py-1.5 text-left font-medium">Aturan</th>
-              <th className="w-[12%] px-2 py-1.5 text-right font-medium">Jumlah</th>
-              <th className="w-[14%] px-2 py-1.5 text-right font-medium">Harga</th>
-              <th className="w-[14%] px-2 py-1.5 text-right font-medium">Subtotal</th>
+              <th className="w-[34%] py-2 px-3 sm:px-4 text-left">Obat</th>
+              <th className="w-[26%] py-2 px-3 text-left">Aturan</th>
+              <th className="w-[12%] py-2 px-3 text-right">Jumlah</th>
+              <th className="w-[14%] py-2 px-3 text-right">Harga</th>
+              <th className="w-[14%] py-2 px-3 sm:px-4 text-right">Subtotal</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {activeItems.map((item, index) => {
               const unitPrice = getUnitPrice(item);
               const subtotal = unitPrice * Number(item.quantity || 0);
               return (
-                <tr key={item.id || index} className="border-b align-top last:border-0">
-                  <td className="px-2 py-1.5">
-                    <p className="break-words font-medium">{item.medicine?.name || "Obat"}</p>
-                    <p className="break-words text-[11px] text-muted-foreground">
+                <tr key={item.id || index} className="align-top hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
+                  <td className="py-2.5 px-3 sm:px-4">
+                    <p className="break-words font-semibold text-foreground">{item.medicine?.name || "Obat"}</p>
+                    <p className="break-words text-[11px] text-muted-foreground mt-0.5">
                       {item.medicine?.generic_name || "-"}
                     </p>
                   </td>
-                  <td className="px-2 py-1.5">
-                    <p className="break-words text-[11px]">
+                  <td className="py-2.5 px-3">
+                    <p className="break-words text-[11px] font-medium text-foreground">
                       {[item.dosage || "-", item.frequency || "-"].join(" • ")}
                     </p>
-                    <p className="break-words text-[11px] text-muted-foreground">
+                    <p className="break-words text-[11px] text-muted-foreground mt-0.5">
                       Instruksi: {item.instructions || "-"}
                     </p>
                     {item.notes && (
-                      <p className="break-words text-[11px] text-muted-foreground">
+                      <p className="break-words text-[11px] text-muted-foreground mt-0.5">
                         Catatan: {item.notes}
                       </p>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium">
+                  <td className="whitespace-nowrap py-2.5 px-3 text-right font-mono font-medium">
                     {item.quantity} {item.unit}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium">
+                  <td className="whitespace-nowrap py-2.5 px-3 text-right font-mono">
                     {formatRupiah(unitPrice)}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium">
+                  <td className="whitespace-nowrap py-2.5 px-3 sm:px-4 text-right font-mono font-semibold text-foreground">
                     {formatRupiah(subtotal)}
                   </td>
                 </tr>
@@ -559,10 +559,91 @@ export function PharmacyReview({
         </table>
       </div>
 
-      <div className="mt-auto border-t bg-primary/5 px-3 py-2 text-right">
-        <p className="text-xs text-muted-foreground">Grand Total</p>
-        <p className="text-base font-semibold text-primary">{formatRupiah(grandTotal)}</p>
+      <div className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-4 sm:px-5 py-2.5 flex items-center justify-between shrink-0">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Grand Total
+        </span>
+        <span className="text-sm font-bold font-mono text-foreground">
+          {formatRupiah(grandTotal)}
+        </span>
       </div>
+    </div>
+  );
+
+  const renderOrderMetaGrid = () => (
+    <div className="grid grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Pasien</div>
+        <div className="mt-0.5 text-xs font-semibold text-foreground truncate">{patient?.nama_lengkap || "-"}</div>
+      </div>
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. RM</div>
+        <div className="mt-0.5 text-xs font-mono font-medium text-foreground">{patient?.no_rm || "-"}</div>
+      </div>
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Order</div>
+        <div className="mt-0.5 text-xs font-mono font-medium text-foreground">{selectedOrder?.order_number || "-"}</div>
+      </div>
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dokter</div>
+        <div className="mt-0.5 text-xs font-medium text-foreground truncate">{selectedOrder?.prescriber?.nama_lengkap || "-"}</div>
+      </div>
+    </div>
+  );
+
+  const initialChecklistItems: { key: keyof ReviewFormState; label: string }[] = [
+    { key: "patient_identity_check", label: "Lengkap Identitas Pasien" },
+    { key: "doctor_name_sign_check", label: "Lengkap Nama & Paraf Dokter" },
+    { key: "prescription_date_check", label: "Tanggal Resep" },
+    { key: "medicine_data_check", label: "Nama Obat, Bentuk & Kekuatan Sediaan" },
+    { key: "dose_check", label: "Dosis & Jumlah Obat" },
+    { key: "administration_route_check", label: "Cara Pemakaian" },
+    { key: "drug_interaction_check", label: "Interaksi Obat" },
+    { key: "duplication_check", label: "Duplikasi" },
+    { key: "contraindication_check", label: "Kontra Indikasi" },
+    { key: "allergy_check", label: "Alergi / Reaksi Obat Tidak Diinginkan" },
+  ];
+
+  const finalVerificationItems: { key: keyof ReviewFormState; label: string }[] = [
+    { key: "final_patient_check", label: "Benar Pasien" },
+    { key: "final_medicine_check", label: "Benar Obat" },
+    { key: "final_dose_check", label: "Benar Dosis" },
+    { key: "final_time_check", label: "Benar Waktu Pemberian" },
+    { key: "final_route_check", label: "Benar Rute Pemberian" },
+  ];
+
+  const pioChecklistItems: { key: keyof ReviewFormState; label: string }[] = [
+    { key: "pio_name_check", label: "Nama Obat" },
+    { key: "pio_usage_check", label: "Cara Pakai" },
+    { key: "pio_benefit_check", label: "Kegunaan" },
+    { key: "pio_storage_check", label: "Penyimpanan" },
+    { key: "pio_other_check", label: "Lain-lain" },
+  ];
+
+  const renderChecklistGrid = (
+    items: { key: keyof ReviewFormState; label: string }[],
+    disabled: boolean
+  ) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+      {items.map((item) => {
+        const checked = Boolean(reviewForm[item.key]);
+        return (
+          <label
+            key={item.key}
+            className={`bg-background px-3 py-2.5 flex items-start gap-2.5 text-xs select-none transition-colors ${
+              disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+            }`}
+          >
+            <Checkbox
+              checked={checked}
+              onCheckedChange={(v) => setReviewForm((p) => ({ ...p, [item.key]: v === true }))}
+              disabled={disabled}
+              className="mt-0.5 rounded-none"
+            />
+            <span className="leading-snug text-foreground">{item.label}</span>
+          </label>
+        );
+      })}
     </div>
   );
 
@@ -624,18 +705,18 @@ export function PharmacyReview({
         </div>
       )}
 
-      <div className="border border-dashed bg-background p-8">
+      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 bg-background p-8">
         <div className="mx-auto flex max-w-xl flex-col items-center gap-3 text-center">
-          <FileCheck className="h-10 w-10 text-muted-foreground" />
+          <FileCheck className="h-9 w-9 text-muted-foreground" />
           {!initialReviewCompleted ? (
             <>
-              <p className="text-base font-semibold">Telaah Awal belum diselesaikan</p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm font-semibold">Telaah Awal belum diselesaikan</p>
+              <p className="text-xs text-muted-foreground">
                 Checklist Telaah Awal wajib diselesaikan dahulu sebelum proses farmasi berikutnya.
               </p>
               <Button
                 size="sm"
-                className="rounded-none"
+                className="rounded-none h-8 px-4 text-xs font-semibold bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200"
                 onClick={() => setInitialModalOpen(true)}
                 disabled={readOnly || !canReview}
               >
@@ -644,10 +725,10 @@ export function PharmacyReview({
             </>
           ) : (
             <>
-              <p className="text-base font-semibold">
+              <p className="text-sm font-semibold">
                 Telaah Awal selesai{finalReviewCompleted ? " dan Telaah Akhir sudah lengkap" : ""}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {!finalReviewCompleted
                   ? "Telaah Akhir akan muncul dari tombol footer saat proses penyerahan obat."
                   : "Data telaah sudah lengkap dan siap untuk proses penyerahan obat."}
@@ -664,65 +745,75 @@ export function PharmacyReview({
         }}
       >
         <DialogContent
-          className="w-[calc(100vw-1rem)] sm:max-w-[96vw] 2xl:max-w-[1400px] max-h-[94vh] overflow-hidden"
+          className="w-[calc(100vw-1rem)] sm:max-w-[96vw] 2xl:max-w-[1400px] max-h-[94vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col"
         >
-          <DialogHeader>
-            <DialogTitle>Telaah Awal Resep</DialogTitle>
-            <DialogDescription>
-              Lengkapi checklist Telaah Awal sebelum melanjutkan proses farmasi.
-            </DialogDescription>
+          <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+            <div className="flex items-center gap-2.5 pr-6">
+              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                <FileCheck className="h-4 w-4" />
+              </div>
+              <div className="text-left min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                  Telaah Awal Resep
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  Lengkapi checklist Telaah Awal sebelum melanjutkan proses farmasi.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="grid min-h-0 grid-cols-3 gap-4">
-            <div className="col-span-2 min-h-0 max-h-[62vh] min-w-0">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            <div className="lg:col-span-7 xl:col-span-8 min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
               {renderMedicineListPanel()}
             </div>
-            <div className="col-span-1 space-y-3 rounded border border-border/60 p-3 max-h-[62vh] overflow-y-auto min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Checklist Telaah Awal</p>
-              <div className="rounded border border-border/60 bg-muted/20 p-2 text-xs">
-                <p><span className="text-muted-foreground">Nama Pasien:</span> {patient?.nama_lengkap || "-"}</p>
-                <p><span className="text-muted-foreground">No. RM:</span> {patient?.no_rm || "-"}</p>
-                <p><span className="text-muted-foreground">Order:</span> {selectedOrder?.order_number || "-"}</p>
-                <p><span className="text-muted-foreground">Dokter:</span> {selectedOrder?.prescriber?.nama_lengkap || "-"}</p>
+
+            <div className="lg:col-span-5 xl:col-span-4 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+              <div className="p-4 sm:p-5 space-y-3">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Identitas Order
+                </div>
+                {renderOrderMetaGrid()}
               </div>
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 rounded-none px-2 text-xs"
-                  onClick={() => setAllInitialChecklist(!initialChecklistCompleted)}
-                  disabled={initialLocked || !canReview}
-                >
-                  {initialChecklistCompleted ? "Hapus Semua" : "Checklist Semua"}
-                </Button>
+
+              <div className="p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Checklist Telaah Awal
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-none px-2.5 text-[11px] font-medium"
+                    onClick={() => setAllInitialChecklist(!initialChecklistCompleted)}
+                    disabled={initialLocked || !canReview}
+                  >
+                    {initialChecklistCompleted ? "Hapus Semua" : "Checklist Semua"}
+                  </Button>
+                </div>
+
+                {renderChecklistGrid(initialChecklistItems, initialLocked)}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.patient_identity_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, patient_identity_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Lengkap Identitas Pasien</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.doctor_name_sign_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, doctor_name_sign_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Lengkap Nama & Paraf Dokter</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.prescription_date_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, prescription_date_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Tanggal Resep</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.medicine_data_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, medicine_data_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Nama Obat, Bentuk & Kekuatan Sediaan</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.dose_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, dose_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Dosis & Jumlah Obat</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.administration_route_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, administration_route_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Cara Pemakaian</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.drug_interaction_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, drug_interaction_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Interaksi Obat</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.duplication_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, duplication_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Duplikasi</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.contraindication_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, contraindication_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Kontra Indikasi</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.allergy_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, allergy_check: v === true }))} disabled={initialLocked} /><Label className="text-xs">Alergi / Reaksi Obat Tidak Diinginkan</Label></div>
-              </div>
-              {/* {!initialChecklistCompleted && !initialLocked && (
-                <p className="rounded bg-amber-50 p-2 text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                  Semua checklist Telaah Awal wajib dicentang.
-                </p>
-              )} */}
             </div>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="rounded-none" onClick={() => setInitialModalOpen(false)}>
+          <DialogFooter className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-none h-8 px-4 text-xs"
+              onClick={() => setInitialModalOpen(false)}
+            >
               Tutup
             </Button>
-            <Button type="button" className="rounded-none" onClick={handleSubmitInitialReview} disabled={submitting || initialLocked || !canReview}>
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+            <Button
+              type="button"
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+              onClick={handleSubmitInitialReview}
+              disabled={submitting || initialLocked || !canReview}
+            >
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
               Simpan Telaah Awal
             </Button>
           </DialogFooter>
@@ -730,71 +821,93 @@ export function PharmacyReview({
       </Dialog>
 
       <Dialog open={finalModalOpen} onOpenChange={setFinalModalOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-[96vw] 2xl:max-w-[1400px] max-h-[94vh] overflow-hidden">
-          <DialogHeader>
-            <DialogTitle>Telaah Akhir</DialogTitle>
-            <DialogDescription>
-              Lengkapi Verifikasi Akhir dan PIO sebelum obat diserahkan.
-            </DialogDescription>
+        <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-[96vw] 2xl:max-w-[1400px] max-h-[94vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+          <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+            <div className="flex items-center gap-2.5 pr-6">
+              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              <div className="text-left min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                  Telaah Akhir
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  Lengkapi Verifikasi Akhir dan PIO sebelum obat diserahkan.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="grid min-h-0 grid-cols-3 gap-4">
-            <div className="col-span-2 min-h-0 max-h-[62vh] min-w-0">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            <div className="lg:col-span-7 xl:col-span-8 min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
               {renderMedicineListPanel()}
             </div>
-            <div className="col-span-1 space-y-3 rounded border border-border/60 p-3 max-h-[62vh] overflow-y-auto min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Checklist Telaah Akhir</p>
-              <div className="rounded border border-border/60 bg-muted/20 p-2 text-xs">
-                <p><span className="text-muted-foreground">Nama Pasien:</span> {patient?.nama_lengkap || "-"}</p>
-                <p><span className="text-muted-foreground">No. RM:</span> {patient?.no_rm || "-"}</p>
-                <p><span className="text-muted-foreground">Order:</span> {selectedOrder?.order_number || "-"}</p>
-                <p><span className="text-muted-foreground">Dokter:</span> {selectedOrder?.prescriber?.nama_lengkap || "-"}</p>
-              </div>
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 rounded-none px-2 text-xs"
-                  onClick={() => setAllFinalChecklist(!(finalVerificationCompleted && pioCompleted))}
-                  disabled={finalLocked || !canReview || !initialReviewCompleted}
-                >
-                  {finalVerificationCompleted && pioCompleted ? "Hapus Semua" : "Checklist Semua"}
-                </Button>
-              </div>
-              <div className="text-xs font-medium text-muted-foreground">Verifikasi Akhir</div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.final_patient_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, final_patient_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Benar Pasien</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.final_medicine_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, final_medicine_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Benar Obat</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.final_dose_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, final_dose_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Benar Dosis</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.final_time_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, final_time_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Benar Waktu Pemberian</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.final_route_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, final_route_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Benar Rute Pemberian</Label></div>
-              </div>
 
-              <div className="pt-2 text-xs font-medium text-muted-foreground">PIO</div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.pio_name_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, pio_name_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Nama Obat</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.pio_usage_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, pio_usage_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Cara Pakai</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.pio_benefit_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, pio_benefit_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Kegunaan</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.pio_storage_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, pio_storage_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Penyimpanan</Label></div>
-                <div className="flex items-center gap-2"><Checkbox checked={reviewForm.pio_other_check} onCheckedChange={(v) => setReviewForm((p) => ({ ...p, pio_other_check: v === true }))} disabled={finalLocked || !initialReviewCompleted} /><Label className="text-xs">Lain-lain</Label></div>
-              </div>
-
-              {initialReviewCompleted && (!finalVerificationCompleted || !pioCompleted) && !finalLocked && (
-                <div className="flex items-center gap-2 rounded bg-blue-50 p-2 text-sm text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                  <Clock className="h-4 w-4" />
-                  <span>Lengkapi Verifikasi Akhir (semua) dan checklist PIO (minimal 1).</span>
+            <div className="lg:col-span-5 xl:col-span-4 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+              <div className="p-4 sm:p-5 space-y-3">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Identitas Order
                 </div>
-              )}
+                {renderOrderMetaGrid()}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Checklist Telaah Akhir
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-none px-2.5 text-[11px] font-medium"
+                    onClick={() => setAllFinalChecklist(!(finalVerificationCompleted && pioCompleted))}
+                    disabled={finalLocked || !canReview || !initialReviewCompleted}
+                  >
+                    {finalVerificationCompleted && pioCompleted ? "Hapus Semua" : "Checklist Semua"}
+                  </Button>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Verifikasi Akhir
+                  </div>
+                  {renderChecklistGrid(finalVerificationItems, finalLocked || !initialReviewCompleted)}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    PIO (Pemberian Informasi Obat)
+                  </div>
+                  {renderChecklistGrid(pioChecklistItems, finalLocked || !initialReviewCompleted)}
+                </div>
+
+                {initialReviewCompleted && (!finalVerificationCompleted || !pioCompleted) && !finalLocked && (
+                  <div className="flex items-center gap-2 border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>Lengkapi Verifikasi Akhir (semua) dan checklist PIO (minimal 1).</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="rounded-none" onClick={() => setFinalModalOpen(false)}>
+          <DialogFooter className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-none h-8 px-4 text-xs"
+              onClick={() => setFinalModalOpen(false)}
+            >
               Tutup
             </Button>
-            <Button type="button" className="rounded-none" onClick={handleSubmitFinalReview} disabled={submitting || finalLocked || !canReview || !initialReviewCompleted}>
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+            <Button
+              type="button"
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+              onClick={handleSubmitFinalReview}
+              disabled={submitting || finalLocked || !canReview || !initialReviewCompleted}
+            >
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
               Simpan Telaah Akhir
             </Button>
           </DialogFooter>
@@ -804,18 +917,18 @@ export function PharmacyReview({
       <div className="flex flex-wrap items-center gap-2">
         <Badge
           variant={getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").variant}
-          className={getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").className}
+          className={`rounded-none ${getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").className}`}
         >
           {getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").label}
         </Badge>
         {initialReviewCompleted && (
-          <Badge variant="outline">
+          <Badge variant="outline" className="rounded-none">
             <CheckCircle2 className="mr-1 h-3 w-3" />
             Telaah Awal Selesai
           </Badge>
         )}
         {finalReviewCompleted && (
-          <Badge variant="outline">
+          <Badge variant="outline" className="rounded-none">
             <CheckCircle2 className="mr-1 h-3 w-3" />
             Telaah Akhir Selesai
           </Badge>

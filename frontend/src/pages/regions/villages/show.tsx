@@ -80,30 +80,33 @@ export default function VillageShowPage() {
           </Button>
         }
       />
-      <PageContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Nama Desa/Kelurahan</p>
-              <p className="font-medium">{village.name}</p>
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Desa / Kelurahan
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Kode Kemendagri</p>
-              <p className="font-mono font-medium">{village.id}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Desa/Kelurahan</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">{village.name}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Kemendagri</div>
+                <div className="mt-1 text-xs font-mono font-medium text-foreground">{village.id}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alamat Lengkap</div>
+                <div className="mt-1 text-xs text-foreground">
+                  {village.name}, {district?.name}, {regency?.name}, {province?.name}
+                </div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Kecamatan</div>
+                <div className="mt-1 text-xs font-mono font-medium text-foreground">{village.district_id}</div>
+              </div>
             </div>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Alamat Lengkap</p>
-              <p className="font-medium">
-                {village.name}, {district?.name}, {regency?.name}, {province?.name}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Kode Kecamatan</p>
-              <p className="font-mono font-medium">{village.district_id}</p>
-            </div>
-          </div>
+          </section>
         </div>
       </PageContent>
     </PageShell>

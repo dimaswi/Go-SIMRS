@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,36 +71,45 @@ export default function ProvinceCreatePage() {
         description="Tambah data provinsi baru secara manual"
         onBack={() => navigate('/regions')}
       />
-      <PageContent>
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-2xl">
-          <div className="space-y-2">
-            <Label htmlFor="id">Kode Provinsi</Label>
-            <Input
-              id="id"
-              placeholder="Contoh: 99"
-              value={formData.id}
-              onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-              maxLength={2}
-            />
-            <p className="text-xs text-muted-foreground">Kode 2 digit sesuai standar Kemendagri</p>
-          </div>
+      <PageContent noPadding className="flex-none min-w-0">
+        <form onSubmit={handleSubmit} className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Data Provinsi
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
+              <div className="space-y-1.5">
+                <Label htmlFor="id" className="text-xs font-medium">Kode Provinsi <span className="text-destructive">*</span></Label>
+                <Input
+                  id="id"
+                  placeholder="Contoh: 99"
+                  value={formData.id}
+                  onChange={(e) => setFormData({ ...formData, id: e.target.value })}
+                  maxLength={2}
+                  className="h-9 rounded-none text-xs font-mono"
+                />
+                <p className="text-[11px] text-muted-foreground">Kode 2 digit sesuai standar Kemendagri</p>
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="name">Nama Provinsi</Label>
-            <Input
-              id="name"
-              placeholder="Contoh: PROVINSI BARU"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
-            />
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="name" className="text-xs font-medium">Nama Provinsi <span className="text-destructive">*</span></Label>
+                <Input
+                  id="name"
+                  placeholder="Contoh: PROVINSI BARU"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+          </section>
 
-          <div className="flex gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => navigate('/regions')}>
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => navigate('/regions')} className="rounded-none h-8 px-4 text-xs">
               Batal
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={loading} className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold">
+              {loading && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Simpan
             </Button>
           </div>

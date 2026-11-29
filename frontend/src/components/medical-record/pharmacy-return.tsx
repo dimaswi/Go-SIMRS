@@ -210,26 +210,18 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
 
   if (loading) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex items-center justify-center py-8 gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-muted-foreground">Memuat data...</span>
-          </div>
-        </div>
+      <div className="flex items-center justify-center py-12 gap-2">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="text-xs text-muted-foreground">Memuat data...</span>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-            <RotateCcw className="h-12 w-12 mb-4 opacity-50" />
-            <p>Tidak ada order obat untuk visit ini</p>
-          </div>
-        </div>
+      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 bg-background px-4 py-12 text-center text-muted-foreground">
+        <RotateCcw className="h-9 w-9 mx-auto mb-3 opacity-40" />
+        <p className="text-xs">Tidak ada order obat untuk visit ini</p>
       </div>
     );
   }
@@ -242,133 +234,131 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
   const displayedDeliveredItems = showAllDeliveredItems ? deliveredItems : deliveredItems.slice(0, 8);
 
   return (
-    <div className="pharmacy-no-sticky-head">
-      <div className="space-y-4">
-        {/* Order Selection if multiple */}
-        {orders.length > 1 && (
-          <div className="border border-border/70 bg-background mb-4">
-            <div className="p-3">
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-center">
-                <Label className="text-sm font-semibold">Pilih Order</Label>
-                <Select
-                  value={selectedOrder?.id ? String(selectedOrder.id) : ""}
-                  onValueChange={(value) => {
-                    const nextOrder = orders.find((order) => String(order.id) === value);
-                    if (nextOrder) setSelectedOrder(nextOrder);
-                  }}
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue placeholder="Pilih order" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {orders.map((order) => (
-                      <SelectItem key={order.id} value={String(order.id)}>
-                        {order.order_number} - {getPharmacyOrderStatusMeta(order.status).label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedOrder && (
-                  <Badge
-                    variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
-                    className={getPharmacyOrderStatusMeta(selectedOrder.status).className}
+    <div className="pharmacy-no-sticky-head space-y-5 min-w-0">
+      {/* Order Selection if multiple */}
+      {orders.length > 1 && (
+        <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 px-4 py-2.5">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-center">
+            <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pilih Order</Label>
+            <Select
+              value={selectedOrder?.id ? String(selectedOrder.id) : ""}
+              onValueChange={(value) => {
+                const nextOrder = orders.find((order) => String(order.id) === value);
+                if (nextOrder) setSelectedOrder(nextOrder);
+              }}
+            >
+              <SelectTrigger className="h-8 rounded-none text-xs">
+                <SelectValue placeholder="Pilih order" />
+              </SelectTrigger>
+              <SelectContent>
+                {orders.map((order) => (
+                  <SelectItem key={order.id} value={String(order.id)}>
+                    {order.order_number} - {getPharmacyOrderStatusMeta(order.status).label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedOrder && (
+              <Badge
+                variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
+                className={`rounded-none ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
+              >
+                {getPharmacyOrderStatusMeta(selectedOrder.status).label}
+              </Badge>
+            )}
+          </div>
+        </div>
+      )}
+
+      {selectedOrder && (
+        <>
+          {/* Return History */}
+          {returns.length > 0 && (
+            <section className="space-y-3 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                  <History className="h-3.5 w-3.5 text-muted-foreground" />
+                  Riwayat Pengembalian ({returns.length})
+                </div>
+                {returns.length > 5 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-none px-2.5 text-[11px]"
+                    onClick={() => setShowAllReturns((prev) => !prev)}
                   >
-                    {getPharmacyOrderStatusMeta(selectedOrder.status).label}
-                  </Badge>
+                    {showAllReturns ? "Ringkas" : `Lihat Semua (${returns.length})`}
+                  </Button>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {selectedOrder && (
-          <>
-            {/* Return History */}
-            {returns.length > 0 && (
-              <div className="border border-border/70 bg-background mb-4">
-                <div className="flex flex-wrap items-center justify-between border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  <span className="flex items-center gap-2">
-                    <History className="h-3 w-3" />
-                    Riwayat Pengembalian
-                  </span>
-                  {returns.length > 5 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-[10px] py-0"
-                      onClick={() => setShowAllReturns((prev) => !prev)}
-                    >
-                      {showAllReturns ? "Ringkas" : `Lihat Semua (${returns.length})`}
-                    </Button>
-                  )}
-                </div>
-                <div className="p-0">
-                  <table className="w-full table-fixed text-xs">
-                    <thead className="bg-muted/50">
-                      <tr>
-                        <th className="py-1.5 px-2 text-left font-medium w-[34%]">Obat</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[10%]">Qty</th>
-                        <th className="py-1.5 px-2 text-left font-medium hidden sm:table-cell w-[12%]">Kondisi</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[24%]">Alasan</th>
-                        <th className="py-1.5 px-2 text-left font-medium hidden md:table-cell w-[10%]">Restock</th>
-                        <th className="py-1.5 px-2 text-left font-medium hidden lg:table-cell w-[20%]">Waktu</th>
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                      <th className="py-2 px-3 text-left w-[32%]">Obat</th>
+                      <th className="py-2 px-3 text-left w-[10%]">Qty</th>
+                      <th className="py-2 px-3 text-left hidden sm:table-cell w-[12%]">Kondisi</th>
+                      <th className="py-2 px-3 text-left w-[24%]">Alasan</th>
+                      <th className="py-2 px-3 text-left hidden md:table-cell w-[10%]">Restock</th>
+                      <th className="py-2 px-3 text-left hidden lg:table-cell w-[20%]">Waktu</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {displayedReturns.map((ret) => (
+                      <tr key={ret.id} className="align-top hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
+                        <td className="py-2 px-3">
+                          <p className="font-medium break-words">{ret.medicine?.name || "Obat"}</p>
+                        </td>
+                        <td className="py-2 px-3 font-mono font-medium">{ret.quantity}</td>
+                        <td className="py-2 px-3 hidden sm:table-cell capitalize">{ret.condition}</td>
+                        <td className="py-2 px-3 text-[11px] break-words">{ret.return_reason}</td>
+                        <td className="py-2 px-3 hidden md:table-cell">
+                          <Badge variant={ret.is_restocked ? "default" : "outline"} className="rounded-none text-[10px]">
+                            {ret.is_restocked ? "Ya" : "Tidak"}
+                          </Badge>
+                        </td>
+                        <td className="py-2 px-3 text-[11px] font-mono hidden lg:table-cell">
+                          {ret.created_at && new Date(ret.created_at).toLocaleString("id-ID")}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {displayedReturns.map((ret) => (
-                        <tr key={ret.id} className="border-b last:border-0 align-top">
-                          <td className="py-1.5 px-2">
-                            <p className="font-medium break-words">{ret.medicine?.name || "Obat"}</p>
-                          </td>
-                          <td className="py-1.5 px-2 font-medium">{ret.quantity}</td>
-                          <td className="py-1.5 px-2 hidden sm:table-cell break-words">{ret.condition}</td>
-                          <td className="py-1.5 px-2 text-[11px] break-words">{ret.return_reason}</td>
-                          <td className="py-1.5 px-2 hidden md:table-cell">
-                            <Badge variant={ret.is_restocked ? "default" : "outline"}>
-                              {ret.is_restocked ? "Ya" : "Tidak"}
-                            </Badge>
-                          </td>
-                          <td className="py-1.5 px-2 text-[11px] hidden lg:table-cell">
-                            {ret.created_at && new Date(ret.created_at).toLocaleString("id-ID")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
+            </section>
+          )}
 
             {/* Delivered Items for Return */}
-            <div className="border border-border/70 bg-background mb-4">
-              <div className="flex flex-col gap-3 border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
-                <span className="flex items-center gap-2">
-                  <Package className="h-3 w-3" />
-                  Obat yang Sudah Diserahkan
-                </span>
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px] sm:items-end">
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 flex items-center gap-2">
+                  <Package className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Obat yang Sudah Diserahkan
+                  </h3>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   {deliveredItems.length > 8 && (
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="h-6 px-2 py-0 text-[10px]"
+                      className="h-7 px-2.5 text-[11px] rounded-none border-neutral-200 dark:border-neutral-800"
                       onClick={() => setShowAllDeliveredItems((prev) => !prev)}
                     >
                       {showAllDeliveredItems ? "Ringkas" : `Lihat Semua (${deliveredItems.length})`}
                     </Button>
                   )}
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <Badge
-                      variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
-                      className={`h-5 px-1.5 py-0 text-[10px] ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
-                    >
-                      {getPharmacyOrderStatusMeta(selectedOrder.status).label}
-                    </Badge>
-                    <OrderDetailInfoButton
-                      title="Detail Order Farmasi"
-                      tooltip="Lihat detail order farmasi"
-                      className="h-6 w-6 rounded-md"
-                    >
+                  <Badge
+                    variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
+                    className={`h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
+                  >
+                    {getPharmacyOrderStatusMeta(selectedOrder.status).label}
+                  </Badge>
+                  <OrderDetailInfoButton
+                    title="Detail Order Farmasi"
+                    tooltip="Lihat detail order farmasi"
+                    className="h-7 w-7 rounded-none border-neutral-200 dark:border-neutral-800"
+                  >
                       <table className="w-full table-fixed text-xs">
                         <tbody>
                           <tr className="border-b">
@@ -409,88 +399,97 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
                           </tr>
                         </tbody>
                       </table>
-                    </OrderDetailInfoButton>
-                  </div>
+                  </OrderDetailInfoButton>
                 </div>
               </div>
-              <div className="p-0">
-                {deliveredItems.length === 0 ? (
-                  <div className="text-center py-6 text-muted-foreground">
-                    <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p>Belum ada obat yang diserahkan</p>
-                  </div>
-                ) : (
-                  <table className="w-full table-fixed text-xs">
-                    <thead className="bg-muted/50 border-b border-border/70">
-                        <tr>
-                          <th className="py-1.5 px-2 text-left font-medium w-[36%]">Obat</th>
-                          <th className="py-1.5 px-2 text-left font-medium w-[26%]">Qty</th>
-                          <th className="py-1.5 px-2 text-right font-medium hidden sm:table-cell w-[12%]">Harga</th>
-                          <th className="py-1.5 px-2 text-right font-medium w-[14%]">Subtotal Return</th>
-                          <th className="py-1.5 px-2 text-right font-medium w-[12%]">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayedDeliveredItems.map((item) => {
-                          const returnableQty = (item.dispensed_qty || 0) - (item.returned_qty || 0);
-                          const unitPrice = getUnitPrice(item);
-                          const returnableSubtotal = unitPrice * Number(returnableQty || 0);
 
-                          return (
-                            <tr key={item.id} className="border-b last:border-0 align-top">
-                              <td className="py-1.5 px-2">
-                                <p className="font-medium break-words">{item.medicine?.name || "Obat"}</p>
-                                <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
-                              </td>
-                              <td className="py-1.5 px-2">
-                                <p className="text-[11px]">Dipesan: <span className="font-medium">{item.quantity}</span></p>
-                                <p className="text-[11px]">Diserahkan: <span className="font-medium">{item.dispensed_qty || 0}</span></p>
-                                <p className="text-[11px]">Dikembalikan: <span className="font-medium">{item.returned_qty || 0}</span></p>
-                                <p className="text-[11px] text-muted-foreground">Sisa return: {returnableQty}</p>
-                              </td>
-                              <td className="py-1.5 px-2 text-right font-medium whitespace-nowrap hidden sm:table-cell">{formatRupiah(unitPrice)}</td>
-                              <td className="py-1.5 px-2 text-right font-medium whitespace-nowrap">{formatRupiah(returnableSubtotal)}</td>
-                              <td className="py-1.5 px-2 text-right">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-7 px-2 text-xs"
-                                  onClick={() => handleOpenReturnDialog(item)}
-                                  disabled={returnableQty <= 0 || !canReturn || readOnly}
-                                >
-                                  <RotateCcw className="h-4 w-4 mr-1" />
-                                  Return
-                                </Button>
-                              </td>
-                            </tr>
-                          );
-                        })}
+              {deliveredItems.length === 0 ? (
+                <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-8 text-center text-muted-foreground">
+                  <AlertCircle className="h-7 w-7 mx-auto mb-2 opacity-40" />
+                  <p className="text-xs">Belum ada obat yang diserahkan</p>
+                </div>
+              ) : (
+                <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+                  <table className="w-full table-fixed border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                        <th className="py-2 px-3 text-left w-[36%]">Obat</th>
+                        <th className="py-2 px-3 text-left w-[26%]">Qty</th>
+                        <th className="py-2 px-3 text-right hidden sm:table-cell w-[12%]">Harga</th>
+                        <th className="py-2 px-3 text-right w-[14%]">Subtotal Return</th>
+                        <th className="py-2 px-3 text-right w-[12%]">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                      {displayedDeliveredItems.map((item) => {
+                        const returnableQty = (item.dispensed_qty || 0) - (item.returned_qty || 0);
+                        const unitPrice = getUnitPrice(item);
+                        const returnableSubtotal = unitPrice * Number(returnableQty || 0);
+
+                        return (
+                          <tr key={item.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors align-top">
+                            <td className="py-2.5 px-3">
+                              <p className="font-medium text-neutral-900 dark:text-neutral-100 break-words">{item.medicine?.name || "Obat"}</p>
+                              <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
+                            </td>
+                            <td className="py-2.5 px-3 space-y-0.5 text-[11px]">
+                              <p>Dipesan: <span className="font-mono font-medium">{item.quantity}</span></p>
+                              <p>Diserahkan: <span className="font-mono font-medium">{item.dispensed_qty || 0}</span></p>
+                              <p>Dikembalikan: <span className="font-mono font-medium">{item.returned_qty || 0}</span></p>
+                              <p className="text-muted-foreground">Sisa return: <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">{returnableQty}</span></p>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-medium whitespace-nowrap hidden sm:table-cell">{formatRupiah(unitPrice)}</td>
+                            <td className="py-2.5 px-3 text-right font-mono font-semibold whitespace-nowrap">{formatRupiah(returnableSubtotal)}</td>
+                            <td className="py-2.5 px-3 text-right">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs rounded-none border-neutral-200 dark:border-neutral-800"
+                                onClick={() => handleOpenReturnDialog(item)}
+                                disabled={returnableQty <= 0 || !canReturn || readOnly}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                                Return
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
-                )}
-              </div>
-            </div>
+                </div>
+              )}
+            </section>
           </>
-        )}      </div>
+        )}
 
       {/* Return Dialog */}
       <Dialog open={showReturnDialog} onOpenChange={setShowReturnDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <RotateCcw className="h-5 w-5" />
-              Pengembalian Obat
-            </DialogTitle>
-            <DialogDescription>
-              {returnItem?.medicine?.name || "Obat"}
-            </DialogDescription>
+        <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+          <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                <RotateCcw className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-bold tracking-tight">
+                  Pengembalian Obat
+                </DialogTitle>
+                <DialogDescription className="text-[11px] truncate">
+                  {returnItem?.medicine?.name || "Obat"}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Jumlah Dikembalikan</Label>
+          <div className="p-4 space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                Jumlah Dikembalikan
+              </Label>
               <Input
                 type="number"
+                className="h-9 rounded-none font-mono"
                 min={1}
                 max={(returnItem?.dispensed_qty || 0) - (returnItem?.returned_qty || 0)}
                 value={returnForm.quantity}
@@ -498,21 +497,23 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
                   setReturnForm({ ...returnForm, quantity: parseInt(e.target.value) || 1 })
                 }
               />
-              <p className="text-xs text-muted-foreground">
-                Maksimal: {(returnItem?.dispensed_qty || 0) - (returnItem?.returned_qty || 0)} {returnItem?.unit}
+              <p className="text-[11px] text-muted-foreground">
+                Maksimal: <span className="font-mono font-medium">{(returnItem?.dispensed_qty || 0) - (returnItem?.returned_qty || 0)}</span> {returnItem?.unit}
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label>Alasan Pengembalian <span className="text-red-500">*</span></Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                Alasan Pengembalian <span className="text-red-500">*</span>
+              </Label>
               <Select
                 value={returnForm.return_reason}
                 onValueChange={(value) => setReturnForm({ ...returnForm, return_reason: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 rounded-none">
                   <SelectValue placeholder="Pilih alasan" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-none">
                   <SelectItem value="pasien_meninggal">Pasien Meninggal</SelectItem>
                   <SelectItem value="alergi">Alergi</SelectItem>
                   <SelectItem value="efek_samping">Efek Samping</SelectItem>
@@ -524,16 +525,18 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <Label>Kondisi Obat</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                Kondisi Obat
+              </Label>
               <Select
                 value={returnForm.condition}
                 onValueChange={(value) => setReturnForm({ ...returnForm, condition: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 rounded-none">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-none">
                   <SelectItem value="baik">Baik</SelectItem>
                   <SelectItem value="rusak">Rusak</SelectItem>
                   <SelectItem value="kadaluarsa">Kadaluarsa</SelectItem>
@@ -542,7 +545,7 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
               </Select>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5">
               <div className="flex items-center space-x-2">
                 <Switch
                   id="is_restocked"
@@ -552,20 +555,23 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
                   }
                   disabled={returnForm.condition !== "baik"}
                 />
-                <Label htmlFor="is_restocked" className="text-sm">
+                <Label htmlFor="is_restocked" className="text-xs font-medium cursor-pointer">
                   Kembalikan ke Stok
                 </Label>
               </div>
               {returnForm.condition !== "baik" && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Obat tidak dalam kondisi baik tidak bisa di-restock
                 </p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label>Catatan</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                Catatan
+              </Label>
               <Textarea
+                className="rounded-none resize-none text-xs"
                 placeholder="Catatan tambahan..."
                 value={returnForm.notes}
                 onChange={(e) => setReturnForm({ ...returnForm, notes: e.target.value })}
@@ -574,12 +580,12 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowReturnDialog(false)}>
+          <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 sm:justify-end gap-2">
+            <Button variant="outline" className="h-8 rounded-none text-xs" onClick={() => setShowReturnDialog(false)}>
               Batal
             </Button>
-            <Button onClick={handleSubmitReturn} disabled={submitting || !canReturn || readOnly}>
-              {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button className="h-8 rounded-none text-xs" onClick={handleSubmitReturn} disabled={submitting || !canReturn || readOnly}>
+              {submitting && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
               Simpan Pengembalian
             </Button>
           </DialogFooter>

@@ -395,81 +395,71 @@ export function PharmacyDispense({
 
   if (loading) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex items-center justify-center py-8 gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-muted-foreground">Memuat data...</span>
-          </div>
-        </div>
+      <div className="flex items-center justify-center py-10 gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Memuat data...</span>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-            <Package className="h-12 w-12 mb-4 opacity-50" />
-            <p>Tidak ada order obat untuk visit ini</p>
-          </div>
-        </div>
+      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-10 flex flex-col items-center justify-center text-muted-foreground">
+        <Package className="h-9 w-9 mb-2 opacity-40" />
+        <p className="text-xs">Tidak ada order obat untuk visit ini</p>
       </div>
     );
   }
 
   const patient = selectedOrder?.source_visit?.registration?.patient || selectedOrder?.registration?.patient;
 
-
   return (
-    <div className="pharmacy-no-sticky-head">
-      <div className="space-y-4">
-        {/* Order Selection if multiple */}
-        {orders.length > 1 && (
-          <div className="border border-border/70 bg-background mb-4">
-            <div className="p-3">
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-center">
-                <Label className="text-sm font-semibold">Pilih Order</Label>
-                <Select
-                  value={selectedOrder?.id ? String(selectedOrder.id) : ""}
-                  onValueChange={(value) => {
-                    const nextOrder = orders.find((order) => String(order.id) === value);
-                    if (nextOrder) setSelectedOrder(nextOrder);
-                  }}
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue placeholder="Pilih order" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {orders.map((order) => (
-                      <SelectItem key={order.id} value={String(order.id)}>
-                        {order.order_number} - {getPharmacyOrderStatusMeta(order.status).label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedOrder && (
-                  <Badge
-                    variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
-                    className={getPharmacyOrderStatusMeta(selectedOrder.status).className}
-                  >
-                    {getPharmacyOrderStatusMeta(selectedOrder.status).label}
-                  </Badge>
-                )}
-              </div>
-            </div>
+    <div className="pharmacy-no-sticky-head space-y-5 min-w-0">
+      {/* Order Selection if multiple */}
+      {orders.length > 1 && (
+        <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-center">
+            <Label className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+              Pilih Order
+            </Label>
+            <Select
+              value={selectedOrder?.id ? String(selectedOrder.id) : ""}
+              onValueChange={(value) => {
+                const nextOrder = orders.find((order) => String(order.id) === value);
+                if (nextOrder) setSelectedOrder(nextOrder);
+              }}
+            >
+              <SelectTrigger className="h-8 rounded-none bg-background text-xs">
+                <SelectValue placeholder="Pilih order" />
+              </SelectTrigger>
+              <SelectContent className="rounded-none">
+                {orders.map((order) => (
+                  <SelectItem key={order.id} value={String(order.id)} className="text-xs">
+                    {order.order_number} - {getPharmacyOrderStatusMeta(order.status).label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedOrder && (
+              <Badge
+                variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
+                className={`h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
+              >
+                {getPharmacyOrderStatusMeta(selectedOrder.status).label}
+              </Badge>
+            )}
           </div>
-        )}
+        </div>
+      )}
 
         {selectedOrder && (
           <>
             {/* Status Warning */}
             {reviewGuardMessage && !canDispense && !allDelivered && (
-              <div className="border border-yellow-200 bg-yellow-50 dark:bg-yellow-950 rounded-lg p-3">
-                <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-300">
-                  <AlertCircle className="h-4 w-4" />
-                  <p className="text-sm">
+              <div className="border border-amber-200 dark:border-amber-900/60 border-l-4 border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2.5">
+                <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <p className="text-xs">
                     {reviewGuardMessage} Lanjutkan dengan tombol Simpan untuk membuka telaah yang masih diperlukan.
                   </p>
                 </div>
@@ -477,49 +467,64 @@ export function PharmacyDispense({
             )}
 
             {/* Dispense Items */}
-            <div className="border border-border/70 bg-background mb-4">
-              <div className="flex items-center justify-between gap-3 overflow-x-auto border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-                  <Package className="h-3 w-3" />
-                  Daftar Obat untuk Diserahkan
-                </span>
-                <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 flex items-center gap-2">
+                    <Package className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                      Daftar Obat untuk Diserahkan
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    ({visibleDispenseItems.length}/{dispenseItems.length} item)
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="show_selected_only"
+                      className="rounded-none"
+                      checked={showSelectedOnly}
+                      onCheckedChange={(checked) => setShowSelectedOnly(checked === true)}
+                    />
+                    <Label htmlFor="show_selected_only" className="text-xs text-muted-foreground cursor-pointer">
+                      Hanya terpilih
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="show_delivered_rows"
+                      className="rounded-none"
+                      checked={showDeliveredRows}
+                      onCheckedChange={(checked) => setShowDeliveredRows(checked === true)}
+                    />
+                    <Label htmlFor="show_delivered_rows" className="text-xs text-muted-foreground cursor-pointer">
+                      Tampilkan item selesai
+                    </Label>
+                  </div>
+                  {canDispense && !allDelivered && (
+                    <div className="flex items-center gap-1.5">
                       <Checkbox
-                        id="show_selected_only"
-                        checked={showSelectedOnly}
-                        onCheckedChange={(checked) => setShowSelectedOnly(checked === true)}
+                        id="select_all"
+                        className="rounded-none"
+                        checked={dispenseItems.filter((i) => i.remaining > 0).every((i) => i.selected)}
+                        onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
                       />
-                      <Label htmlFor="show_selected_only" className="text-[10px] text-muted-foreground">
-                        Hanya terpilih
+                      <Label htmlFor="select_all" className="text-xs font-medium cursor-pointer">
+                        Pilih Semua
                       </Label>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id="show_delivered_rows"
-                        checked={showDeliveredRows}
-                        onCheckedChange={(checked) => setShowDeliveredRows(checked === true)}
-                      />
-                      <Label htmlFor="show_delivered_rows" className="text-[10px] text-muted-foreground">
-                        Tampilkan item selesai
-                      </Label>
-                    </div>
-                    {canDispense && !allDelivered && (
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id="select_all"
-                          checked={dispenseItems.filter((i) => i.remaining > 0).every((i) => i.selected)}
-                          onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
-                        />
-                        <Label htmlFor="select_all" className="text-sm">
-                          Pilih Semua
-                        </Label>
-                      </div>
-                    )}
-                  {rmDuplicateMode && <Badge variant="outline" className="h-5 px-1.5 py-0 text-[10px]">Mode RM Duplikat</Badge>}
+                  )}
+                  {rmDuplicateMode && (
+                    <Badge variant="outline" className="h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+                      Mode RM Duplikat
+                    </Badge>
+                  )}
                   <Badge
                     variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
-                    className={`h-5 px-1.5 py-0 text-[10px] ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
+                    className={`h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}
                   >
                     {getPharmacyOrderStatusMeta(selectedOrder.status).label}
                   </Badge>
@@ -529,13 +534,13 @@ export function PharmacyDispense({
                       order={selectedOrder}
                       patientName={patient?.nama_lengkap}
                       size="sm"
-                      className="h-9 px-2.5 text-xs"
+                      className="h-8 px-2.5 text-xs rounded-none"
                     />
                   )}
                   <OrderDetailInfoButton
                     title="Detail Order Farmasi"
                     tooltip="Lihat detail order farmasi"
-                    className="h-9 w-9 rounded-md"
+                    className="h-8 w-8 rounded-none border-neutral-200 dark:border-neutral-800"
                   >
                     <table className="w-full table-fixed text-xs">
                       <tbody>
@@ -580,156 +585,146 @@ export function PharmacyDispense({
                   </OrderDetailInfoButton>
                 </div>
               </div>
-              <div className="p-3 pb-0">
-                <div className="mb-2 text-xs text-muted-foreground">
-                  Menampilkan {visibleDispenseItems.length} dari {dispenseItems.length} item.
-                </div>
-                {/* {allDelivered && (
-                  <div className="flex items-center gap-2 text-green-600 dark:text-green-400 text-sm bg-green-50 dark:bg-green-950 p-3 rounded mb-4 border border-green-200">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <span className="font-medium">Semua obat sudah diserahkan kepada pasien</span>
-                  </div>
-                )} */}
-              </div>
-              
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed text-xs">
-                  <thead className="bg-muted/50 border-y border-border/70">
-                      <tr>
-                        <th className="py-1.5 px-2 text-left font-medium w-[8%]">Pilih</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[34%]">Obat</th>
-                        <th className="py-1.5 px-2 text-left font-medium hidden xl:table-cell w-[14%]">Aturan</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[18%]">Qty</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[12%]">Qty Serah</th>
-                        <th className="py-1.5 px-2 text-right font-medium hidden lg:table-cell w-[8%]">Harga</th>
-                        <th className="py-1.5 px-2 text-right font-medium w-[10%]">Subtotal</th>
-                        <th className="py-1.5 px-2 text-left font-medium w-[10%]">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleDispenseItems.map((dispenseItem) => {
-                        const { item, remaining, selected, dispensed_qty } = dispenseItem;
-                        const isRacikan = item.item_type === "racikan";
-                        const isDelivered = remaining === 0;
-                        const unitPrice = Number((item as any).unit_price ?? (item as any).price ?? (item.medicine as any)?.selling_price ?? 0);
-                        const orderedSubtotal = unitPrice * Number((isDelivered ? item.dispensed_qty : (isRacikan && dispensed_qty > 0 ? dispensed_qty : item.quantity)) || 0);
 
-                        return (
-                          <tr
-                            key={item.id || dispenseItem.item_id}
-                            className={
-                              isDelivered
-                                ? "border-t bg-green-50/60 dark:bg-green-950/20"
-                                : selected
-                                  ? "border-t bg-blue-50/60 dark:bg-blue-950/20"
-                                  : "border-t"
-                            }
-                          >
-                            <td className="py-1.5 px-2 align-top">
-                              {!isDelivered && canDispense ? (
-                                <Checkbox
-                                  checked={selected}
-                                  onCheckedChange={(checked) => handleSelectItem(item.id!, checked as boolean)}
-                                  disabled={readOnly}
-                                />
-                              ) : (
-                                <span className="text-xs text-muted-foreground">-</span>
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+                <table className="w-full table-fixed border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                      <th className="py-2 px-3 text-left w-[8%]">Pilih</th>
+                      <th className="py-2 px-3 text-left w-[34%]">Obat</th>
+                      <th className="py-2 px-3 text-left hidden xl:table-cell w-[14%]">Aturan</th>
+                      <th className="py-2 px-3 text-left w-[18%]">Qty</th>
+                      <th className="py-2 px-3 text-left w-[12%]">Qty Serah</th>
+                      <th className="py-2 px-3 text-right hidden lg:table-cell w-[8%]">Harga</th>
+                      <th className="py-2 px-3 text-right w-[10%]">Subtotal</th>
+                      <th className="py-2 px-3 text-left w-[10%]">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {visibleDispenseItems.map((dispenseItem) => {
+                      const { item, remaining, selected, dispensed_qty } = dispenseItem;
+                      const isRacikan = item.item_type === "racikan";
+                      const isDelivered = remaining === 0;
+                      const unitPrice = Number((item as any).unit_price ?? (item as any).price ?? (item.medicine as any)?.selling_price ?? 0);
+                      const orderedSubtotal = unitPrice * Number((isDelivered ? item.dispensed_qty : (isRacikan && dispensed_qty > 0 ? dispensed_qty : item.quantity)) || 0);
+
+                      return (
+                        <tr
+                          key={item.id || dispenseItem.item_id}
+                          className={
+                            isDelivered
+                              ? "bg-emerald-50/50 dark:bg-emerald-950/20"
+                              : selected
+                                ? "bg-blue-50/50 dark:bg-blue-950/20"
+                                : "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors"
+                          }
+                        >
+                          <td className="py-2.5 px-3 align-top">
+                            {!isDelivered && canDispense ? (
+                              <Checkbox
+                                className="rounded-none"
+                                checked={selected}
+                                onCheckedChange={(checked) => handleSelectItem(item.id!, checked as boolean)}
+                                disabled={readOnly}
+                              />
+                            ) : (
+                              <span className="text-xs text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 align-top">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-medium leading-5 text-neutral-900 dark:text-neutral-100 break-words">{item.medicine?.name || "Obat"}</p>
+                              {isRacikan && (
+                                <Badge variant="secondary" className="h-4 px-1 text-[9px] rounded-none bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                                  Racikan: {item.racikan_name || "Racikan"} ({item.racikan_qty || 1} {item.racikan_unit || "bungkus"})
+                                </Badge>
                               )}
-                            </td>
-                            <td className="py-1.5 px-2 align-top">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <p className="font-medium leading-5 break-words">{item.medicine?.name || "Obat"}</p>
-                                {isRacikan && (
-                                  <Badge variant="secondary" className="h-4 px-1 text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                                    Racikan: {item.racikan_name || "Racikan"} ({item.racikan_qty || 1} {item.racikan_unit || "bungkus"})
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
-                            </td>
-                            <td className="py-1.5 px-2 align-top hidden xl:table-cell">
-                              <p className="text-[11px] break-words">
-                                {[item.dosage || "-", item.frequency || "-"].join(" • ")}
-                              </p>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
+                          </td>
+                          <td className="py-2.5 px-3 align-top hidden xl:table-cell">
+                            <p className="text-[11px] break-words">
+                              {[item.dosage || "-", item.frequency || "-"].join(" • ")}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground break-words">
+                              Instruksi: {item.instructions || "-"}
+                            </p>
+                            {item.notes && (
                               <p className="text-[11px] text-muted-foreground break-words">
-                                Instruksi: {item.instructions || "-"}
+                                Catatan: {item.notes}
                               </p>
-                              {item.notes && (
-                                <p className="text-[11px] text-muted-foreground break-words">
-                                  Catatan: {item.notes}
-                                </p>
-                              )}
-                            </td>
-                            <td className="py-1.5 px-2 align-top text-[11px]">
-                              <p>{isRacikan ? "Kebutuhan:" : "Dipesan:"} <span className="font-medium">{item.quantity} {item.unit}</span></p>
-                              <p>Diserah: <span className="font-medium">{item.dispensed_qty || 0} {item.unit}</span></p>
-                              <p className="text-muted-foreground">Sisa: {remaining} {item.unit}</p>
-                            </td>
-                            <td className="py-1.5 px-2 align-top">
-                              {(remaining > 0 || (isRacikan && !isDelivered)) && canDispense ? (
-                                <div className="space-y-1">
-                                  <Input
-                                    type="number"
-                                    min={1}
-                                    max={isRacikan ? undefined : remaining}
-                                    value={dispensed_qty}
-                                    onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value) || 0)}
-                                    className="h-7 w-16 text-xs"
-                                    disabled={readOnly || !selected}
-                                  />
-                                  <span className="text-[11px] text-muted-foreground block">
-                                    {isRacikan ? "ambil stok" : `maks ${remaining}`}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-[11px] text-muted-foreground">-</span>
-                              )}
-                            </td>
-                            <td className="py-1.5 px-2 text-right align-top font-medium whitespace-nowrap hidden lg:table-cell">{formatRupiah(unitPrice)}</td>
-                            <td className="py-1.5 px-2 text-right align-top font-medium whitespace-nowrap">{formatRupiah(orderedSubtotal)}</td>
-                            <td className="py-1.5 px-2 align-top">
-                              <Badge
-                                variant={getPharmacyItemStatusMeta(item.status).variant}
-                                className={getPharmacyItemStatusMeta(item.status).className}
-                              >
-                                {getPharmacyItemStatusMeta(item.status).label}
-                              </Badge>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {visibleDispenseItems.length === 0 && (
-                        <tr>
-                          <td colSpan={8} className="py-3 px-2 text-center text-xs text-muted-foreground">
-                            Tidak ada item aktif yang perlu diserahkan.
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 align-top text-[11px] space-y-0.5">
+                            <p>{isRacikan ? "Kebutuhan:" : "Dipesan:"} <span className="font-mono font-medium">{item.quantity} {item.unit}</span></p>
+                            <p>Diserah: <span className="font-mono font-medium">{item.dispensed_qty || 0} {item.unit}</span></p>
+                            <p className="text-muted-foreground">Sisa: <span className="font-mono">{remaining} {item.unit}</span></p>
+                          </td>
+                          <td className="py-2.5 px-3 align-top">
+                            {(remaining > 0 || (isRacikan && !isDelivered)) && canDispense ? (
+                              <div className="space-y-1">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={isRacikan ? undefined : remaining}
+                                  value={dispensed_qty}
+                                  onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value) || 0)}
+                                  className="h-8 w-16 rounded-none font-mono text-xs"
+                                  disabled={readOnly || !selected}
+                                />
+                                <span className="text-[10px] text-muted-foreground block">
+                                  {isRacikan ? "ambil stok" : `maks ${remaining}`}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right align-top font-mono font-medium whitespace-nowrap hidden lg:table-cell">{formatRupiah(unitPrice)}</td>
+                          <td className="py-2.5 px-3 text-right align-top font-mono font-semibold whitespace-nowrap">{formatRupiah(orderedSubtotal)}</td>
+                          <td className="py-2.5 px-3 align-top">
+                            <Badge
+                              variant={getPharmacyItemStatusMeta(item.status).variant}
+                              className={`h-5 px-1.5 text-[10px] rounded-none ${getPharmacyItemStatusMeta(item.status).className}`}
+                            >
+                              {getPharmacyItemStatusMeta(item.status).label}
+                            </Badge>
                           </td>
                         </tr>
-                      )}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t bg-muted/30">
-                        <td colSpan={6} className="py-2 px-2 text-right text-xs text-muted-foreground">Total Dipesan</td>
-                        <td className="py-2 px-2 text-right font-semibold whitespace-nowrap">{formatRupiah(orderedGrandTotal)}</td>
-                        <td className="py-2 px-2" />
+                      );
+                    })}
+                    {visibleDispenseItems.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-6 px-3 text-center text-xs text-muted-foreground">
+                          Tidak ada item aktif yang perlu diserahkan.
+                        </td>
                       </tr>
-                      <tr className="border-t bg-muted/30">
-                        <td colSpan={6} className="py-2 px-2 text-right text-xs text-muted-foreground">Total Sudah Diserahkan</td>
-                        <td className="py-2 px-2 text-right font-semibold whitespace-nowrap">{formatRupiah(deliveredGrandTotal)}</td>
-                        <td className="py-2 px-2" />
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                      <td colSpan={6} className="py-2 px-3 text-right text-[11px] uppercase tracking-wider text-muted-foreground">Total Dipesan</td>
+                      <td className="py-2 px-3 text-right font-mono font-semibold whitespace-nowrap">{formatRupiah(orderedGrandTotal)}</td>
+                      <td className="py-2 px-3" />
+                    </tr>
+                    <tr className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                      <td colSpan={6} className="py-2 px-3 text-right text-[11px] uppercase tracking-wider text-muted-foreground">Total Sudah Diserahkan</td>
+                      <td className="py-2 px-3 text-right font-mono font-semibold whitespace-nowrap">{formatRupiah(deliveredGrandTotal)}</td>
+                      <td className="py-2 px-3" />
+                    </tr>
+                    {canDispense && !allDelivered && (
+                      <tr className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-100/70 dark:bg-neutral-900">
+                        <td colSpan={6} className="py-2.5 px-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">Total Akan Diserahkan (Terpilih)</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-primary whitespace-nowrap">{formatRupiah(selectedDispenseGrandTotal)}</td>
+                        <td className="py-2.5 px-3" />
                       </tr>
-                      {canDispense && !allDelivered && (
-                        <tr className="border-t bg-primary/5">
-                          <td colSpan={6} className="py-2 px-2 text-right text-xs text-muted-foreground">Total Akan Diserahkan (Terpilih)</td>
-                          <td className="py-2 px-2 text-right font-semibold text-primary whitespace-nowrap">{formatRupiah(selectedDispenseGrandTotal)}</td>
-                          <td className="py-2 px-2" />
-                        </tr>
-                      )}
-                    </tfoot>
-                  </table>
+                    )}
+                  </tfoot>
+                </table>
               </div>
-            </div>
+            </section>
           </>
-        )}      </div>
+        )}
 
       <PINVerificationDialog
         open={showPINDialog}

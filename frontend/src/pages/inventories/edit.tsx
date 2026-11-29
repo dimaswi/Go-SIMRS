@@ -1,62 +1,13 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { CurrencyInput } from "@/components/ui/currency-input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { inventoriesApi, type Inventory, type InventoryCategory, type InventoryItemGroup, type InventoryItemScope } from "@/lib/api/inventories";
+import type { ComboboxOption } from "@/components/ui/combobox";
+import { inventoriesApi, type Inventory, type InventoryCategory } from "@/lib/api/inventories";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Package, DollarSign, FileText, Layers, Hash, Box } from "lucide-react";
+import { Loader2, Package, Save } from "lucide-react";
 import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-
-function SummaryCue({
-  label,
-  description,
-  tone,
-}: {
-  label: string;
-  description: string;
-  tone: string;
-}) {
-  return (
-    <div className={`border border-border/70 bg-gradient-to-br ${tone} px-4 py-3 shadow-sm`}>
-      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-sm font-medium text-foreground">{description}</div>
-    </div>
-  );
-}
-
-function SectionPanel({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: typeof Package;
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-4">
-      <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-        <div className="flex items-start gap-2.5">
-          <Icon className="h-4 w-4 text-neutral-500 mt-0.5 shrink-0" />
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">{title}</div>
-            <p className="mt-0.5 text-[11px] font-mono text-neutral-500">{description}</p>
-          </div>
-        </div>
-      </div>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
-}
+import { InventoryForm, type InventoryFormValues } from "./components/inventory-form";
 
 export default function InventoryEdit() {
   const { id } = useParams<{ id: string }>();
@@ -66,23 +17,14 @@ export default function InventoryEdit() {
   const [loadingData, setLoadingData] = useState(true);
   const [categoryOptions, setCategoryOptions] = useState<ComboboxOption[]>([]);
   const [unitOptions, setUnitOptions] = useState<ComboboxOption[]>([]);
-  const itemGroupOptions: ComboboxOption[] = [
-    { value: "bhp", label: "BHP" },
-    { value: "other", label: "Lainnya" },
-  ];
-  const itemScopeOptions: ComboboxOption[] = [
-    { value: "unit", label: "Unit" },
-    { value: "pharmacy", label: "Farmasi" },
-    { value: "both", label: "Unit & Farmasi" },
-  ];
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<InventoryFormValues>({
     code: "",
     name: "",
     description: "",
-    category: "" as InventoryCategory | "",
-    item_group: "other" as InventoryItemGroup,
-    item_scope: "both" as InventoryItemScope,
+    category: "",
+    item_group: "other",
+    item_scope: "both",
     unit: "",
     brand: "",
     model: "",
@@ -155,7 +97,7 @@ export default function InventoryEdit() {
         specifications: inventory.specifications || "",
         notes: inventory.notes || "",
       });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -231,401 +173,35 @@ export default function InventoryEdit() {
     <PageShell>
       <PageHeader
         title="Edit Inventaris"
-        description="Perbarui identitas, stok minimum-maksimum, serta properti inventaris tanpa berpindah dari halaman master."
+        description={formData.code ? `${formData.code} · ${formData.name}` : "Perbarui identitas, batas stok, dan properti inventaris"}
         icon={Package}
         onBack={() => navigate("/inventories")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" form="inventory-edit-form" size="sm" disabled={loading}>
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              Simpan Perubahan
-            </Button>
-          </div>
+          <Button
+            type="submit"
+            form="inventory-edit-form"
+            size="sm"
+            disabled={loading}
+            className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200"
+          >
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            Simpan Perubahan
+          </Button>
         }
-      >
-        <div className="flex flex-wrap gap-2 pb-3">
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Edit master langsung</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Kode tidak dapat diubah</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Stok saat ini read only</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Properti dapat diperbarui</div>
-        </div>
-      </PageHeader>
+      />
 
-      <PageContent className="flex-none pb-8">
-        <div className="mb-4 grid gap-3 lg:grid-cols-3">
-          <SummaryCue label="Review Cepat" description="Cek ulang nama, kategori, dan satuan sebelum menyimpan perubahan master." tone="from-background via-background to-sky-50/40" />
-          <SummaryCue label="Stok & Nilai" description="Pastikan batas stok tetap logis agar notifikasi inventori tidak bias." tone="from-background via-background to-emerald-50/40" />
-          <SummaryCue label="Properti Operasional" description="Perubahan reusable, serial number, dan status aktif memengaruhi pengelolaan item." tone="from-background via-background to-amber-50/50" />
-        </div>
-
-        <div className="flex-1 space-y-6 [&_label]:tracking-[0.01em] [&_input]:h-11 [&_[role=combobox]]:h-11">
-        <form id="inventory-edit-form" onSubmit={handleSubmit} className="space-y-6">
-          {/* Basic Info */}
-          <SectionPanel icon={Package} title="Informasi Dasar" description="Perbarui identitas inventaris, klasifikasi, satuan, dan detail produk utama.">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="space-y-2">
-                  <Label htmlFor="code" className="text-xs font-medium">
-                    Kode Inventaris
-                  </Label>
-                  <Input
-                    id="code"
-                    value={formData.code}
-                    disabled
-                    className="h-9 text-sm bg-muted"
-                  />
-                </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label
-                    htmlFor="name"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                    Nama Inventaris *
-                  </Label>
-                  <Input
-                    id="name"
-                    required
-                    placeholder="Contoh: Stetoskop Digital"
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    className="h-9 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium flex items-center gap-2">
-                    <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                    Kategori *
-                  </Label>
-                  <Combobox
-                    options={categoryOptions}
-                    value={formData.category}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, category: value as InventoryCategory })
-                    }
-                    placeholder="Pilih kategori"
-                    searchPlaceholder="Cari kategori..."
-                    emptyText="Kategori tidak ditemukan"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="unit"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    <Box className="h-3.5 w-3.5 text-muted-foreground" />
-                    Satuan *
-                  </Label>
-                  <Combobox
-                    options={unitOptions}
-                    value={formData.unit}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, unit: value })
-                    }
-                    placeholder="Pilih satuan..."
-                    searchPlaceholder="Cari satuan..."
-                    emptyText="Satuan tidak ditemukan"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="price"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-                    Harga Satuan
-                  </Label>
-                  <CurrencyInput
-                    id="price"
-                    placeholder="0"
-                    value={formData.price || 0}
-                    onChange={(val) =>
-                      setFormData({ ...formData, price: Number(val) || 0 })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium">Kelompok Barang</Label>
-                  <Combobox
-                    options={itemGroupOptions}
-                    value={formData.item_group}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, item_group: value as InventoryItemGroup })
-                    }
-                    placeholder="Pilih kelompok"
-                    searchPlaceholder="Cari kelompok..."
-                    emptyText="Kelompok tidak ditemukan"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium">Pengelola Barang</Label>
-                  <Combobox
-                    options={itemScopeOptions}
-                    value={formData.item_scope}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, item_scope: value as InventoryItemScope })
-                    }
-                    placeholder="Pilih pengelola"
-                    searchPlaceholder="Cari pengelola..."
-                    emptyText="Pengelola tidak ditemukan"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="brand"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    Merek
-                  </Label>
-                  <Input
-                    id="brand"
-                    placeholder="Contoh: Philips"
-                    value={formData.brand}
-                    onChange={(e) =>
-                      setFormData({ ...formData, brand: e.target.value })
-                    }
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="model"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    Model
-                  </Label>
-                  <Input
-                    id="model"
-                    placeholder="Contoh: HD-200"
-                    value={formData.model}
-                    onChange={(e) =>
-                      setFormData({ ...formData, model: e.target.value })
-                    }
-                    className="h-9 text-sm"
-                  />
-                </div>
-              </div>
-          </SectionPanel>
-
-          {/* Stock Info - Read Only for current_stock */}
-          <SectionPanel icon={Hash} title="Informasi Stok" description="Stok saat ini bersifat read only, sedangkan ambang minimum dan maksimum tetap bisa diperbarui.">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="current_stock"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    <Hash className="h-3.5 w-3.5 text-muted-foreground" />
-                    Stok Saat Ini
-                  </Label>
-                  <Input
-                    id="current_stock"
-                    type="number"
-                    disabled
-                    value={formData.current_stock}
-                    className="h-9 text-sm bg-muted"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Stok diubah melalui transaksi
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="min_stock"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    Stok Minimum
-                  </Label>
-                  <Input
-                    id="min_stock"
-                    type="number"
-                    min={0}
-                    placeholder="0"
-                    value={formData.min_stock || ""}
-                    onChange={(e) =>
-                      setFormData({ ...formData, min_stock: parseInt(e.target.value) || 0 })
-                    }
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="max_stock"
-                    className="text-xs font-medium flex items-center gap-2"
-                  >
-                    Stok Maksimum
-                  </Label>
-                  <Input
-                    id="max_stock"
-                    type="number"
-                    min={0}
-                    placeholder="100"
-                    value={formData.max_stock || ""}
-                    onChange={(e) =>
-                      setFormData({ ...formData, max_stock: parseInt(e.target.value) || 0 })
-                    }
-                    className="h-9 text-sm"
-                  />
-                </div>
-              </div>
-          </SectionPanel>
-
-          {/* Properties */}
-          <SectionPanel icon={Layers} title="Properti" description="Aturan operasional inventaris untuk konsumsi, reuse, serial, dan status aktif.">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="is_consumable" className="text-xs font-medium">
-                      Habis Pakai
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      Barang sekali pakai
-                    </p>
-                  </div>
-                  <Switch
-                    id="is_consumable"
-                    checked={formData.is_consumable}
-                    onCheckedChange={(checked) =>
-                      setFormData({ ...formData, is_consumable: checked })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="is_reusable" className="text-xs font-medium">
-                      Dapat Dipakai Ulang
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      Barang bisa digunakan berulang
-                    </p>
-                  </div>
-                  <Switch
-                    id="is_reusable"
-                    checked={formData.is_reusable}
-                    onCheckedChange={(checked) =>
-                      setFormData({ ...formData, is_reusable: checked })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="require_serial" className="text-xs font-medium">
-                      Wajib Serial Number
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      Setiap item perlu SN
-                    </p>
-                  </div>
-                  <Switch
-                    id="require_serial"
-                    checked={formData.require_serial}
-                    onCheckedChange={(checked) =>
-                      setFormData({ ...formData, require_serial: checked })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="is_active" className="text-xs font-medium">
-                      Aktif
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      Status inventaris aktif
-                    </p>
-                  </div>
-                  <Switch
-                    id="is_active"
-                    checked={formData.is_active}
-                    onCheckedChange={(checked) =>
-                      setFormData({ ...formData, is_active: checked })
-                    }
-                  />
-                </div>
-              </div>
-          </SectionPanel>
-
-          {/* Additional Info */}
-          <SectionPanel icon={FileText} title="Informasi Tambahan" description="Deskripsi, spesifikasi teknis, dan catatan pendukung inventaris.">
-              <div className="space-y-2">
-                <Label
-                  htmlFor="description"
-                  className="text-xs font-medium flex items-center gap-2"
-                >
-                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                  Deskripsi
-                </Label>
-                <Textarea
-                  id="description"
-                  placeholder="Deskripsi inventaris..."
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  className="min-h-[80px] text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label
-                  htmlFor="specifications"
-                  className="text-xs font-medium flex items-center gap-2"
-                >
-                  Spesifikasi
-                </Label>
-                <Textarea
-                  id="specifications"
-                  placeholder="Spesifikasi teknis inventaris..."
-                  value={formData.specifications}
-                  onChange={(e) =>
-                    setFormData({ ...formData, specifications: e.target.value })
-                  }
-                  className="min-h-[80px] text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label
-                  htmlFor="notes"
-                  className="text-xs font-medium flex items-center gap-2"
-                >
-                  Catatan
-                </Label>
-                <Textarea
-                  id="notes"
-                  placeholder="Catatan tambahan..."
-                  value={formData.notes}
-                  onChange={(e) =>
-                    setFormData({ ...formData, notes: e.target.value })
-                  }
-                  className="min-h-[60px] text-sm"
-                />
-              </div>
-          </SectionPanel>
-
-          {/* Sticky Footer Actions */}
-          <div className="shrink-0 sticky bottom-0 z-10 py-3 mt-4 flex items-center justify-end gap-2 border-t border-border/70 bg-background/95 backdrop-blur">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate("/inventories")}
-            >
-              Batal
-            </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Simpan Perubahan
-            </Button>
-          </div>
-        </form>
-        </div>
+      <PageContent noPadding className="flex-none min-w-0">
+        <InventoryForm
+          mode="edit"
+          formId="inventory-edit-form"
+          formData={formData}
+          setFormData={setFormData}
+          categoryOptions={categoryOptions}
+          unitOptions={unitOptions}
+          loading={loading}
+          onSubmit={handleSubmit}
+          onCancel={() => navigate("/inventories")}
+        />
       </PageContent>
     </PageShell>
   );

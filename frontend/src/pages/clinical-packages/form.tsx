@@ -6,22 +6,13 @@ import { PageShell, PageHeader, PageContent } from '@/components/layout/page-she
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import type { ClinicalPackage, ClinicalPackageInput } from '@/lib/api/clinical-packages';
 import { medicinesApi, type Medicine } from '@/lib/api/medicines';
 import { proceduresApi, type Procedure } from '@/lib/api/procedures';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Loader2, Package, RefreshCw, Save, Trash2 } from 'lucide-react';
 
 interface ProcedureFormItem {
   procedure_id: number;
@@ -267,9 +258,12 @@ export function ClinicalPackageForm({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageShell>
+        <PageHeader title={title} description="Memuat data paket tindakan..." icon={Package} onBack={() => navigate('/clinical-packages')} />
+        <PageContent noPadding className="p-8 flex items-center justify-center min-h-[220px]">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </PageContent>
+      </PageShell>
     );
   }
 
@@ -278,336 +272,350 @@ export function ClinicalPackageForm({
       <PageHeader
         title={title}
         description="Susun paket tindakan medis dan obat standar yang siap ditugaskan ke ruangan"
+        icon={Package}
         onBack={() => navigate('/clinical-packages')}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              type="submit"
-              form="package-form"
-              disabled={saving}
-              size="sm"
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
-            >
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-              {submitLabel}
-            </Button>
-          </div>
+        badges={
+          <Badge
+            variant={isActive ? 'default' : 'secondary'}
+            className="rounded-none text-[10px] font-mono uppercase tracking-wider h-5 px-2"
+          >
+            {isActive ? 'Aktif' : 'Nonaktif'}
+          </Badge>
         }
       />
-      <PageContent>
-        <section className="space-y-4">
-          <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center justify-between">
-            <span>DATA PAKET TINDAKAN</span>
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] tracking-normal text-muted-foreground uppercase">Status:</span>
-              <Badge variant={isActive ? 'default' : 'secondary'} className="text-[10px] h-5 px-2">
-                {isActive ? 'Aktif' : 'Nonaktif'}
-              </Badge>
-              <Switch id="package_active" checked={isActive} onCheckedChange={setIsActive} />
-            </div>
-          </div>
+      <PageContent noPadding className="flex-none">
+        <form id="package-form" onSubmit={handleSubmit} className="flex flex-col min-w-0">
+          <fieldset
+            disabled={saving}
+            className="min-w-0 divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+          >
+            {/* Bagian 1: Informasi Dasar */}
+            <section className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Informasi Dasar
+                </div>
+                <div className="h-8 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center gap-2.5">
+                  <Label htmlFor="package_active" className="text-[11px] font-medium cursor-pointer">
+                    Status Aktif
+                  </Label>
+                  <Switch id="package_active" checked={isActive} onCheckedChange={setIsActive} />
+                </div>
+              </div>
 
-          <div>
-            <form id="package-form" onSubmit={handleSubmit} className="space-y-6 [&_input]:h-9 [&_[role=combobox]]:h-9">
-              {/* Bagian 1: Informasi Dasar */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-medium">Informasi Dasar</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="code">Kode Paket Tindakan *</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="code"
-                        value={code}
-                        onChange={(event) => setCode(event.target.value)}
-                        placeholder="Contoh: PKT123456"
-                        required
-                        className="flex-1"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setCode(generatePackageCode())}
-                        title="Generate Kode Otomatis"
-                        className="shrink-0"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nama Paket Tindakan *</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="code" className="text-[11px] font-medium text-muted-foreground">
+                    Kode Paket Tindakan <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="flex items-stretch">
                     <Input
-                      id="name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder="Contoh: Paket UGD Trauma Ringan"
+                      id="code"
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                      placeholder="Contoh: PKT123456"
                       required
+                      className="flex-1 font-mono"
                     />
-                  </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="description">Deskripsi</Label>
-                    <Textarea
-                      id="description"
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      rows={2}
-                      placeholder="Jelaskan kondisi atau alur penggunaan paket tindakan ini..."
-                      className="text-sm"
-                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setCode(generatePackageCode())}
+                      title="Generate Kode Otomatis"
+                      className="h-9 w-9 rounded-none border-l-0 shrink-0 shadow-none"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
-              </div>
-
-              <Separator />
-
-              {/* Bagian 2: Daftar Tindakan */}
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-medium">Daftar Tindakan Medis ({procedureItems.length})</h3>
-                    <p className="text-xs text-muted-foreground">Tindakan dari master yang otomatis ditambahkan ketika paket dipilih</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Pilih & Tambah Tindakan</Label>
-                  <Combobox
-                    options={availableProcedures.map((procedure) => ({
-                      value: String(procedure.id),
-                      label: procedure.name,
-                    }))}
-                    value={selectedProcedureId}
-                    onValueChange={(value) => {
-                      setSelectedProcedureId(value);
-                      if (value) addProcedure(value);
-                    }}
-                    placeholder={referenceLoading ? 'Memuat master tindakan...' : 'Ketik atau pilih tindakan medis...'}
-                    searchPlaceholder="Ketik nama tindakan..."
-                    emptyText="Tidak ada tindakan tersedia"
-                    loading={referenceLoading}
+                <div className="space-y-1.5">
+                  <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+                    Nama Paket Tindakan <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Contoh: Paket UGD Trauma Ringan"
+                    required
                   />
                 </div>
-
-                <div className="rounded-md border border-border/70 overflow-hidden">
-                  <Table containerClassName="border-0 border-x-0 border-r-0 border-l-0 rounded-none">
-                    <TableHeader className="bg-muted/30">
-                      <TableRow className="hover:bg-muted/30 text-[11px] uppercase tracking-wider">
-                        <TableHead className="w-12 text-center">No</TableHead>
-                        <TableHead>Nama Tindakan</TableHead>
-                        <TableHead className="w-32">Jenis</TableHead>
-                        <TableHead className="min-w-[220px]">Catatan Tindakan</TableHead>
-                        <TableHead className="w-14 text-center">Aksi</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {procedureItems.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-6 text-sm text-muted-foreground">
-                            Belum ada tindakan di paket ini. Pilih tindakan dari pencarian di atas.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        procedureItems.map((item, index) => (
-                          <TableRow key={`${item.procedure_id}-${index}`}>
-                            <TableCell className="text-center font-mono text-xs">{index + 1}</TableCell>
-                            <TableCell>
-                              <p className="font-medium text-sm">{item.procedure?.name || `Tindakan #${item.procedure_id}`}</p>
-                              {item.procedure?.description && (
-                                <p className="text-xs text-muted-foreground line-clamp-1">{item.procedure.description}</p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline" className="text-[10px]">
-                                {PROCEDURE_TYPE_LABELS[item.procedure?.procedure_type || ''] || 'Tindakan'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                value={item.notes}
-                                onChange={(event) =>
-                                  setProcedureItems((prev) =>
-                                    prev.map((currentItem, currentIndex) =>
-                                      currentIndex === index ? { ...currentItem, notes: event.target.value } : currentItem
-                                    )
-                                  )
-                                }
-                                placeholder="Catatan/instruksi khusus tindakan..."
-                                className="h-8 text-xs"
-                              />
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:text-destructive"
-                                onClick={() => setProcedureItems((prev) => prev.filter((_, currentIndex) => currentIndex !== index))}
-                                title="Hapus tindakan"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-
-              <Separator />
-
-              {/* Bagian 3: Daftar Obat & BHP */}
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-medium">Daftar Obat & BHP ({medicineItems.length})</h3>
-                    <p className="text-xs text-muted-foreground">Obat standar yang otomatis dibuatkan order resep ke farmasi saat paket dipilih</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Pilih & Tambah Obat / BHP</Label>
-                  <Combobox
-                    options={availableMedicines.map((medicine) => ({
-                      value: String(medicine.id),
-                      label: medicine.name,
-                    }))}
-                    value={selectedMedicineId}
-                    onValueChange={(value) => {
-                      setSelectedMedicineId(value);
-                      if (value) addMedicine(value);
-                    }}
-                    placeholder={referenceLoading ? 'Memuat master obat...' : 'Ketik atau pilih obat / BHP...'}
-                    searchPlaceholder="Ketik nama obat..."
-                    emptyText="Tidak ada obat tersedia"
-                    loading={referenceLoading}
+                <div className="space-y-1.5 md:col-span-2">
+                  <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">
+                    Deskripsi
+                  </Label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    rows={2}
+                    placeholder="Jelaskan kondisi atau alur penggunaan paket tindakan ini..."
                   />
                 </div>
+              </div>
+            </section>
 
-                <div className="rounded-md border border-border/70 overflow-x-auto">
-                  <Table containerClassName="border-0 border-x-0 border-r-0 border-l-0 rounded-none">
-                    <TableHeader className="bg-muted/30">
-                      <TableRow className="hover:bg-muted/30 text-[11px] uppercase tracking-wider">
-                        <TableHead className="w-12 text-center">No</TableHead>
-                        <TableHead className="min-w-[200px]">Nama Obat</TableHead>
-                        <TableHead className="w-24">Jumlah</TableHead>
-                        <TableHead className="w-28">Satuan</TableHead>
-                        <TableHead className="min-w-[240px]">Signa (Aturan Pakai)</TableHead>
-                        <TableHead className="min-w-[180px]">Catatan</TableHead>
-                        <TableHead className="w-14 text-center">Aksi</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {medicineItems.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center py-6 text-sm text-muted-foreground">
-                            Belum ada obat di paket ini. (Opsional) Pilih obat dari pencarian di atas jika paket menyertakan resep/obat.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        medicineItems.map((item, index) => (
-                          <TableRow key={`${item.medicine_id}-${index}`}>
-                            <TableCell className="text-center font-mono text-xs">{index + 1}</TableCell>
-                            <TableCell>
-                              <p className="font-medium text-sm">{item.medicine?.name || `Obat #${item.medicine_id}`}</p>
-                              {item.medicine?.dosage && (
-                                <p className="text-xs text-muted-foreground">{item.medicine.dosage}</p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={item.quantity}
-                                onChange={(event) =>
-                                  updateMedicineItem(index, 'quantity', Math.max(Number(event.target.value) || 1, 1))
-                                }
-                                className="h-8 text-xs w-20"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                value={item.unit}
-                                onChange={(event) => updateMedicineItem(index, 'unit', event.target.value)}
-                                placeholder="tablet/vial"
-                                className="h-8 text-xs w-24"
-                              />
-                            </TableCell>
-                            <TableCell className="min-w-[240px]">
-                              <Combobox
-                                allowCustomValue
-                                options={SIGNA_OPTIONS}
-                                value={item.signa}
-                                onValueChange={(value) => updateMedicineItem(index, 'signa', value)}
-                                placeholder="Pilih atau ketik signa"
-                                searchPlaceholder="Cari atau ketik signa..."
-                                emptyText="Tekan enter untuk menggunakan signa ini"
-                                className="h-8 text-xs w-full"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                value={item.notes}
-                                onChange={(event) => updateMedicineItem(index, 'notes', event.target.value)}
-                                placeholder="Catatan tambahan..."
-                                className="h-8 text-xs"
-                              />
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:text-destructive"
-                                onClick={() => setMedicineItems((prev) => prev.filter((_, currentIndex) => currentIndex !== index))}
-                                title="Hapus obat"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
+            {/* Bagian 2: Daftar Tindakan */}
+            <section className="p-4 sm:p-5 space-y-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Daftar Tindakan Medis
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Tindakan dari master yang otomatis ditambahkan ketika paket dipilih
+                  </p>
                 </div>
+                <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+                  {procedureItems.length} tindakan
+                </span>
               </div>
 
-              <Separator />
-
-              {/* Bagian 4: Catatan Tambahan */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-medium">Catatan Tambahan</h3>
-                <Textarea
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  rows={2}
-                  placeholder="Catatan atau petunjuk operasional paket tindakan ini..."
-                  className="text-sm"
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Pilih &amp; Tambah Tindakan</Label>
+                <Combobox
+                  options={availableProcedures.map((procedure) => ({
+                    value: String(procedure.id),
+                    label: procedure.name,
+                  }))}
+                  value={selectedProcedureId}
+                  onValueChange={(value) => {
+                    setSelectedProcedureId(value);
+                    if (value) addProcedure(value);
+                  }}
+                  placeholder={referenceLoading ? 'Memuat master tindakan...' : 'Ketik atau pilih tindakan medis...'}
+                  searchPlaceholder="Ketik nama tindakan..."
+                  emptyText="Tidak ada tindakan tersedia"
+                  loading={referenceLoading}
                 />
               </div>
 
-              {/* Action Footer */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/70">
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => navigate('/clinical-packages')}
-                  className="h-9"
-                >
-                  Batal
-                </Button>
-                <Button type="submit" disabled={saving} className="h-9">
-                  {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                  {submitLabel}
-                </Button>
+              <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
+                      <th className="w-12 px-3 py-2 text-center">No</th>
+                      <th className="px-3 py-2 text-left">Nama Tindakan</th>
+                      <th className="w-28 px-3 py-2 text-left">Jenis</th>
+                      <th className="px-3 py-2 text-left">Catatan Tindakan</th>
+                      <th className="w-14 px-3 py-2 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {procedureItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
+                          Belum ada tindakan di paket ini. Pilih tindakan dari pencarian di atas.
+                        </td>
+                      </tr>
+                    ) : (
+                      procedureItems.map((item, index) => (
+                        <tr key={`${item.procedure_id}-${index}`} className="hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
+                          <td className="px-3 py-2 text-center font-mono text-muted-foreground">{index + 1}</td>
+                          <td className="px-3 py-2">
+                            <p className="font-medium text-foreground">{item.procedure?.name || `Tindakan #${item.procedure_id}`}</p>
+                            {item.procedure?.description && (
+                              <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">{item.procedure.description}</p>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5">
+                              {PROCEDURE_TYPE_LABELS[item.procedure?.procedure_type || ''] || 'Tindakan'}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2">
+                            <Input
+                              value={item.notes}
+                              onChange={(event) =>
+                                setProcedureItems((prev) =>
+                                  prev.map((currentItem, currentIndex) =>
+                                    currentIndex === index ? { ...currentItem, notes: event.target.value } : currentItem
+                                  )
+                                )
+                              }
+                              placeholder="Catatan/instruksi khusus tindakan..."
+                              className="!h-8 text-xs"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setProcedureItems((prev) => prev.filter((_, currentIndex) => currentIndex !== index))}
+                              title="Hapus tindakan"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
-            </form>
+            </section>
+
+            {/* Bagian 3: Daftar Obat & BHP */}
+            <section className="p-4 sm:p-5 space-y-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Daftar Obat &amp; BHP
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Obat standar yang otomatis dibuatkan order resep ke farmasi saat paket dipilih
+                  </p>
+                </div>
+                <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+                  {medicineItems.length} obat
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Pilih &amp; Tambah Obat / BHP</Label>
+                <Combobox
+                  options={availableMedicines.map((medicine) => ({
+                    value: String(medicine.id),
+                    label: medicine.name,
+                  }))}
+                  value={selectedMedicineId}
+                  onValueChange={(value) => {
+                    setSelectedMedicineId(value);
+                    if (value) addMedicine(value);
+                  }}
+                  placeholder={referenceLoading ? 'Memuat master obat...' : 'Ketik atau pilih obat / BHP...'}
+                  searchPlaceholder="Ketik nama obat..."
+                  emptyText="Tidak ada obat tersedia"
+                  loading={referenceLoading}
+                />
+              </div>
+
+              <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-900 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
+                      <th className="w-10 px-2.5 py-2 text-center">No</th>
+                      <th className="px-3 py-2 text-left">Nama Obat</th>
+                      <th className="w-20 px-2 py-2 text-left">Jumlah</th>
+                      <th className="w-24 px-2 py-2 text-left">Satuan</th>
+                      <th className="w-56 px-2 py-2 text-left">Signa (Aturan Pakai)</th>
+                      <th className="px-2 py-2 text-left">Catatan</th>
+                      <th className="w-12 px-2 py-2 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {medicineItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                          Belum ada obat di paket ini. (Opsional) Pilih obat dari pencarian di atas jika paket menyertakan resep/obat.
+                        </td>
+                      </tr>
+                    ) : (
+                      medicineItems.map((item, index) => (
+                        <tr key={`${item.medicine_id}-${index}`} className="hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
+                          <td className="px-2.5 py-2 text-center font-mono text-muted-foreground">{index + 1}</td>
+                          <td className="px-3 py-2">
+                            <p className="font-medium text-foreground">{item.medicine?.name || `Obat #${item.medicine_id}`}</p>
+                            {item.medicine?.dosage && (
+                              <p className="text-[11px] text-muted-foreground">{item.medicine.dosage}</p>
+                            )}
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input
+                              type="number"
+                              min="1"
+                              value={item.quantity}
+                              onChange={(event) =>
+                                updateMedicineItem(index, 'quantity', Math.max(Number(event.target.value) || 1, 1))
+                              }
+                              className="!h-8 text-xs font-mono"
+                            />
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input
+                              value={item.unit}
+                              onChange={(event) => updateMedicineItem(index, 'unit', event.target.value)}
+                              placeholder="tablet/vial"
+                              className="!h-8 text-xs"
+                            />
+                          </td>
+                          <td className="px-2 py-2">
+                            <Combobox
+                              allowCustomValue
+                              options={SIGNA_OPTIONS}
+                              value={item.signa}
+                              onValueChange={(value) => updateMedicineItem(index, 'signa', value)}
+                              placeholder="Pilih atau ketik signa"
+                              searchPlaceholder="Cari atau ketik signa..."
+                              emptyText="Tekan enter untuk menggunakan signa ini"
+                              className="!h-8 text-xs w-full"
+                            />
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input
+                              value={item.notes}
+                              onChange={(event) => updateMedicineItem(index, 'notes', event.target.value)}
+                              placeholder="Catatan tambahan..."
+                              className="!h-8 text-xs"
+                            />
+                          </td>
+                          <td className="px-2 py-2 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setMedicineItems((prev) => prev.filter((_, currentIndex) => currentIndex !== index))}
+                              title="Hapus obat"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Bagian 4: Catatan Tambahan */}
+            <section className="p-4 sm:p-5 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Catatan Tambahan
+              </div>
+              <Textarea
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={2}
+                placeholder="Catatan atau petunjuk operasional paket tindakan ini..."
+              />
+            </section>
+          </fieldset>
+
+          {/* Action Footer */}
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => navigate('/clinical-packages')}
+              className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              disabled={saving}
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+            >
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {submitLabel}
+            </Button>
           </div>
-        </section>
+        </form>
       </PageContent>
     </PageShell>
   );

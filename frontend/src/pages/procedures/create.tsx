@@ -1,35 +1,13 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { setPageTitle } from "@/lib/page-title";
-import { proceduresApi, TARIFF_COMPONENTS, PROCEDURE_TYPES } from "@/lib/api/procedures";
-import { masterDataApi, type MasterData } from "@/lib/api/master-data";
-import type { CreateProcedureRequest, PatientClass, TariffRequest, ProcedureType } from "@/lib/api/procedures";
-import { Button } from "@/components/ui/button";
+import { proceduresApi } from "@/lib/api/procedures";
+import { masterDataApi } from "@/lib/api/master-data";
+import type { CreateProcedureRequest, PatientClass, TariffRequest } from "@/lib/api/procedures";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
-import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ProcedureForm, type ProcedureMasterDataState } from "./components/procedure-form";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Loader2, RefreshCw } from "lucide-react";
-
-interface MasterDataState {
-  procedure_service_type: MasterData[];
-  procedure_group: MasterData[];
-  procedure_specialty: MasterData[];
-  patient_class: MasterData[];
-  anesthesia_type: MasterData[];
-}
+import { Activity } from "lucide-react";
 
 export default function ProcedureCreate() {
   const navigate = useNavigate();
@@ -37,7 +15,7 @@ export default function ProcedureCreate() {
 
   const [loading, setLoading] = useState(false);
   const [masterDataLoading, setMasterDataLoading] = useState(true);
-  const [masterData, setMasterData] = useState<MasterDataState>({
+  const [masterData, setMasterData] = useState<ProcedureMasterDataState>({
     procedure_service_type: [],
     procedure_group: [],
     procedure_specialty: [],
@@ -77,18 +55,18 @@ export default function ProcedureCreate() {
     try {
       setMasterDataLoading(true);
       const response = await masterDataApi.getMultiple([
-        'procedure_service_type',
-        'procedure_group',
-        'procedure_specialty',
-        'patient_class',
-        'anesthesia_type',
+        "procedure_service_type",
+        "procedure_group",
+        "procedure_specialty",
+        "patient_class",
+        "anesthesia_type",
       ]);
-      const data = response.data.data as unknown as MasterDataState;
+      const data = response.data.data as unknown as ProcedureMasterDataState;
       setMasterData(data);
-      
+
       // Initialize tariffs based on patient_class master data
       if (data.patient_class && data.patient_class.length > 0) {
-        const initialTariffs: TariffRequest[] = data.patient_class.map(pc => ({
+        const initialTariffs: TariffRequest[] = data.patient_class.map((pc) => ({
           patient_class: pc.code as PatientClass,
           administrasi: 0,
           sarana: 0,
@@ -100,9 +78,9 @@ export default function ProcedureCreate() {
           paramedis: 0,
           non_medis: 0,
         }));
-        setFormData(prev => ({ ...prev, tariffs: initialTariffs }));
+        setFormData((prev) => ({ ...prev, tariffs: initialTariffs }));
       }
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -112,33 +90,6 @@ export default function ProcedureCreate() {
       setMasterDataLoading(false);
     }
   };
-
-  // Convert master data to combobox options
-  const serviceTypeOptions: ComboboxOption[] = (masterData.procedure_service_type || []).map(item => ({
-    value: item.code,
-    label: item.name,
-  }));
-
-  const procedureGroupOptions: ComboboxOption[] = (masterData.procedure_group || []).map(item => ({
-    value: item.code,
-    label: item.name,
-  }));
-
-  const specialtyOptions: ComboboxOption[] = (masterData.procedure_specialty || []).map(item => ({
-    value: item.code,
-    label: item.name,
-  }));
-
-  const anesthesiaTypeOptions: ComboboxOption[] = (masterData.anesthesia_type || []).map(item => ({
-    value: item.code,
-    label: item.name,
-  }));
-
-  // Procedure type options (static)
-  const procedureTypeOptions: ComboboxOption[] = PROCEDURE_TYPES.map(item => ({
-    value: item.code,
-    label: item.label,
-  }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,322 +122,31 @@ export default function ProcedureCreate() {
     setFormData((prev) => ({
       ...prev,
       tariffs: prev.tariffs?.map((t) =>
-        t.patient_class === patientClass
-          ? { ...t, [component]: value }
-          : t
+        t.patient_class === patientClass ? { ...t, [component]: value } : t
       ),
     }));
-  };
-
-  const getTariffValue = (patientClass: PatientClass, component: string): number => {
-    const tariff = formData.tariffs?.find((t) => t.patient_class === patientClass);
-    return tariff ? (tariff as any)[component] || 0 : 0;
-  };
-
-  const calculateRowTotal = (patientClass: PatientClass): number => {
-    const tariff = formData.tariffs?.find((t) => t.patient_class === patientClass);
-    if (!tariff) return 0;
-    return TARIFF_COMPONENTS.reduce((sum, comp) => sum + ((tariff as any)[comp.key] || 0), 0);
-  };
-
-  const formatCurrency = (value: number): string => {
-    return new Intl.NumberFormat('id-ID').format(value);
   };
 
   return (
     <PageShell>
       <PageHeader
         title="Tambah Tindakan"
-        description="Tambah tindakan medis baru dengan tarif per kelas pasien"
+        description="Tambah tindakan medis baru beserta tarif per kelas pasien"
+        icon={Activity}
         onBack={() => navigate("/procedures")}
       />
-      <PageContent>
-      <div className="space-y-4">
-        <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-          DATA TINDAKAN
-        </div>
-        <div>
-          <form onSubmit={handleSubmit} className="space-y-6 [&_input]:h-9 [&_[role=combobox]]:h-9">
-            {/* Basic Information */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium">Informasi Dasar</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="code">Kode Tindakan *</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="code"
-                      value={formData.code}
-                      onChange={(e) => updateField("code", e.target.value)}
-                      placeholder="Contoh: TDK001"
-                      required
-                      className="flex-1"
-                    />
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      size="icon" 
-                      onClick={() => updateField("code", generateProcedureCode())}
-                      title="Generate Kode Otomatis"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nama Tindakan *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => updateField("name", e.target.value)}
-                    placeholder="Contoh: Konsultasi Dokter Umum"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="description">Deskripsi</Label>
-                <Textarea
-                  id="description"
-                  value={formData.description}
-                  onChange={(e) => updateField("description", e.target.value)}
-                  placeholder="Deskripsi tindakan..."
-                  rows={2}
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="procedure_type">Jenis Tindakan *</Label>
-                  <Combobox
-                    options={procedureTypeOptions}
-                    value={formData.procedure_type}
-                    onValueChange={(v) => updateField("procedure_type", v as ProcedureType)}
-                    placeholder="Pilih jenis tindakan"
-                    searchPlaceholder="Cari jenis tindakan..."
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="service_type">Jenis Layanan</Label>
-                  <Combobox
-                    options={serviceTypeOptions}
-                    value={formData.service_type}
-                    onValueChange={(v) => updateField("service_type", v)}
-                    placeholder="Pilih jenis layanan"
-                    searchPlaceholder="Cari jenis layanan..."
-                    loading={masterDataLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="procedure_group">Kelompok Tindakan</Label>
-                  <Combobox
-                    options={procedureGroupOptions}
-                    value={formData.procedure_group}
-                    onValueChange={(v) => updateField("procedure_group", v)}
-                    placeholder="Pilih kelompok"
-                    searchPlaceholder="Cari kelompok tindakan..."
-                    loading={masterDataLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="specialty">Spesialisasi</Label>
-                  <Combobox
-                    options={specialtyOptions}
-                    value={formData.specialty}
-                    onValueChange={(v) => updateField("specialty", v)}
-                    placeholder="Pilih spesialisasi"
-                    searchPlaceholder="Cari spesialisasi..."
-                    loading={masterDataLoading}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Classification INA-CBG */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium">Klasifikasi INA-CBG</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="inacbg_code">Kode INA-CBG</Label>
-                  <Input
-                    id="inacbg_code"
-                    value={formData.inacbg_code}
-                    onChange={(e) => updateField("inacbg_code", e.target.value)}
-                    placeholder="Contoh: I-1-10-I"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="inacbg_name">Nama INA-CBG</Label>
-                  <Input
-                    id="inacbg_name"
-                    value={formData.inacbg_name}
-                    onChange={(e) => updateField("inacbg_name", e.target.value)}
-                    placeholder="Nama grup INA-CBG"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="icd9cm_code">Kode ICD-9-CM</Label>
-                  <Input
-                    id="icd9cm_code"
-                    value={formData.icd9cm_code}
-                    onChange={(e) => updateField("icd9cm_code", e.target.value)}
-                    placeholder="Contoh: 89.03"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="icd10pcs_code">Kode ICD-10-PCS</Label>
-                  <Input
-                    id="icd10pcs_code"
-                    value={formData.icd10pcs_code}
-                    onChange={(e) => updateField("icd10pcs_code", e.target.value)}
-                    placeholder="Kode ICD-10-PCS"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Tarif Per Kelas Pasien */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium">Tarif Per Kelas Pasien</h3>
-              {masterDataLoading ? (
-                <div className="text-center py-4 text-muted-foreground">Memuat data kelas pasien...</div>
-              ) : masterData.patient_class.length === 0 ? (
-                <div className="text-center py-4 text-muted-foreground">Tidak ada data kelas pasien</div>
-              ) : (
-                <div className="border rounded-lg overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/50">
-                        <TableHead className="font-semibold min-w-[120px] sticky left-0 bg-muted/50">Kelas Pasien</TableHead>
-                        {TARIFF_COMPONENTS.map((comp) => (
-                          <TableHead key={comp.key} className="text-center min-w-[120px]">
-                            {comp.label}
-                          </TableHead>
-                        ))}
-                        <TableHead className="text-center min-w-[130px] font-semibold bg-muted/50">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {masterData.patient_class.map((pc) => (
-                        <TableRow key={pc.code}>
-                          <TableCell className="font-medium sticky left-0 bg-background">
-                            {pc.name}
-                          </TableCell>
-                          {TARIFF_COMPONENTS.map((comp) => (
-                            <TableCell key={comp.key} className="p-1">
-                              <Input
-                                type="number"
-                                className="h-8 text-right text-sm"
-                                value={getTariffValue(pc.code as PatientClass, comp.key) || ""}
-                                onChange={(e) =>
-                                  updateTariff(pc.code as PatientClass, comp.key, Number(e.target.value) || 0)
-                                }
-                                placeholder="0"
-                              />
-                            </TableCell>
-                          ))}
-                          <TableCell className="text-right font-semibold bg-muted/30">
-                            {formatCurrency(calculateRowTotal(pc.code as PatientClass))}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-
-            <Separator />
-
-            {/* Detail Tindakan */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium">Detail Tindakan</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="duration">Durasi (menit)</Label>
-                  <Input
-                    id="duration"
-                    type="number"
-                    value={formData.duration}
-                    onChange={(e) => updateField("duration", Number(e.target.value))}
-                    placeholder="0"
-                  />
-                </div>
-                <div className="flex items-center space-x-2 pt-8">
-                  <Switch
-                    id="is_surgical"
-                    checked={formData.is_surgical}
-                    onCheckedChange={(v) => updateField("is_surgical", v)}
-                  />
-                  <Label htmlFor="is_surgical">Tindakan Bedah</Label>
-                </div>
-                <div className="flex items-center space-x-2 pt-8">
-                  <Switch
-                    id="is_emergency"
-                    checked={formData.is_emergency}
-                    onCheckedChange={(v) => updateField("is_emergency", v)}
-                  />
-                  <Label htmlFor="is_emergency">Tindakan Darurat</Label>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="requires_anesthesia"
-                    checked={formData.requires_anesthesia}
-                    onCheckedChange={(v) => updateField("requires_anesthesia", v)}
-                  />
-                  <Label htmlFor="requires_anesthesia">Perlu Anestesi</Label>
-                </div>
-                {formData.requires_anesthesia && (
-                  <div className="space-y-2">
-                    <Label htmlFor="anesthesia_type">Jenis Anestesi</Label>
-                    <Combobox
-                      options={anesthesiaTypeOptions}
-                      value={formData.anesthesia_type}
-                      onValueChange={(v) => updateField("anesthesia_type", v)}
-                      placeholder="Pilih jenis anestesi"
-                      searchPlaceholder="Cari jenis anestesi..."
-                      loading={masterDataLoading}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="is_active"
-                  checked={formData.is_active}
-                  onCheckedChange={(v) => updateField("is_active", v)}
-                />
-                <Label htmlFor="is_active">Aktif</Label>
-              </div>
-            </div>
-
-            {/* Sticky Footer */}
-            <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-border/70 bg-background/95 px-3 py-3 backdrop-blur -mx-3 sm:-mx-4">
-              <Button variant="outline" type="button" asChild className="h-9">
-                <Link to="/procedures">Batal</Link>
-              </Button>
-              <Button type="submit" disabled={loading} className="h-9 min-w-28">
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Menyimpan...
-                  </>
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    Simpan
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </div>
+      <PageContent noPadding className="flex-none">
+        <ProcedureForm
+          formData={formData}
+          masterData={masterData}
+          masterDataLoading={masterDataLoading}
+          saving={loading}
+          submitLabel="Simpan Tindakan"
+          onGenerateCode={() => updateField("code", generateProcedureCode())}
+          onUpdateField={updateField}
+          onUpdateTariff={updateTariff}
+          onSubmit={handleSubmit}
+        />
       </PageContent>
     </PageShell>
   );

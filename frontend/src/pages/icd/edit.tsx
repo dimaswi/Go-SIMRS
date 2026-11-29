@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -174,9 +173,17 @@ export default function ICDEditPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageShell>
+        <PageHeader
+          icon={isICD10 ? Stethoscope : Syringe}
+          title={`Edit ${isICD10 ? "ICD-10" : "ICD-9-CM"}`}
+          description="Memuat data kode..."
+          onBack={() => navigate(`/icd?type=${type}`)}
+        />
+        <PageContent noPadding className="p-8 flex items-center justify-center min-h-[220px]">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </PageContent>
+      </PageShell>
     );
   }
 
@@ -186,73 +193,57 @@ export default function ICDEditPage() {
         icon={isICD10 ? Stethoscope : Syringe}
         title={`Edit ${isICD10 ? "ICD-10" : "ICD-9-CM"}`}
         badges={
-          <Badge variant="outline" className="font-mono">
+          <Badge variant="outline" className="rounded-none font-mono text-[10px] h-5 px-2">
             {originalCode}
           </Badge>
         }
         description={`Perbarui informasi kode ${isICD10 ? "diagnosis" : "prosedur"}`}
         onBack={() => navigate(`/icd?type=${type}`)}
       />
-      <PageContent>
+      <PageContent noPadding className="flex-none">
         <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                {/* Basic Information */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                    Informasi Dasar
-                  </h3>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="code"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Kode *</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder={isICD10 ? "Contoh: A00.1" : "Contoh: 00.01"}
-                              className="font-mono"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            Kode {isICD10 ? "ICD-10" : "ICD-9-CM"} dengan format standar
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="code2"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Kode Alternatif</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder={isICD10 ? "Contoh: A001" : "Contoh: 0001"}
-                              className="font-mono"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            Kode tanpa titik (opsional)
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
+            <fieldset
+              disabled={submitting}
+              className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs"
+            >
+              {/* Basic Information */}
+              <section className="p-4 sm:p-5 space-y-4">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Informasi Dasar
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="display"
+                    name="code"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nama/Deskripsi *</FormLabel>
+                        <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                          Kode {isICD10 ? "ICD-10" : "ICD-9-CM"} <span className="text-destructive">*</span>
+                        </FormLabel>
                         <FormControl>
-                          <Textarea
-                            placeholder={isICD10 ? "Contoh: Cholera due to Vibrio cholerae 01, biovar eltor" : "Contoh: Therapeutic ultrasound of vessels of head and neck"}
-                            className="min-h-[80px]"
+                          <Input
+                            placeholder={isICD10 ? "Contoh: A00.1" : "Contoh: 00.01"}
+                            className="font-mono"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="code2"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                          Kode Alternatif (Tanpa Titik)
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={isICD10 ? "Contoh: A001" : "Contoh: 0001"}
+                            className="font-mono"
                             {...field}
                           />
                         </FormControl>
@@ -261,178 +252,174 @@ export default function ICDEditPage() {
                     )}
                   />
                 </div>
+                <FormField
+                  control={form.control}
+                  name="display"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                        Nama / Deskripsi <span className="text-destructive">*</span>
+                      </FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder={
+                            isICD10
+                              ? "Contoh: Cholera due to Vibrio cholerae 01, biovar eltor"
+                              : "Contoh: Therapeutic ultrasound of vessels of head and neck"
+                          }
+                          rows={2}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </section>
 
-                {/* Attributes */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                    Atribut Kode
-                  </h3>
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <FormField
-                      control={form.control}
-                      name="valid_code"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-sm">Kode Valid</FormLabel>
-                            <FormDescription className="text-xs">
-                              Bukan header/kategori
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="acc_pdx"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-sm">Acc PDx</FormLabel>
-                            <FormDescription className="text-xs">
-                              Acceptable as Primary Dx
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="asterisk"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-sm">Asterisk</FormLabel>
-                            <FormDescription className="text-xs">
-                              Kode manifestasi (*)
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="im"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-sm">Indonesia Modified</FormLabel>
-                            <FormDescription className="text-xs">
-                              Modifikasi Indonesia
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+              {/* Attributes */}
+              <section className="p-4 sm:p-5 space-y-4">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Atribut Kode
                 </div>
-
-                {/* Classification */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                    Klasifikasi (Opsional)
-                  </h3>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="chapter"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Chapter</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Contoh: I, II, III..." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="chapter_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Nama Chapter</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Contoh: Certain infectious and parasitic diseases" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </div>
-
-                {/* Status */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                    Status
-                  </h3>
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                   <FormField
                     control={form.control}
-                    name="is_active"
+                    name="valid_code"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                          <FormLabel>Status Aktif</FormLabel>
-                          <FormDescription>
-                            Kode yang tidak aktif tidak akan muncul di pencarian
-                          </FormDescription>
+                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                        <div className="space-y-0.5 pr-2">
+                          <FormLabel className="text-xs font-medium cursor-pointer">Kode Valid</FormLabel>
+                          <p className="text-[11px] text-muted-foreground">Bukan header/kategori</p>
                         </div>
                         <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="acc_pdx"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                        <div className="space-y-0.5 pr-2">
+                          <FormLabel className="text-xs font-medium cursor-pointer">Acc PDx</FormLabel>
+                          <p className="text-[11px] text-muted-foreground">Acceptable as Primary Dx</p>
+                        </div>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="asterisk"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                        <div className="space-y-0.5 pr-2">
+                          <FormLabel className="text-xs font-medium cursor-pointer">Asterisk</FormLabel>
+                          <p className="text-[11px] text-muted-foreground">Kode manifestasi (*)</p>
+                        </div>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="im"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                        <div className="space-y-0.5 pr-2">
+                          <FormLabel className="text-xs font-medium cursor-pointer">Indonesia Modified</FormLabel>
+                          <p className="text-[11px] text-muted-foreground">Modifikasi Indonesia</p>
+                        </div>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
                         </FormControl>
                       </FormItem>
                     )}
                   />
                 </div>
+              </section>
 
-                {/* Actions */}
-                <div className="flex justify-end gap-3 pt-4 border-t">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => navigate(`/icd?type=${type}`)}
-                  >
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Save className="mr-2 h-4 w-4" />
-                    )}
-                    Simpan Perubahan
-                  </Button>
+              {/* Classification & Status */}
+              <section className="p-4 sm:p-5 space-y-4">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Klasifikasi &amp; Status
                 </div>
-              </form>
-            </Form>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="chapter"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Chapter</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Contoh: I, II, III..." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="chapter_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Nama Chapter</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Contoh: Certain infectious and parasitic diseases" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="is_active"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                      <div className="space-y-0.5">
+                        <FormLabel className="text-xs font-medium cursor-pointer">Status Aktif</FormLabel>
+                        <p className="text-[11px] text-muted-foreground">
+                          Kode yang tidak aktif tidak akan muncul di pencarian
+                        </p>
+                      </div>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </section>
+            </fieldset>
+
+            {/* Actions Footer */}
+            <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(`/icd?type=${type}`)}
+                className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+              >
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Simpan Perubahan
+              </Button>
+            </div>
+          </form>
+        </Form>
       </PageContent>
     </PageShell>
   );

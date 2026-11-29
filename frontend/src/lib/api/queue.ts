@@ -183,6 +183,15 @@ export interface Registration {
     };
     created_at?: string;
   }[];
+  // Pre-enriched registration index fields (returned when include_index_summary=true)
+  bpjs_queue?: {
+    id: number;
+    kode_booking: string;
+    status: string;
+  };
+  spri_number?: string;
+  spri_is_bpjs?: boolean;
+  sep_ranap_number?: string;
   // GORM fields - both cases supported
   created_at?: string;
   updated_at?: string;
@@ -257,10 +266,19 @@ export const registrationApi = {
     destination_room_id?: number;
     registration_type?: string;
     service_type?: string;
+    include_index_summary?: boolean;
   }) =>
     api.get<{
       data: Registration[];
-      meta: { page: number; limit: number; total: number; total_page: number };
+      meta: {
+        page: number;
+        limit: number;
+        total: number;
+        total_page: number;
+        tab_counts?: Record<string, number>;
+        scheduled_today_count?: number;
+        pending_admission_count?: number;
+      };
     }>("/registrations", { params }),
 
   // Get today's registrations

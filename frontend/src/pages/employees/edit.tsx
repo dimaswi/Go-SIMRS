@@ -13,12 +13,6 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Loader2,
   User,
-  MapPin,
-  Briefcase,
-  GraduationCap,
-  Heart,
-  Building2,
-  Stethoscope
 } from "lucide-react";
 import { setPageTitle } from "@/lib/page-title";
 
@@ -411,21 +405,21 @@ export default function EmployeeEdit() {
         icon={User}
         onBack={() => navigate("/employees")}
       />
-      <PageContent noPadding>
-        <form onSubmit={handleSubmit} className="[&_label]:tracking-[0.01em] [&_input]:h-8 [&_[role=combobox]]:h-8">
-          <div className="p-3 sm:p-4 space-y-5">
+      <PageContent noPadding className="flex-none min-w-0">
+        <form onSubmit={handleSubmit} className="[&_label]:tracking-[0.01em] [&_input]:h-9 [&_input]:rounded-none [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_textarea]:rounded-none">
+          <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {/* Status Card */}
-          <div className="space-y-4">
-            <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Status Pegawai
             </div>
             <div>
-              <div className="flex items-center justify-between border border-border/50 p-3">
+              <div className="flex items-center justify-between border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3.5 py-2.5 max-w-md">
                 <div className="space-y-0.5">
-                  <Label htmlFor="is_active" className="text-sm font-medium cursor-pointer">
+                  <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
                     Status Pegawai
                   </Label>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     {formData.is_active ? 'Pegawai aktif' : 'Pegawai tidak aktif'}
                   </p>
                 </div>
@@ -436,12 +430,11 @@ export default function EmployeeEdit() {
                 />
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Personal Information */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <User className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Data Pribadi
             </div>
             <div>
@@ -595,12 +588,11 @@ export default function EmployeeEdit() {
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Address Information */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <MapPin className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Alamat
             </div>
             <div>
@@ -716,12 +708,11 @@ export default function EmployeeEdit() {
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Employment Information */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Briefcase className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Data Kepegawaian
             </div>
             <div>
@@ -818,13 +809,12 @@ export default function EmployeeEdit() {
                 )}
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Medical Staff License Information */}
           {isMedicalStaff && (
-            <div className="space-y-4">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                <Stethoscope className="h-3 w-3" />
+            <section className="p-4 sm:p-5 space-y-4">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
                 Surat Izin Praktik
               </div>
               <div>
@@ -905,13 +895,12 @@ export default function EmployeeEdit() {
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
           {/* Education */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <GraduationCap className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Pendidikan
             </div>
             <div>
@@ -957,12 +946,11 @@ export default function EmployeeEdit() {
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Bank Information */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Building2 className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Informasi Bank
             </div>
             <div>
@@ -1006,12 +994,11 @@ export default function EmployeeEdit() {
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Emergency Contact */}
-          <div className="space-y-4">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Heart className="h-3 w-3" />
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
               Kontak Darurat
             </div>
             <div>
@@ -1055,10 +1042,10 @@ export default function EmployeeEdit() {
                 </div>
               </div>
             </div>
-          </div>
+          </section>
           </div>
 
-          <div className="px-4 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"

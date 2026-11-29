@@ -8,17 +8,19 @@ import { Switch } from "@/components/ui/switch";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { nutritionIngredientApi, nutritionIngredientUnitLabels } from "@/lib/api/nutrition";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, Save, Utensils } from "lucide-react";
 import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-import { NutritionSectionPanel } from "../shared-page-chrome";
 
 export default function NutritionIngredientCreate() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
 
-  const unitOptions: ComboboxOption[] = Object.entries(nutritionIngredientUnitLabels).map(([value, label]) => ({ value, label }));
+  const unitOptions: ComboboxOption[] = Object.entries(nutritionIngredientUnitLabels).map(([value, label]) => ({
+    value,
+    label,
+  }));
 
   const [formData, setFormData] = useState({
     name: "",
@@ -59,64 +61,127 @@ export default function NutritionIngredientCreate() {
     <PageShell>
       <PageHeader
         title="Tambah Bahan Gizi"
-        description="Buat master bahan baku untuk dipakai pada komposisi menu makanan per porsi."
+        description="Registrasi master bahan baku untuk komposisi menu makanan per porsi"
+        icon={Utensils}
         onBack={() => navigate("/nutrition/ingredients")}
-        actions={(
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" form="nutrition-ingredient-create-form" size="sm" disabled={loading}>
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              Simpan Bahan
-            </Button>
-          </div>
-        )}
       />
 
-      <PageContent className="flex-none pb-8">
-        <form id="nutrition-ingredient-create-form" onSubmit={handleSubmit} className="space-y-6">
-          <NutritionSectionPanel title="Informasi Bahan" description="Isi identitas bahan, kategori, satuan default, dan status aktif.">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Kode Bahan</Label>
-                <Input value="Otomatis dibuat sistem saat simpan" disabled className="bg-muted" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="name">Nama Bahan *</Label>
-                <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Contoh: Beras" required />
-              </div>
-              <div className="space-y-2">
-                <Label>Kategori Bahan</Label>
-                <Input value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} placeholder="Contoh: Karbohidrat, Bumbu, Lauk" />
-              </div>
-              <div className="space-y-2">
-                <Label>Satuan Default</Label>
-                <Combobox options={unitOptions} value={formData.default_unit} onValueChange={(value) => setFormData({ ...formData, default_unit: value })} placeholder="Pilih satuan..." />
-              </div>
-              <div className="space-y-2">
-                <Label>Berat/Isi Default</Label>
+      <PageContent noPadding className="flex-none min-w-0">
+        <form onSubmit={handleSubmit} className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Bahan Baku
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Kode Bahan</Label>
                 <Input
+                  value="Otomatis dibuat sistem"
+                  disabled
+                  className="h-9 rounded-none text-xs bg-muted font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label htmlFor="name" className="text-xs font-medium">
+                  Nama Bahan <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Contoh: Beras"
+                  className="h-9 rounded-none text-xs"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="category" className="text-xs font-medium">
+                  Kategori Bahan
+                </Label>
+                <Input
+                  id="category"
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  placeholder="Contoh: Karbohidrat, Bumbu, Lauk"
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Satuan Default</Label>
+                <Combobox
+                  options={unitOptions}
+                  value={formData.default_unit}
+                  onValueChange={(value) => setFormData({ ...formData, default_unit: value })}
+                  placeholder="Pilih satuan..."
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="default_weight" className="text-xs font-medium">
+                  Berat / Isi Default
+                </Label>
+                <Input
+                  id="default_weight"
                   type="number"
                   min="0"
                   step="0.01"
                   value={formData.default_weight || ""}
                   onChange={(e) => setFormData({ ...formData, default_weight: parseFloat(e.target.value) || 0 })}
                   placeholder="Contoh: 500"
+                  className="h-9 rounded-none text-xs font-mono"
                 />
               </div>
-              <div className="flex items-center gap-3 pt-6">
-                <Switch checked={formData.is_active} onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })} />
-                <Label>Bahan Aktif</Label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Status Operasional</Label>
+                <div className="h-9 flex items-center justify-between px-3 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                  <span className="text-xs font-medium">{formData.is_active ? "Bahan Aktif" : "Nonaktif"}</span>
+                  <Switch
+                    checked={formData.is_active}
+                    onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                  />
+                </div>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>Catatan</Label>
-              <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder="Catatan tambahan..." rows={2} />
-            </div>
-          </NutritionSectionPanel>
 
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => navigate("/nutrition/ingredients")}>Batal</Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <div className="space-y-1.5">
+              <Label htmlFor="notes" className="text-xs font-medium">
+                Catatan Tambahan
+              </Label>
+              <Textarea
+                id="notes"
+                value={formData.notes}
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                placeholder="Catatan tambahan..."
+                rows={2}
+                className="rounded-none text-xs resize-none min-h-[64px]"
+              />
+            </div>
+          </section>
+
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate("/nutrition/ingredients")}
+              disabled={loading}
+              className="rounded-none h-8 px-4 text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+            >
+              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Simpan Bahan
             </Button>
           </div>

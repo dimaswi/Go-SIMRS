@@ -1,0 +1,474 @@
+import type { FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import type { MedicineCategory, MedicineType, MedicineForm as MedicineFormType } from "@/lib/api/medicines";
+import { DPHOMappingField } from "../dpho-mapping-field";
+import { Loader2, Save } from "lucide-react";
+
+export interface MedicineFormValues {
+  code?: string;
+  name: string;
+  generic_name: string;
+  description: string;
+  category: MedicineCategory | "";
+  type: MedicineType;
+  form: MedicineFormType | "";
+  strength: string;
+  unit: string;
+  unit_large: string;
+  large_to_small_factor: number;
+  manufacturer: string;
+  min_stock: number;
+  max_stock: number;
+  purchase_price: number;
+  selling_price: number;
+  dpho_kode_obat: string;
+  dpho_nama_obat: string;
+  indication: string;
+  contraindication: string;
+  side_effects: string;
+  dosage: string;
+  interaction: string;
+  storage_info: string;
+  is_active: boolean;
+  require_recipe: boolean;
+  notes: string;
+}
+
+interface MedicineFormProps {
+  mode: "create" | "edit";
+  formId?: string;
+  formData: MedicineFormValues;
+  setFormData: React.Dispatch<React.SetStateAction<MedicineFormValues>>;
+  categoryOptions: ComboboxOption[];
+  typeOptions: ComboboxOption[];
+  formOptions: ComboboxOption[];
+  unitOptions: ComboboxOption[];
+  loading: boolean;
+  onSubmit: (e: FormEvent) => void;
+  onCancel: () => void;
+}
+
+export function MedicineForm({
+  mode,
+  formId,
+  formData,
+  setFormData,
+  categoryOptions,
+  typeOptions,
+  formOptions,
+  unitOptions,
+  loading,
+  onSubmit,
+  onCancel,
+}: MedicineFormProps) {
+  return (
+    <form
+      id={formId}
+      onSubmit={onSubmit}
+      className="divide-y divide-neutral-200 dark:divide-neutral-800"
+    >
+      {/* Informasi Dasar */}
+      <section className="p-4 sm:p-5 space-y-4">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Informasi Dasar & Klasifikasi
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">Kode Obat</Label>
+            <Input
+              value={mode === "create" ? "Otomatis dibuat sistem saat simpan" : formData.code || ""}
+              disabled
+              className="h-9 rounded-none text-xs bg-muted font-mono"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="name" className="text-xs font-medium">
+              Nama Obat <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="name"
+              required
+              placeholder="Contoh: Paracetamol 500mg"
+              value={formData.name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="generic_name" className="text-xs font-medium">
+              Nama Generik
+            </Label>
+            <Input
+              id="generic_name"
+              placeholder="Contoh: Paracetamol"
+              value={formData.generic_name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, generic_name: e.target.value }))}
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">
+              Kategori <span className="text-destructive">*</span>
+            </Label>
+            <Combobox
+              options={categoryOptions}
+              value={formData.category}
+              onValueChange={(value) =>
+                setFormData((prev) => ({ ...prev, category: value as MedicineCategory }))
+              }
+              placeholder="Pilih kategori"
+              searchPlaceholder="Cari kategori..."
+              emptyText="Kategori tidak ditemukan"
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">
+              Golongan Obat <span className="text-destructive">*</span>
+            </Label>
+            <Combobox
+              options={typeOptions}
+              value={formData.type}
+              onValueChange={(value) =>
+                setFormData((prev) => ({ ...prev, type: value as MedicineType }))
+              }
+              placeholder="Pilih golongan"
+              searchPlaceholder="Cari golongan..."
+              emptyText="Golongan tidak ditemukan"
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">
+              Bentuk Sediaan <span className="text-destructive">*</span>
+            </Label>
+            <Combobox
+              options={formOptions}
+              value={formData.form}
+              onValueChange={(value) =>
+                setFormData((prev) => ({ ...prev, form: value as MedicineFormType }))
+              }
+              placeholder="Pilih bentuk"
+              searchPlaceholder="Cari bentuk..."
+              emptyText="Bentuk tidak ditemukan"
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="strength" className="text-xs font-medium">
+              Kekuatan / Dosis
+            </Label>
+            <Input
+              id="strength"
+              placeholder="Contoh: 500mg, 10ml"
+              value={formData.strength}
+              onChange={(e) => setFormData((prev) => ({ ...prev, strength: e.target.value }))}
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="unit" className="text-xs font-medium">
+              Satuan <span className="text-destructive">*</span>
+            </Label>
+            <Combobox
+              options={unitOptions}
+              value={formData.unit}
+              onValueChange={(value) => setFormData((prev) => ({ ...prev, unit: value }))}
+              placeholder="Pilih satuan..."
+              searchPlaceholder="Cari satuan..."
+              emptyText="Satuan tidak ditemukan"
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+        </div>
+
+        <DPHOMappingField
+          valueCode={formData.dpho_kode_obat}
+          valueName={formData.dpho_nama_obat}
+          onChange={(mapping: { code: string; name: string }) =>
+            setFormData((prev) => ({
+              ...prev,
+              dpho_kode_obat: mapping.code,
+              dpho_nama_obat: mapping.name,
+            }))
+          }
+          onClear={() =>
+            setFormData((prev) => ({
+              ...prev,
+              dpho_kode_obat: "",
+              dpho_nama_obat: "",
+            }))
+          }
+        />
+      </section>
+
+      {/* Harga & Stok */}
+      <section className="p-4 sm:p-5 space-y-4">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Harga & Batas Stok
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="purchase_price" className="text-xs font-medium">
+              Harga Beli (HNA)
+            </Label>
+            <CurrencyInput
+              id="purchase_price"
+              placeholder="0"
+              value={formData.purchase_price || 0}
+              onChange={(val) =>
+                setFormData((prev) => ({ ...prev, purchase_price: Number(val) || 0 }))
+              }
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="selling_price" className="text-xs font-medium">
+              Harga Jual (HET)
+            </Label>
+            <CurrencyInput
+              id="selling_price"
+              placeholder="0"
+              value={formData.selling_price || 0}
+              onChange={(val) =>
+                setFormData((prev) => ({ ...prev, selling_price: Number(val) || 0 }))
+              }
+              className="h-9 rounded-none text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="min_stock" className="text-xs font-medium">
+              Stok Minimum
+            </Label>
+            <Input
+              id="min_stock"
+              type="number"
+              min={0}
+              placeholder="0"
+              value={formData.min_stock || ""}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, min_stock: parseInt(e.target.value) || 0 }))
+              }
+              className="h-9 rounded-none text-xs font-mono"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="max_stock" className="text-xs font-medium">
+              Stok Maksimum
+            </Label>
+            <Input
+              id="max_stock"
+              type="number"
+              min={0}
+              placeholder="100"
+              value={formData.max_stock || ""}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, max_stock: parseInt(e.target.value) || 0 }))
+              }
+              className="h-9 rounded-none text-xs font-mono"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Informasi Medis */}
+      <section className="p-4 sm:p-5 space-y-4">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Informasi Medis & Klinis
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="indication" className="text-xs font-medium">
+              Indikasi
+            </Label>
+            <Textarea
+              id="indication"
+              placeholder="Indikasi penggunaan obat..."
+              value={formData.indication}
+              onChange={(e) => setFormData((prev) => ({ ...prev, indication: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="contraindication" className="text-xs font-medium">
+              Kontraindikasi
+            </Label>
+            <Textarea
+              id="contraindication"
+              placeholder="Kondisi di mana obat tidak boleh digunakan..."
+              value={formData.contraindication}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, contraindication: e.target.value }))
+              }
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="dosage" className="text-xs font-medium">
+              Dosis
+            </Label>
+            <Textarea
+              id="dosage"
+              placeholder="Petunjuk dosis penggunaan..."
+              value={formData.dosage}
+              onChange={(e) => setFormData((prev) => ({ ...prev, dosage: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="side_effects" className="text-xs font-medium">
+              Efek Samping
+            </Label>
+            <Textarea
+              id="side_effects"
+              placeholder="Efek samping yang mungkin terjadi..."
+              value={formData.side_effects}
+              onChange={(e) => setFormData((prev) => ({ ...prev, side_effects: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="interaction" className="text-xs font-medium">
+              Interaksi Obat
+            </Label>
+            <Textarea
+              id="interaction"
+              placeholder="Interaksi dengan obat lain..."
+              value={formData.interaction}
+              onChange={(e) => setFormData((prev) => ({ ...prev, interaction: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="storage_info" className="text-xs font-medium">
+              Penyimpanan
+            </Label>
+            <Textarea
+              id="storage_info"
+              placeholder="Cara penyimpanan obat..."
+              value={formData.storage_info}
+              onChange={(e) => setFormData((prev) => ({ ...prev, storage_info: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Properti & Catatan Tambahan */}
+      <section className="p-4 sm:p-5 space-y-4">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Properti & Catatan Tambahan
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex items-center justify-between px-3.5 py-2.5 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+            <div>
+              <Label htmlFor="require_recipe" className="text-xs font-medium cursor-pointer">
+                Butuh Resep Dokter
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Obat hanya bisa diberikan dengan resep
+              </p>
+            </div>
+            <Switch
+              id="require_recipe"
+              checked={formData.require_recipe}
+              onCheckedChange={(checked) =>
+                setFormData((prev) => ({ ...prev, require_recipe: checked }))
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between px-3.5 py-2.5 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+            <div>
+              <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
+                Status Obat Aktif
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Status obat aktif/tersedia di modul layanan
+              </p>
+            </div>
+            <Switch
+              id="is_active"
+              checked={formData.is_active}
+              onCheckedChange={(checked) =>
+                setFormData((prev) => ({ ...prev, is_active: checked }))
+              }
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="description" className="text-xs font-medium">
+              Deskripsi
+            </Label>
+            <Textarea
+              id="description"
+              placeholder="Deskripsi obat..."
+              value={formData.description}
+              onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="notes" className="text-xs font-medium">
+              Catatan
+            </Label>
+            <Textarea
+              id="notes"
+              placeholder="Catatan tambahan..."
+              value={formData.notes}
+              onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
+              className="rounded-none text-xs min-h-[64px] resize-none"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Action Footer */}
+      <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={loading}
+          className="rounded-none h-8 px-4 text-xs"
+        >
+          Batal
+        </Button>
+        <Button
+          type="submit"
+          disabled={loading}
+          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Menyimpan...
+            </>
+          ) : (
+            <>
+              <Save className="h-3.5 w-3.5" />
+              {mode === "create" ? "Simpan Obat" : "Simpan Perubahan"}
+            </>
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}

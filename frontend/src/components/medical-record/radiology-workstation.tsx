@@ -14,6 +14,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -28,6 +29,8 @@ import {
   ShieldCheck,
   ShieldX,
   CheckCircle2,
+  Plus,
+  FileText,
 } from "lucide-react";
 import { procedureOrdersApi, proceduresApi, visitProceduresApi, printApi, PROCEDURE_ORDER_STATUS, signatureApi, DOCUMENT_TYPES } from "@/lib/api";
 import type { ProcedureOrder, ProcedureOrderItem, ProcedureParameter, Procedure } from "@/lib/api/procedure-orders";
@@ -633,7 +636,7 @@ export function RadiologyWorkstation({
     const isEditable = selectedOrder?.status === "in_progress" && canPerformOrDuplicate;
 
     if (!isEditable) {
-      return <span className="text-sm">{value || "-"}</span>;
+      return <span className="text-xs whitespace-pre-wrap">{value || "-"}</span>;
     }
 
     if (param.input_type === "textarea") {
@@ -643,7 +646,7 @@ export function RadiologyWorkstation({
           onChange={(e) => updateInlineResult(item.id!, param.id, e.target.value)}
           placeholder={param.description || "..."}
           rows={2}
-          className="min-w-[150px] text-sm"
+          className="min-w-[180px] rounded-none text-xs resize-y"
         />
       );
     }
@@ -652,12 +655,12 @@ export function RadiologyWorkstation({
       try { options = JSON.parse(param.options); } catch { options = param.options.split(",").map((o) => o.trim()); }
       return (
         <Select value={value} onValueChange={(v) => updateInlineResult(item.id!, param.id, v)}>
-          <SelectTrigger className="min-w-[120px] h-8 text-sm">
+          <SelectTrigger className="min-w-[120px] h-8 rounded-none text-xs">
             <SelectValue placeholder="Silahkan Pilih" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="rounded-none">
             {options.map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+              <SelectItem key={opt} value={opt} className="text-xs">{opt}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -669,7 +672,7 @@ export function RadiologyWorkstation({
         value={value}
         onChange={(e) => updateInlineResult(item.id!, param.id, e.target.value)}
         placeholder={param.description || "..."}
-        className="min-w-[120px] h-8 text-sm"
+        className="min-w-[120px] h-8 rounded-none text-xs"
         step={param.input_type === "number" ? "any" : undefined}
       />
     );
@@ -697,16 +700,35 @@ export function RadiologyWorkstation({
       ] || { label: status, variant: "secondary" as const }
       : { label: "Unknown", variant: "secondary" as const };
     return (
-      <Badge variant={config.variant} className="text-[10px] px-1.5 py-0 h-5">
+      <Badge
+        variant={config.variant}
+        className="h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none"
+      >
         {config.label}
       </Badge>
     );
   };
 
   const getItemStatusBadge = (status: string) => {
-    if (status === "completed") return <Badge className="bg-green-100 text-green-800 text-xs">Selesai</Badge>;
-    if (status === "in_progress") return <Badge variant="outline" className="text-xs">Dikerjakan</Badge>;
-    return <Badge variant="secondary" className="text-xs">Menunggu</Badge>;
+    if (status === "completed") {
+      return (
+        <Badge className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none bg-emerald-600 hover:bg-emerald-600 text-white">
+          Selesai
+        </Badge>
+      );
+    }
+    if (status === "in_progress") {
+      return (
+        <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+          Dikerjakan
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+        Menunggu
+      </Badge>
+    );
   };
 
   const allItemsCompleted =
@@ -719,50 +741,47 @@ export function RadiologyWorkstation({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-48">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex items-center justify-center py-12 gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Memuat data...</span>
       </div>
     );
   }
 
   if (!rmDuplicateMode && orders.length === 0 && directProcedures.length === 0) {
     return (
-      <div>
-        <div className="py-8">
-          <div className="text-center text-muted-foreground">
-            <FileImage className="h-10 w-10 mx-auto mb-3 opacity-50" />
-            <p>Tidak ada order radiologi untuk dikerjakan</p>
-          </div>
-        </div>
+      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-10 flex flex-col items-center justify-center text-muted-foreground">
+        <FileImage className="h-9 w-9 mb-2 opacity-40" />
+        <p className="text-xs">Tidak ada order radiologi untuk dikerjakan</p>
       </div>
     );
   }
 
   if (!rmDuplicateMode && orders.length === 0 && directProcedures.length > 0) {
     return (
-      <div className="space-y-4">
-        <div className="rounded-lg border bg-muted/50 p-4 text-sm">
-          <p className="font-semibold">Tindakan Radiologi Langsung</p>
-          <p className="text-muted-foreground text-xs">
+      <div className="space-y-4 min-w-0">
+        <div className="border border-neutral-200 dark:border-neutral-800 border-l-4 border-l-neutral-900 dark:border-l-neutral-100 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5 text-xs">
+          <p className="font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">Tindakan Radiologi Langsung</p>
+          <p className="text-muted-foreground text-[11px] mt-0.5">
             Pasien terdaftar langsung ke radiologi, berikut tindakan yang tercatat pada kunjungan ini.
           </p>
         </div>
-        <div className="rounded-lg border bg-background p-4">
-          <div className="mb-3 text-xs font-medium text-muted-foreground">
-            Daftar tindakan
+        <section className="space-y-2.5">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Daftar Tindakan ({directProcedures.length})
           </div>
-          <div className="space-y-2">
+          <div className="border border-neutral-200 dark:border-neutral-800 bg-background divide-y divide-neutral-200 dark:divide-neutral-800">
             {directProcedures.map((procedure) => (
-              <div key={procedure.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
+              <div key={procedure.id} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
                 <div>
-                  <div className="text-sm font-medium">
+                  <div className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                     {procedure.procedure?.name || "Pemeriksaan"}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     Status: {procedure.status || "pending"}
                   </div>
                 </div>
-                <Badge variant="outline" className="text-[10px] px-2 py-1">
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
                   {procedure.status === "pending"
                     ? "Menunggu"
                     : procedure.status === "in_progress"
@@ -774,52 +793,52 @@ export function RadiologyWorkstation({
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 min-w-0">
       {rmDuplicateMode && viewMode === "list" && (
-        <div className="border border-border/70 bg-background">
-          <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Daftar Order Radiologi Duplikat
+        <section className="space-y-3 min-w-0">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Daftar Order Radiologi Duplikat ({orders.length})
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/20">
-                <tr className="border-b border-border/70">
-                  <th className="px-3 py-2 text-left font-medium">No. Order</th>
-                  <th className="px-3 py-2 text-left font-medium">Tanggal</th>
-                  <th className="px-3 py-2 text-left font-medium">Dokter</th>
-                  <th className="px-3 py-2 text-left font-medium">Jumlah Item</th>
-                  <th className="px-3 py-2 text-left font-medium">Status</th>
-                  <th className="px-3 py-2 text-right font-medium">Aksi</th>
+          <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                  <th className="px-3 py-2 text-left">No. Order</th>
+                  <th className="px-3 py-2 text-left">Tanggal</th>
+                  <th className="px-3 py-2 text-left">Dokter</th>
+                  <th className="px-3 py-2 text-left">Jumlah Item</th>
+                  <th className="px-3 py-2 text-left">Status</th>
+                  <th className="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {orders.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                    <td colSpan={6} className="px-3 py-8 text-center text-xs text-muted-foreground">
                       Belum ada order radiologi duplikat.
                     </td>
                   </tr>
                 )}
                 {orders.map((order) => (
-                  <tr key={order.id} className="border-b border-border/50">
-                    <td className="px-3 py-2 font-medium">{order.order_number}</td>
-                    <td className="px-3 py-2">
+                  <tr key={order.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
+                    <td className="px-3 py-2.5 font-mono font-medium">{order.order_number}</td>
+                    <td className="px-3 py-2.5 font-mono">
                       {order.created_at ? new Date(order.created_at).toLocaleString("id-ID") : "-"}
                     </td>
-                    <td className="px-3 py-2">{order.ordered_by?.nama_lengkap || "-"}</td>
-                    <td className="px-3 py-2">{order.items?.length || 0}</td>
-                    <td className="px-3 py-2">{getStatusBadge(order.status)}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2.5">{order.ordered_by?.nama_lengkap || "-"}</td>
+                    <td className="px-3 py-2.5 font-mono">{order.items?.length || 0}</td>
+                    <td className="px-3 py-2.5">{getStatusBadge(order.status)}</td>
+                    <td className="px-3 py-2.5 text-right">
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 rounded-none"
+                        className="h-7 rounded-none text-xs"
                         onClick={() => {
                           setSelectedOrder(cloneOrder(order));
                           setViewMode("editor");
@@ -833,18 +852,18 @@ export function RadiologyWorkstation({
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Selected Order */}
       {selectedOrder && (!rmDuplicateMode || viewMode === "editor") && (
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           {rmDuplicateMode && (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none"
+                className="h-8 rounded-none text-xs"
                 onClick={() => setViewMode("list")}
               >
                 Kembali ke List Order
@@ -852,294 +871,307 @@ export function RadiologyWorkstation({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none"
+                className="h-8 rounded-none text-xs gap-1.5"
                 disabled={!canEditDuplicate || addingItem}
                 onClick={handleOpenAddItem}
               >
+                <Plus className="h-3.5 w-3.5" />
                 Tambah Pemeriksaan
               </Button>
             </div>
           )}
-          <div className="border border-border/70 bg-background">
-            <div className="flex flex-col gap-3 border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
-              <span>Hasil Radiologi</span>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[240px] sm:items-end">
+          <section className="space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 flex items-center gap-2">
+                <FileImage className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Hasil Radiologi
+                </h3>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  ({selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
+                  {selectedOrder.items?.length || 0})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {canPerformOrDuplicate && selectedOrder.status === "pending" && (
-                  <Button onClick={handleStartOrder} disabled={submitting} size="sm" className="h-6 px-2 py-0 text-[10px]">
-                    {submitting ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Play className="mr-1 h-3 w-3" />}
+                  <Button onClick={handleStartOrder} disabled={submitting} size="sm" className="h-8 px-2.5 text-xs rounded-none gap-1.5">
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     Mulai Pemeriksaan
                   </Button>
                 )}
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  {getStatusBadge(selectedOrder.status)}
-                  <OrderDetailInfoButton
-                    title="Detail Order Radiologi"
-                    tooltip="Lihat detail order radiologi"
-                    className="h-6 w-6 rounded-md"
-                  >
-                    <table className="w-full table-fixed text-xs">
-                      <tbody>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground w-28 align-top">Nama Pasien</td>
-                          <td className="py-1.5 font-medium break-words">
-                            {formatPatientName(
-                              selectedOrder.source_visit?.registration?.patient?.nama_lengkap ||
-                              selectedOrder.registration?.patient?.nama_lengkap,
-                              selectedOrder.source_visit?.registration?.patient?.jenis_kelamin ||
-                              selectedOrder.registration?.patient?.jenis_kelamin,
-                              undefined,
-                              selectedOrder.source_visit?.registration?.patient?.tanggal_lahir ||
-                              selectedOrder.registration?.patient?.tanggal_lahir,
-                            ) || "-"}
-                          </td>
-                        </tr>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground w-28 align-top">No. RM</td>
-                          <td className="py-1.5 font-medium break-words">
-                            {selectedOrder.source_visit?.registration?.patient?.no_rm ||
-                              selectedOrder.registration?.patient?.no_rm || "-"}
-                          </td>
-                        </tr>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground w-28 align-top">Dokter</td>
-                          <td className="py-1.5 font-medium break-words">
-                            {rmDuplicateMode ? (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="font-medium">
-                                  {selectedOrder.ordered_by?.nama_lengkap || "-"}
-                                </span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-5 w-5"
-                                  title="Pilih dokter"
-                                  onClick={() => {
-                                    setPendingDoctorName(
-                                      selectedOrder.ordered_by?.nama_lengkap || "",
-                                    );
-                                    setDoctorSearch("");
-                                    setDoctorModalOpen(true);
-                                  }}
-                                >
-                                  <User className="h-3 w-3" />
-                                </Button>
+                {getStatusBadge(selectedOrder.status)}
+                <OrderDetailInfoButton
+                  title="Detail Order Radiologi"
+                  tooltip="Lihat detail order radiologi"
+                  className="h-8 w-8 rounded-none border-neutral-200 dark:border-neutral-800"
+                >
+                  <table className="w-full table-fixed text-xs">
+                    <tbody>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground w-28 align-top">Nama Pasien</td>
+                        <td className="py-1.5 font-medium break-words">
+                          {formatPatientName(
+                            selectedOrder.source_visit?.registration?.patient?.nama_lengkap ||
+                            selectedOrder.registration?.patient?.nama_lengkap,
+                            selectedOrder.source_visit?.registration?.patient?.jenis_kelamin ||
+                            selectedOrder.registration?.patient?.jenis_kelamin,
+                            undefined,
+                            selectedOrder.source_visit?.registration?.patient?.tanggal_lahir ||
+                            selectedOrder.registration?.patient?.tanggal_lahir,
+                          ) || "-"}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground w-28 align-top">No. RM</td>
+                        <td className="py-1.5 font-medium font-mono break-words">
+                          {selectedOrder.source_visit?.registration?.patient?.no_rm ||
+                            selectedOrder.registration?.patient?.no_rm || "-"}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground w-28 align-top">Dokter</td>
+                        <td className="py-1.5 font-medium break-words">
+                          {rmDuplicateMode ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span className="font-medium">
+                                {selectedOrder.ordered_by?.nama_lengkap || "-"}
                               </span>
-                            ) : (
-                              selectedOrder.ordered_by?.nama_lengkap || "-"
-                            )}
-                          </td>
-                        </tr>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground w-28 align-top">Tanggal Order</td>
-                          <td className="py-1.5 font-medium break-words">
-                            {rmDuplicateMode ? (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="font-medium">
-                                  {selectedOrder.created_at
-                                    ? new Date(selectedOrder.created_at).toLocaleString("id-ID")
-                                    : "-"}
-                                </span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-5 w-5"
-                                  title="Set tanggal order"
-                                  onClick={() => {
-                                    setPendingOrderDate(
-                                      (selectedOrder.created_at || "")
-                                        .replace(" ", "T")
-                                        .slice(0, 16),
-                                    );
-                                    setDateModalOpen(true);
-                                  }}
-                                >
-                                  <Clock className="h-3 w-3" />
-                                </Button>
-                              </span>
-                            ) : (
-                              <span>{new Date(selectedOrder.created_at).toLocaleString("id-ID")}</span>
-                            )}
-                            {selectedOrder.priority !== "normal" && (
-                              <Badge variant="destructive" className="text-xs ml-1">{selectedOrder.priority.toUpperCase()}</Badge>
-                            )}
-                          </td>
-                        </tr>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground w-28 align-top">No. Order</td>
-                          <td className="py-1.5 font-medium break-words">{selectedOrder.order_number}</td>
-                        </tr>
-                        <tr className="border-b">
-                          <td className="py-1.5 text-muted-foreground align-top">Jumlah Item</td>
-                          <td className="py-1.5 font-medium break-words">
-                            {selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
-                            {selectedOrder.items?.length || 0} selesai
-                          </td>
-                        </tr>
-                        {selectedOrder.diagnosis && (
-                          <tr className="border-b">
-                            <td className="py-1.5 text-muted-foreground align-top">Diagnosis</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.diagnosis}</td>
-                          </tr>
-                        )}
-                        {selectedOrder.clinical_notes && (
-                          <tr>
-                            <td className="py-1.5 text-muted-foreground align-top">Catatan Klinis</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.clinical_notes}</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </OrderDetailInfoButton>
-                </div>
-              </div>
-            </div>
-            <div className="p-3 sm:p-4 space-y-4">
-              {/* Results Table - Inline Edit */}
-              {/* Results Table - Inline Edit */}
-              <div className="border border-border/70 overflow-x-auto mt-4">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/50 border-b border-border/70">
-                    <tr>
-                      <th className="py-2 px-3 font-medium w-10">No</th>
-                      <th className="py-2 px-3 font-medium">Pemeriksaan</th>
-                      <th className="py-2 px-3 font-medium">Parameter</th>
-                      <th className="py-2 px-3 font-medium">Hasil</th>
-                      <th className="py-2 px-3 font-medium w-20 text-center">Status</th>
-                      <th className="py-2 px-3 font-medium w-16 text-center">Cetak</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedOrder.items?.map((item, itemIdx) => {
-                      const parameters = item.procedure?.parameters || [];
-                      const rowSpan = Math.max(parameters.length, 1);
-
-                      return parameters.length > 0 ? (
-                        parameters.map((param, paramIdx) => (
-                          <tr key={`${item.id}-${param.id}`} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-                            {paramIdx === 0 && (
-                              <>
-                                <td rowSpan={rowSpan} className="align-top border-r border-border/70 py-2 px-3 text-xs font-medium">
-                                  {itemIdx + 1}
-                                </td>
-                                <td rowSpan={rowSpan} className="align-top border-r border-border/70 py-2 px-3">
-                                  <div className="text-sm font-medium">{item.procedure?.name}</div>
-                                  <div className="text-xs text-muted-foreground font-mono">{item.procedure?.code}</div>
-                                </td>
-                              </>
-                            )}
-                            <td className="text-xs py-2 px-3">{param.name}</td>
-                            <td className="py-2 px-3">{renderInlineInput(item, param)}</td>
-                            {paramIdx === 0 && (
-                              <>
-                                <td rowSpan={rowSpan} className="align-top border-l border-border/70 py-2 px-3 text-center">
-                                  {getItemStatusBadge(item.status)}
-                                </td>
-                                <td rowSpan={rowSpan} className="align-middle text-center py-2 px-3">
-                                  {item.status === "completed" && item.id && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                                      onClick={() => printApi.radiologyResultItem(item.id!)}
-                                      title="Cetak hasil"
-                                    >
-                                      <Printer className="h-3 w-3" />
-                                    </Button>
-                                  )}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        ))
-                      ) : (
-                        <tr key={item.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-                          <td className="py-2 px-3 text-xs font-medium border-r border-border/70">{itemIdx + 1}</td>
-                          <td className="py-2 px-3 border-r border-border/70">
-                            <div className="text-sm font-medium">{item.procedure?.name}</div>
-                            <div className="text-xs text-muted-foreground font-mono">{item.procedure?.code}</div>
-                          </td>
-                          <td colSpan={2} className="py-2 px-3 text-xs text-muted-foreground italic">
-                            Tidak ada parameter
-                          </td>
-                          <td className="text-center py-2 px-3 border-l border-border/70">{getItemStatusBadge(item.status)}</td>
-                          <td className="align-middle text-center py-2 px-3">
-                            {item.status === "completed" && item.id && (
                               <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="h-6 w-6 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                                onClick={() => printApi.radiologyResultItem(item.id!)}
-                                title="Cetak hasil"
+                                className="h-5 w-5 rounded-none"
+                                title="Pilih dokter"
+                                onClick={() => {
+                                  setPendingDoctorName(
+                                    selectedOrder.ordered_by?.nama_lengkap || "",
+                                  );
+                                  setDoctorSearch("");
+                                  setDoctorModalOpen(true);
+                                }}
                               >
-                                <Printer className="h-3 w-3" />
+                                <User className="h-3 w-3" />
                               </Button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Signature status remains visible once signed even if order status changes. */}
-              {canShowSignatureArea && (
-                <div className="border-t pt-3 mt-3 space-y-2">
-                  {signatureStatus?.is_signed ? (
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-sm text-green-600 bg-green-50 dark:bg-green-950 p-3 rounded">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <div>
-                          <span className="font-medium">Ditandatangani oleh {signatureStatus.signer_name}</span>
-                          {signatureStatus.signed_at && (
-                            <span className="text-xs text-muted-foreground ml-2">
-                              {new Date(signatureStatus.signed_at).toLocaleString("id-ID")}
                             </span>
+                          ) : (
+                            selectedOrder.ordered_by?.nama_lengkap || "-"
                           )}
-                        </div>
-                      </div>
-                      <Button
-                        onClick={() => setShowRevokeDialog(true)}
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 hover:text-red-700"
-                      >
-                        <ShieldX className="h-4 w-4 mr-1" />
-                        Batal TTD
-                      </Button>
-                    </div>
-                  ) : (selectedOrder.status === "completed" || allItemsCompleted) ? (
-                    <Button
-                      onClick={() => setShowSignatureDialog(true)}
-                      variant="outline"
-                      className="w-full"
-                      size="sm"
-                    >
-                      <ShieldCheck className="h-4 w-4 mr-1" />
-                      Tanda Tangani Hasil Radiologi
-                    </Button>
-                  ) : null}
-                  {signatureStatus?.is_signed && selectedOrder.status !== "completed" && (
-                    <p className="text-xs text-muted-foreground">
-                      Dokumen sudah ditandatangani. Status order saat ini: {selectedOrder.status}.
-                    </p>
-                  )}
-                </div>
-              )}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground w-28 align-top">Tanggal Order</td>
+                        <td className="py-1.5 font-medium font-mono break-words">
+                          {rmDuplicateMode ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span className="font-medium">
+                                {selectedOrder.created_at
+                                  ? new Date(selectedOrder.created_at).toLocaleString("id-ID")
+                                  : "-"}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 rounded-none"
+                                title="Set tanggal order"
+                                onClick={() => {
+                                  setPendingOrderDate(
+                                    (selectedOrder.created_at || "")
+                                      .replace(" ", "T")
+                                      .slice(0, 16),
+                                  );
+                                  setDateModalOpen(true);
+                                }}
+                              >
+                                <Clock className="h-3 w-3" />
+                              </Button>
+                            </span>
+                          ) : (
+                            <span>{new Date(selectedOrder.created_at).toLocaleString("id-ID")}</span>
+                          )}
+                          {selectedOrder.priority !== "normal" && (
+                            <Badge variant="destructive" className="text-[10px] rounded-none ml-1">{selectedOrder.priority.toUpperCase()}</Badge>
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground w-28 align-top">No. Order</td>
+                        <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.order_number}</td>
+                      </tr>
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 text-muted-foreground align-top">Jumlah Item</td>
+                        <td className="py-1.5 font-medium font-mono break-words">
+                          {selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
+                          {selectedOrder.items?.length || 0} selesai
+                        </td>
+                      </tr>
+                      {selectedOrder.diagnosis && (
+                        <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                          <td className="py-1.5 text-muted-foreground align-top">Diagnosis</td>
+                          <td className="py-1.5 font-medium break-words">{selectedOrder.diagnosis}</td>
+                        </tr>
+                      )}
+                      {selectedOrder.clinical_notes && (
+                        <tr>
+                          <td className="py-1.5 text-muted-foreground align-top">Catatan Klinis</td>
+                          <td className="py-1.5 font-medium break-words">{selectedOrder.clinical_notes}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </OrderDetailInfoButton>
+              </div>
             </div>
-          </div>
+
+            {/* Results Table - Inline Edit */}
+            <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+              <table className="w-full border-collapse text-xs text-left">
+                <thead>
+                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                    <th className="py-2 px-3 w-12">No</th>
+                    <th className="py-2 px-3">Pemeriksaan</th>
+                    <th className="py-2 px-3">Parameter</th>
+                    <th className="py-2 px-3">Hasil</th>
+                    <th className="py-2 px-3 w-24 text-center">Status</th>
+                    <th className="py-2 px-3 w-16 text-center">Cetak</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {selectedOrder.items?.map((item, itemIdx) => {
+                    const parameters = item.procedure?.parameters || [];
+                    const rowSpan = Math.max(parameters.length, 1);
+
+                    return parameters.length > 0 ? (
+                      parameters.map((param, paramIdx) => (
+                        <tr key={`${item.id}-${param.id}`} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
+                          {paramIdx === 0 && (
+                            <>
+                              <td rowSpan={rowSpan} className="align-top border-r border-neutral-200 dark:border-neutral-800 py-2.5 px-3 font-mono text-muted-foreground">
+                                {itemIdx + 1}
+                              </td>
+                              <td rowSpan={rowSpan} className="align-top border-r border-neutral-200 dark:border-neutral-800 py-2.5 px-3">
+                                <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.procedure?.name}</div>
+                                <div className="text-[11px] text-muted-foreground font-mono">{item.procedure?.code}</div>
+                              </td>
+                            </>
+                          )}
+                          <td className="py-2 px-3">{param.name}</td>
+                          <td className="py-2 px-3">{renderInlineInput(item, param)}</td>
+                          {paramIdx === 0 && (
+                            <>
+                              <td rowSpan={rowSpan} className="align-top border-l border-neutral-200 dark:border-neutral-800 py-2.5 px-3 text-center">
+                                {getItemStatusBadge(item.status)}
+                              </td>
+                              <td rowSpan={rowSpan} className="align-middle text-center border-l border-neutral-200 dark:border-neutral-800 py-2 px-3">
+                                {item.status === "completed" && item.id && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-none text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                                    onClick={() => printApi.radiologyResultItem(item.id!)}
+                                    title="Cetak hasil"
+                                  >
+                                    <Printer className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </td>
+                            </>
+                          )}
+                        </tr>
+                      ))
+                    ) : (
+                      <tr key={item.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
+                        <td className="py-2.5 px-3 font-mono text-muted-foreground border-r border-neutral-200 dark:border-neutral-800">{itemIdx + 1}</td>
+                        <td className="py-2.5 px-3 border-r border-neutral-200 dark:border-neutral-800">
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.procedure?.name}</div>
+                          <div className="text-[11px] text-muted-foreground font-mono">{item.procedure?.code}</div>
+                        </td>
+                        <td colSpan={2} className="py-2.5 px-3 text-muted-foreground italic">
+                          Tidak ada parameter
+                        </td>
+                        <td className="text-center py-2.5 px-3 border-l border-neutral-200 dark:border-neutral-800">{getItemStatusBadge(item.status)}</td>
+                        <td className="align-middle text-center py-2.5 px-3 border-l border-neutral-200 dark:border-neutral-800">
+                          {item.status === "completed" && item.id && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-none text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                              onClick={() => printApi.radiologyResultItem(item.id!)}
+                              title="Cetak hasil"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Signature status remains visible once signed even if order status changes. */}
+            {canShowSignatureArea && (
+              <div className="space-y-2">
+                {signatureStatus?.is_signed ? (
+                  <div className="border border-emerald-200 dark:border-emerald-900/60 border-l-4 border-l-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-emerald-800 dark:text-emerald-300">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <div>
+                        <span className="font-medium">Ditandatangani oleh {signatureStatus.signer_name}</span>
+                        {signatureStatus.signed_at && (
+                          <span className="text-[11px] font-mono text-muted-foreground ml-2">
+                            {new Date(signatureStatus.signed_at).toLocaleString("id-ID")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => setShowRevokeDialog(true)}
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none text-xs text-red-600 hover:text-red-700 border-red-200 dark:border-red-900/60"
+                    >
+                      <ShieldX className="h-3.5 w-3.5 mr-1" />
+                      Batal TTD
+                    </Button>
+                  </div>
+                ) : (selectedOrder.status === "completed" || allItemsCompleted) ? (
+                  <Button
+                    onClick={() => setShowSignatureDialog(true)}
+                    variant="outline"
+                    className="w-full h-9 rounded-none text-xs border-neutral-200 dark:border-neutral-800"
+                    size="sm"
+                  >
+                    <ShieldCheck className="h-4 w-4 mr-1.5" />
+                    Tanda Tangani Hasil Radiologi
+                  </Button>
+                ) : null}
+                {signatureStatus?.is_signed && selectedOrder.status !== "completed" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Dokumen sudah ditandatangani. Status order saat ini: {selectedOrder.status}.
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={orderPickerOpen} onOpenChange={setOrderPickerOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Pilih Order Radiologi</DialogTitle>
+          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-sm font-bold tracking-tight">Pilih Order Radiologi</DialogTitle>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="max-h-64 overflow-y-auto space-y-1">
+            <div className="max-h-64 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
               {orders.map((order) => {
                 const isSelected = selectedOrder?.id === order.id;
                 return (
@@ -1152,14 +1184,14 @@ export function RadiologyWorkstation({
                       setOrderPickerOpen(false);
                     }}
                     className={cn(
-                      "w-full rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                      "w-full px-4 py-2.5 text-left text-xs transition-colors",
                       isSelected
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:bg-accent",
+                        ? "bg-neutral-100 dark:bg-neutral-900"
+                        : "hover:bg-neutral-50 dark:hover:bg-neutral-900/50",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-medium">
+                      <span className="inline-flex items-center gap-2 font-mono font-medium">
                         <span className={cn("h-1.5 w-1.5 rounded-full", getStatusDotClass(order.status))} />
                         {order.order_number}
                       </span>
@@ -1175,95 +1207,111 @@ export function RadiologyWorkstation({
 
       {rmDuplicateMode && (
         <Dialog open={createOrderOpen} onOpenChange={setCreateOrderOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Buat Order Radiologi</DialogTitle>
+          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                  <Plus className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-sm font-bold tracking-tight">Buat Order Radiologi</DialogTitle>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">Dokter Pengirim</div>
+            <div className="p-4 space-y-3">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Dokter Pengirim</div>
                 <Select value={newOrderDoctorId} onValueChange={setNewOrderDoctorId}>
-                  <SelectTrigger className="h-9 rounded-none">
+                  <SelectTrigger className="h-9 rounded-none text-xs">
                     <SelectValue placeholder="Pilih dokter (opsional)" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-none">
                     {duplicateDoctorOptions.map((doc) => (
-                      <SelectItem key={doc.id} value={String(doc.id)}>
+                      <SelectItem key={doc.id} value={String(doc.id)} className="text-xs">
                         {doc.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">Tanggal Order</div>
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Tanggal Order</div>
                 <Input
                   type="datetime-local"
                   value={newOrderDate}
                   onChange={(e) => setNewOrderDate(e.target.value)}
-                  className="rounded-none"
+                  className="h-9 rounded-none font-mono text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setCreateOrderOpen(false)}>
-                  Batal
-                </Button>
-                <Button
-                  type="button"
-                  disabled={submitting || !onCreateDuplicateOrder}
-                  onClick={handleCreateDuplicateOrder}
-                >
-                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Buat Order
-                </Button>
-              </div>
             </div>
+            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+              <Button type="button" variant="outline" className="h-8 rounded-none text-xs" onClick={() => setCreateOrderOpen(false)}>
+                Batal
+              </Button>
+              <Button
+                type="button"
+                className="h-8 rounded-none text-xs"
+                disabled={submitting || !onCreateDuplicateOrder}
+                onClick={handleCreateDuplicateOrder}
+              >
+                {submitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                Buat Order
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Tambah Pemeriksaan Radiologi</DialogTitle>
+          <DialogContent className="sm:max-w-lg rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                  <FileImage className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-sm font-bold tracking-tight">Tambah Pemeriksaan Radiologi</DialogTitle>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-3">
+            <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0">
               <Input
+                className="h-9 rounded-none bg-background text-xs"
                 value={itemSearch}
                 onChange={(e) => setItemSearch(e.target.value)}
                 placeholder="Cari pemeriksaan..."
               />
-              <div className="max-h-72 overflow-y-auto rounded-none border">
-                {availableProcedures.length === 0 && (
-                  <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                    Belum ada tindakan radiologi aktif.
-                  </div>
-                )}
-                {availableProcedures
-                  .filter((proc) => {
-                    const q = itemSearch.toLowerCase();
-                    if (!q) return true;
-                    return (
-                      proc.name.toLowerCase().includes(q) ||
-                      (proc.code || "").toLowerCase().includes(q)
-                    );
-                  })
-                  .map((proc) => (
-                    <button
-                      key={proc.id}
-                      type="button"
-                      className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-accent"
-                      onClick={() => handleAddOrderItem(proc.id)}
-                      disabled={addingItem}
-                    >
-                      <div>
-                        <div className="font-medium">{proc.name}</div>
-                        <div className="text-xs text-muted-foreground">{proc.code || "-"}</div>
-                      </div>
-                    </button>
-                  ))}
-              </div>
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+              {availableProcedures.length === 0 && (
+                <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                  Belum ada tindakan radiologi aktif.
+                </div>
+              )}
+              {availableProcedures
+                .filter((proc) => {
+                  const q = itemSearch.toLowerCase();
+                  if (!q) return true;
+                  return (
+                    proc.name.toLowerCase().includes(q) ||
+                    (proc.code || "").toLowerCase().includes(q)
+                  );
+                })
+                .map((proc) => (
+                  <button
+                    key={proc.id}
+                    type="button"
+                    className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
+                    onClick={() => handleAddOrderItem(proc.id)}
+                    disabled={addingItem}
+                  >
+                    <div>
+                      <div className="font-medium text-neutral-900 dark:text-neutral-100">{proc.name}</div>
+                      <div className="text-[11px] font-mono text-muted-foreground">{proc.code || "-"}</div>
+                    </div>
+                  </button>
+                ))}
             </div>
           </DialogContent>
         </Dialog>
@@ -1271,25 +1319,34 @@ export function RadiologyWorkstation({
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={doctorModalOpen} onOpenChange={setDoctorModalOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Pilih Dokter Order</DialogTitle>
+          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                  <User className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-sm font-bold tracking-tight">Pilih Dokter Order</DialogTitle>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-3">
+            <div className="p-4 space-y-3">
               <Input
+                className="h-9 rounded-none text-xs"
                 value={pendingDoctorName}
                 onChange={(e) => setPendingDoctorName(e.target.value)}
                 placeholder="Nama dokter"
               />
               <Input
+                className="h-9 rounded-none text-xs"
                 value={doctorSearch}
                 onChange={(e) => setDoctorSearch(e.target.value)}
                 placeholder="Cari dari daftar dokter..."
               />
-              <div className="max-h-52 overflow-y-auto rounded border divide-y">
+              <div className="max-h-52 overflow-y-auto border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                 <button
                   type="button"
-                  className="w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                  className="w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
                   onClick={() => setPendingDoctorName("")}
                 >
                   -
@@ -1304,58 +1361,69 @@ export function RadiologyWorkstation({
                     <button
                       key={doc.id}
                       type="button"
-                      className="w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
                       onClick={() => setPendingDoctorName(doc.name)}
                     >
                       {doc.name}
                     </button>
                   ))}
               </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDoctorModalOpen(false)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => applyDuplicateDoctor(pendingDoctorName)}
-                >
-                  Simpan
-                </Button>
-              </div>
             </div>
+            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 rounded-none text-xs"
+                onClick={() => setDoctorModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                className="h-8 rounded-none text-xs"
+                onClick={() => applyDuplicateDoctor(pendingDoctorName)}
+              >
+                Simpan
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Set Tanggal Order</DialogTitle>
+          <DialogContent className="sm:max-w-sm rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-sm font-bold tracking-tight">Set Tanggal Order</DialogTitle>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-3">
+            <div className="p-4">
               <Input
                 type="datetime-local"
+                className="h-9 rounded-none font-mono text-xs"
                 value={pendingOrderDate}
                 onChange={(e) => setPendingOrderDate(e.target.value)}
               />
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDateModalOpen(false)}
-                >
-                  Batal
-                </Button>
-                <Button type="button" onClick={applyDuplicateDate}>
-                  Simpan
-                </Button>
-              </div>
             </div>
+            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 rounded-none text-xs"
+                onClick={() => setDateModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="button" className="h-8 rounded-none text-xs" onClick={applyDuplicateDate}>
+                Simpan
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}

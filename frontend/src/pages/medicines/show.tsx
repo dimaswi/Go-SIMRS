@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,32 +16,22 @@ import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-import {
-  Loader2,
-  Pencil,
-  Trash2,
-  AlertTriangle,
-  Database,
-  DollarSign,
-  Info,
-  FileText,
-  Pill,
-} from "lucide-react";
+import { Loader2, Pencil, Trash2, Pill } from "lucide-react";
 
 const categoryColors: Record<MedicineCategory, string> = {
-  generic: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-  patent: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-  herbal: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  traditional: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-  biological: 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
+  generic: "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-800",
+  patent: "bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-200 dark:border-purple-800",
+  herbal: "bg-green-50 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-200 dark:border-green-800",
+  traditional: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800",
+  biological: "bg-pink-50 text-pink-800 border-pink-200 dark:bg-pink-950/40 dark:text-pink-200 dark:border-pink-800",
 };
 
 const typeColors: Record<MedicineType, string> = {
-  otc: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  limited: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-  hard: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-  narcotic: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-  psychotrope: 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
+  otc: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800",
+  limited: "bg-yellow-50 text-yellow-800 border-yellow-200 dark:bg-yellow-950/40 dark:text-yellow-200 dark:border-yellow-800",
+  hard: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800",
+  narcotic: "bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-200 dark:border-purple-800",
+  psychotrope: "bg-pink-50 text-pink-800 border-pink-200 dark:bg-pink-950/40 dark:text-pink-200 dark:border-pink-800",
 };
 
 function formatCurrency(value: number) {
@@ -50,76 +40,6 @@ function formatCurrency(value: number) {
     currency: "IDR",
     minimumFractionDigits: 0,
   }).format(value);
-}
-
-function SummaryMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: ReactNode;
-  tone: string;
-}) {
-  return (
-    <div className={`border border-border/70 bg-gradient-to-br ${tone} px-4 py-3 shadow-sm`}>
-      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold text-foreground">{value}</div>
-    </div>
-  );
-}
-
-function DetailField({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  mono?: boolean;
-}) {
-  return (
-    <div className="space-y-1 border-l border-border/70 pl-3 first:border-l-0 first:pl-0">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
-      <div className={mono ? "font-mono text-sm font-medium text-foreground" : "text-sm font-medium text-foreground"}>{value}</div>
-    </div>
-  );
-}
-
-function NarrativeField({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="space-y-1 border border-border/70 bg-background px-3 py-3">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
-      <div className="text-sm text-foreground whitespace-pre-wrap">{value}</div>
-    </div>
-  );
-}
-
-function SectionPanel({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: typeof Info;
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-4">
-      <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-        <div className="flex items-start gap-2.5">
-          <Icon className="h-4 w-4 text-neutral-500 mt-0.5 shrink-0" />
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">{title}</div>
-            <p className="mt-0.5 text-[11px] font-mono text-neutral-500">{description}</p>
-          </div>
-        </div>
-      </div>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
 }
 
 export default function MedicineShow() {
@@ -136,7 +56,7 @@ export default function MedicineShow() {
     try {
       const response = await medicinesApi.getById(Number(id));
       setMedicine(response.data.data);
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -184,129 +104,201 @@ export default function MedicineShow() {
   if (!medicine) {
     return (
       <div className="flex items-center justify-center h-full">
-        <p className="text-muted-foreground">Obat tidak ditemukan.</p>
+        <p className="text-sm text-muted-foreground">Obat tidak ditemukan.</p>
       </div>
     );
   }
+
   const currentStock = medicine.current_stock ?? 0;
-  const dphoMapped = Boolean(medicine.dpho_kode_obat || medicine.dpho_nama_obat);
 
   return (
     <PageShell>
       <PageHeader
         title={medicine.name}
-        description={`Kode ${medicine.code}${medicine.generic_name ? ` | Generik ${medicine.generic_name}` : ""}`}
+        description={`Kode: ${medicine.code}${medicine.generic_name ? ` · Generik: ${medicine.generic_name}` : ""}`}
         icon={Pill}
         onBack={() => navigate("/medicines")}
+        badges={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge
+              className={
+                medicine.is_active
+                  ? "rounded-none bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+                  : "rounded-none bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+              }
+            >
+              {medicine.is_active ? "Aktif" : "Nonaktif"}
+            </Badge>
+            <Badge variant="outline" className={`rounded-none text-[10px] font-semibold px-2 py-0.5 ${categoryColors[medicine.category]}`}>
+              {medicineCategoryLabels[medicine.category]}
+            </Badge>
+            <Badge variant="outline" className={`rounded-none text-[10px] font-semibold px-2 py-0.5 ${typeColors[medicine.type]}`}>
+              {medicineTypeLabels[medicine.type]}
+            </Badge>
+          </div>
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             {hasPermission("medicines.update") && (
-              <Button variant="outline" size="sm" onClick={() => navigate(`/medicines/${medicine.id}/edit`)}>
-                <Pencil className="h-4 w-4" />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/medicines/${medicine.id}/edit`)}
+                className="rounded-none h-8 px-3 text-xs font-medium gap-1.5"
+              >
+                <Pencil className="h-3.5 w-3.5" />
                 Edit
               </Button>
             )}
             {hasPermission("medicines.delete") && (
-              <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
-                <Trash2 className="h-4 w-4" />
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+                className="rounded-none h-8 px-3 text-xs font-medium gap-1.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
                 Hapus
               </Button>
             )}
           </div>
         }
-      >
-        <div className="flex flex-wrap gap-2 pb-3">
-          <Badge variant={medicine.is_active ? "default" : "secondary"}>{medicine.is_active ? "Aktif" : "Nonaktif"}</Badge>
-          <Badge className={categoryColors[medicine.category]}>{medicineCategoryLabels[medicine.category]}</Badge>
-          <Badge variant="outline" className={typeColors[medicine.type]}>{medicineTypeLabels[medicine.type]}</Badge>
-          <Badge variant="outline">{medicineFormLabels[medicine.form]}</Badge>
-        </div>
-      </PageHeader>
+      />
 
-      <PageContent className="flex-none pb-8">
-        <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryMetric label="Stok Saat Ini" tone="from-background via-background to-sky-50/40" value={<>{currentStock} <span className="text-sm font-medium text-muted-foreground">{medicine.unit}</span></>} />
-          <SummaryMetric label="Harga Beli" tone="from-background via-background to-emerald-50/40" value={formatCurrency(medicine.purchase_price)} />
-          <SummaryMetric label="Harga Jual" tone="from-background via-background to-amber-50/50" value={formatCurrency(medicine.selling_price)} />
-          <SummaryMetric label="Status DPHO" tone="from-background via-background to-rose-50/40" value={<span className="text-sm">{dphoMapped ? "Sudah terhubung ke DPHO" : "Belum dipetakan ke DPHO"}</span>} />
-        </div>
-
-        <div className="flex-1 space-y-6">
-          <SectionPanel
-            icon={Info}
-            title="Informasi Dasar"
-            description="Identitas utama obat yang paling sering dibutuhkan saat review detail master."
-          >
-            <div className="grid gap-4 md:grid-cols-4">
-              <div className="md:col-span-2 space-y-1 border border-border/70 bg-background px-3 py-3">
-                <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Nama Obat</div>
-                <div className="text-sm font-semibold text-foreground">{medicine.name}</div>
-                {medicine.generic_name && <div className="text-xs text-muted-foreground">Generik: {medicine.generic_name}</div>}
-              </div>
-              <DetailField label="Kode Obat" value={medicine.code} mono />
-              <DetailField label="Status" value={<Badge variant={medicine.is_active ? "default" : "secondary"}>{medicine.is_active ? "Aktif" : "Nonaktif"}</Badge>} />
-              <DetailField label="Kategori" value={<Badge className={categoryColors[medicine.category]}>{medicineCategoryLabels[medicine.category]}</Badge>} />
-              <DetailField label="Golongan" value={<Badge variant="outline" className={typeColors[medicine.type]}>{medicineTypeLabels[medicine.type]}</Badge>} />
-              <DetailField label="Bentuk Sediaan" value={medicineFormLabels[medicine.form]} />
-              <DetailField label="Kekuatan" value={medicine.strength || "-"} />
-              <DetailField label="Satuan" value={medicine.unit} />
-              <DetailField label="Butuh Resep" value={<Badge variant={medicine.require_recipe ? "destructive" : "secondary"}>{medicine.require_recipe ? "Ya" : "Tidak"}</Badge>} />
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          {/* Informasi Dasar */}
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Dasar & Klasifikasi
             </div>
-          </SectionPanel>
 
-          <SectionPanel
-            icon={Database}
-            title="Mapping BPJS DPHO"
-            description="Keterhubungan obat dengan katalog DPHO untuk kebutuhan bridging dan validasi penjamin."
-          >
-            <div className="grid gap-4 md:grid-cols-3">
-              <DetailField label="Kode Obat DPHO" value={medicine.dpho_kode_obat || "-"} mono />
-              <div className="md:col-span-2">
-                <DetailField label="Nama Obat DPHO" value={medicine.dpho_nama_obat || "Belum dipetakan ke DPHO"} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Obat</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">{medicine.name}</div>
+                {medicine.generic_name && (
+                  <div className="text-[11px] text-muted-foreground mt-0.5">Generik: {medicine.generic_name}</div>
+                )}
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Obat</div>
+                <div className="mt-1 text-xs font-mono font-medium text-foreground">{medicine.code}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Bentuk Sediaan</div>
+                <div className="mt-1 text-xs font-medium text-foreground">{medicineFormLabels[medicine.form]}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kekuatan / Dosis</div>
+                <div className="mt-1 text-xs text-foreground">{medicine.strength || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Satuan</div>
+                <div className="mt-1 text-xs text-foreground">{medicine.unit}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Butuh Resep</div>
+                <div className="mt-1">
+                  <Badge variant="outline" className="rounded-none text-[10px] font-semibold px-1.5 py-0.5">
+                    {medicine.require_recipe ? "Ya, Wajib Resep" : "Tidak"}
+                  </Badge>
+                </div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode / Nama DPHO</div>
+                <div className="mt-1 text-xs font-mono text-foreground">
+                  {medicine.dpho_kode_obat ? `${medicine.dpho_kode_obat} — ${medicine.dpho_nama_obat || ""}` : "Belum dipetakan"}
+                </div>
               </div>
             </div>
-          </SectionPanel>
+          </section>
 
-          <SectionPanel
-            icon={DollarSign}
-            title="Harga & Batas Stok"
-            description="Ringkasan finansial dan ambang inventori yang memengaruhi pengadaan dan distribusi."
-          >
-            <div className="grid gap-4 md:grid-cols-4">
-              <DetailField label="Harga Beli (HNA)" value={formatCurrency(medicine.purchase_price)} />
-              <DetailField label="Harga Jual (HET)" value={formatCurrency(medicine.selling_price)} />
-              <DetailField label="Stok Minimum" value={medicine.min_stock} />
-              <DetailField label="Stok Maksimum" value={medicine.max_stock} />
-              <DetailField label="Stok Saat Ini" value={`${currentStock} ${medicine.unit}`} />
+          {/* Harga & Batas Stok */}
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Harga & Batas Stok
             </div>
-          </SectionPanel>
 
-          <SectionPanel
-            icon={AlertTriangle}
-            title="Informasi Medis"
-            description="Referensi klinis yang membantu penggunaan obat tetap aman dan terdokumentasi."
-          >
-            <div className="grid gap-4 md:grid-cols-2">
-              <NarrativeField label="Indikasi" value={medicine.indication || "-"} />
-              <NarrativeField label="Kontraindikasi" value={medicine.contraindication || "-"} />
-              <NarrativeField label="Dosis" value={medicine.dosage || "-"} />
-              <NarrativeField label="Efek Samping" value={medicine.side_effects || "-"} />
-              <NarrativeField label="Interaksi Obat" value={medicine.interaction || "-"} />
-              <NarrativeField label="Penyimpanan" value={medicine.storage_info || "-"} />
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Stok Saat Ini</div>
+                <div className="mt-1 text-sm font-bold font-mono text-foreground">{currentStock} {medicine.unit}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Stok Minimum</div>
+                <div className="mt-1 text-sm font-mono font-medium text-foreground">{medicine.min_stock}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Stok Maksimum</div>
+                <div className="mt-1 text-sm font-mono font-medium text-foreground">{medicine.max_stock}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Harga Beli (HNA)</div>
+                <div className="mt-1 text-sm font-bold font-mono text-foreground">{formatCurrency(medicine.purchase_price)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 col-span-2 lg:col-span-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Harga Jual (HET)</div>
+                <div className="mt-1 text-sm font-bold font-mono text-emerald-600">{formatCurrency(medicine.selling_price)}</div>
+              </div>
             </div>
-          </SectionPanel>
+          </section>
 
+          {/* Informasi Medis */}
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Medis & Klinis
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Indikasi</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.indication || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kontraindikasi</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.contraindication || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dosis</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.dosage || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Efek Samping</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.side_effects || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Interaksi Obat</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.interaction || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Penyimpanan</div>
+                <div className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.storage_info || "-"}</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Informasi Tambahan */}
           {(medicine.description || medicine.notes) && (
-            <SectionPanel
-              icon={FileText}
-              title="Informasi Tambahan"
-              description="Konteks deskriptif yang membantu tim memahami catatan dan karakteristik obat di luar field inti."
-            >
-              <div className="grid gap-4">
-                {medicine.description && <NarrativeField label="Deskripsi" value={medicine.description} />}
-                {medicine.notes && <NarrativeField label="Catatan" value={medicine.notes} />}
+            <section className="p-4 sm:p-5 space-y-4">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Informasi Tambahan
               </div>
-            </SectionPanel>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+                {medicine.description && (
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Deskripsi</div>
+                    <p className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.description}</p>
+                  </div>
+                )}
+                {medicine.notes && (
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Catatan</div>
+                    <p className="mt-1 text-xs text-foreground whitespace-pre-wrap">{medicine.notes}</p>
+                  </div>
+                )}
+              </div>
+            </section>
           )}
         </div>
       </PageContent>

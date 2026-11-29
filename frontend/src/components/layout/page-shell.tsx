@@ -11,8 +11,8 @@ interface PageShellProps {
 
 export function PageShell({ children, className }: PageShellProps) {
   return (
-    <div className={cn("akuntansi-page-shell flex flex-1 min-h-0 flex-col overflow-auto bg-white dark:bg-neutral-950 p-3 sm:p-4", className)}>
-      <div className="w-full max-w-full border border-neutral-200 dark:border-neutral-800 rounded-none bg-white dark:bg-neutral-950 shadow-none flex flex-col">
+    <div className={cn("akuntansi-page-shell flex flex-1 min-h-0 min-w-0 flex-col overflow-auto bg-white dark:bg-neutral-950 p-3 sm:p-4", className)}>
+      <div className="w-full max-w-full min-w-0 border border-neutral-200 dark:border-neutral-800 rounded-none bg-white dark:bg-neutral-950 shadow-none flex flex-col">
         {children}
       </div>
     </div>

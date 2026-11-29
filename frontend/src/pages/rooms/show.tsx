@@ -1467,51 +1467,51 @@ export default function RoomShow() {
           />
 
           <Dialog open={aplicareDialogOpen} onOpenChange={setAplicareDialogOpen}>
-            <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-[600px]">
-              <DialogHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                    <BedDouble className="h-5 w-5 text-primary" />
+            <DialogContent className="max-h-[85vh] p-0 gap-0 rounded-none overflow-hidden sm:max-w-[600px] flex flex-col">
+              <DialogHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+                <div className="flex items-center gap-3 pr-6">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900">
+                    <BedDouble className="h-4 w-4 text-foreground" />
                   </div>
-                  <div>
-                    <DialogTitle className="text-base">
+                  <div className="min-w-0 flex-1">
+                    <DialogTitle className="text-xs font-bold uppercase tracking-wider">
                       {aplicareMappings.length > 0 ? "Kelola Aplicare" : "Daftarkan ke Aplicare"}
                     </DialogTitle>
-                    <DialogDescription className="mt-0.5 text-xs">
+                    <DialogDescription className="mt-0.5 text-[11px]">
                       {aplicareMappings.length > 0
                         ? "Ruangan sudah terdaftar. Klik Sinkronisasi untuk mendaftarkan kamar baru."
                         : "Periksa data sebelum mendaftarkan ruangan ke BPJS Aplicare."}
                     </DialogDescription>
                   </div>
                   {aplicareMappings.length > 0 && (
-                    <Badge className="ml-auto shrink-0 bg-green-600 hover:bg-green-600 text-white">
+                    <Badge className="ml-auto shrink-0 rounded-none bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] h-5 px-2">
                       Terdaftar ({aplicareMappings.length})
                     </Badge>
                   )}
                 </div>
               </DialogHeader>
 
-              <div className="max-h-[calc(85vh-12rem)] space-y-4 overflow-y-auto">
-                {/* Mapping info ringkas - hanya saat sudah terdaftar dan jika jumlah mapping tidak terlalu banyak */}
+              <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                {/* Mapping info ringkas */}
                 {aplicareMappings.length > 0 && aplicareMappings.length <= 3 && (
-                  <div className="flex flex-col gap-2">
+                  <div className="p-5 flex flex-col gap-2">
                     {aplicareMappings.map((mapping, idx) => (
-                      <div key={idx} className="flex flex-wrap gap-4 rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm">
-                        <div>
-                          <span className="text-xs text-muted-foreground">Kode Ruang</span>
-                          <div className="font-medium">{mapping.koderuang}</div>
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-xs">
+                        <div className="bg-background px-3 py-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Ruang</span>
+                          <div className="font-mono font-medium mt-0.5">{mapping.koderuang}</div>
                         </div>
-                        <div>
-                          <span className="text-xs text-muted-foreground">Nama</span>
-                          <div className="font-medium">{mapping.namaruang}</div>
+                        <div className="bg-background px-3 py-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama</span>
+                          <div className="font-medium mt-0.5 truncate">{mapping.namaruang}</div>
                         </div>
-                        <div>
-                          <span className="text-xs text-muted-foreground">Kelas</span>
-                          <div className="font-medium">{mapping.namakelas || mapping.kodekelas}</div>
+                        <div className="bg-background px-3 py-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kelas</span>
+                          <div className="font-medium mt-0.5">{mapping.namakelas || mapping.kodekelas}</div>
                         </div>
-                        <div>
-                          <span className="text-xs text-muted-foreground">Tersedia / Kap.</span>
-                          <div className="font-medium">{mapping.tersedia} / {mapping.kapasitas}</div>
+                        <div className="bg-background px-3 py-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tersedia / Kap.</span>
+                          <div className="font-mono font-medium mt-0.5">{mapping.tersedia} / {mapping.kapasitas}</div>
                         </div>
                       </div>
                     ))}
@@ -1519,13 +1519,11 @@ export default function RoomShow() {
                 )}
 
                 {/* Daftar kamar */}
-                <div className="rounded-lg border border-border/70 overflow-hidden">
-                  <div className="border-b border-border/70 bg-muted/50 px-4 py-2.5">
-                    <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                      Daftar Kamar ({unitStats.length})
-                    </div>
+                <div className="p-5 space-y-3">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                    Daftar Kamar ({unitStats.length})
                   </div>
-                  <div className="divide-y divide-border/60">
+                  <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                     {[...unitStats]
                       .sort((a, b) => a.unitName.localeCompare(b.unitName, 'id', { sensitivity: 'base' }))
                       .map((stat, index) => {
@@ -1535,23 +1533,23 @@ export default function RoomShow() {
                         );
                         const isFull = stat.total > 0 && stat.available === 0;
                         return (
-                          <div key={index} className="flex items-center gap-3 px-4 py-2.5">
+                          <div key={index} className="flex items-center gap-3 px-3.5 py-2.5">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium">{stat.unitName}</span>
+                                <span className="text-xs font-medium">{stat.unitName}</span>
                                 {isRegistered && (
-                                  <span className="inline-flex items-center rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                                    ✓ Terdaftar
-                                  </span>
+                                  <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50">
+                                    Terdaftar
+                                  </Badge>
                                 )}
                               </div>
-                              <div className="mt-0.5 text-xs text-muted-foreground">{stat.unitCode}</div>
+                              <div className="mt-0.5 text-[11px] font-mono text-muted-foreground">{stat.unitCode}</div>
                             </div>
-                            <Badge variant="outline" className="shrink-0 text-xs">
+                            <Badge variant="outline" className="shrink-0 rounded-none font-mono text-[10px] h-5 px-1.5">
                               {stat.aplicareKodeKelas}
                             </Badge>
                             <div className="shrink-0 text-right">
-                              <div className={`text-sm font-semibold ${isFull ? 'text-destructive' : 'text-foreground'}`}>
+                              <div className={`text-xs font-mono font-semibold ${isFull ? 'text-destructive' : 'text-foreground'}`}>
                                 {stat.available}/{stat.total}
                               </div>
                               <div className="text-[10px] text-muted-foreground">tersedia</div>
@@ -1562,26 +1560,24 @@ export default function RoomShow() {
                   </div>
                 </div>
 
-                {/* Checklist validasi - hanya saat belum terdaftar */}
+                {/* Checklist validasi */}
                 {aplicareMappings.length === 0 && (
-                  <div className="rounded-lg border border-border/70 overflow-hidden">
-                    <div className="border-b border-border/70 bg-muted/50 px-4 py-2.5">
-                      <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                        Checklist Validasi
-                      </div>
+                  <div className="p-5 space-y-3">
+                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                      Checklist Validasi
                     </div>
-                    <div className="divide-y divide-border/60">
+                    <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                       {aplicareValidations.map((item) => (
-                        <div key={item.label} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                        <div key={item.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium">{item.label}</div>
-                            <div className="mt-0.5 text-xs text-muted-foreground truncate">{item.value}</div>
+                            <div className="text-xs font-medium">{item.label}</div>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground truncate">{item.value}</div>
                           </div>
                           <Badge
                             variant={item.passed ? "default" : "secondary"}
-                            className={`shrink-0 ${item.passed ? "bg-green-600 hover:bg-green-600" : ""}`}
+                            className={`shrink-0 rounded-none text-[10px] h-5 px-1.5 ${item.passed ? "bg-emerald-600 hover:bg-emerald-600" : ""}`}
                           >
-                            {item.passed ? "✓ Valid" : "Perlu dicek"}
+                            {item.passed ? "Valid" : "Perlu dicek"}
                           </Badge>
                         </div>
                       ))}
@@ -1590,7 +1586,7 @@ export default function RoomShow() {
                 )}
               </div>
 
-              <DialogFooter className="gap-2 sm:gap-0">
+              <DialogFooter className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 shrink-0">
                 {aplicareMappings.length > 0 ? (
                   <div className="flex w-full items-center justify-between gap-2">
                     <Button

@@ -14,6 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Combobox } from "@/components/ui/combobox";
 import { useToast } from "@/hooks/use-toast";
 import { bhpUsageApi, type BHPUsageAvailableItem, type BHPUsageRecord } from "@/lib/api";
@@ -47,6 +57,7 @@ export function BHPUsageForm({ visitId, readOnly = false }: BHPUsageFormProps) {
   const [availableItems, setAvailableItems] = useState<BHPUsageAvailableItem[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const [inventoryId, setInventoryId] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -182,10 +193,11 @@ export function BHPUsageForm({ visitId, readOnly = false }: BHPUsageFormProps) {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Hapus data penggunaan BHP ini?")) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmId) return;
     try {
-      await bhpUsageApi.delete(visitId, id);
+      await bhpUsageApi.delete(visitId, deleteConfirmId);
+      setDeleteConfirmId(null);
       await loadData();
       toast({
         title: "Berhasil",
@@ -336,7 +348,7 @@ export function BHPUsageForm({ visitId, readOnly = false }: BHPUsageFormProps) {
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 rounded-none text-destructive hover:bg-destructive/10"
-                            onClick={() => handleDelete(record.id)}
+                            onClick={() => setDeleteConfirmId(record.id)}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -464,6 +476,33 @@ export function BHPUsageForm({ visitId, readOnly = false }: BHPUsageFormProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
+        <AlertDialogContent className="max-w-sm rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden">
+          <AlertDialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+            <div className="flex items-center gap-3">
+              <div className="size-8 bg-destructive text-destructive-foreground flex items-center justify-center shrink-0">
+                <Trash2 className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <AlertDialogTitle className="text-sm font-bold tracking-tight">Hapus Penggunaan BHP?</AlertDialogTitle>
+                <AlertDialogDescription className="text-xs">
+                  Data penggunaan bahan habis pakai yang dipilih akan dihapus dari kunjungan ini.
+                </AlertDialogDescription>
+              </div>
+            </div>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="px-4 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 sm:justify-end gap-2">
+            <AlertDialogCancel className="h-8 rounded-none text-xs">Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-8 rounded-none text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirmDelete}
+            >
+              Ya, Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

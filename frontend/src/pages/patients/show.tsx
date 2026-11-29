@@ -14,11 +14,6 @@ import {
   Pencil,
   Trash2,
   User,
-  MapPin,
-  Phone,
-  Users,
-  Shield,
-  Heart,
   CheckCircle,
   XCircle,
   Smartphone,
@@ -289,280 +284,260 @@ export default function PatientShow() {
         }
       />
 
-      <PageContent>
-        <div className="mx-auto w-full max-w-full flex-1 space-y-6 pb-6">
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {/* Identitas Pasien */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <User className="h-3 w-3" />
-              IDENTITAS PASIEN
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Identitas Pasien
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">NIK</label>
-                  <p className="font-medium text-sm mt-1">{patient.nik || '-'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Nama Lengkap</label>
-                  <p className="font-medium text-sm mt-1">{formatPatientName(patient.nama_lengkap, patient.jenis_kelamin, patient.status_perkawinan, patient.tanggal_lahir)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama Panggilan</label>
-                  <p className="font-medium text-sm mt-1">{patient.nama_panggilan || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Jenis Kelamin</label>
-                  <p className="font-medium text-sm mt-1">{patient.jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Tempat, Tanggal Lahir</label>
-                  <p className="font-medium text-sm mt-1">{patient.tempat_lahir || '-'}, {formatDate(patient.tanggal_lahir)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Umur</label>
-                  <p className="font-medium text-sm mt-1">{calculateAge(patient.tanggal_lahir)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Golongan Darah</label>
-                  <p className="font-medium text-sm mt-1">{patient.golongan_darah || '-'} {patient.rhesus ? `(${patient.rhesus})` : ''}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Agama</label>
-                  <p className="font-medium text-sm mt-1">{patient.agama || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Status Perkawinan</label>
-                  <p className="font-medium text-sm mt-1">{patient.status_perkawinan || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Pendidikan</label>
-                  <p className="font-medium text-sm mt-1">{patient.pendidikan_terakhir || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Pekerjaan</label>
-                  <p className="font-medium text-sm mt-1">{patient.pekerjaan || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Kewarganegaraan</label>
-                  <p className="font-medium text-sm mt-1">{patient.kewarganegaraan || 'WNI'}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">NIK</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.nik || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Lengkap</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">
+                  {formatPatientName(patient.nama_lengkap, patient.jenis_kelamin, patient.status_perkawinan, patient.tanggal_lahir)}
                 </div>
               </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Panggilan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.nama_panggilan || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jenis Kelamin</div>
+                <div className="mt-1 text-xs text-foreground">{patient.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tempat, Tanggal Lahir</div>
+                <div className="mt-1 text-xs text-foreground">{patient.tempat_lahir || "-"}, {formatDate(patient.tanggal_lahir)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Umur</div>
+                <div className="mt-1 text-xs text-foreground">{calculateAge(patient.tanggal_lahir)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Golongan Darah</div>
+                <div className="mt-1 text-xs text-foreground">{patient.golongan_darah || "-"} {patient.rhesus ? `(${patient.rhesus})` : ""}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Agama</div>
+                <div className="mt-1 text-xs text-foreground">{patient.agama || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status Perkawinan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.status_perkawinan || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Pendidikan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.pendidikan_terakhir || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Pekerjaan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.pekerjaan || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 lg:col-span-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kewarganegaraan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.kewarganegaraan || "WNI"}</div>
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* Alamat */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <MapPin className="h-3 w-3" />
-              ALAMAT
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Alamat
             </div>
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h4 className="text-xs font-semibold mb-3">Alamat KTP</h4>
-                  <p className="text-sm">{patient.alamat_ktp || '-'}</p>
-                  <p className="text-sm text-muted-foreground">
-                    RT/RW: {patient.rt_ktp || '-'}/{patient.rw_ktp || '-'},
-                    Kel. {patient.kelurahan_ktp || '-'},
-                    Kec. {patient.kecamatan_ktp || '-'}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {patient.kota_ktp || '-'}, {patient.provinsi_ktp || '-'} {patient.kode_pos_ktp || ''}
-                  </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5 space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alamat KTP</div>
+                <div className="text-xs font-medium text-foreground">{patient.alamat_ktp || "-"}</div>
+                <div className="text-xs text-muted-foreground">
+                  RT/RW: {patient.rt_ktp || "-"}/{patient.rw_ktp || "-"}, Kel. {patient.kelurahan_ktp || "-"}, Kec. {patient.kecamatan_ktp || "-"}
                 </div>
-                <div>
-                  <h4 className="text-xs font-semibold mb-3">Alamat Domisili</h4>
-                  <p className="text-sm">{patient.alamat_domisili || patient.alamat_ktp || '-'}</p>
-                  <p className="text-sm text-muted-foreground">
-                    RT/RW: {patient.rt_domisili || patient.rt_ktp || '-'}/{patient.rw_domisili || patient.rw_ktp || '-'},
-                    Kel. {patient.kelurahan_domisili || patient.kelurahan_ktp || '-'},
-                    Kec. {patient.kecamatan_domisili || patient.kecamatan_ktp || '-'}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {patient.kota_domisili || patient.kota_ktp || '-'}, {patient.provinsi_domisili || patient.provinsi_ktp || '-'} {patient.kode_pos_domisili || patient.kode_pos_ktp || ''}
-                  </p>
+                <div className="text-xs text-muted-foreground">
+                  {patient.kota_ktp || "-"}, {patient.provinsi_ktp || "-"} {patient.kode_pos_ktp || ""}
+                </div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alamat Domisili</div>
+                <div className="text-xs font-medium text-foreground">{patient.alamat_domisili || patient.alamat_ktp || "-"}</div>
+                <div className="text-xs text-muted-foreground">
+                  RT/RW: {patient.rt_domisili || patient.rt_ktp || "-"}/{patient.rw_domisili || patient.rw_ktp || "-"}, Kel. {patient.kelurahan_domisili || patient.kelurahan_ktp || "-"}, Kec. {patient.kecamatan_domisili || patient.kecamatan_ktp || "-"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {patient.kota_domisili || patient.kota_ktp || "-"}, {patient.provinsi_domisili || patient.provinsi_ktp || "-"} {patient.kode_pos_domisili || patient.kode_pos_ktp || ""}
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Kontak */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Phone className="h-3 w-3" />
-              KONTAK
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Kontak
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">No. Telepon</label>
-                  <p className="font-medium text-sm mt-1">{patient.no_telepon || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">No. HP</label>
-                  <p className="font-medium text-sm mt-1">{patient.no_hp || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">No. HP Alternatif</label>
-                  <p className="font-medium text-sm mt-1">{patient.no_hp_alternatif || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Email</label>
-                  <p className="font-medium text-sm mt-1">{patient.email || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Telepon</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.no_telepon || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. HP</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.no_hp || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. HP Alternatif</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.no_hp_alternatif || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Email</div>
+                <div className="mt-1 text-xs text-foreground">{patient.email || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Penanggung Jawab */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Users className="h-3 w-3" />
-              PENANGGUNG JAWAB
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Penanggung Jawab
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">Nama</label>
-                  <p className="font-medium text-sm mt-1">{patient.nama_penanggung_jawab || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Hubungan</label>
-                  <p className="font-medium text-sm mt-1">{patient.hubungan_penanggung_jawab || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">NIK</label>
-                  <p className="font-medium text-sm mt-1">{patient.nik_penanggung_jawab || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Telepon</label>
-                  <p className="font-medium text-sm mt-1">{patient.telepon_penanggung_jawab || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama</div>
+                <div className="mt-1 text-xs text-foreground">{patient.nama_penanggung_jawab || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Hubungan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.hubungan_penanggung_jawab || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">NIK</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.nik_penanggung_jawab || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Telepon</div>
+                <div className="mt-1 text-xs font-mono text-foreground">{patient.telepon_penanggung_jawab || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Jaminan */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Shield className="h-3 w-3" />
-              JAMINAN KESEHATAN
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Jaminan Kesehatan
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">Jenis Jaminan</label>
-                  <p className="font-medium text-sm mt-1">
-                    <Badge variant="outline">{patient.jenis_jaminan}</Badge>
-                  </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jenis Jaminan</div>
+                <div className="mt-1">
+                  <Badge variant="outline" className="rounded-none text-[10px] font-semibold px-1.5 py-0.5">
+                    {patient.jenis_jaminan}
+                  </Badge>
                 </div>
-                {(patient.jenis_jaminan === 'BPJS' || patient.jenis_jaminan === 'JKN') && (
-                  <>
-                    <div>
-                      <label className="text-xs text-muted-foreground">No. BPJS</label>
-                      <p className="font-medium text-sm mt-1">{patient.no_bpjs || '-'}</p>
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Kelas BPJS</label>
-                      <p className="font-medium text-sm mt-1">Kelas {patient.kelas_bpjs || '-'}</p>
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Faskes Tingkat 1</label>
-                      <p className="font-medium text-sm mt-1">{patient.faskes_tingkat_1 || '-'}</p>
-                    </div>
-                  </>
-                )}
-                {patient.jenis_jaminan === 'Asuransi Swasta' && (
-                  <>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Nama Asuransi</label>
-                      <p className="font-medium text-sm mt-1">{patient.nama_asuransi || '-'}</p>
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">No. Polis</label>
-                      <p className="font-medium text-sm mt-1">{patient.no_polis_asuransi || '-'}</p>
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Masa Berlaku</label>
-                      <p className="font-medium text-sm mt-1">{formatDate(patient.masa_berlaku_asuransi)}</p>
-                    </div>
-                  </>
-                )}
               </div>
+              {(patient.jenis_jaminan === "BPJS" || patient.jenis_jaminan === "JKN") && (
+                <>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. BPJS</div>
+                    <div className="mt-1 text-xs font-mono text-foreground">{patient.no_bpjs || "-"}</div>
+                  </div>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kelas BPJS</div>
+                    <div className="mt-1 text-xs text-foreground">Kelas {patient.kelas_bpjs || "-"}</div>
+                  </div>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Faskes Tingkat 1</div>
+                    <div className="mt-1 text-xs text-foreground">{patient.faskes_tingkat_1 || "-"}</div>
+                  </div>
+                </>
+              )}
+              {patient.jenis_jaminan === "Asuransi Swasta" && (
+                <>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Asuransi</div>
+                    <div className="mt-1 text-xs text-foreground">{patient.nama_asuransi || "-"}</div>
+                  </div>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Polis</div>
+                    <div className="mt-1 text-xs font-mono text-foreground">{patient.no_polis_asuransi || "-"}</div>
+                  </div>
+                  <div className="bg-background px-3.5 py-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Masa Berlaku</div>
+                    <div className="mt-1 text-xs text-foreground">{formatDate(patient.masa_berlaku_asuransi)}</div>
+                  </div>
+                </>
+              )}
             </div>
-          </div>
+          </section>
 
           {/* Riwayat Medis */}
-          <div className="space-y-3">
-            <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-              <Heart className="h-3 w-3" />
-              RIWAYAT MEDIS PENTING
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Riwayat Medis Penting
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">Alergi Obat</label>
-                  <p className="font-medium text-sm mt-1">{patient.alergi_obat || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Alergi Makanan</label>
-                  <p className="font-medium text-sm mt-1">{patient.alergi_makanan || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Alergi Lainnya</label>
-                  <p className="font-medium text-sm mt-1">{patient.alergi_lainnya || '-'}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Penyakit Kronis</label>
-                  <p className="font-medium text-sm mt-1">{patient.penyakit_kronis || '-'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Riwayat Operasi</label>
-                  <p className="font-medium text-sm mt-1">{patient.riwayat_operasi || '-'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Obat Rutin</label>
-                  <p className="font-medium text-sm mt-1">{patient.obat_rutin || '-'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Disabilitas</label>
-                  <p className="font-medium text-sm mt-1">{patient.disabilitas || '-'}</p>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="text-xs text-muted-foreground">Catatan Khusus</label>
-                  <p className="font-medium text-sm mt-1">{patient.catatan_khusus || '-'}</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alergi Obat</div>
+                <div className="mt-1 text-xs text-foreground">{patient.alergi_obat || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alergi Makanan</div>
+                <div className="mt-1 text-xs text-foreground">{patient.alergi_makanan || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Alergi Lainnya</div>
+                <div className="mt-1 text-xs text-foreground">{patient.alergi_lainnya || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Penyakit Kronis</div>
+                <div className="mt-1 text-xs text-foreground">{patient.penyakit_kronis || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Riwayat Operasi</div>
+                <div className="mt-1 text-xs text-foreground">{patient.riwayat_operasi || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Obat Rutin</div>
+                <div className="mt-1 text-xs text-foreground">{patient.obat_rutin || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Disabilitas</div>
+                <div className="mt-1 text-xs text-foreground">{patient.disabilitas || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5 sm:col-span-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Catatan Khusus</div>
+                <div className="mt-1 text-xs text-foreground">{patient.catatan_khusus || "-"}</div>
               </div>
             </div>
-          </div>
+          </section>
 
           {/* Informasi Sistem */}
-          <div className="space-y-3">
-            <div className="border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              INFORMASI SISTEM
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Sistem
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div>
-                  <label className="text-xs text-muted-foreground">ID Pasien</label>
-                  <p className="font-medium text-sm mt-1">#{patient.id}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Tanggal Registrasi</label>
-                  <p className="font-medium text-sm mt-1">{formatDateTime(patient.tanggal_registrasi)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Kunjungan Terakhir</label>
-                  <p className="font-medium text-sm mt-1">{formatDateTime(patient.tanggal_kunjungan_terakhir)}</p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Terakhir Diperbarui</label>
-                  <p className="font-medium text-sm mt-1">{formatDateTime(patient.updated_at)}</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">ID Pasien</div>
+                <div className="mt-1 text-xs font-mono text-foreground">#{patient.id}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tanggal Registrasi</div>
+                <div className="mt-1 text-xs text-foreground">{formatDateTime(patient.tanggal_registrasi)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kunjungan Terakhir</div>
+                <div className="mt-1 text-xs text-foreground">{formatDateTime(patient.tanggal_kunjungan_terakhir)}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Terakhir Diperbarui</div>
+                <div className="mt-1 text-xs text-foreground">{formatDateTime(patient.updated_at)}</div>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </PageContent>
 

@@ -4,10 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { nutritionIngredientApi, nutritionIngredientUnitLabels, type NutritionIngredient } from "@/lib/api/nutrition";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Pencil } from "lucide-react";
+import { Loader2, Pencil, Utensils } from "lucide-react";
 import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-import { NutritionSectionPanel } from "../shared-page-chrome";
 
 export default function NutritionIngredientShow() {
   const navigate = useNavigate();
@@ -45,38 +44,69 @@ export default function NutritionIngredientShow() {
     <PageShell>
       <PageHeader
         title={item.name}
-        description="Tinjau detail master bahan yang digunakan dalam komposisi menu gizi."
+        description={`Kode: ${item.code || "-"}`}
+        icon={Utensils}
         onBack={() => navigate("/nutrition/ingredients")}
-        actions={(
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate(`/nutrition/ingredients/${id}/edit`)}>
-              <Pencil className="h-4 w-4" />
-              Edit
-            </Button>
-          </div>
-        )}
-      >
-        <div className="flex flex-wrap gap-2 pb-3">
-          <div className="border border-border/70 bg-background px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{item.code}</div>
-          <div className="border border-border/70 bg-background px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{item.is_active ? "Bahan aktif" : "Bahan nonaktif"}</div>
-        </div>
-      </PageHeader>
+        badges={
+          <Badge
+            className={
+              item.is_active
+                ? "rounded-none bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+                : "rounded-none bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400 border-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+            }
+          >
+            {item.is_active ? "Aktif" : "Nonaktif"}
+          </Badge>
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate(`/nutrition/ingredients/${id}/edit`)}
+            className="rounded-none h-8 px-3 text-xs font-medium gap-1.5"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+        }
+      />
 
-      <PageContent className="flex-none pb-8">
-        <NutritionSectionPanel title="Informasi Bahan" description="Identitas bahan, kategori, satuan default, dan status operasional.">
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Nama Bahan</span><span className="font-medium">{item.name}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Kategori</span><span>{item.category || "-"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Satuan Default</span><span>{nutritionIngredientUnitLabels[item.default_unit] || item.default_unit}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Berat/Isi Default</span><span>{item.default_weight || 0} {nutritionIngredientUnitLabels[item.default_unit] || item.default_unit}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Status</span><Badge variant={item.is_active ? "default" : "secondary"}>{item.is_active ? "Aktif" : "Nonaktif"}</Badge></div>
-          </div>
-          {item.notes && (
-            <div className="pt-2 border-t">
-              <p className="text-sm text-muted-foreground">{item.notes}</p>
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Informasi Bahan Baku
             </div>
-          )}
-        </NutritionSectionPanel>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Bahan</div>
+                <div className="mt-1 text-xs font-mono font-semibold text-foreground">{item.code}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Bahan</div>
+                <div className="mt-1 text-xs font-semibold text-foreground">{item.name}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kategori</div>
+                <div className="mt-1 text-xs text-foreground">{item.category || "-"}</div>
+              </div>
+              <div className="bg-background px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Berat / Isi Default</div>
+                <div className="mt-1 text-xs font-mono text-foreground">
+                  {item.default_weight || 0} {nutritionIngredientUnitLabels[item.default_unit] || item.default_unit}
+                </div>
+              </div>
+            </div>
+
+            {item.notes && (
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 px-3.5 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Catatan</div>
+                <p className="mt-1 text-xs text-foreground whitespace-pre-wrap">{item.notes}</p>
+              </div>
+            )}
+          </section>
+        </div>
       </PageContent>
     </PageShell>
   );

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -95,63 +95,71 @@ export default function VillageEditPage() {
         description={`Edit data ${village.name}`}
         onBack={() => navigate(`/regions/villages/${id}`)}
       />
-      <PageContent>
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-2xl">
-          <div className="space-y-2">
-            <Label>Provinsi</Label>
-            <Input
-              value={province?.name || '-'}
-              disabled
-              className="bg-muted"
-            />
-          </div>
+      <PageContent noPadding className="flex-none min-w-0">
+        <form onSubmit={handleSubmit} className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Data Desa / Kelurahan
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-4xl">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Provinsi</Label>
+                <Input
+                  value={province?.name || '-'}
+                  disabled
+                  className="h-9 rounded-none text-xs bg-muted"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label>Kabupaten/Kota</Label>
-            <Input
-              value={regency?.name || '-'}
-              disabled
-              className="bg-muted"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Kabupaten/Kota</Label>
+                <Input
+                  value={regency?.name || '-'}
+                  disabled
+                  className="h-9 rounded-none text-xs bg-muted"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label>Kecamatan</Label>
-            <Input
-              value={district?.name || '-'}
-              disabled
-              className="bg-muted"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Kecamatan</Label>
+                <Input
+                  value={district?.name || '-'}
+                  disabled
+                  className="h-9 rounded-none text-xs bg-muted"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="id">Kode Desa/Kelurahan</Label>
-            <Input
-              id="id"
-              value={village.id}
-              disabled
-              className="bg-muted"
-            />
-            <p className="text-xs text-muted-foreground">Kode tidak dapat diubah</p>
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="id" className="text-xs font-medium">Kode Desa/Kelurahan</Label>
+                <Input
+                  id="id"
+                  value={village.id}
+                  disabled
+                  className="h-9 rounded-none text-xs font-mono bg-muted"
+                />
+                <p className="text-[11px] text-muted-foreground">Kode tidak dapat diubah</p>
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="name">Nama Desa/Kelurahan</Label>
-            <Input
-              id="name"
-              placeholder="Nama Desa/Kelurahan"
-              value={name}
-              onChange={(e) => setName(e.target.value.toUpperCase())}
-            />
-          </div>
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label htmlFor="name" className="text-xs font-medium">Nama Desa/Kelurahan <span className="text-destructive">*</span></Label>
+                <Input
+                  id="name"
+                  placeholder="Nama Desa/Kelurahan"
+                  value={name}
+                  onChange={(e) => setName(e.target.value.toUpperCase())}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+          </section>
 
-          <div className="flex gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => navigate(`/regions/villages/${id}`)}>
+          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => navigate(`/regions/villages/${id}`)} className="rounded-none h-8 px-4 text-xs">
               Batal
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Simpan
+            <Button type="submit" disabled={saving} className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold">
+              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Simpan Perubahan
             </Button>
           </div>
         </form>

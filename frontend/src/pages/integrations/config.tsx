@@ -398,11 +398,13 @@ export default function IntegrationsConfigPage() {
       // Set base URL defaults per service type
       let defaultDevUrl = "https://apijkn-dev.bpjs-kesehatan.go.id";
       let defaultProdUrl = "https://apijkn.bpjs-kesehatan.go.id";
-      if (integrationId === "bpjs-icare") {
+      if (integrationId === "bpjs-vclaim") {
+        defaultDevUrl = "https://dvlp.bpjs-kesehatan.go.id/VClaim-Rest-2.0";
+      } else if (integrationId === "bpjs-icare") {
         defaultDevUrl = "https://apijkn-dev.bpjs-kesehatan.go.id/ihs_dev/api/rs";
         defaultProdUrl = "https://apijkn.bpjs-kesehatan.go.id/wsihs/api/rs";
       } else if (integrationId === "bpjs-apotek") {
-        defaultDevUrl = "https://apijkn-dev.bpjs-kesehatan.go.id/apotek-rest-dev";
+        defaultDevUrl = "https://dvlp.bpjs-kesehatan.go.id/apotek-rest/";
         defaultProdUrl = "https://apijkn.bpjs-kesehatan.go.id/apotek-rest";
       } else if (integrationId === "bpjs-aplicare") {
         defaultDevUrl = "https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest";
@@ -1059,7 +1061,17 @@ export default function IntegrationsConfigPage() {
                     id="baseUrlDev"
                     value={baseUrlDev}
                     onChange={(e) => setBaseUrlDev(e.target.value)}
-                    placeholder="https://apijkn-dev.bpjs-kesehatan.go.id"
+                    placeholder={
+                      editingIntegration === "bpjs-vclaim"
+                        ? "https://dvlp.bpjs-kesehatan.go.id/VClaim-Rest-2.0"
+                        : editingIntegration === "bpjs-apotek"
+                          ? "https://dvlp.bpjs-kesehatan.go.id/apotek-rest/"
+                          : editingIntegration === "bpjs-aplicare"
+                            ? "https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest"
+                            : editingIntegration === "bpjs-icare"
+                              ? "https://apijkn-dev.bpjs-kesehatan.go.id/ihs_dev/api/rs"
+                              : "https://apijkn-dev.bpjs-kesehatan.go.id"
+                    }
                   />
                 </div>
 

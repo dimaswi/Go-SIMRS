@@ -320,21 +320,48 @@ export function ProcedureEditOrder({
       label: status,
       variant: "secondary" as const,
     };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    return (
+      <Badge
+        variant={config.variant}
+        className="h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none"
+      >
+        {config.label}
+      </Badge>
+    );
   };
 
   const getItemStatusBadge = (status: string) => {
     switch (status) {
       case "pending":
-        return <Badge variant="secondary">Menunggu</Badge>;
+        return (
+          <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+            Menunggu
+          </Badge>
+        );
       case "in_progress":
-        return <Badge variant="default">Dikerjakan</Badge>;
+        return (
+          <Badge variant="default" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+            Dikerjakan
+          </Badge>
+        );
       case "completed":
-        return <Badge variant="default" className="bg-green-600">Selesai</Badge>;
+        return (
+          <Badge variant="default" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none bg-emerald-600 hover:bg-emerald-600 text-white">
+            Selesai
+          </Badge>
+        );
       case "cancelled":
-        return <Badge variant="destructive">Dibatalkan</Badge>;
+        return (
+          <Badge variant="destructive" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+            Dibatalkan
+          </Badge>
+        );
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return (
+          <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+            {status}
+          </Badge>
+        );
     }
   };
 
@@ -351,219 +378,228 @@ export function ProcedureEditOrder({
 
   if (loading) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex items-center justify-center py-8 gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-muted-foreground">Memuat data...</span>
-          </div>
-        </div>
+      <div className="flex items-center justify-center py-12 gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Memuat data...</span>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div>
-        <div className="p-4">
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-            <Icon className="h-12 w-12 mb-4 opacity-50" />
-            <p>{orderTypeConfig.emptyMessage}</p>
-          </div>
-        </div>
+      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-10 flex flex-col items-center justify-center text-muted-foreground">
+        <Icon className="h-9 w-9 mb-2 opacity-40" />
+        <p className="text-xs">{orderTypeConfig.emptyMessage}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {orders.length > 1 && (
-              <Select
-                value={selectedOrder?.id.toString()}
-                onValueChange={(val) => {
-                  const order = orders.find((o) => o.id === Number(val));
-                  if (order) setSelectedOrder(order);
-                }}
-              >
-                <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder="Pilih order" />
-                </SelectTrigger>
-                <SelectContent>
-                  {orders.map((order) => (
-                    <SelectItem key={order.id} value={order.id.toString()}>
-                      {order.order_number}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+    <div className="space-y-5 min-w-0">
+      {orders.length > 1 && (
+        <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-center">
+            <Label className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+              Pilih Order
+            </Label>
+            <Select
+              value={selectedOrder?.id.toString()}
+              onValueChange={(val) => {
+                const order = orders.find((o) => o.id === Number(val));
+                if (order) setSelectedOrder(order);
+              }}
+            >
+              <SelectTrigger className="h-8 rounded-none bg-background text-xs font-mono">
+                <SelectValue placeholder="Pilih order" />
+              </SelectTrigger>
+              <SelectContent className="rounded-none">
+                {orders.map((order) => (
+                  <SelectItem key={order.id} value={order.id.toString()} className="text-xs font-mono">
+                    {order.order_number}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedOrder && getStatusBadge(selectedOrder.status)}
           </div>
         </div>
+      )}
 
-        {selectedOrder && (
-          <div className="space-y-4">
-            {/* Items Table */}
-            <div className="border border-border/70 bg-background mb-4">
-              <div className="flex flex-col gap-3 border-b border-border/70 bg-muted/30 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
-                <span>Daftar Pemeriksaan</span>
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px] sm:items-end">
-                  {canEdit && canModifyOrder(selectedOrder) && (
-                    <Button size="sm" onClick={openAddDialog} className="h-6 px-2 py-0 text-[10px]">
-                      <Plus className="mr-1 h-3 w-3" />
-                      Tambah Prosedur
-                    </Button>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    {getStatusBadge(selectedOrder.status)}
-                    <OrderDetailInfoButton
-                      title={`Detail Order ${orderTypeConfig.title}`}
-                      tooltip={`Lihat detail order ${orderTypeConfig.title.toLowerCase()}`}
-                      className="h-6 w-6 rounded-md"
-                    >
-                      <table className="w-full table-fixed text-xs">
-                        <tbody>
-                          <tr className="border-b">
-                            <td className="w-28 py-1.5 align-top text-muted-foreground">Nama Pasien</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.registration?.patient?.nama_lengkap || selectedOrder.source_visit?.registration?.patient?.nama_lengkap || "-"}</td>
-                          </tr>
-                          <tr className="border-b">
-                            <td className="w-28 py-1.5 align-top text-muted-foreground">No. RM</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.registration?.patient?.no_rm || selectedOrder.source_visit?.registration?.patient?.no_rm || "-"}</td>
-                          </tr>
-                          <tr className="border-b">
-                            <td className="w-28 py-1.5 align-top text-muted-foreground">Dokter</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.ordered_by?.nama_lengkap || "-"}</td>
-                          </tr>
-                          <tr className="border-b">
-                            <td className="w-28 py-1.5 align-top text-muted-foreground">Tanggal Order</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.created_at ? new Date(selectedOrder.created_at).toLocaleString("id-ID") : "-"}</td>
-                          </tr>
-                          <tr className="border-b">
-                            <td className="w-28 py-1.5 align-top text-muted-foreground">No. Order</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.order_number || "-"}</td>
-                          </tr>
-                          <tr className="border-b">
-                            <td className="py-1.5 align-top text-muted-foreground">Jumlah Item</td>
-                            <td className="py-1.5 font-medium break-words">{selectedOrder.items?.length || 0}</td>
-                          </tr>
-                          {selectedOrder.diagnosis && (
-                            <tr className="border-b">
-                              <td className="py-1.5 align-top text-muted-foreground">Diagnosis</td>
-                              <td className="py-1.5 font-medium break-words">{selectedOrder.diagnosis}</td>
-                            </tr>
-                          )}
-                          {selectedOrder.notes && (
-                            <tr>
-                              <td className="py-1.5 align-top text-muted-foreground">Catatan Order</td>
-                              <td className="py-1.5 font-medium break-words">{selectedOrder.notes}</td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </OrderDetailInfoButton>
-                  </div>
-                </div>
-              </div>
-              <div className="p-0 overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/50 border-b border-border/70">
-                    <tr>
-                      <th className="py-2 px-3 font-medium">No</th>
-                      <th className="py-2 px-3 font-medium">Nama Prosedur</th>
-                      <th className="py-2 px-3 font-medium">Kode</th>
-                      <th className="py-2 px-3 font-medium">Catatan</th>
-                      <th className="py-2 px-3 font-medium">Status</th>
-                      {canEdit && canModifyOrder(selectedOrder) && (
-                        <th className="py-2 px-3 font-medium text-center w-[100px]">Aksi</th>
-                      )}
-                    </tr>
-                  </thead>
+      {selectedOrder && (
+        <section className="space-y-3 min-w-0">
+          {/* Items Table Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 flex items-center gap-2">
+              <Icon className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Daftar Pemeriksaan
+              </h3>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                ({selectedOrder.items?.length || 0})
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canEdit && canModifyOrder(selectedOrder) && (
+                <Button size="sm" onClick={openAddDialog} className="h-8 px-2.5 text-xs rounded-none gap-1.5">
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Prosedur
+                </Button>
+              )}
+              {getStatusBadge(selectedOrder.status)}
+              <OrderDetailInfoButton
+                title={`Detail Order ${orderTypeConfig.title}`}
+                tooltip={`Lihat detail order ${orderTypeConfig.title.toLowerCase()}`}
+                className="h-8 w-8 rounded-none border-neutral-200 dark:border-neutral-800"
+              >
+                <table className="w-full table-fixed text-xs">
                   <tbody>
-                  {selectedOrder.items?.length === 0 ? (
-                    <tr className="border-b">
-                      <td colSpan={canEdit && canModifyOrder(selectedOrder) ? 6 : 5} className="py-8 text-center text-muted-foreground">
-                        Belum ada prosedur dalam order ini
-                      </td>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="w-28 py-1.5 align-top text-muted-foreground">Nama Pasien</td>
+                      <td className="py-1.5 font-medium break-words">{selectedOrder.registration?.patient?.nama_lengkap || selectedOrder.source_visit?.registration?.patient?.nama_lengkap || "-"}</td>
                     </tr>
-                  ) : (
-                    selectedOrder.items?.map((item, idx) => (
-                      <tr key={item.id} className="border-b transition-colors hover:bg-muted/50 last:border-0">
-                        <td className="py-2 px-3">{idx + 1}</td>
-                        <td className="py-2 px-3 font-medium">{item.procedure?.name}</td>
-                        <td className="py-2 px-3">{item.procedure?.code || "-"}</td>
-                        <td className="py-2 px-3 max-w-[200px] truncate">
-                          {item.notes || "-"}
-                        </td>
-                        <td className="py-2 px-3">{getItemStatusBadge(item.status)}</td>
-                        {canEdit && canModifyOrder(selectedOrder) && (
-                          <td className="py-2 px-3 text-center">
-                            <div className="flex items-center justify-center gap-1">
-                              {canModifyItem(item) && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => openEditDialog(item)}
-                                    title="Edit"
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleDeleteItem(item)}
-                                    title="Hapus"
-                                  >
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        )}
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="w-28 py-1.5 align-top text-muted-foreground">No. RM</td>
+                      <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.registration?.patient?.no_rm || selectedOrder.source_visit?.registration?.patient?.no_rm || "-"}</td>
+                    </tr>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="w-28 py-1.5 align-top text-muted-foreground">Dokter</td>
+                      <td className="py-1.5 font-medium break-words">{selectedOrder.ordered_by?.nama_lengkap || "-"}</td>
+                    </tr>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="w-28 py-1.5 align-top text-muted-foreground">Tanggal Order</td>
+                      <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.created_at ? new Date(selectedOrder.created_at).toLocaleString("id-ID") : "-"}</td>
+                    </tr>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="w-28 py-1.5 align-top text-muted-foreground">No. Order</td>
+                      <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.order_number || "-"}</td>
+                    </tr>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                      <td className="py-1.5 align-top text-muted-foreground">Jumlah Item</td>
+                      <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.items?.length || 0}</td>
+                    </tr>
+                    {selectedOrder.diagnosis && (
+                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                        <td className="py-1.5 align-top text-muted-foreground">Diagnosis</td>
+                        <td className="py-1.5 font-medium break-words">{selectedOrder.diagnosis}</td>
                       </tr>
-                    ))
-                  )}
+                    )}
+                    {selectedOrder.notes && (
+                      <tr>
+                        <td className="py-1.5 align-top text-muted-foreground">Catatan Order</td>
+                        <td className="py-1.5 font-medium break-words">{selectedOrder.notes}</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
-              </div>
+              </OrderDetailInfoButton>
             </div>
-
-            {/* Notes */}
-            {selectedOrder.clinical_notes && (
-              <div className="text-sm">
-                <span className="text-muted-foreground">Catatan Klinis:</span>{" "}
-                <span>{selectedOrder.clinical_notes}</span>
-              </div>
-            )}
           </div>
-        )}
-      </div>
+
+          <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+            <table className="w-full border-collapse text-xs text-left">
+              <thead>
+                <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                  <th className="py-2 px-3 w-12">No</th>
+                  <th className="py-2 px-3">Nama Prosedur</th>
+                  <th className="py-2 px-3 w-[140px]">Kode</th>
+                  <th className="py-2 px-3">Catatan</th>
+                  <th className="py-2 px-3 w-[120px]">Status</th>
+                  {canEdit && canModifyOrder(selectedOrder) && (
+                    <th className="py-2 px-3 text-center w-[96px]">Aksi</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {selectedOrder.items?.length === 0 ? (
+                  <tr>
+                    <td colSpan={canEdit && canModifyOrder(selectedOrder) ? 6 : 5} className="py-8 text-center text-xs text-muted-foreground">
+                      Belum ada prosedur dalam order ini
+                    </td>
+                  </tr>
+                ) : (
+                  selectedOrder.items?.map((item, idx) => (
+                    <tr key={item.id} className="transition-colors hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40">
+                      <td className="py-2.5 px-3 font-mono text-muted-foreground">{idx + 1}</td>
+                      <td className="py-2.5 px-3 font-medium text-neutral-900 dark:text-neutral-100">{item.procedure?.name}</td>
+                      <td className="py-2.5 px-3 font-mono text-muted-foreground">{item.procedure?.code || "-"}</td>
+                      <td className="py-2.5 px-3 max-w-[240px] truncate text-muted-foreground">
+                        {item.notes || "-"}
+                      </td>
+                      <td className="py-2.5 px-3">{getItemStatusBadge(item.status)}</td>
+                      {canEdit && canModifyOrder(selectedOrder) && (
+                        <td className="py-2.5 px-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {canModifyItem(item) && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-none"
+                                  onClick={() => openEditDialog(item)}
+                                  title="Edit"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
+                                  onClick={() => handleDeleteItem(item)}
+                                  title="Hapus"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Notes */}
+          {selectedOrder.clinical_notes && (
+            <div className="border border-neutral-200 dark:border-neutral-800 border-l-4 border-l-neutral-900 dark:border-l-neutral-100 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300 mr-1.5">Catatan Klinis:</span>
+              <span className="text-muted-foreground">{selectedOrder.clinical_notes}</span>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Add Procedure Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Tambah Prosedur</DialogTitle>
-            <DialogDescription>
-              Pilih prosedur yang tersedia di ruangan tujuan
-            </DialogDescription>
+        <DialogContent className="sm:max-w-lg rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+          <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                <Icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-bold tracking-tight">Tambah Prosedur</DialogTitle>
+                <DialogDescription className="text-[11px]">
+                  Pilih prosedur yang tersedia di ruangan tujuan
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="p-4 space-y-4">
             {/* Search/Select Procedure */}
-            <div className="space-y-2">
-              <Label>Prosedur</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Prosedur</Label>
               {itemForm.procedure_id ? (
-                <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  <span className="flex-1">{itemForm.procedureName}</span>
+                <div className="flex items-center gap-2 px-3 py-2 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                  <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="flex-1 text-xs font-medium">{itemForm.procedureName}</span>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
+                    className="h-7 px-2.5 text-xs rounded-none"
                     onClick={() => setItemForm(prev => ({ ...prev, procedure_id: 0, procedureName: "" }))}
                   >
                     Ganti
@@ -577,25 +613,26 @@ export function ProcedureEditOrder({
                       placeholder="Cari prosedur..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-9"
+                      className="pl-9 h-9 rounded-none text-xs"
                     />
                   </div>
-                  <ScrollArea className="h-[200px] border rounded-md">
+                  <ScrollArea className="h-[220px] border border-neutral-200 dark:border-neutral-800">
                     {filteredProcedures.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-                        <AlertCircle className="h-8 w-8 mb-2 opacity-50" />
-                        <p className="text-sm">Tidak ada prosedur ditemukan</p>
+                        <AlertCircle className="h-7 w-7 mb-2 opacity-40" />
+                        <p className="text-xs">Tidak ada prosedur ditemukan</p>
                       </div>
                     ) : (
-                      <div className="p-1">
+                      <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
                         {filteredProcedures.map((procedure) => (
                           <button
                             key={procedure.id}
-                            className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors"
+                            type="button"
+                            className="w-full text-left px-3 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
                             onClick={() => selectProcedure(procedure)}
                           >
-                            <div className="font-medium">{procedure.name}</div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="font-medium text-xs text-neutral-900 dark:text-neutral-100">{procedure.name}</div>
+                            <div className="text-[11px] font-mono text-muted-foreground">
                               {procedure.code && `Kode: ${procedure.code}`}
                             </div>
                           </button>
@@ -608,9 +645,10 @@ export function ProcedureEditOrder({
             </div>
 
             {/* Notes */}
-            <div className="space-y-2">
-              <Label>Catatan (Opsional)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Catatan (Opsional)</Label>
               <Textarea
+                className="rounded-none resize-none text-xs"
                 placeholder="Catatan tambahan..."
                 value={itemForm.notes}
                 onChange={(e) => setItemForm(prev => ({ ...prev, notes: e.target.value }))}
@@ -619,12 +657,12 @@ export function ProcedureEditOrder({
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)} disabled={submitting}>
+          <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <Button variant="outline" className="h-8 rounded-none text-xs" onClick={() => setShowAddDialog(false)} disabled={submitting}>
               Batal
             </Button>
-            <Button onClick={handleAddItem} disabled={submitting || !itemForm.procedure_id}>
-              {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button className="h-8 rounded-none text-xs" onClick={handleAddItem} disabled={submitting || !itemForm.procedure_id}>
+              {submitting && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
               Tambah
             </Button>
           </DialogFooter>
@@ -638,19 +676,27 @@ export function ProcedureEditOrder({
           setEditingItem(null);
         }
       }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit Prosedur</DialogTitle>
-            <DialogDescription>
-              {editingItem?.procedure?.name}
-            </DialogDescription>
+        <DialogContent className="sm:max-w-lg rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+          <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+                <Pencil className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-bold tracking-tight">Edit Prosedur</DialogTitle>
+                <DialogDescription className="text-[11px] truncate">
+                  {editingItem?.procedure?.name}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="p-4 space-y-4">
             {/* Notes */}
-            <div className="space-y-2">
-              <Label>Catatan</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Catatan</Label>
               <Textarea
+                className="rounded-none resize-none text-xs"
                 placeholder="Catatan tambahan..."
                 value={itemForm.notes}
                 onChange={(e) => setItemForm(prev => ({ ...prev, notes: e.target.value }))}
@@ -659,12 +705,12 @@ export function ProcedureEditOrder({
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={submitting}>
+          <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <Button variant="outline" className="h-8 rounded-none text-xs" onClick={() => setShowEditDialog(false)} disabled={submitting}>
               Batal
             </Button>
-            <Button onClick={handleUpdateItem} disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button className="h-8 rounded-none text-xs" onClick={handleUpdateItem} disabled={submitting}>
+              {submitting && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
               Simpan
             </Button>
           </DialogFooter>
@@ -673,17 +719,24 @@ export function ProcedureEditOrder({
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteConfirmItem} onOpenChange={(open) => !open && setDeleteConfirmItem(null)}>
-        <AlertDialogContent className="max-w-sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm">Hapus Prosedur?</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs">
-              Yakin ingin menghapus {deleteConfirmItem?.procedure?.name}?
-            </AlertDialogDescription>
+        <AlertDialogContent className="max-w-sm rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden">
+          <AlertDialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+            <div className="flex items-center gap-3">
+              <div className="size-8 bg-destructive text-destructive-foreground flex items-center justify-center shrink-0">
+                <Trash2 className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <AlertDialogTitle className="text-sm font-bold tracking-tight">Hapus Prosedur?</AlertDialogTitle>
+                <AlertDialogDescription className="text-xs">
+                  Yakin ingin menghapus {deleteConfirmItem?.procedure?.name}?
+                </AlertDialogDescription>
+              </div>
+            </div>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 text-xs">Batal</AlertDialogCancel>
+          <AlertDialogFooter className="px-4 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 sm:justify-end gap-2">
+            <AlertDialogCancel className="h-8 rounded-none text-xs">Batal</AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="h-8 rounded-none text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleConfirmDeleteItem}
             >
               Ya, Hapus

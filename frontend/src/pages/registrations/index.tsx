@@ -171,8 +171,8 @@ export default function RegistrationIndex() {
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
-  const [allRegistrations, setAllRegistrations] = useState<Registration[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeTab, setActiveTab] = useState<string>(() => normalizeRegTabKey(searchParams.get("tab") || sessionStorage.getItem("reg_tab")));
   const [selectedRoom, setSelectedRoom] = useState<string>(() => searchParams.get("room") || sessionStorage.getItem("reg_room") || "");
@@ -306,34 +306,12 @@ export default function RegistrationIndex() {
   }, [rooms, currentTab]);
 
   // Badge counts: active (registered, in_queue, in_progress) per tab
-  const tabBadgeCounts = useMemo(() => {
-    const activeStatuses = ["registered", "in_queue", "in_progress"];
-    const counts: Record<string, number> = {};
-    for (const tab of REG_TABS) {
-      if (tab.mode === "admission_requests") {
-        counts[tab.key] = pendingAdmissionCount;
-        continue;
-      }
-      if (tab.key === REG_TAB_ALL) {
-        // "Semua" tab: count all active
-        counts[tab.key] = allRegistrations.filter((r) =>
-          activeStatuses.includes(r.status)
-        ).length;
-      } else {
-        counts[tab.key] = allRegistrations.filter((r) => {
-          const serviceType = r.destination_room?.service_type?.toLowerCase();
-          const roomType = r.destination_room?.room_type?.toLowerCase();
-          return (
-            tab.serviceTypes.some(
-              (st) => serviceType === st || roomType === st
-            ) &&
-            activeStatuses.includes(r.status)
-          );
-        }).length;
-      }
-    }
-    return counts;
-  }, [allRegistrations, pendingAdmissionCount]);
+  const tabBadgeCounts = useMemo<Record<string, number>>(() => {
+    return {
+      ...tabCounts,
+      admission_requests: pendingAdmissionCount,
+    };
+  }, [tabCounts, pendingAdmissionCount]);
 
 
   useEffect(() => {
@@ -351,13 +329,20 @@ export default function RegistrationIndex() {
     } catch { }
   }, []);
 
-  const loadScheduledCount = useCallback(async () => {
-    try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await registrationApi.getScheduled({ date: today, status: "scheduled" });
-      setScheduledTodayCount(response.data.summary?.today || response.data.data?.length || 0);
-    } catch {
-      // Silently fail
+  const applyIndexMeta = useCallback((meta?: {
+    tab_counts?: Record<string, number>;
+    scheduled_today_count?: number;
+    pending_admission_count?: number;
+  }) => {
+    if (!meta) return;
+    if (meta.tab_counts) {
+      setTabCounts(meta.tab_counts);
+    }
+    if (typeof meta.scheduled_today_count === "number") {
+      setScheduledTodayCount(meta.scheduled_today_count);
+    }
+    if (typeof meta.pending_admission_count === "number") {
+      setPendingAdmissionCount(meta.pending_admission_count);
     }
   }, []);
 
@@ -376,117 +361,28 @@ export default function RegistrationIndex() {
     }
   }, [selectedAdmissionStatus]);
 
-  const loadPendingAdmissionCount = useCallback(async () => {
+  const loadSummaryOnly = useCallback(async () => {
     try {
-      const response = await admissionRequestApi.getPendingCount();
-      setPendingAdmissionCount(response.data.count || 0);
-    } catch {
-      setPendingAdmissionCount(0);
-    }
-  }, []);
-
-  const loadMjknQueues = useCallback(async () => {
-    try {
-      // Load both booking and checkin MJKN queues to mark them in the table
-      const [bookingRes, checkinRes] = await Promise.all([
-        bpjsApi.getQueues({ status: "booking" }),
-        bpjsApi.getQueues({ status: "checkin" }),
-      ]);
-      const allQueues = [
-        ...(bookingRes.data.data || []),
-        ...(checkinRes.data.data || []),
-      ];
-      const map = new Map<number, BPJSQueue>();
-      for (const q of allQueues) {
-        if (q.registration_id) {
-          map.set(q.registration_id, q);
-        }
+      const params: Parameters<typeof registrationApi.getAll>[0] = {
+        limit: 1,
+        include_index_summary: true,
+      };
+      if (selectedDate) {
+        params.date = selectedDate;
       }
-      setMjknQueueMap(map);
-    } catch (error) {
-      console.error("Failed to load MJKN queues:", error);
+      const response = await registrationApi.getAll(params);
+      applyIndexMeta(response.data.meta);
+    } catch {
+      // Silently fail
     }
-  }, []);
-
-  const executeMjknCheckin = async (queueId: number) => {
-    setActivatingCheckin(queueId);
-    try {
-      await bpjsApi.activateQueueCheckin(queueId);
-      toast({
-        title: "Berhasil!",
-        description: "Check-in MJKN berhasil diaktifkan",
-      });
-      loadMjknQueues();
-      loadData();
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.error || error.message || "Gagal mengaktifkan check-in";
-      toast({
-        variant: "destructive",
-        title: "Error!",
-        description: errorMessage,
-      });
-    } finally {
-      setActivatingCheckin(null);
-    }
-  };
-
-  const handleActivateCheckin = (_reg: Registration, queueId: number) => {
-    executeMjknCheckin(queueId);
-  };
-
-  const executeWebCheckin = async (regId: number) => {
-    setActivatingCheckin(regId);
-    try {
-      await registrationApi.checkIn(regId);
-      toast({
-        title: "Berhasil!",
-        description: "Check-in kunjungan berhasil",
-      });
-      loadData();
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.error || error.message || "Gagal melakukan check-in";
-      toast({
-        variant: "destructive",
-        title: "Error!",
-        description: errorMessage,
-      });
-    } finally {
-      setActivatingCheckin(null);
-    }
-  };
-
-  const handleCheckInScheduled = (reg: Registration) => {
-    const regId = reg.id || reg.ID || 0;
-    executeWebCheckin(regId);
-  };
-
-  const handleCancelMjkn = async () => {
-    if (!cancelMjknId) return;
-    try {
-      await bpjsApi.cancelQueue(cancelMjknId);
-      toast({
-        title: "Antrian MJKN Dibatalkan",
-        description: "Antrian MJKN berhasil dibatalkan.",
-      });
-      loadMjknQueues();
-      loadData();
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description:
-          error.response?.data?.error || "Gagal membatalkan antrian MJKN.",
-      });
-    } finally {
-      setCancelMjknId(null);
-    }
-  };
+  }, [selectedDate, applyIndexMeta]);
 
   const loadData = useCallback(async (isPolling = false) => {
     if (!isPolling) setLoading(true);
     try {
-      const params: Record<string, string | number> = {
-        limit: 1000, // Get all records
+      const params: Parameters<typeof registrationApi.getAll>[0] = {
+        limit: 1000,
+        include_index_summary: true,
       };
 
       // Only add date filter if date is selected
@@ -509,12 +405,8 @@ export default function RegistrationIndex() {
       if (selectedStatus !== "all") params.status = selectedStatus;
 
       const response = await registrationApi.getAll(params);
+      applyIndexMeta(response.data.meta);
       let registrationsData = response.data.data || [];
-
-      // Exclude "scheduled" (Mobile JKN pending checkin) by default when "all" status is selected
-      // if (selectedStatus === "all") {
-      //   registrationsData = registrationsData.filter((r) => r.status !== "scheduled");
-      // }
 
       if (activeTab === "laboratory") {
         const validRoomTypes = ["laboratorium", "laboratorium_pk", "laboratorium_pa", "lab", "laboratory"];
@@ -549,8 +441,31 @@ export default function RegistrationIndex() {
         }
       );
 
+      const nextMjknMap = new Map<number, BPJSQueue>();
+      const nextSpriMap = new Map<number, { no_spri: string; is_bpjs: boolean }>();
+      const nextSepRanapMap = new Map<number, string>();
+      for (const reg of sortedData) {
+        const regId = reg.ID || reg.id || 0;
+        if (!regId) continue;
+        if (reg.bpjs_queue) {
+          nextMjknMap.set(regId, reg.bpjs_queue as BPJSQueue);
+        }
+        if (reg.spri_number) {
+          nextSpriMap.set(regId, {
+            no_spri: reg.spri_number,
+            is_bpjs: Boolean(reg.spri_is_bpjs),
+          });
+        }
+        if (reg.sep_ranap_number) {
+          nextSepRanapMap.set(regId, reg.sep_ranap_number);
+        }
+      }
+
+      setMjknQueueMap(nextMjknMap);
+      setSpriMap(nextSpriMap);
+      setSepRanapMap(nextSepRanapMap);
       setRegistrations(sortedData);
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -559,21 +474,79 @@ export default function RegistrationIndex() {
     } finally {
       if (!isPolling) setLoading(false);
     }
-  }, [selectedRoom, selectedStatus, selectedDate, activeTab, toast]);
+  }, [selectedRoom, selectedStatus, selectedDate, activeTab, applyIndexMeta, toast]);
 
-  // Load all registrations (for badge counts), no type filter
-  const loadAllRegistrations = useCallback(async () => {
+  const executeMjknCheckin = async (queueId: number) => {
+    setActivatingCheckin(queueId);
     try {
-      const params: Record<string, string | number> = { limit: 1000 };
-      if (selectedDate) {
-        params.date = selectedDate;
-      }
-      const response = await registrationApi.getAll(params);
-      setAllRegistrations(response.data.data || []);
-    } catch {
-      // Silently fail
+      await bpjsApi.activateQueueCheckin(queueId);
+      toast({
+        title: "Berhasil!",
+        description: "Check-in MJKN berhasil diaktifkan",
+      });
+      loadData(true);
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error || error.message || "Gagal mengaktifkan check-in";
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: errorMessage,
+      });
+    } finally {
+      setActivatingCheckin(null);
     }
-  }, [selectedDate]);
+  };
+
+  const handleActivateCheckin = (_reg: Registration, queueId: number) => {
+    executeMjknCheckin(queueId);
+  };
+
+  const executeWebCheckin = async (regId: number) => {
+    setActivatingCheckin(regId);
+    try {
+      await registrationApi.checkIn(regId);
+      toast({
+        title: "Berhasil!",
+        description: "Check-in kunjungan berhasil",
+      });
+      loadData(true);
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error || error.message || "Gagal melakukan check-in";
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: errorMessage,
+      });
+    } finally {
+      setActivatingCheckin(null);
+    }
+  };
+
+  const handleCheckInScheduled = (reg: Registration) => {
+    const regId = reg.id || reg.ID || 0;
+    executeWebCheckin(regId);
+  };
+
+  const handleCancelMjkn = async () => {
+    if (!cancelMjknId) return;
+    try {
+      await bpjsApi.cancelQueue(cancelMjknId);
+      toast({
+        title: "Antrian MJKN Dibatalkan",
+        description: "Antrian MJKN berhasil dibatalkan.",
+      });
+      loadData(true);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description:
+          error.response?.data?.error || "Gagal membatalkan antrian MJKN.",
+      });
+    } finally {
+      setCancelMjknId(null);
+    }
+  };
 
   const loadRooms = useCallback(async () => {
     try {
@@ -602,21 +575,14 @@ export default function RegistrationIndex() {
   useEffect(() => {
     setPageTitle("Pendaftaran");
     loadRooms();
-    loadMjknQueues();
-    loadScheduledCount();
-    loadPendingAdmissionCount();
-  }, [loadRooms, loadMjknQueues, loadScheduledCount, loadPendingAdmissionCount]);
-
-  useEffect(() => {
-    loadAllRegistrations();
-  }, [loadAllRegistrations]);
+  }, [loadRooms]);
 
   useEffect(() => {
     if (!isAdmissionRequestTab) {
       loadData();
     } else {
       loadAdmissionRequests();
-      loadPendingAdmissionCount();
+      loadSummaryOnly();
     }
 
     const interval = setInterval(() => {
@@ -624,10 +590,8 @@ export default function RegistrationIndex() {
         loadData(true);
       } else {
         loadAdmissionRequests(true);
+        loadSummaryOnly();
       }
-      loadAllRegistrations();
-      loadPendingAdmissionCount();
-      loadMjknQueues();
     }, 60000);
 
     return () => clearInterval(interval);
@@ -635,105 +599,8 @@ export default function RegistrationIndex() {
     loadData,
     isAdmissionRequestTab,
     loadAdmissionRequests,
-    loadPendingAdmissionCount,
+    loadSummaryOnly,
   ]);
-
-  // Load SPRI/SEP Ranap status for BPJS inpatient registrations
-  const loadSPRIAndSEPData = useCallback(async (regs: Registration[]) => {
-    const bpjsInpatient = regs
-      .filter((r) => r.payment_method === "bpjs" && r.registration_type === "inpatient");
-
-    if (bpjsInpatient.length === 0) {
-      setSpriMap(new Map());
-      setSepRanapMap(new Map());
-      return;
-    }
-
-    const newSpriMap = new Map<number, { no_spri: string; is_bpjs: boolean }>();
-    const newSepRanapMap = new Map<number, string>();
-    const processedRegIds = new Set<number>();
-
-    await Promise.allSettled(
-      bpjsInpatient.map(async (reg) => {
-        const regId = reg.ID || reg.id || 0;
-        if (regId <= 0) return;
-
-        processedRegIds.add(regId);
-        const sourceVisit = reg.visits?.find((v) => v.visit_type !== "inpatient");
-        const sourceVisitId = sourceVisit?.id || sourceVisit?.ID;
-        const inpatientVisit = reg.visits?.find((v) => v.visit_type === "inpatient");
-        const inpatientVisitId = inpatientVisit?.id || inpatientVisit?.ID;
-
-        // SPRI
-        try {
-          if (sourceVisitId) {
-            const res = await vclaimApi.getSPRIByVisit(sourceVisitId);
-            if (res.data?.data?.no_spri) {
-              newSpriMap.set(regId, { no_spri: res.data.data.no_spri, is_bpjs: res.data.data.is_bpjs });
-            }
-          }
-        } catch {
-          try {
-            if (regId) {
-              const res = await vclaimApi.getSPRIByRegistration(regId);
-              if (res.data?.data?.no_spri) {
-                newSpriMap.set(regId, { no_spri: res.data.data.no_spri, is_bpjs: res.data.data.is_bpjs });
-              }
-            }
-          } catch { /* not found */ }
-        }
-
-        // SEP Ranap
-        try {
-          if (inpatientVisitId) {
-            const res = await vclaimApi.getSEPByVisit(inpatientVisitId);
-            if (res.data?.data?.no_sep && res.data.data.jns_pelayanan === "1") {
-              newSepRanapMap.set(regId, res.data.data.no_sep);
-            }
-          }
-        } catch { /* not found */ }
-        if (!newSepRanapMap.has(regId)) {
-          try {
-            if (regId) {
-              const res = await vclaimApi.getSEPList({ registration_id: regId, status: "active" });
-              const ranapSEP = res.data?.data?.find((s: SEPLocal) => s.jns_pelayanan === "1");
-              if (ranapSEP?.no_sep) {
-                newSepRanapMap.set(regId, ranapSEP.no_sep);
-              }
-            }
-          } catch { /* not found */ }
-        }
-      })
-    );
-
-    setSpriMap((prev) => {
-      const next = new Map(prev);
-      for (const regId of processedRegIds) {
-        next.delete(regId);
-      }
-      for (const [key, value] of newSpriMap.entries()) {
-        next.set(key, value);
-      }
-      return next;
-    });
-
-    setSepRanapMap((prev) => {
-      const next = new Map(prev);
-      for (const regId of processedRegIds) {
-        next.delete(regId);
-      }
-      for (const [key, value] of newSepRanapMap.entries()) {
-        next.set(key, value);
-      }
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!isAdmissionRequestTab) {
-      loadSPRIAndSEPData(registrations);
-    }
-  }, [isAdmissionRequestTab, registrations, loadSPRIAndSEPData]);
 
   const handleOpenSPRI = async (reg: Registration) => {
     // Load patient — that's all we need, activeSEP is optional now
@@ -964,8 +831,7 @@ export default function RegistrationIndex() {
         title: "Berhasil",
         description: "SPRI berhasil diupdate.",
       });
-      loadData();
-      loadAllRegistrations();
+      loadData(true);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -998,8 +864,7 @@ export default function RegistrationIndex() {
         title: "Berhasil",
         description: "SPRI berhasil dihapus.",
       });
-      loadData();
-      loadAllRegistrations();
+      loadData(true);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -1019,7 +884,7 @@ export default function RegistrationIndex() {
         title: "Pendaftaran Dibatalkan",
         description: "Pendaftaran berhasil dibatalkan.",
       });
-      loadData();
+      loadData(true);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -1454,14 +1319,13 @@ export default function RegistrationIndex() {
               onClick={() => {
                 if (isAdmissionRequestTab) {
                   loadAdmissionRequests();
+                  loadSummaryOnly();
                 } else {
                   loadData();
                 }
-                loadAllRegistrations();
-                loadPendingAdmissionCount();
               }}
             >
-              <RefreshCcw className="h-4 w-4" />
+              <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
             </Button>
           </div>
         }
@@ -1664,30 +1528,24 @@ export default function RegistrationIndex() {
       </Dialog>
 
       <PageContent noPadding>
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
+        {isAdmissionRequestTab ? (
+          <DataTable
+            columns={admissionColumns}
+            data={admissionRequests}
+            searchPlaceholder="Cari no. request, nama pasien, atau RM..."
+            pageSize={10}
+            tableId="registrations-admission-requests"
+            hideRowCount
+          />
         ) : (
-          isAdmissionRequestTab ? (
-            <DataTable
-              columns={admissionColumns}
-              data={admissionRequests}
-              searchPlaceholder="Cari no. request, nama pasien, atau RM..."
-              pageSize={10}
-              tableId="registrations-admission-requests"
-              hideRowCount
-            />
-          ) : (
-            <DataTable
-              columns={columns}
-              data={registrations}
-              searchPlaceholder="Cari no. registrasi, nama pasien, atau no. RM..."
-              pageSize={10}
-              tableId={`registrations-${activeTab}`}
-              hideRowCount
-            />
-          )
+          <DataTable
+            columns={columns}
+            data={registrations}
+            searchPlaceholder="Cari no. registrasi, nama pasien, atau no. RM..."
+            pageSize={10}
+            tableId={`registrations-${activeTab}`}
+            hideRowCount
+          />
         )}
       </PageContent>
 
@@ -1726,7 +1584,7 @@ export default function RegistrationIndex() {
           currentInsuranceName={editPaymentReg.insurance_name}
           currentInsuranceNumber={editPaymentReg.insurance_number}
           patientBpjsNumber={editPaymentReg.patient?.no_bpjs}
-          onSuccess={() => { loadData(); loadAllRegistrations(); }}
+          onSuccess={() => { loadData(true); }}
         />
       )}
 
@@ -2151,8 +2009,7 @@ export default function RegistrationIndex() {
         }}
         sep={sepDetailData}
         onUpdate={() => {
-          loadData();
-          loadAllRegistrations();
+          loadData(true);
         }}
         onDelete={() => {
           if (sepDetailRegId) {
@@ -2164,8 +2021,7 @@ export default function RegistrationIndex() {
           }
           setSepDetailData(null);
           setSepDetailRegId(null);
-          loadData();
-          loadAllRegistrations();
+          loadData(true);
         }}
       />
 

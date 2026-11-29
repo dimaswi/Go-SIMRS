@@ -8,7 +8,6 @@ import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import { Pencil, Trash2, Stethoscope, Syringe } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 
@@ -82,17 +81,16 @@ export default function ICDShowPage() {
   if (loading) {
     return (
       <PageShell>
-        <PageContent>
-          <div className="flex items-center gap-4 mb-6">
-            <Skeleton className="h-9 w-9" />
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          </div>
-          <div className="space-y-4">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
+        <PageHeader
+          icon={type === "icd10" ? Stethoscope : Syringe}
+          title="Detail Kode ICD"
+          description="Memuat data ICD..."
+          onBack={() => navigate(`/icd?type=${type}`)}
+        />
+        <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="p-4 sm:p-5 space-y-4">
+            <Skeleton className="h-4 w-36 rounded-none" />
+            <Skeleton className="h-20 w-full rounded-none" />
           </div>
         </PageContent>
       </PageShell>
@@ -112,91 +110,103 @@ export default function ICDShowPage() {
         icon={isICD10 ? Stethoscope : Syringe}
         title={data.display}
         badges={
-          <Badge variant={data.is_active ? "default" : "secondary"}>
+          <Badge
+            variant={data.is_active ? "default" : "secondary"}
+            className="rounded-none text-[10px] font-mono uppercase tracking-wider h-5 px-2"
+          >
             {data.is_active ? "Aktif" : "Nonaktif"}
           </Badge>
         }
         description={`Kode: ${data.code} (${isICD10 ? "ICD-10" : "ICD-9-CM"})`}
         onBack={() => navigate(`/icd?type=${type}`)}
         actions={
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             {hasPermission("icd.update") && (
-              <Button variant="outline" size="sm" asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none border-neutral-900 dark:border-white"
+              >
                 <Link to={`/icd/${type}/${data.id}/edit`}>
-                  <Pencil className="mr-2 h-4 w-4" />
+                  <Pencil className="h-3.5 w-3.5" />
                   Edit
                 </Link>
               </Button>
             )}
             {hasPermission("icd.delete") && (
-              <Button variant="destructive" size="sm" onClick={() => setShowDelete(true)}>
-                <Trash2 className="mr-2 h-4 w-4" />
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setShowDelete(true)}
+                className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
                 Hapus
               </Button>
             )}
           </div>
         }
       />
-      <PageContent>
-        <div className="space-y-6">
-            {/* Badges */}
-            <div className="flex flex-wrap gap-2">
-              <Badge variant={data.valid_code ? "default" : "secondary"}>
+
+      <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Detail Kode {isICD10 ? "ICD-10" : "ICD-9-CM"}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant={data.valid_code ? "default" : "secondary"} className="rounded-none text-[10px] h-5 px-2">
                 {data.valid_code ? "Kode Valid" : "Header/Kategori"}
               </Badge>
               {isICD10 && icdData.im && (
-                <Badge variant="outline">Indonesia Modified</Badge>
+                <Badge variant="outline" className="rounded-none text-[10px] h-5 px-2">Indonesia Modified</Badge>
               )}
               {isICD10 && icdData.acc_pdx && (
-                <Badge variant="outline">Acceptable as PDx</Badge>
+                <Badge variant="outline" className="rounded-none text-[10px] h-5 px-2">Acceptable as PDx</Badge>
               )}
               {isICD10 && icdData.asterisk && (
-                <Badge variant="outline">Asterisk Code</Badge>
+                <Badge variant="outline" className="rounded-none text-[10px] h-5 px-2">Asterisk Code</Badge>
               )}
             </div>
+          </div>
 
-            {/* Description */}
-            <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-1">Deskripsi</h3>
-              <p className="text-sm">{data.display}</p>
+          <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 px-3.5 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Deskripsi</p>
+            <p className="text-xs text-foreground mt-1 leading-relaxed">{data.display}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode</p>
+              <p className="text-xs font-mono font-semibold text-foreground mt-0.5">{data.code}</p>
             </div>
-
-            <Separator />
-
-            {/* Details */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-1">Kode</h3>
-                <p className="text-sm font-mono">{data.code}</p>
-              </div>
-              {data.code2 && (
-                <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-1">Kode Alternatif</h3>
-                  <p className="text-sm font-mono">{data.code2}</p>
-                </div>
-              )}
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-1">Tipe</h3>
-                <p className="text-sm">{isICD10 ? "ICD-10" : "ICD-9-CM"}</p>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-1">Status</h3>
-                <p className="text-sm">{data.is_active ? "Aktif" : "Nonaktif"}</p>
-              </div>
-              {isICD10 && icdData.chapter && (
-                <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-1">Chapter</h3>
-                  <p className="text-sm">{icdData.chapter}</p>
-                </div>
-              )}
-              {isICD10 && icdData.chapter_name && (
-                <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-1">Nama Chapter</h3>
-                  <p className="text-sm">{icdData.chapter_name}</p>
-                </div>
-              )}
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kode Alternatif</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">{data.code2 || "-"}</p>
             </div>
-        </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tipe</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{isICD10 ? "ICD-10" : "ICD-9-CM"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">{data.is_active ? "Aktif" : "Nonaktif"}</p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Chapter</p>
+              <p className="text-xs font-mono font-medium text-foreground mt-0.5">
+                {isICD10 && icdData.chapter ? icdData.chapter : "-"}
+              </p>
+            </div>
+            <div className="bg-background px-3.5 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama Chapter</p>
+              <p className="text-xs font-medium text-foreground mt-0.5">
+                {isICD10 && icdData.chapter_name ? icdData.chapter_name : "-"}
+              </p>
+            </div>
+          </div>
+        </section>
       </PageContent>
 
       <ConfirmDialog

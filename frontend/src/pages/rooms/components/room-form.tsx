@@ -1,0 +1,381 @@
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  ROOM_TARIFF_COMPONENTS,
+  type Employee,
+  type MasterData,
+  type RoomTariffRequest,
+} from "@/lib/api";
+import { Loader2, Save } from "lucide-react";
+
+export interface RoomFormValues {
+  code?: string;
+  name: string;
+  queue_code: string;
+  service_type: string;
+  room_type: string;
+  total_floors: number;
+  tariff_per_day: number;
+  registration_fee: number;
+  facilities: string;
+  description: string;
+  has_bed: boolean;
+  has_schedule: boolean;
+  is_active: boolean;
+  pic_employee_id: number | null;
+  tariffs: RoomTariffRequest[];
+}
+
+interface RoomFormProps {
+  mode: "create" | "edit";
+  formData: RoomFormValues;
+  masterData: Record<string, MasterData[]>;
+  employees: Employee[];
+  saving: boolean;
+  onChange: (updater: (prev: RoomFormValues) => RoomFormValues) => void;
+  onSubmit: (e: React.FormEvent) => void;
+}
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
+
+export function RoomForm({
+  mode,
+  formData,
+  masterData,
+  employees,
+  saving,
+  onChange,
+  onSubmit,
+}: RoomFormProps) {
+  const navigate = useNavigate();
+
+  const serviceTypeOptions: ComboboxOption[] = (masterData.service_type || []).map((item) => ({
+    value: item.code,
+    label: item.name,
+  }));
+
+  const roomTypeOptions: ComboboxOption[] = (masterData.room_type || []).map((item) => ({
+    value: item.code,
+    label: item.name,
+  }));
+
+  const employeeOptions: ComboboxOption[] = employees.map((emp) => ({
+    value: emp.id.toString(),
+    label: `${emp.nama_lengkap} (${emp.nik})`,
+  }));
+
+  const updateTariff = (patientClass: string, component: string, value: number) => {
+    onChange((prev) => ({
+      ...prev,
+      tariffs:
+        prev.tariffs?.map((t) =>
+          t.patient_class === patientClass
+            ? ({ ...t, [component]: value } as unknown as RoomTariffRequest)
+            : t
+        ) || [],
+    }));
+  };
+
+  const getTariffValue = (patientClass: string, component: string): number => {
+    const tariff = formData.tariffs?.find((t) => t.patient_class === patientClass);
+    return tariff ? (tariff[component as keyof RoomTariffRequest] as number) || 0 : 0;
+  };
+
+  const calculateRowTotal = (patientClass: string): number => {
+    const tariff = formData.tariffs?.find((t) => t.patient_class === patientClass);
+    if (!tariff) return 0;
+    return ROOM_TARIFF_COMPONENTS.reduce(
+      (sum: number, comp: any) => sum + ((tariff[comp.key as keyof RoomTariffRequest] as number) || 0),
+      0
+    );
+  };
+
+  const patientClasses = masterData.patient_class || [];
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col min-w-0">
+      <fieldset
+        disabled={saving}
+        className="min-w-0 divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+      >
+        {/* Section 1: Informasi Dasar */}
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Informasi Dasar Ruangan
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">Kode Ruangan</Label>
+              <Input
+                value={mode === "create" ? "Otomatis dibuat sistem saat simpan" : formData.code || ""}
+                disabled
+                className="bg-muted font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+                Nama Ruangan <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="name"
+                required
+                placeholder="Contoh: BIR ALI"
+                value={formData.name}
+                onChange={(e) => onChange((prev) => ({ ...prev, name: e.target.value }))}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="queue_code" className="text-[11px] font-medium text-muted-foreground">
+                Kode Antrean <span className="text-muted-foreground">(opsional)</span>
+              </Label>
+              <Input
+                id="queue_code"
+                placeholder="Contoh: A, B, L, R (A001, B001)"
+                maxLength={5}
+                value={formData.queue_code}
+                onChange={(e) =>
+                  onChange((prev) => ({ ...prev, queue_code: e.target.value.toUpperCase() }))
+                }
+                className="font-mono uppercase"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">
+                Jenis Layanan <span className="text-destructive">*</span>
+              </Label>
+              <Combobox
+                options={serviceTypeOptions}
+                value={formData.service_type}
+                onValueChange={(value) => onChange((prev) => ({ ...prev, service_type: value }))}
+                placeholder="Pilih jenis layanan"
+                searchPlaceholder="Cari layanan..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">
+                Tipe Ruangan <span className="text-destructive">*</span>
+              </Label>
+              <Combobox
+                options={roomTypeOptions}
+                value={formData.room_type}
+                onValueChange={(value) => onChange((prev) => ({ ...prev, room_type: value }))}
+                placeholder="Pilih tipe ruangan"
+                searchPlaceholder="Cari tipe..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">Penanggung Jawab</Label>
+              <Combobox
+                options={employeeOptions}
+                value={formData.pic_employee_id?.toString() || ""}
+                onValueChange={(value) =>
+                  onChange((prev) => ({
+                    ...prev,
+                    pic_employee_id: value ? parseInt(value) : null,
+                  }))
+                }
+                placeholder="Pilih penanggung jawab"
+                searchPlaceholder="Cari karyawan..."
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2: Kapasitas, Fitur & Fasilitas */}
+        <section className="p-4 sm:p-5 space-y-4">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            Fitur, Kapasitas &amp; Fasilitas
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
+              <Label htmlFor="has_bed" className="text-xs font-medium cursor-pointer">
+                Punya Tempat Tidur
+              </Label>
+              <Switch
+                id="has_bed"
+                checked={formData.has_bed}
+                onCheckedChange={(checked) => onChange((prev) => ({ ...prev, has_bed: checked }))}
+              />
+            </div>
+
+            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
+              <Label htmlFor="has_schedule" className="text-xs font-medium cursor-pointer">
+                Butuh Jadwal
+              </Label>
+              <Switch
+                id="has_schedule"
+                checked={formData.has_schedule}
+                onCheckedChange={(checked) =>
+                  onChange((prev) => ({ ...prev, has_schedule: checked }))
+                }
+              />
+            </div>
+
+            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
+              <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
+                Ruangan Aktif
+              </Label>
+              <Switch
+                id="is_active"
+                checked={formData.is_active}
+                onCheckedChange={(checked) => onChange((prev) => ({ ...prev, is_active: checked }))}
+              />
+            </div>
+
+            {formData.service_type === "rawat_inap" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="total_floors" className="text-[11px] font-medium text-muted-foreground">
+                  Jumlah Lantai
+                </Label>
+                <Input
+                  id="total_floors"
+                  type="number"
+                  min={1}
+                  value={formData.total_floors}
+                  onChange={(e) =>
+                    onChange((prev) => ({ ...prev, total_floors: parseInt(e.target.value) || 1 }))
+                  }
+                  className="font-mono"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="facilities" className="text-[11px] font-medium text-muted-foreground">
+                Fasilitas
+              </Label>
+              <Textarea
+                id="facilities"
+                value={formData.facilities}
+                onChange={(e) => onChange((prev) => ({ ...prev, facilities: e.target.value }))}
+                placeholder="Contoh: AC, TV, Kamar Mandi Dalam, dll."
+                rows={2}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">
+                Deskripsi
+              </Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) => onChange((prev) => ({ ...prev, description: e.target.value }))}
+                placeholder="Keterangan tambahan tentang ruangan"
+                rows={2}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Section 3: Tarif Per Kelas Pasien */}
+        <section className="p-4 sm:p-5 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              Tarif Per Kelas Pasien
+            </div>
+            {patientClasses.length > 0 && (
+              <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+                {patientClasses.length} kelas pasien
+              </span>
+            )}
+          </div>
+
+          {patientClasses.length === 0 ? (
+            <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-8 text-center text-xs text-muted-foreground">
+              Tidak ada data kelas pasien
+            </div>
+          ) : (
+            <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50 dark:bg-neutral-900 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
+                    <th className="px-2.5 py-2 text-left w-[140px] border-r border-neutral-200 dark:border-neutral-800">
+                      Kelas Pasien
+                    </th>
+                    {ROOM_TARIFF_COMPONENTS.map((comp: any) => (
+                      <th key={comp.key} className="px-2 py-2 text-right leading-tight">
+                        {comp.label}
+                      </th>
+                    ))}
+                    <th className="px-2.5 py-2 text-right w-[120px] bg-neutral-100/80 dark:bg-neutral-800/80 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                      Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {patientClasses.map((pc: { code: string; name: string }) => (
+                    <tr key={pc.code} className="hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
+                      <td className="px-2.5 py-1.5 font-medium text-foreground border-r border-neutral-200 dark:border-neutral-800 leading-tight">
+                        {pc.name}
+                      </td>
+                      {ROOM_TARIFF_COMPONENTS.map((comp: any) => (
+                        <td key={comp.key} className="p-1.5">
+                          <Input
+                            type="number"
+                            min="0"
+                            className="!h-8 px-2 text-right font-mono text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            value={getTariffValue(pc.code, comp.key) || ""}
+                            onChange={(e) =>
+                              updateTariff(pc.code, comp.key, Number(e.target.value) || 0)
+                            }
+                            placeholder="0"
+                          />
+                        </td>
+                      ))}
+                      <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-xs tabular-nums bg-neutral-50/70 dark:bg-neutral-900/40 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                        {formatCurrency(calculateRowTotal(pc.code))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </fieldset>
+
+      {/* Footer Bar */}
+      <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigate("/rooms")}
+          className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+        >
+          Batal
+        </Button>
+        <Button
+          type="submit"
+          disabled={saving}
+          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+        >
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          {mode === "edit" ? "Simpan Perubahan" : "Simpan"}
+        </Button>
+      </div>
+    </form>
+  );
+}
