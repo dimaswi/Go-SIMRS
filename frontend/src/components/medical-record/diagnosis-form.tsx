@@ -18,8 +18,7 @@ import { medicalRecordsApi } from "@/lib/api";
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
 import { useEditMode, EditModeBanner, EditConfirmDialog, PINVerificationDialog } from "./edit-mode-controller";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved, MEDICAL_RECORD_TAB_SAVED_EVENT } from "./tab-indicator";
-import { COPY_FROM_HISTORY_EVENT } from "./copy-from-history-drawer";
-import { saveFormDraft, loadFormDraft, clearFormDraft, loadPendingCopy, clearPendingCopy } from "@/lib/form-persistence";
+import { saveFormDraft, loadFormDraft, clearFormDraft } from "@/lib/form-persistence";
 import { icd10Api, icd9cmApi, type ICD10, type ICD9CM } from "@/lib/api/icd";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Diagnosis as DiagnosisData, DiagnosisItem } from "@/lib/api";
@@ -237,27 +236,6 @@ export function DiagnosisForm({
           // Server data loaded successfully — discard any stale draft
           clearFormDraft(`mr-draft-diagnosis-${visitId}`);
         }
-        // Check for pending copy from history (takes priority over draft)
-        const pendingCopy = loadPendingCopy<any>("diagnosis");
-        if (pendingCopy) {
-          if (pendingCopy.items && pendingCopy.items.length > 0) {
-            setDiagnoses(pendingCopy.items.map((item: any) => ({
-              icd10_code: item.icd10_code || "",
-              icd10_name: item.icd10_name || "",
-              diagnosis_type: item.diagnosis_type || "secondary",
-              clinical_status: item.clinical_status || "active",
-              verification_status: item.verification_status || "confirmed",
-              severity: item.severity || "",
-              body_site: item.body_site || "",
-              onset_date: item.onset_date || "",
-              differential_diagnosis: item.differential_diagnosis || "",
-              note: item.note || "",
-            })));
-          }
-          setClinicalImpression(pendingCopy.clinical_impression || "");
-          setDifferentialDiagnosis(pendingCopy.differential_diagnosis || "");
-          emitMedicalRecordTabSaved("diagnosis", false);
-        }
       }
     };
 
@@ -415,36 +393,6 @@ export function DiagnosisForm({
     window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
     return () => window.removeEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
   }, [visitId, useExternalData]);
-
-  // Listen for copy-from-history events
-  useEffect(() => {
-    if (useExternalData) return;
-    const handler = (e: Event) => {
-      const ev = e as CustomEvent<{ section: string; data: any }>;
-      if (ev.detail?.section !== "diagnosis" || !ev.detail.data) return;
-      clearPendingCopy("diagnosis");
-      const d = ev.detail.data;
-      if (d.items && d.items.length > 0) {
-        setDiagnoses(d.items.map((item: any) => ({
-          icd10_code: item.icd10_code || "",
-          icd10_name: item.icd10_name || "",
-          diagnosis_type: item.diagnosis_type || "secondary",
-          clinical_status: item.clinical_status || "active",
-          verification_status: item.verification_status || "confirmed",
-          severity: item.severity || "",
-          body_site: item.body_site || "",
-          onset_date: item.onset_date || "",
-          differential_diagnosis: item.differential_diagnosis || "",
-          note: item.note || "",
-        })));
-      }
-      setClinicalImpression(d.clinical_impression || "");
-      setDifferentialDiagnosis(d.differential_diagnosis || "");
-      emitMedicalRecordTabSaved("diagnosis", false);
-    };
-    window.addEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-    return () => window.removeEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-  }, [useExternalData]);
 
   if (loading || masterDataLoading) {
     return (

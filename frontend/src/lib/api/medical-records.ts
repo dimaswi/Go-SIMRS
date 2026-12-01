@@ -883,4 +883,227 @@ export const medicalRecordsApi = {
   deleteMCUCertificate: async (visitId: number, certId: number) => {
     return api.delete(`/visits/${visitId}/mcu-certificate/${certId}`);
   },
+  getPatientHistory: async (patientId: number) => {
+    return api.get<PatientMedicalHistoryResponse>(`/patients/${patientId}/medical-history`);
+  },
 };
+
+export interface PatientHistoryProfile {
+  id: number;
+  no_rm: string;
+  nama_lengkap: string;
+  jenis_kelamin: string;
+  tanggal_lahir?: string;
+  nik?: string;
+  golongan_darah?: string;
+  allergies: string[];
+}
+
+export interface PatientHistoryTriage {
+  triage_level?: string;
+  arrival_mode?: string;
+  rujukan_dari?: string;
+  triage_complaint?: string;
+  airway?: string;
+  breathing?: string;
+  breathing_rate?: string;
+  circulation?: string;
+  akral?: string;
+  crt?: string;
+  gcs_e?: number;
+  gcs_v?: number;
+  gcs_m?: number;
+  consciousness?: string;
+  blood_pressure?: string;
+  heart_rate?: string;
+  temperature?: string;
+  oxygen_saturation?: string;
+  pain_scale?: number;
+  pain_location?: string;
+  triage_assessment?: string;
+  immediate_actions?: string;
+}
+
+export interface PatientHistoryAnamnesis {
+  anamnesis_source?: string;
+  functional_status?: string;
+  chief_complaint?: string;
+  history_of_present_illness?: string;
+  past_medical_history?: string;
+  family_history?: string;
+  social_history?: string;
+  allergies?: string;
+  current_medications?: string;
+}
+
+export interface PatientHistoryVitalSigns {
+  blood_pressure?: string;
+  heart_rate?: string;
+  respiratory_rate?: string;
+  temperature?: string;
+  oxygen_saturation?: string;
+  weight?: string;
+  height?: string;
+  general_condition?: string;
+  consciousness?: string;
+}
+
+export interface PatientHistoryDiagnosis {
+  id: number;
+  icd10_code: string;
+  icd10_name: string;
+  diagnosis_type: string;
+}
+
+export interface PatientHistoryProcedureResult {
+  parameter_name: string;
+  value: string;
+  unit?: string;
+  normal_range?: string;
+  flag?: string;
+}
+
+export interface PatientHistoryProcedure {
+  id: number;
+  code?: string;
+  name: string;
+  procedure_type?: string;
+  source: string;
+  order_type?: string;
+  status?: string;
+  result_summary?: string;
+  conclusion?: string;
+  suggestion?: string;
+  results?: PatientHistoryProcedureResult[];
+}
+
+export interface PatientHistoryMedication {
+  id: number;
+  name: string;
+  quantity: number;
+  unit?: string;
+  dosage?: string;
+  frequency?: string;
+  route?: string;
+  duration?: string;
+  instructions?: string;
+  status?: string;
+}
+
+export interface PatientHistoryCPPT {
+  id: number;
+  record_date: string;
+  profession: string;
+  subjective?: string;
+  objective?: string;
+  assessment?: string;
+  plan?: string;
+}
+
+export interface PatientHistoryInpatientInfo {
+  bed_number?: string;
+  unit_name?: string;
+  inpatient_class?: string;
+  admission_time?: string;
+  discharge_time?: string;
+  cppt_count: number;
+  recent_cppt?: PatientHistoryCPPT[];
+}
+
+export interface PatientHistoryAssessmentPlan {
+  clinical_assessment?: string;
+  prognosis?: string;
+  treatment_plan?: string;
+  disposition_type?: string;
+  discharge_status?: string;
+  referral_facility?: string;
+}
+
+export interface PatientHistoryMedicalLetter {
+  type: string;
+  label: string;
+  letter_number?: string;
+}
+
+export interface PatientHistoryVisitItem {
+  id: number;
+  visit_number: string;
+  visit_type: string;
+  status: string;
+  visit_date?: string;
+  room_name: string;
+  service_type?: string;
+  doctor_name: string;
+  payment_method: string;
+  queue_number?: string;
+  referral_from?: number;
+  triage?: PatientHistoryTriage;
+  anamnesis?: PatientHistoryAnamnesis;
+  chief_complaint?: string;
+  vital_signs?: PatientHistoryVitalSigns;
+  inpatient_info?: PatientHistoryInpatientInfo;
+  assessment_plan?: PatientHistoryAssessmentPlan;
+  diagnoses: PatientHistoryDiagnosis[];
+  procedures: PatientHistoryProcedure[];
+  medical_letters: PatientHistoryMedicalLetter[];
+}
+
+export interface PatientHistoryTransition {
+  visit_id: number;
+  visit_number: string;
+  visit_type: string;
+  service_type?: string;
+  room_name: string;
+  doctor_name?: string;
+  visit_date?: string;
+  queue_number?: string;
+}
+
+export interface PatientHistorySupportOrder {
+  order_number: string;
+  visit_id: number;
+  visit_number?: string;
+  room_name?: string;
+  order_date?: string;
+  status?: string;
+  clinical_notes?: string;
+  result_summary?: string;
+  conclusion?: string;
+  suggestion?: string;
+  items: PatientHistoryProcedure[];
+}
+
+export interface PatientHistoryMedicineOrder {
+  order_number: string;
+  visit_id: number;
+  visit_number?: string;
+  room_name?: string;
+  order_date?: string;
+  status?: string;
+  prescription_type?: string;
+  notes?: string;
+  items: PatientHistoryMedication[];
+}
+
+export interface PatientHistoryRegistrationGroup {
+  id: number;
+  registration_number: string;
+  registration_date: string;
+  registration_type: string;
+  status: string;
+  payment_method: string;
+  destination_room: string;
+  doctor_name: string;
+  queue_number?: string;
+  visit_ids: number[];
+  transitions: PatientHistoryTransition[];
+  clinical_visits: PatientHistoryVisitItem[];
+  lab_orders: PatientHistorySupportOrder[];
+  radiology_orders: PatientHistorySupportOrder[];
+  pharmacy_orders: PatientHistoryMedicineOrder[];
+}
+
+export interface PatientMedicalHistoryResponse {
+  patient: PatientHistoryProfile;
+  registrations: PatientHistoryRegistrationGroup[];
+}

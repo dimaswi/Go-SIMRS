@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   ExternalLink,
   SquarePen,
-  History,
   Expand,
   User,
 } from "lucide-react";
@@ -202,7 +201,7 @@ const getVisitCategoryLabel = (visit: PatientInfoProps["visit"]) => {
   return visitType || "Kunjungan";
 };
 
-export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant = "default" }: PatientInfoProps & { onCopyHistoryOpen?: () => void }) {
+export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: PatientInfoProps) {
   const navigate = useNavigate();
 
   const { toast } = useToast();
@@ -323,10 +322,6 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
     visit.room?.type === "igd" ||
     visit.room?.type === "emergency" ||
     visit.visit_type === "emergency";
-
-  // History button is only relevant for main clinical visits (RJ/RI/UGD),
-  // not for order visits like consultation/radiology/lab/pharmacy/surgery.
-  const canShowHistoryButton = isEmergency || isInpatient || visit.visit_type === "outpatient";
 
   // Check if patient is discharged
   const isPatientDischarged = visit.registration?.status === "completed" ||
@@ -776,7 +771,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
           {hasAllergies && (
             <Badge
               variant="destructive"
-              className="h-8 w-8 justify-center rounded-none p-0"
+              className="h-8 w-8 justify-center rounded-none p-0 animate-allergy-blink"
               title="Pasien memiliki riwayat alergi"
               aria-label="Pasien memiliki riwayat alergi"
             >
@@ -856,7 +851,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
             {(hasAllergies || sepInfo || isPatientDischarged) && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {hasAllergies && (
-                  <Badge variant="destructive" className="h-5 gap-1 rounded-none px-1.5 py-0 text-[10px]">
+                  <Badge variant="destructive" className="h-5 gap-1 rounded-none px-1.5 py-0 text-[10px] animate-allergy-blink">
                     <AlertTriangle className="h-3 w-3" />
                     Alergi
                   </Badge>
@@ -920,7 +915,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 flex-shrink-0 flex-wrap max-w-[48%] sm:max-w-none">
           {/* Quick badges */}
           {hasAllergies && (
-            <Badge variant="destructive" className="gap-1 text-[10px] px-1.5 py-0 h-5">
+            <Badge variant="destructive" className="gap-1 text-[10px] px-1.5 py-0 h-5 animate-allergy-blink">
               <AlertTriangle className="h-3 w-3" />
               <span className="hidden sm:inline">Alergi</span>
             </Badge>
@@ -953,20 +948,6 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
                   <ExternalLink className="h-3 w-3" />
                 )}
                 <span className="hidden sm:inline">I-Care</span>
-              </Button>
-            </div>
-          )}
-          {/* Copy from History */}
-          {onCopyHistoryOpen && canShowHistoryButton && (
-            <div onClick={(e) => e.stopPropagation()}>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 w-7 sm:w-auto px-0 sm:px-2 text-xs gap-1"
-                onClick={onCopyHistoryOpen}
-              >
-                <History className="h-3 w-3" />
-                <span className="hidden sm:inline">Riwayat</span>
               </Button>
             </div>
           )}

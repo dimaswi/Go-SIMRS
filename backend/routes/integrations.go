@@ -18,6 +18,9 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 		// General sync logs (all integrations)
 		integrations.GET("/sync-logs", middleware.RequirePermission("integrations.view"), handlers.GetAllSyncLogs)
 
+		// Test outbound public IP & BPJS routing (for VPN / IP whitelist verification)
+		integrations.GET("/outbound-ip", middleware.RequirePermission("integrations.view"), handlers.TestOutboundIP)
+
 		// Integration-specific routes
 		integration := integrations.Group("/:type")
 		{

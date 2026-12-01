@@ -38,12 +38,16 @@ import {
   Wifi,
   WifiOff,
   Fingerprint,
+  Globe,
+  Copy,
+  Check,
 } from "lucide-react";
 import {
   integrationsApi,
   vclaimApi,
   type IntegrationConfigMap,
   type IntegrationType,
+  type OutboundIPTestResult,
   type VClaimRefPropinsi,
   BPJS_SERVICE_TYPES,
   isBPJSType,
@@ -217,6 +221,18 @@ export default function IntegrationsConfigPage() {
   // Visibility State for secrets
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [showUserKey, setShowUserKey] = useState(false);
+
+  // Outbound IP & VPN Route Test State
+  const [outboundDialogOpen, setOutboundDialogOpen] = useState(false);
+  const [outboundTesting, setOutboundTesting] = useState(false);
+  const [expectedOutboundIP, setExpectedOutboundIP] = useState("");
+  const [outboundInterface, setOutboundInterface] = useState("");
+  const [outboundTargetHost, setOutboundTargetHost] = useState("");
+  const [outboundResult, setOutboundResult] = useState<OutboundIPTestResult | null>(null);
+  const [outboundRawResponse, setOutboundRawResponse] = useState<string>("");
+  const [outboundError, setOutboundError] = useState<string | null>(null);
+  const [copiedOutboundJson, setCopiedOutboundJson] = useState(false);
+  const [copiedPublicIp, setCopiedPublicIp] = useState(false);
 
   // Set page title
   useEffect(() => {
@@ -695,6 +711,89 @@ export default function IntegrationsConfigPage() {
     }
   };
 
+  const handleRunOutboundIPTest = async (overrides?: {
+    expected_ip?: string;
+    interface?: string;
+    target?: string;
+  }) => {
+    setOutboundTesting(true);
+    setOutboundError(null);
+    try {
+      const expected = (overrides?.expected_ip ?? expectedOutboundIP).trim();
+      const iface = (overrides?.interface ?? outboundInterface).trim();
+      const target = (overrides?.target ?? outboundTargetHost).trim();
+
+      const params: { expected_ip?: string; interface?: string; target?: string } = {};
+      if (expected) params.expected_ip = expected;
+      if (iface) params.interface = iface;
+      if (target) params.target = target;
+
+      const response = await integrationsApi.testOutboundIP(params);
+      const data = response.data;
+      setOutboundResult(data);
+      setOutboundRawResponse(JSON.stringify(data, null, 2));
+
+      if (expected && data.matched === false) {
+        toast({
+          variant: "destructive",
+          title: "IP Outbound Tidak Sesuai",
+          description: `IP keluar ${data.public_ip || "-"} != Expected ${expected}`,
+        });
+      }
+    } catch (error: any) {
+      const errData = error.response?.data;
+      const errorMsg =
+        errData?.error || error.message || "Gagal memeriksa IP outbound server";
+      setOutboundError(errorMsg);
+      setOutboundResult(null);
+      setOutboundRawResponse(
+        errData ? JSON.stringify(errData, null, 2) : errorMsg,
+      );
+      toast({
+        variant: "destructive",
+        title: "Test IP Outbound Gagal",
+        description: errorMsg,
+      });
+    } finally {
+      setOutboundTesting(false);
+    }
+  };
+
+  const handleOpenOutboundDialog = () => {
+    setOutboundDialogOpen(true);
+    handleRunOutboundIPTest();
+  };
+
+  const handleCopyOutboundJson = async () => {
+    if (!outboundRawResponse) return;
+    try {
+      await navigator.clipboard.writeText(outboundRawResponse);
+      setCopiedOutboundJson(true);
+      setTimeout(() => setCopiedOutboundJson(false), 1500);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Gagal menyalin",
+        description: "Clipboard tidak tersedia di browser ini.",
+      });
+    }
+  };
+
+  const handleCopyPublicIp = async () => {
+    if (!outboundResult?.public_ip) return;
+    try {
+      await navigator.clipboard.writeText(outboundResult.public_ip);
+      setCopiedPublicIp(true);
+      setTimeout(() => setCopiedPublicIp(false), 1500);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Gagal menyalin",
+        description: "Clipboard tidak tersedia di browser ini.",
+      });
+    }
+  };
+
   const getStatusBadge = (integration: IntegrationItem) => {
     if (!integration.isConfigured) {
       return (
@@ -860,18 +959,28 @@ export default function IntegrationsConfigPage() {
         description="Kelola integrasi dengan sistem eksternal"
         onBack={() => navigate(-1)}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              loadAllBPJSConfigs();
-              loadSatuSehatConfig();
-              loadEKlaimConfig();
-            }}
-          >
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenOutboundDialog}
+            >
+              <Globe className="h-4 w-4 mr-2" />
+              Cek IP Outbound
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                loadAllBPJSConfigs();
+                loadSatuSehatConfig();
+                loadEKlaimConfig();
+              }}
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -1813,6 +1922,289 @@ export default function IntegrationsConfigPage() {
                 </Button>
               </div>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Outbound IP & VPN Route Test Dialog */}
+      <Dialog open={outboundDialogOpen} onOpenChange={setOutboundDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5" />
+              Test IP Outbound &amp; Rute VPN BPJS
+            </DialogTitle>
+            <DialogDescription>
+              Memeriksa IP publik yang dipakai server saat HIT keluar serta interface jaringan menuju endpoint BPJS.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="expected-ip">Expected Public IP (Opsional)</Label>
+                <Input
+                  id="expected-ip"
+                  placeholder="contoh: 103.xxx.xxx.xxx"
+                  value={expectedOutboundIP}
+                  onChange={(e) => setExpectedOutboundIP(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="outbound-iface">Interface (Opsional)</Label>
+                <Input
+                  id="outbound-iface"
+                  placeholder="contoh: wg0"
+                  value={outboundInterface}
+                  onChange={(e) => setOutboundInterface(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="outbound-target">Host BPJS Tambahan (Opsional)</Label>
+                <Input
+                  id="outbound-target"
+                  placeholder="contoh: new-api.bpjs-kesehatan.go.id"
+                  value={outboundTargetHost}
+                  onChange={(e) => setOutboundTargetHost(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleRunOutboundIPTest()}
+                disabled={outboundTesting}
+              >
+                {outboundTesting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Menguji Koneksi...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Jalankan Test
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {outboundError && (
+              <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-sm text-destructive flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                <span>{outboundError}</span>
+              </div>
+            )}
+
+            {outboundResult && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2 p-4 rounded-lg border-2 border-blue-500/60 bg-blue-50/80 dark:bg-blue-950/30 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                        IP Publik yang HIT ke API Luar
+                      </span>
+                      {outboundResult.public_ip && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleCopyPublicIp}
+                          className="h-6 px-2 text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                        >
+                          {copiedPublicIp ? (
+                            <>
+                              <Check className="h-3 w-3 mr-1" />
+                              Tersalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3 mr-1" />
+                              Salin IP
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-mono text-2xl font-bold text-blue-950 dark:text-blue-100 select-all">
+                        {outboundResult.public_ip || "-"}
+                      </span>
+                      {outboundResult.outbound_interface && (
+                        <Badge className="bg-blue-600 text-white hover:bg-blue-600 font-mono">
+                          Interface: {outboundResult.outbound_interface}
+                        </Badge>
+                      )}
+                      {outboundResult.expected_ip && (
+                        outboundResult.matched ? (
+                          <Badge className="bg-green-100 text-green-800 border-green-300">
+                            Cocok dengan Expected IP
+                          </Badge>
+                        ) : (
+                          <Badge variant="destructive">
+                            Tidak Cocok ({outboundResult.expected_ip})
+                          </Badge>
+                        )
+                      )}
+                    </div>
+                    <div className="text-xs text-blue-800/80 dark:text-blue-300/80">
+                      {outboundResult.provider
+                        ? `Terdeteksi lewat ${outboundResult.provider} (${outboundResult.latency_ms} ms)`
+                        : "Provider cek IP gagal"}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-muted/40 space-y-1.5 flex flex-col justify-between">
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        IP Pengakses / Client (Browser)
+                      </div>
+                      <div className="font-mono text-base font-semibold mt-1">
+                        {outboundResult.client_ip || "-"}
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {outboundResult.checked_at || ""}
+                    </div>
+                  </div>
+                </div>
+
+                {outboundResult.interfaces && outboundResult.interfaces.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">
+                      Interface Jaringan Server
+                    </Label>
+                    <div className="flex flex-wrap gap-2">
+                      {outboundResult.interfaces.map((iface) => (
+                        <Badge
+                          key={iface.name}
+                          variant={iface.up ? "outline" : "secondary"}
+                          className="font-mono text-xs cursor-pointer"
+                          onClick={() => setOutboundInterface(iface.name)}
+                          title="Klik untuk filter interface ini"
+                        >
+                          {iface.name}: {iface.ipv4.join(", ")}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Rute &amp; Koneksi TCP :443 ke Server BPJS
+                  </Label>
+                  <div className="border rounded-md overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-muted/50 border-b">
+                        <tr>
+                          <th className="text-left p-2 font-medium">Host BPJS</th>
+                          <th className="text-left p-2 font-medium">IP Publik HIT</th>
+                          <th className="text-left p-2 font-medium">Interface / Local IP</th>
+                          <th className="text-left p-2 font-medium">Resolved IP</th>
+                          <th className="text-left p-2 font-medium">TCP :443</th>
+                          <th className="text-right p-2 font-medium">Latency</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {outboundResult.bpjs_routes?.map((route) => {
+                          const sameOutboundRoute =
+                            !outboundResult.outbound_interface ||
+                            !route.interface ||
+                            route.interface === outboundResult.outbound_interface;
+                          return (
+                            <tr key={route.host} className="border-b last:border-b-0">
+                              <td className="p-2 font-mono">{route.host}</td>
+                              <td className="p-2 font-mono">
+                                {outboundResult.public_ip && sameOutboundRoute ? (
+                                  <Badge className="bg-blue-100 text-blue-900 border-blue-300 hover:bg-blue-100 font-mono font-semibold">
+                                    {outboundResult.public_ip}
+                                  </Badge>
+                                ) : route.interface && !sameOutboundRoute ? (
+                                  <Badge className="bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-100 font-mono">
+                                    Split-tunnel: {route.interface}
+                                  </Badge>
+                                ) : (
+                                  "-"
+                                )}
+                              </td>
+                              <td className="p-2 font-mono">
+                                {route.interface ? `${route.interface} (${route.local_ip})` : route.local_ip || "-"}
+                              </td>
+                              <td className="p-2 font-mono">
+                                {route.resolved_ips?.join(", ") || "-"}
+                              </td>
+                              <td className="p-2">
+                                {route.tcp_443_ok ? (
+                                  <Badge className="bg-green-100 text-green-800 border-green-300">
+                                    OK
+                                  </Badge>
+                                ) : (
+                                  <div className="space-y-0.5">
+                                    <Badge variant="destructive">Gagal</Badge>
+                                    {route.error && (
+                                      <div className="text-[11px] text-destructive break-all">
+                                        {route.error}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-2 text-right font-mono">
+                                {route.latency_ms} ms
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {outboundRawResponse && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground">
+                    Response Sistem (JSON)
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopyOutboundJson}
+                    className="h-7 px-2 text-xs"
+                  >
+                    {copiedOutboundJson ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 mr-1 text-green-600" />
+                        Tersalin
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 mr-1" />
+                        Salin JSON
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <pre className="p-3 rounded-md bg-muted text-xs font-mono overflow-x-auto max-h-48 border">
+                  {outboundRawResponse}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setOutboundDialogOpen(false)}
+            >
+              Tutup
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

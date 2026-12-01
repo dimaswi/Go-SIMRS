@@ -46,3 +46,4 @@ images/*.*
 *.pdf
 form/*
 backend/uploads/*
+bruno/*

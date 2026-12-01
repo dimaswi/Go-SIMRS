@@ -72,6 +72,40 @@ export interface IntegrationConnectionTestResult {
   response_body?: string;
 }
 
+export interface NetworkInterfaceInfo {
+  name: string;
+  ipv4: string[];
+  up: boolean;
+}
+
+export interface BPJSRouteProbe {
+  host: string;
+  resolved_ips?: string[];
+  local_ip?: string;
+  interface?: string;
+  tcp_443_ok: boolean;
+  latency_ms: number;
+  error?: string;
+}
+
+export interface OutboundIPTestResult {
+  success: boolean;
+  public_ip: string;
+  provider?: string;
+  outbound_local_ip?: string;
+  outbound_interface?: string;
+  latency_ms: number;
+  client_ip?: string;
+  checked_at?: string;
+  expected_ip?: string;
+  matched?: boolean;
+  interface_filter?: string;
+  bound_local_ip?: string;
+  interfaces: NetworkInterfaceInfo[];
+  bpjs_routes: BPJSRouteProbe[];
+  error?: string;
+}
+
 export interface IntegrationSyncLog {
   id: number;
   integration: IntegrationType;
@@ -130,6 +164,10 @@ export const integrationsApi = {
   // Test connection to external system
   testConnection: (type: IntegrationType) => 
     api.post<IntegrationConnectionTestResult>(`/integrations/${type}/test`),
+
+  // Test server outbound public IP and BPJS route interface
+  testOutboundIP: (params?: { expected_ip?: string; interface?: string; target?: string }) =>
+    api.get<OutboundIPTestResult>('/integrations/outbound-ip', { params }),
 
   // Get sync logs for integration
   getLogs: (type: IntegrationType, params?: { status?: string; date?: string }) => 
