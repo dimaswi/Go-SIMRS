@@ -243,10 +243,16 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 // SetupBPJSWebhookRoutes configures webhook endpoints that BPJS calls to RS
 // These are PUBLIC endpoints with BPJS token authentication (not SIMRS auth)
+// Exposed on both /bpjs-webhook and /api/bpjs-webhook so requests through frontend reverse proxies work directly.
 func SetupBPJSWebhookRoutes(router *gin.Engine) {
+	registerBPJSWebhookGroup(router, "/bpjs-webhook")
+	registerBPJSWebhookGroup(router, "/api/bpjs-webhook")
+}
+
+func registerBPJSWebhookGroup(router *gin.Engine, basePath string) {
 	// BPJS Webhook endpoints - these are called BY BPJS to our system
 	// Authentication is via x-username and x-password headers
-	webhook := router.Group("/bpjs-webhook")
+	webhook := router.Group(basePath)
 	{
 		// Token generation (BPJS calls this first to get token)
 		webhook.GET("/token", handlers.BPJSWebhookGetToken)
