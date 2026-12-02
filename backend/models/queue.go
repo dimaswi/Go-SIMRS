@@ -17,6 +17,8 @@ type Queue struct {
 	QueueType   string         `json:"queue_type" gorm:"size:20;default:'general'"`      // general, bpjs, emergency
 	CounterID   uint           `json:"counter_id" gorm:"not null"`                       // Registration counter ID (FK)
 	Counter     *Counter       `json:"counter,omitempty" gorm:"foreignKey:CounterID"`    // Counter relation
+	RoomID      *uint          `json:"room_id,omitempty" gorm:"index"`                   // Optional destination room for room-prefixed kiosk ticket
+	Room        *Room          `json:"room,omitempty" gorm:"foreignKey:RoomID"`          // Room relation
 	Status      string         `json:"status" gorm:"size:20;default:'waiting'"`          // waiting, called, serving, completed, cancelled, skipped
 	CalledAt    *time.Time     `json:"called_at"`                                        // When the queue was called
 	CalledByID  *uint          `json:"called_by_id"`                                     // User who called this queue

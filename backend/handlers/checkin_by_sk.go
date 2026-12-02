@@ -300,6 +300,8 @@ func CheckInBySuratKontrol(c *gin.Context) {
 			Update("visit_id", reg.Visit.ID)
 	}
 
+	completeLinkedLoketQueueTx(tx, reg.ID, reg.QueueID, now)
+
 	tx.Commit()
 
 	// Untuk BPJS: Update BPJSQueue status dan kirim Task 3

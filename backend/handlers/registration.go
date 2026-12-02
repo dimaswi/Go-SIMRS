@@ -77,7 +77,62 @@ func GetRegistrations(c *gin.Context) {
 			dateStart = time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location())
 			dateEnd = dateStart.Add(24 * time.Hour)
 			hasDateFilter = true
-			query = query.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+			if c.Query("queue_number") == "" {
+				query = query.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+			}
+		}
+	}
+
+	// Filter by queue_number strictly scoped to today (or explicit date) so past days' numbers never match
+	if queueNum := strings.ToUpper(strings.TrimSpace(c.Query("queue_number"))); queueNum != "" {
+		qStart := dateStart
+		qEnd := dateEnd
+		if !hasDateFilter {
+			now := time.Now()
+			qStart = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+			qEnd = qStart.Add(24 * time.Hour)
+		}
+		query = query.Where(
+			"COALESCE(registrations.scheduled_date, registrations.registration_date) >= ? AND COALESCE(registrations.scheduled_date, registrations.registration_date) < ?",
+			qStart, qEnd,
+		).Where(
+			`(
+				EXISTS (
+					SELECT 1 FROM visits v
+					JOIN room_queues rq ON rq.visit_id = v.id
+					WHERE v.registration_id = registrations.id
+					  AND v.deleted_at IS NULL
+					  AND rq.deleted_at IS NULL
+					  AND UPPER(rq.queue_number) = ?
+					  AND rq.queue_date >= ? AND rq.queue_date < ?
+					  AND rq.status != ?
+				) OR EXISTS (
+					SELECT 1 FROM queues q
+					WHERE q.id = registrations.queue_id
+					  AND q.deleted_at IS NULL
+					  AND UPPER(q.queue_number) = ?
+					  AND q.queue_date >= ? AND q.queue_date < ?
+					  AND q.status != ?
+				) OR EXISTS (
+					SELECT 1 FROM bpjs_queues bq
+					WHERE bq.registration_id = registrations.id
+					  AND bq.deleted_at IS NULL
+					  AND UPPER(bq.nomor_antrean) = ?
+					  AND bq.tanggal_periksa >= ? AND bq.tanggal_periksa < ?
+					  AND bq.status != ?
+				)
+			)`,
+			queueNum, qStart, qEnd, models.RoomQueueStatusCancelled,
+			queueNum, qStart, qEnd, "cancelled",
+			queueNum, qStart, qEnd, "batal",
+		)
+		if c.Query("status") == "" {
+			query = query.Where("registrations.status NOT IN ?", []string{
+				models.RegistrationStatusCancelled,
+				models.RegistrationStatusCompleted,
+				models.RegistrationStatusDischarged,
+				models.RegistrationStatusNoShow,
+			})
 		}
 	}
 
@@ -1206,23 +1261,35 @@ func CreateRegistration(c *gin.Context) {
 		return
 	}
 
-	// Check for duplicate registration (same patient, same day, same room, not finished)
-	// Allow re-registration if previous registration is completed, discharged, or cancelled
 	today := time.Now()
 	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
 	endOfDay := startOfDay.Add(24 * time.Hour)
 
-	var existingRegistration models.Registration
-	// Only block truly active registrations; no_show should not prevent new registration.
-	// Scheduled follow-ups on the same room/day are still blocked here as duplicate same-day registrations.
 	finishedStatuses := []string{
 		models.RegistrationStatusCompleted,
 		models.RegistrationStatusDischarged,
 		models.RegistrationStatusCancelled,
 		models.RegistrationStatusNoShow,
 	}
+
+	// If creating registration from an MJKN loket queue that already owns a scheduled registration,
+	// activate/check-in that scheduled registration instead of creating a duplicate registration.
+	if input.QueueID != nil && *input.QueueID > 0 {
+		var linkedReg models.Registration
+		if findErr := database.DB.Preload("Visit").Preload("Visit.RoomQueue").
+			Where("queue_id = ? AND status NOT IN ?", *input.QueueID, finishedStatuses).
+			First(&linkedReg).Error; findErr == nil {
+			if activateScheduledRegistrationFromQueue(c, &linkedReg, &input, &patient, &room, userID.(uint)) {
+				return
+			}
+		}
+	}
+
+	// Check for duplicate registration (same patient, same day, same room, not finished)
+	// Allow re-registration if previous registration is completed, discharged, or cancelled
+	var existingRegistration models.Registration
 	err := database.DB.Where(
-		"patient_id = ? AND destination_room_id = ? AND registration_date >= ? AND registration_date < ? AND status NOT IN ?",
+		"patient_id = ? AND destination_room_id = ? AND COALESCE(scheduled_date, registration_date) >= ? AND COALESCE(scheduled_date, registration_date) < ? AND status NOT IN ?",
 		input.PatientID, input.DestinationRoomID, startOfDay, endOfDay, finishedStatuses,
 	).First(&existingRegistration).Error
 
@@ -1377,6 +1444,23 @@ func CreateRegistration(c *gin.Context) {
 			parsedDate, _ := ParseLocalDate(todayDate)
 
 			queueNumber := resolvePatientUnifiedQueueNumber(tx, registration.ID, nil)
+			// Reuse the kiosk ticket number when it was already issued for this exact destination room (e.g. D001).
+			if queueNumber == "" && input.QueueID != nil && *input.QueueID > 0 {
+				var kioskQueue models.Queue
+				if qErr := tx.First(&kioskQueue, *input.QueueID).Error; qErr == nil &&
+					kioskQueue.RoomID != nil && *kioskQueue.RoomID == input.DestinationRoomID &&
+					kioskQueue.QueueNumber != "" {
+					var existingCount int64
+					nextDate := parsedDate.AddDate(0, 0, 1)
+					tx.Model(&models.RoomQueue{}).
+						Where("room_id = ? AND queue_date >= ? AND queue_date < ? AND queue_number = ? AND status != ?",
+							input.DestinationRoomID, parsedDate, nextDate, kioskQueue.QueueNumber, models.RoomQueueStatusCancelled).
+						Count(&existingCount)
+					if existingCount == 0 {
+						queueNumber = kioskQueue.QueueNumber
+					}
+				}
+			}
 			if queueNumber == "" {
 				var genErr error
 				queueNumber, genErr = generateRoomQueueNumberByPrefix(tx, input.DestinationRoomID, defaultCode, parsedDate)
@@ -1715,7 +1799,8 @@ func CreateRegistration(c *gin.Context) {
 		}
 	}
 
-	// Update queue status if queue_id is provided
+	// Link & check-in MJKN BPJSQueue if registration was completed from an incomplete-patient MJKN queue
+	var linkedMJKNQueue *models.BPJSQueue
 	if input.QueueID != nil {
 		var queue models.Queue
 		if err := tx.First(&queue, *input.QueueID).Error; err == nil {
@@ -1727,6 +1812,28 @@ func CreateRegistration(c *gin.Context) {
 			}
 			queue.CompletedAt = &now
 			tx.Save(&queue)
+		}
+
+		var bq models.BPJSQueue
+		if err := tx.Where("queue_id = ? AND status != ?", *input.QueueID, "batal").First(&bq).Error; err == nil {
+			now := time.Now()
+			bq.RegistrationID = &registration.ID
+			bq.PatientID = &patient.ID
+			bq.NoRM = patient.NoRM
+			bq.NamaPasien = patient.NamaLengkap
+			bq.RoomID = &input.DestinationRoomID
+			if visit != nil {
+				bq.VisitID = &visit.ID
+			}
+			if roomQueue != nil {
+				bq.RoomQueueID = &roomQueue.ID
+				bq.NomorAntrean = roomQueue.QueueNumber
+			}
+			bq.Status = "checkin"
+			bq.WaktuCheckin = &now
+			bq.Task3At = &now
+			tx.Save(&bq)
+			linkedMJKNQueue = &bq
 		}
 	}
 
@@ -1758,11 +1865,13 @@ func CreateRegistration(c *gin.Context) {
 	}
 
 	// ========================================
-	// BPJS Antrian Online Integration (On-Site)
+	// BPJS Antrian Online Integration (On-Site / MJKN Queue Activation)
 	// ========================================
-	// Untuk pasien BPJS on-site RAWAT JALAN saja, buat BPJSQueue dan kirim ke BPJS Antrian Online
-	// Tidak berlaku untuk: IGD, Rawat Inap, Penunjang Medis (Lab/Radiologi), Farmasi
-	if input.PaymentMethod == "bpjs" && input.BPJSNumber != "" && visit != nil && roomQueue != nil && room.ServiceType == "rawat_jalan" {
+	if linkedMJKNQueue != nil {
+		go sendMJKNQueueTasksAsync(linkedMJKNQueue)
+	} else if input.PaymentMethod == "bpjs" && input.BPJSNumber != "" && visit != nil && roomQueue != nil && room.ServiceType == "rawat_jalan" {
+		// Untuk pasien BPJS on-site RAWAT JALAN saja, buat BPJSQueue dan kirim ke BPJS Antrian Online
+		// Tidak berlaku untuk: IGD, Rawat Inap, Penunjang Medis (Lab/Radiologi), Farmasi
 		go func() {
 			bpjsResult := registerBPJSAntreanOnSite(
 				&patient,
@@ -1951,6 +2060,7 @@ func registerBPJSAntreanOnSite(
 		WaktuCheckin:     &now,
 		Task3At:          &now, // Langsung set Task 3 karena sudah di poli
 		PatientID:        &patient.ID,
+		QueueID:          registration.QueueID,
 		RegistrationID:   &registration.ID,
 		VisitID:          &visit.ID,
 		RoomQueueID:      &roomQueue.ID,
@@ -2400,23 +2510,42 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 		return
 	}
 
-	// Check for duplicate registration (same patient, same day, same room, not finished)
-	// Allow re-registration if previous registration is completed, discharged, or cancelled
+	// Fetch room to check if it requires a schedule
+	var room models.Room
+	if err := database.DB.First(&room, input.DestinationRoomID).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tujuan tidak ditemukan"})
+		return
+	}
+
 	today := time.Now()
 	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
 	endOfDay := startOfDay.Add(24 * time.Hour)
 
-	var existingRegistration models.Registration
-	// Only block truly active registrations; no_show should not prevent new registration.
-	// Scheduled follow-ups on the same room/day are still blocked here as duplicate same-day registrations.
 	finishedStatuses := []string{
 		models.RegistrationStatusCompleted,
 		models.RegistrationStatusDischarged,
 		models.RegistrationStatusCancelled,
 		models.RegistrationStatusNoShow,
 	}
+
+	// If creating registration from an MJKN loket queue that already owns a scheduled registration,
+	// activate/check-in that scheduled registration instead of creating a duplicate registration.
+	if input.QueueID != nil && *input.QueueID > 0 {
+		var linkedReg models.Registration
+		if findErr := database.DB.Preload("Visit").Preload("Visit.RoomQueue").
+			Where("queue_id = ? AND status NOT IN ?", *input.QueueID, finishedStatuses).
+			First(&linkedReg).Error; findErr == nil {
+			if activateScheduledRegistrationFromQueue(c, &linkedReg, &input, &patient, &room, userID.(uint)) {
+				return
+			}
+		}
+	}
+
+	// Check for duplicate registration (same patient, same day, same room, not finished)
+	// Allow re-registration if previous registration is completed, discharged, or cancelled
+	var existingRegistration models.Registration
 	err := database.DB.Where(
-		"patient_id = ? AND destination_room_id = ? AND registration_date >= ? AND registration_date < ? AND status NOT IN ?",
+		"patient_id = ? AND destination_room_id = ? AND COALESCE(scheduled_date, registration_date) >= ? AND COALESCE(scheduled_date, registration_date) < ? AND status NOT IN ?",
 		input.PatientID, input.DestinationRoomID, startOfDay, endOfDay, finishedStatuses,
 	).First(&existingRegistration).Error
 
@@ -2426,13 +2555,6 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 			"error": fmt.Sprintf("Pasien dengan No. RM %s masih memiliki pendaftaran aktif di ruangan ini hari ini (No. Pendaftaran: %s, Status: %s)",
 				patient.NoRM, existingRegistration.RegistrationNumber, existingRegistration.Status),
 		})
-		return
-	}
-
-	// Fetch room to check if it requires a schedule
-	var room models.Room
-	if err := database.DB.First(&room, input.DestinationRoomID).Error; err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tujuan tidak ditemukan"})
 		return
 	}
 
@@ -2508,6 +2630,19 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 		queue.ServicedAt = &now
 	}
 	tx.Save(&queue)
+
+	var linkedBQ models.BPJSQueue
+	if err := tx.Where("queue_id = ? AND status != ?", queue.ID, "batal").First(&linkedBQ).Error; err == nil {
+		linkedBQ.RegistrationID = &registration.ID
+		linkedBQ.PatientID = &patient.ID
+		linkedBQ.NoRM = patient.NoRM
+		linkedBQ.NamaPasien = patient.NamaLengkap
+		linkedBQ.RoomID = &input.DestinationRoomID
+		linkedBQ.Status = "checkin"
+		linkedBQ.WaktuCheckin = &now
+		linkedBQ.Task3At = &now
+		tx.Save(&linkedBQ)
+	}
 
 	tx.Commit()
 
@@ -2927,6 +3062,8 @@ func CheckInScheduledRegistration(c *gin.Context) {
 			Where("registration_id = ? OR no_sep = ?", registration.ID, registration.SEPNumber).
 			Update("visit_id", registration.Visit.ID)
 	}
+
+	completeLinkedLoketQueueTx(tx, registration.ID, registration.QueueID, now)
 
 	tx.Commit()
 
@@ -3495,6 +3632,8 @@ func BPJSCheckinWithSEP(c *gin.Context) {
 		// Link SEP to visit
 		tx.Model(&models.SEP{}).Where("id = ?", sep.ID).Update("visit_id", visit.ID)
 	}
+
+	completeLinkedLoketQueueTx(tx, registration.ID, registration.QueueID, now)
 
 	tx.Commit()
 
@@ -4325,4 +4464,226 @@ func GetKontrolInfo(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"data": response,
 	})
+}
+
+func completeLinkedLoketQueueTx(tx *gorm.DB, registrationID uint, queueID *uint, now time.Time) {
+	updates := map[string]interface{}{
+		"status":       "completed",
+		"serviced_at":  gorm.Expr("COALESCE(serviced_at, ?)", now),
+		"completed_at": now,
+		"updated_at":   now,
+	}
+	if queueID != nil && *queueID > 0 {
+		tx.Model(&models.Queue{}).
+			Where("id = ? AND status != ?", *queueID, "cancelled").
+			Updates(updates)
+	}
+	if registrationID > 0 {
+		var bpjsQueue models.BPJSQueue
+		if err := tx.Select("queue_id").
+			Where("registration_id = ? AND queue_id IS NOT NULL AND status != ?", registrationID, "batal").
+			First(&bpjsQueue).Error; err == nil && bpjsQueue.QueueID != nil && (queueID == nil || *bpjsQueue.QueueID != *queueID) {
+			tx.Model(&models.Queue{}).
+				Where("id = ? AND status != ?", *bpjsQueue.QueueID, "cancelled").
+				Updates(updates)
+		}
+	}
+}
+
+func sendMJKNQueueTasksAsync(bq *models.BPJSQueue) {
+	if bq == nil {
+		return
+	}
+	now := time.Now()
+	if bq.AddAntreanCode != 200 {
+		addSuccess, addCode, addMsg := bpjsService.AddAntrean(bq)
+		syncNow := time.Now()
+		bq.AddAntreanSent = true
+		bq.AddAntreanCode = addCode
+		bq.AddAntreanMsg = addMsg
+		bq.LastSyncAt = &syncNow
+		if addSuccess {
+			bq.SyncStatus = "synced"
+			bq.SyncError = ""
+		} else {
+			bq.SyncStatus = "failed"
+			bq.SyncError = addMsg
+		}
+		database.DB.Save(bq)
+		if !addSuccess {
+			return
+		}
+	}
+
+	t3 := now
+	t2 := now.Add(-3 * time.Minute)
+	t1 := now.Add(-8 * time.Minute)
+	bpjsService.UpdateTask(bq.KodeBooking, 1, t1, nil)
+	bpjsService.UpdateTask(bq.KodeBooking, 2, t2, nil)
+	bpjsService.UpdateTask(bq.KodeBooking, 3, t3, nil)
+}
+
+func activateScheduledRegistrationFromQueue(
+	c *gin.Context,
+	linkedReg *models.Registration,
+	input *CreateRegistrationInput,
+	patient *models.Patient,
+	room *models.Room,
+	userID uint,
+) bool {
+	if linkedReg.Status != models.RegistrationStatusScheduled {
+		return false
+	}
+
+	now := time.Now()
+	tx := database.DB.Begin()
+
+	linkedReg.Status = models.RegistrationStatusInQueue
+	linkedReg.CheckedInAt = &now
+	linkedReg.CheckedInByID = &userID
+	linkedReg.DestinationRoomID = input.DestinationRoomID
+	if input.DoctorID != nil {
+		linkedReg.DoctorID = input.DoctorID
+	}
+	if input.PaymentMethod != "" {
+		linkedReg.PaymentMethod = input.PaymentMethod
+	}
+	if input.BPJSNumber != "" {
+		linkedReg.BPJSNumber = input.BPJSNumber
+	}
+	if input.SEPNumber != "" {
+		linkedReg.SEPNumber = input.SEPNumber
+	}
+	if input.Complaint != "" {
+		linkedReg.Complaint = input.Complaint
+	}
+	if input.Notes != "" {
+		linkedReg.Notes = input.Notes
+	}
+
+	if err := tx.Save(linkedReg).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengaktifkan pendaftaran MJKN: " + err.Error()})
+		return true
+	}
+
+	if input.SEPNumber != "" {
+		tx.Model(&models.SEP{}).Where("no_sep = ?", input.SEPNumber).Update("registration_id", linkedReg.ID)
+	}
+
+	var activeVisit *models.Visit
+	var activeRoomQueue *models.RoomQueue
+
+	if linkedReg.Visit != nil {
+		activeVisit = linkedReg.Visit
+		activeVisit.RoomID = input.DestinationRoomID
+		if input.DoctorID != nil {
+			activeVisit.DoctorID = input.DoctorID
+		}
+		activeVisit.Status = models.VisitStatusInQueue
+		activeVisit.CheckInTime = &now
+		if err := tx.Save(activeVisit).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui kunjungan MJKN"})
+			return true
+		}
+
+		if input.SEPNumber != "" {
+			tx.Model(&models.SEP{}).Where("no_sep = ?", input.SEPNumber).Update("visit_id", activeVisit.ID)
+		}
+
+		if activeVisit.RoomQueue != nil {
+			activeRoomQueue = activeVisit.RoomQueue
+			activeRoomQueue.RoomID = input.DestinationRoomID
+			activeRoomQueue.Status = models.RoomQueueStatusWaiting
+			if err := tx.Save(activeRoomQueue).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengaktifkan antrian ruangan"})
+				return true
+			}
+		} else if room.ServiceType != "rawat_inap" && room.ServiceType != "gawat_darurat" {
+			qn := resolvePatientUnifiedQueueNumber(tx, linkedReg.ID, activeVisit)
+			if qn == "" {
+				var qErr error
+				defaultCode := room.QueueCode
+				if defaultCode == "" {
+					defaultCode = "Q"
+				}
+				qn, qErr = generateRoomQueueNumberByPrefix(tx, input.DestinationRoomID, defaultCode, now)
+				if qErr != nil {
+					tx.Rollback()
+					c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat antrian ruangan"})
+					return true
+				}
+			}
+			rq := models.RoomQueue{
+				RoomID:      input.DestinationRoomID,
+				QueueNumber: qn,
+				QueueCode:   resolveQueueCodePrefix(qn, "Q"),
+				QueueDate:   now,
+				VisitID:     activeVisit.ID,
+				Priority:    models.PriorityNormal,
+				Status:      models.RoomQueueStatusWaiting,
+			}
+			if err := tx.Create(&rq).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat antrian ruangan"})
+				return true
+			}
+			activeRoomQueue = &rq
+		}
+	}
+
+	var linkedBPJSQueue *models.BPJSQueue
+	var bq models.BPJSQueue
+	if err := tx.Where("registration_id = ? AND status != ?", linkedReg.ID, "batal").First(&bq).Error; err == nil {
+		bq.Status = "checkin"
+		bq.WaktuCheckin = &now
+		bq.Task3At = &now
+		bq.RoomID = &input.DestinationRoomID
+		if patient != nil {
+			bq.NoRM = patient.NoRM
+			bq.NamaPasien = patient.NamaLengkap
+		}
+		if activeVisit != nil {
+			bq.VisitID = &activeVisit.ID
+		}
+		if activeRoomQueue != nil {
+			bq.RoomQueueID = &activeRoomQueue.ID
+		}
+		tx.Save(&bq)
+		linkedBPJSQueue = &bq
+	}
+
+	completeLinkedLoketQueueTx(tx, linkedReg.ID, linkedReg.QueueID, now)
+
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal commit aktivasi antrean"})
+		return true
+	}
+
+	if linkedBPJSQueue != nil {
+		go sendMJKNQueueTasksAsync(linkedBPJSQueue)
+	}
+
+	database.DB.Preload("Patient").Preload("DestinationRoom").
+		Preload("Doctor").Preload("RegisteredBy").Preload("Queue").
+		Preload("Visits").Preload("Visits.RoomQueue").
+		First(linkedReg, linkedReg.ID)
+
+	resp := gin.H{"data": linkedReg}
+	if activeVisit != nil {
+		database.DB.Preload("Registration").Preload("Registration.Patient").
+			Preload("Room").Preload("Doctor").Preload("RoomQueue").
+			First(activeVisit, activeVisit.ID)
+		resp["visit"] = activeVisit
+	}
+	if activeRoomQueue != nil {
+		database.DB.Preload("Visit").Preload("Visit.Patient").Preload("Room").
+			First(activeRoomQueue, activeRoomQueue.ID)
+		resp["room_queue"] = activeRoomQueue
+	}
+
+	c.JSON(http.StatusCreated, resp)
+	return true
 }

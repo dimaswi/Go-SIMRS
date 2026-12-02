@@ -1961,31 +1961,26 @@ func GetBillableRegistrations(c *gin.Context) {
 			HasBilling:   false,
 		}
 
-		// Inherit unified registration/kiosk queue number first
-		if reg.Queue != nil && reg.Queue.QueueNumber != "" {
-			item.QueueNumber = reg.Queue.QueueNumber
-		}
-
-		// Get visit count and main visit info
+		// Get visit count and main visit info (ordered earliest first so main poli RoomQueue is preferred)
 		var visits []models.Visit
-		database.DB.Preload("Room").Preload("RoomQueue").Where("registration_id = ?", reg.ID).Find(&visits)
+		database.DB.Preload("Room").Preload("RoomQueue").Where("registration_id = ?", reg.ID).Order("created_at ASC, id ASC").Find(&visits)
 		item.VisitCount = len(visits)
 
-		// Find main visit (the one without referral)
+		// Find main visit (the one without referral) and prioritize its RoomQueue prefix
 		for _, v := range visits {
-			if item.QueueNumber == "" && v.RoomQueue != nil && v.RoomQueue.QueueNumber != "" {
-				item.QueueNumber = v.RoomQueue.QueueNumber
-			}
 			if v.ReferralFrom == nil {
 				item.MainVisitID = &v.ID
 				item.MainVisitType = string(v.VisitType)
 				if v.Room != nil {
 					item.MainRoomName = v.Room.Name
 				}
+				if v.RoomQueue != nil && v.RoomQueue.QueueNumber != "" {
+					item.QueueNumber = v.RoomQueue.QueueNumber
+				}
 				break
 			}
 		}
-		// Ensure queue number fallback checks all visits if main visit lacked one
+		// Fallback checks all visits if main visit lacked a room queue
 		if item.QueueNumber == "" {
 			for _, v := range visits {
 				if v.RoomQueue != nil && v.RoomQueue.QueueNumber != "" {
@@ -1993,6 +1988,10 @@ func GetBillableRegistrations(c *gin.Context) {
 					break
 				}
 			}
+		}
+		// Final fallback to kiosk counter queue if room does not use RoomQueue (e.g. UGD/Rawat Inap)
+		if item.QueueNumber == "" && reg.Queue != nil && reg.Queue.QueueNumber != "" {
+			item.QueueNumber = reg.Queue.QueueNumber
 		}
 		// If no main visit found, use first visit
 		if item.MainVisitID == nil && len(visits) > 0 {
@@ -2065,6 +2064,12 @@ func CallRegistrationForCashier(c *gin.Context) {
 	}
 
 	queueNumber := resolvePatientUnifiedQueueNumber(database.DB, reg.ID, nil)
+	if queueNumber == "" && reg.Queue != nil && reg.Queue.QueueNumber != "" {
+		queueNumber = reg.Queue.QueueNumber
+	}
+	if queueNumber == "" {
+		queueNumber = reg.RegistrationNumber
+	}
 	reg.CashierCalledAt = &now
 
 	c.JSON(http.StatusOK, gin.H{
@@ -2132,10 +2137,10 @@ func GetCashierDisplay(c *gin.Context) {
 
 	for _, reg := range registrations {
 		queueNum := ""
-		if reg.Queue != nil && reg.Queue.QueueNumber != "" {
-			queueNum = reg.Queue.QueueNumber
-		} else if rq, ok := visitQueueByReg[reg.ID]; ok {
+		if rq, ok := visitQueueByReg[reg.ID]; ok {
 			queueNum = rq
+		} else if reg.Queue != nil && reg.Queue.QueueNumber != "" {
+			queueNum = reg.Queue.QueueNumber
 		}
 		if queueNum == "" {
 			queueNum = reg.RegistrationNumber

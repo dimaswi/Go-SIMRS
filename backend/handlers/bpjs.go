@@ -1191,6 +1191,7 @@ func GetBPJSQueues(c *gin.Context) {
 	var queues []models.BPJSQueue
 
 	query := database.DB.Preload("Patient").
+		Preload("Queue").
 		Preload("PoliMapping").
 		Preload("DoctorMapping").
 		Preload("Room").
@@ -1198,9 +1199,15 @@ func GetBPJSQueues(c *gin.Context) {
 		Preload("Visit").
 		Preload("RoomQueue")
 
-	// Filter by date
+	// Filter by date using local day boundaries to match timestamptz consistently
 	if date := c.Query("date"); date != "" {
-		query = query.Where("DATE(tanggal_periksa) = ?", date)
+		if parsedDate, err := ParseLocalDate(date); err == nil {
+			dayStart := time.Date(parsedDate.Year(), parsedDate.Month(), parsedDate.Day(), 0, 0, 0, 0, parsedDate.Location())
+			dayEnd := dayStart.Add(24 * time.Hour)
+			query = query.Where("tanggal_periksa >= ? AND tanggal_periksa < ?", dayStart, dayEnd)
+		} else {
+			query = query.Where("DATE(tanggal_periksa) = ?", date)
+		}
 	}
 
 	// Filter by status
@@ -1247,6 +1254,10 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 	// Validate status
 	if queue.Status != "booking" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Status mobile JKN berubah, tidak dapat diaktifkan"})
+		return
+	}
+	if queue.RegistrationID == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data pasien belum dilengkapi, silakan daftarkan melalui antrean loket terlebih dahulu"})
 		return
 	}
 
@@ -1302,6 +1313,23 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 			tx.Rollback()
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update status antrian: " + err.Error()})
 			return
+		}
+	}
+
+	// 4b. Tandai antrean loket selesai jika masih menunggu
+	if queue.QueueID != nil {
+		var loketQ models.Queue
+		if err := tx.First(&loketQ, *queue.QueueID).Error; err == nil && loketQ.Status != "cancelled" {
+			loketQ.Status = "completed"
+			if loketQ.ServicedAt == nil {
+				loketQ.ServicedAt = &now
+			}
+			loketQ.CompletedAt = &now
+			if err := tx.Save(&loketQ).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update status antrean loket: " + err.Error()})
+				return
+			}
 		}
 	}
 

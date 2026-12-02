@@ -9,6 +9,13 @@ export interface Queue {
   queue_type: "general" | "bpjs" | "emergency";
   counter_id: number; // Counter ID (FK to counters table)
   counter?: Counter; // Counter relation
+  room_id?: number; // Destination room ID for room-prefixed queue ticket
+  room?: {
+    id: number;
+    code: string;
+    name: string;
+    queue_code?: string;
+  };
   status: "waiting" | "called" | "serving" | "completed" | "cancelled" | "skipped";
   called_at?: string;
   serviced_at?: string;
@@ -36,6 +43,7 @@ export interface QueueSummary {
 export interface CreateQueueInput {
   queue_type: "general" | "bpjs" | "emergency";
   counter_id: number; // Counter ID
+  room_id?: number; // Optional destination room to use room queue_code prefix
   notes?: string;
 }
 
@@ -266,6 +274,9 @@ export const registrationApi = {
     destination_room_id?: number;
     registration_type?: string;
     service_type?: string;
+    registration_number?: string;
+    kode_booking?: string;
+    queue_number?: string;
     include_index_summary?: boolean;
   }) =>
     api.get<{

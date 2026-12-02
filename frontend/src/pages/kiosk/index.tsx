@@ -628,6 +628,7 @@ export default function KioskIndex() {
       const response = await api.post<{ data: Queue }>("/public/queues", {
         queue_type: "general",
         counter_id: targetCounterId,
+        room_id: selectedRoom.id,
         notes: noteParts.join(" | "),
       });
 

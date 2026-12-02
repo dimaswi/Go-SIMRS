@@ -590,10 +590,10 @@ export default function BillingShow() {
   const patient = visit?.registration?.patient;
   const reg = visit?.registration;
   const unifiedQueueNumber =
-    reg?.queue?.queue_number ||
     visit?.room_queue?.queue_number ||
-    billing?.registration?.queue?.queue_number ||
     billing?.visit?.room_queue?.queue_number ||
+    reg?.queue?.queue_number ||
+    billing?.registration?.queue?.queue_number ||
     '';
 
   const getPaymentLabel = (method?: string) => {

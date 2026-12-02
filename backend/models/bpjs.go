@@ -78,6 +78,7 @@ type BPJSQueue struct {
 
 	// Link to SIMRS
 	PatientID       *uint `gorm:"index" json:"patient_id"`
+	QueueID         *uint `gorm:"index" json:"queue_id,omitempty"`
 	RegistrationID  *uint `gorm:"index" json:"registration_id"`
 	VisitID         *uint `gorm:"index" json:"visit_id"`
 	RoomQueueID     *uint `gorm:"index" json:"room_queue_id"`
@@ -95,6 +96,7 @@ type BPJSQueue struct {
 
 	// Relations
 	Patient       *Patient           `gorm:"foreignKey:PatientID" json:"patient,omitempty"`
+	Queue         *Queue             `gorm:"foreignKey:QueueID" json:"queue,omitempty"`
 	Registration  *Registration      `gorm:"foreignKey:RegistrationID" json:"registration,omitempty"`
 	Visit         *Visit             `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 	RoomQueue     *RoomQueue         `gorm:"foreignKey:RoomQueueID" json:"room_queue,omitempty"`

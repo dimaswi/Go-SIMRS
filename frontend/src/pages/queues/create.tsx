@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,11 +26,13 @@ import { setPageTitle } from "@/lib/page-title";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { queueApi, queueTypeLabels } from "@/lib/api/queue";
 import { counterApi, type Counter } from "@/lib/api/counters";
+import { roomsApi, type Room } from "@/lib/api/rooms";
 import { Loader2, Ticket } from "lucide-react";
 
 const formSchema = z.object({
   queue_type: z.enum(["general", "bpjs"]),
   counter_id: z.number().min(1, "Loket wajib dipilih"),
+  room_id: z.number().optional(),
   notes: z.string().optional(),
 });
 
@@ -42,12 +44,14 @@ export default function QueueCreate() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [counters, setCounters] = useState<Counter[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       queue_type: "general",
       counter_id: 0,
+      room_id: undefined,
       notes: "",
     },
   });
@@ -55,24 +59,31 @@ export default function QueueCreate() {
   useEffect(() => {
     setPageTitle("Ambil Nomor Antrean");
     
-    const loadCounters = async () => {
+    const loadInitialData = async () => {
       try {
-        const data = await counterApi.getActiveCounters();
-        setCounters(data);
-        if (data.length > 0) {
-          form.setValue("counter_id", data[0].id);
+        const [countersData, roomsRes] = await Promise.all([
+          counterApi.getActiveCounters(),
+          roomsApi.getAll({ is_active: "true", limit: 200 }),
+        ]);
+        setCounters(countersData);
+        if (countersData.length > 0) {
+          form.setValue("counter_id", countersData[0].id);
         }
+        const roomList = (roomsRes.data.data || []).filter(
+          (r) => !["rawat_inap", "gawat_darurat", "farmasi"].includes(r.service_type),
+        );
+        setRooms(roomList);
       } catch (error) {
         toast({
           variant: "destructive",
           title: "Gagal!",
-          description: "Gagal memuat data loket.",
+          description: "Gagal memuat data loket & ruangan.",
         });
       } finally {
         setLoading(false);
       }
     };
-    loadCounters();
+    loadInitialData();
   }, [toast, form]);
 
   const onSubmit = async (values: FormValues) => {
@@ -81,6 +92,7 @@ export default function QueueCreate() {
       const response = await queueApi.create({
         queue_type: values.queue_type,
         counter_id: values.counter_id,
+        room_id: values.room_id,
         notes: values.notes,
       });
 
@@ -179,6 +191,37 @@ export default function QueueCreate() {
                         </SelectContent>
                       </Select>
                     )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="room_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Poli / Ruangan Tujuan (Prefix Antrean)</FormLabel>
+                    <Select
+                      onValueChange={(val) => field.onChange(val === "none" ? undefined : parseInt(val))}
+                      value={field.value ? field.value.toString() : "none"}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="text-lg h-12 rounded-none">
+                          <SelectValue placeholder="Pilih ruangan (opsional)" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="rounded-none">
+                        <SelectItem value="none" className="py-2.5">
+                          Default Prefix Layanan (A / B)
+                        </SelectItem>
+                        {rooms.map((room) => (
+                          <SelectItem key={room.id} value={room.id.toString()} className="py-2.5">
+                            {room.name} ({room.queue_code || "Q"})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
