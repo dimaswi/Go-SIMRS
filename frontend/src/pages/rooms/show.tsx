@@ -2,6 +2,17 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +25,7 @@ import { PageShell, PageHeader, PageContent } from "@/components/layout/page-she
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import { bpjsApi, roomsApi, masterDataApi, type Room, type RoomUnit, type Bed, type RoomStaff, type MasterData, type DoctorSchedule } from "@/lib/api";
+import { bpjsApi, roomsApi, schedulesApi, masterDataApi, type Room, type RoomUnit, type Bed, type RoomStaff, type MasterData, type DoctorSchedule, type ScheduleException } from "@/lib/api";
 import type { AplicareBedItem, AplicareRefKelasItem, BPJSPoliMapping } from "@/lib/api/bpjs";
 import { roomProceduresApi } from "@/lib/api/procedures";
 import type { RoomProcedure } from "@/lib/api/procedures";
@@ -40,6 +51,7 @@ import {
   Monitor,
   Eye,
   Building2,
+  Ban,
 } from "lucide-react";
 import { UnitFormDialog } from "./components/kamar/unit-form-dialog";
 import { BedFormDialog } from "./components/bed/bed-form-dialog";
@@ -129,6 +141,14 @@ export default function RoomShow() {
   const [editingDoctorSchedule, setEditingDoctorSchedule] = useState<DoctorSchedule | null>(null);
   const [deleteDoctorScheduleDialogOpen, setDeleteDoctorScheduleDialogOpen] = useState(false);
   const [doctorScheduleToDelete, setDoctorScheduleToDelete] = useState<number | null>(null);
+  const [togglingScheduleId, setTogglingScheduleId] = useState<number | null>(null);
+  const [scheduleExceptions, setScheduleExceptions] = useState<ScheduleException[]>([]);
+  const [offDateDialogOpen, setOffDateDialogOpen] = useState(false);
+  const [offEmployeeId, setOffEmployeeId] = useState<string>("all");
+  const [offDate, setOffDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [offReason, setOffReason] = useState("Dokter Off / Cuti");
+  const [savingOffDate, setSavingOffDate] = useState(false);
+  const [deletingExceptionId, setDeletingExceptionId] = useState<number | null>(null);
 
   // Room Procedures states
   const [roomProcedures, setRoomProcedures] = useState<RoomProcedure[]>([]);
@@ -176,6 +196,13 @@ export default function RoomShow() {
       if (roomData.has_schedule) {
         const doctorSchedulesRes = await roomsApi.getDoctorSchedules(parseInt(id));
         setDoctorSchedules(doctorSchedulesRes.data.data || []);
+
+        try {
+          const exceptionsRes = await schedulesApi.getExceptions({ room_id: parseInt(id) });
+          setScheduleExceptions(exceptionsRes.data.data || []);
+        } catch {
+          setScheduleExceptions([]);
+        }
 
         try {
           const poliMapRes = await bpjsApi.getPoliMappings({ room_id: parseInt(id) });
@@ -572,6 +599,125 @@ export default function RoomShow() {
     } finally {
       setDeleteDoctorScheduleDialogOpen(false);
       setDoctorScheduleToDelete(null);
+    }
+  };
+
+  const handleToggleDoctorScheduleActive = async (schedule: DoctorSchedule) => {
+    if (!id) return;
+    const nextActive = !schedule.is_active;
+    setTogglingScheduleId(schedule.id);
+    try {
+      await roomsApi.updateDoctorSchedule(parseInt(id), schedule.id, {
+        employee_id: schedule.employee_id,
+        day_of_week: schedule.day_of_week,
+        start_time: schedule.start_time,
+        end_time: schedule.end_time,
+        max_patients: schedule.max_patients,
+        consult_fee: schedule.consult_fee,
+        is_active: nextActive,
+        effective_from: schedule.effective_from,
+        effective_to: schedule.effective_to,
+        notes: schedule.notes,
+      });
+      setDoctorSchedules((prev) =>
+        prev.map((s) => (s.id === schedule.id ? { ...s, is_active: nextActive } : s)),
+      );
+      const docName = schedule.employee?.nama_lengkap || "Dokter";
+      toast({
+        variant: "success",
+        title: nextActive ? "Jadwal Diaktifkan (ON)" : "Jadwal Dinonaktifkan (OFF)",
+        description: nextActive
+          ? `${docName} (${schedule.start_time}-${schedule.end_time}) kembali aktif untuk pendaftaran & MJKN.`
+          : `${docName} (${schedule.start_time}-${schedule.end_time}) diset OFF. Pengambilan antrean MJKN otomatis ditolak.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal mengubah status jadwal dokter.",
+      });
+    } finally {
+      setTogglingScheduleId(null);
+    }
+  };
+
+  const roomDoctorsForOff = useMemo(() => {
+    const map = new Map<number, string>();
+    doctorSchedules.forEach((sch) => {
+      if (sch.employee_id && sch.employee?.nama_lengkap) {
+        map.set(sch.employee_id, sch.employee.nama_lengkap);
+      }
+    });
+    staff.forEach((st) => {
+      if (
+        st.employee_id &&
+        st.employee?.nama_lengkap &&
+        st.employee?.tipe_karyawan?.toLowerCase() === "dokter"
+      ) {
+        map.set(st.employee_id, st.employee.nama_lengkap);
+      }
+    });
+    return Array.from(map.entries()).map(([employee_id, nama_lengkap]) => ({
+      employee_id,
+      nama_lengkap,
+    }));
+  }, [doctorSchedules, staff]);
+
+  const handleSaveOffDate = async () => {
+    if (!id || !offDate) {
+      toast({
+        variant: "destructive",
+        title: "Validasi",
+        description: "Tanggal off wajib diisi.",
+      });
+      return;
+    }
+    setSavingOffDate(true);
+    try {
+      await schedulesApi.createException({
+        room_id: parseInt(id),
+        ...(offEmployeeId !== "all" ? { employee_id: parseInt(offEmployeeId, 10) } : {}),
+        exception_date: offDate,
+        exception_type: "closed",
+        reason: offReason.trim() || "Dokter Off",
+        is_active: true,
+      });
+      toast({
+        variant: "success",
+        title: "Jadwal Off Tersimpan",
+        description: `Tanggal ${offDate} ditandai OFF dan akan menolak antrean MJKN.`,
+      });
+      setOffDateDialogOpen(false);
+      loadData();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal menyimpan jadwal off dokter.",
+      });
+    } finally {
+      setSavingOffDate(false);
+    }
+  };
+
+  const handleDeleteOffDate = async (exceptionId: number) => {
+    setDeletingExceptionId(exceptionId);
+    try {
+      await schedulesApi.deleteException(exceptionId);
+      setScheduleExceptions((prev) => prev.filter((exc) => exc.id !== exceptionId));
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: "Status Off dokter berhasil dibatalkan.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal menghapus status off dokter.",
+      });
+    } finally {
+      setDeletingExceptionId(null);
     }
   };
 
@@ -1126,6 +1272,10 @@ export default function RoomShow() {
                                   Tarik Jadwal HFIS
                                 </Button>
                               )}
+                              <Button variant="outline" onClick={() => setOffDateDialogOpen(true)} size="sm" className="h-8 text-xs">
+                                <Ban className="mr-1.5 h-3.5 w-3.5" />
+                                Dokter Off (Tanggal)
+                              </Button>
                               <Button onClick={handleAddDoctorSchedule} size="sm" className="h-8 text-xs">
                                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                                 Tambah Jadwal Dokter
@@ -1146,8 +1296,17 @@ export default function RoomShow() {
                                 {daySchedules.length > 0 ? (
                                   <div className="divide-y divide-border/40">
                                     {daySchedules.map(schedule => (
-                                      <div key={schedule.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
+                                      <div
+                                        key={schedule.id}
+                                        className={`flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs ${!schedule.is_active ? "opacity-60" : ""}`}
+                                      >
                                         <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                          <Badge
+                                            variant={schedule.is_active ? "outline" : "destructive"}
+                                            className={schedule.is_active ? "h-5 text-[10px] bg-green-500/10 text-green-700 border-green-500/30" : "h-5 text-[10px]"}
+                                          >
+                                            {schedule.is_active ? "ON" : "OFF"}
+                                          </Badge>
                                           <span className="font-medium text-foreground">{schedule.employee?.nama_lengkap || 'Unknown'}</span>
                                           <span className="inline-flex items-center gap-1 text-muted-foreground font-mono text-[11px]">
                                             <Clock className="h-3 w-3" />
@@ -1163,7 +1322,14 @@ export default function RoomShow() {
                                           )}
                                         </div>
                                         {hasPermission('rooms.update') && (
-                                          <div className="flex items-center gap-1 shrink-0">
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <div className="flex items-center gap-1.5 pr-1" title={schedule.is_active ? "Matikan jadwal (OFF untuk MJKN)" : "Aktifkan kembali jadwal"}>
+                                              <Switch
+                                                checked={schedule.is_active}
+                                                disabled={togglingScheduleId === schedule.id}
+                                                onCheckedChange={() => handleToggleDoctorScheduleActive(schedule)}
+                                              />
+                                            </div>
                                             <Button
                                               variant="ghost"
                                               size="icon"
@@ -1196,6 +1362,56 @@ export default function RoomShow() {
                         <div className="text-center py-12 text-xs text-muted-foreground">
                           <User className="h-7 w-7 mx-auto mb-2 opacity-40" />
                           <p>Belum ada jadwal dokter</p>
+                        </div>
+                      )}
+
+                      {scheduleExceptions.length > 0 && (
+                        <div className="border-t border-border/70 px-4 py-3 space-y-2 bg-muted/20">
+                          <div className="flex items-center justify-between gap-2">
+                            <h5 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                              <Ban className="h-3.5 w-3.5 text-destructive" />
+                              Jadwal Dokter / Ruangan Off (Tanggal Tertentu)
+                            </h5>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {scheduleExceptions.length} jadwal off
+                            </Badge>
+                          </div>
+                          <div className="divide-y divide-border/60 rounded-md border bg-background">
+                            {scheduleExceptions.map((exc) => {
+                              const excDateStr = exc.exception_date ? exc.exception_date.slice(0, 10) : "-";
+                              return (
+                                <div key={exc.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <Badge variant="destructive" className="h-5 text-[10px] font-mono">
+                                      OFF {excDateStr}
+                                    </Badge>
+                                    <span className="font-medium text-foreground">
+                                      {exc.employee?.nama_lengkap || "Semua Dokter (Ruangan Tutup)"}
+                                    </span>
+                                    {exc.reason && (
+                                      <span className="text-muted-foreground">• {exc.reason}</span>
+                                    )}
+                                  </div>
+                                  {hasPermission('rooms.update') && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 text-xs text-destructive"
+                                      disabled={deletingExceptionId === exc.id}
+                                      onClick={() => handleDeleteOffDate(exc.id)}
+                                    >
+                                      {deletingExceptionId === exc.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                      )}
+                                      Batalkan Off
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1377,6 +1593,72 @@ export default function RoomShow() {
             onSuccess={loadData}
             isUgd={room?.has_schedule === false || ['ugd', 'igd', 'gawat_darurat', 'rawat_inap'].includes(room?.service_type?.toLowerCase() || '')}
           />
+
+          <Dialog open={offDateDialogOpen} onOpenChange={setOffDateDialogOpen}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <Ban className="h-4 w-4 text-destructive" />
+                  Atur Dokter Off (Tanggal Tertentu)
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Dokter atau ruangan yang ditandai OFF pada tanggal tertentu akan otomatis menolak pengambilan antrean Mobile JKN dengan HTTP 400.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Dokter</Label>
+                  <Select value={offEmployeeId} onValueChange={setOffEmployeeId}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Pilih dokter" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Semua Dokter di Ruangan Ini (Ruangan Tutup)</SelectItem>
+                      {roomDoctorsForOff.map((doc) => (
+                        <SelectItem key={doc.employee_id} value={String(doc.employee_id)}>
+                          {doc.nama_lengkap}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Tanggal Off</Label>
+                  <Input
+                    type="date"
+                    value={offDate}
+                    onChange={(e) => setOffDate(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Alasan / Keterangan</Label>
+                  <Textarea
+                    rows={2}
+                    value={offReason}
+                    onChange={(e) => setOffReason(e.target.value)}
+                    placeholder="Contoh: Dokter cuti / izin / tidak praktik"
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" size="sm" onClick={() => setOffDateDialogOpen(false)}>
+                  Batal
+                </Button>
+                <Button variant="destructive" size="sm" onClick={handleSaveOffDate} disabled={savingOffDate}>
+                  {savingOffDate ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      Menyimpan...
+                    </>
+                  ) : (
+                    "Simpan Jadwal Off"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           <RoomProcedureFormDialog
             open={roomProcedureDialogOpen}

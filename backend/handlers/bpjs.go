@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -1732,4 +1733,140 @@ func GetBPJSListTask(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// GetBPJSPendaftaranAktif fetches unserved active antrean list from BPJS
+// GET /bpjs/antrean/pendaftaran/aktif
+func GetBPJSPendaftaranAktif(c *gin.Context) {
+	items, err := bpjsService.GetPendaftaranAktif()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// AntreanAddManual sends direct /antrean/add request to BPJS
+// POST /bpjs/antrean/add
+func AntreanAddManual(c *gin.Context) {
+	var req bpjsService.AddAntreanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload antrean tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.KodeBooking) == "" || strings.TrimSpace(req.KodePoli) == "" || strings.TrimSpace(req.TanggalPeriksa) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kodebooking, kodepoli, dan tanggalperiksa wajib diisi"})
+		return
+	}
+
+	raw, code, err := bpjsService.SendAddAntreanDirect(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Antrean berhasil dikirim ke BPJS",
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// AntreanFarmasiAdd sends /antrean/farmasi/add request to BPJS
+// POST /bpjs/antrean/farmasi/add
+func AntreanFarmasiAdd(c *gin.Context) {
+	var req bpjsService.AddAntreanFarmasiRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload antrean farmasi tidak valid: " + err.Error()})
+		return
+	}
+
+	raw, code, err := bpjsService.SendAddAntreanFarmasi(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Antrean farmasi berhasil dikirim ke BPJS",
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// AntreanUpdateWaktuDirect sends direct /antrean/updatewaktu request to BPJS
+// POST /bpjs/antrean/updatewaktu
+func AntreanUpdateWaktuDirect(c *gin.Context) {
+	var req bpjsService.UpdateWaktuAntreanDirectRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload update waktu tidak valid: " + err.Error()})
+		return
+	}
+
+	raw, code, err := bpjsService.SendUpdateWaktuDirect(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       fmt.Sprintf("Task ID %d berhasil dikirim ke BPJS", req.TaskID),
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// GetBPJSDashboardTanggal fetches waiting time dashboard by date
+// GET /bpjs/antrean/dashboard/tanggal/:tanggal/:waktu
+func GetBPJSDashboardTanggal(c *gin.Context) {
+	tanggal := c.Param("tanggal")
+	waktu := strings.ToLower(strings.TrimSpace(c.Param("waktu")))
+	if tanggal == "" || (waktu != "rs" && waktu != "server") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Parameter tanggal wajib diisi dan waktu harus 'rs' atau 'server'"})
+		return
+	}
+
+	items, err := bpjsService.GetDashboardWaktuTungguTanggal(tanggal, waktu)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// GetBPJSDashboardBulan fetches waiting time dashboard by month and year
+// GET /bpjs/antrean/dashboard/bulan/:bulan/tahun/:tahun/:waktu
+func GetBPJSDashboardBulan(c *gin.Context) {
+	bulan := strings.TrimSpace(c.Param("bulan"))
+	tahun := strings.TrimSpace(c.Param("tahun"))
+	waktu := strings.ToLower(strings.TrimSpace(c.Param("waktu")))
+	if bulan == "" || tahun == "" || (waktu != "rs" && waktu != "server") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Parameter bulan, tahun wajib diisi dan waktu harus 'rs' atau 'server'"})
+		return
+	}
+
+	if bInt, err := strconv.Atoi(bulan); err == nil && bInt >= 1 && bInt <= 12 {
+		bulan = fmt.Sprintf("%02d", bInt)
+	}
+
+	items, err := bpjsService.GetDashboardWaktuTungguBulan(bulan, tahun, waktu)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+func parseBPJSRawPayload(raw []byte) interface{} {
+	if len(raw) == 0 {
+		return map[string]interface{}{}
+	}
+	var parsed interface{}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return string(raw)
+	}
+	return parsed
 }

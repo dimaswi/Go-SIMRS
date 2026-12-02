@@ -102,6 +102,8 @@ export interface BPJSApotekDPHOData {
 export interface BPJSReferensiPoli {
   kdpoli: string;
   nmpoli: string;
+  kdsubspesialis?: string;
+  nmsubspesialis?: string;
 }
 
 export interface BPJSReferensiDokter {
@@ -114,11 +116,88 @@ export interface BPJSJadwalDokter {
   namadokter: string;
   kodepoli: string;
   namapoli: string;
+  kodesubspesialis?: string;
+  namasubspesialis?: string;
   hari: number;
   namahari: string;
   jadwal: string;
   libur: number;
   kapasitaspasien: number;
+}
+
+export interface BPJSUpdateJadwalItem {
+  hari: string;
+  buka: string;
+  tutup: string;
+}
+
+export interface BPJSUpdateJadwalDokterRequest {
+  kodepoli: string;
+  kodesubspesialis: string;
+  kodedokter: number;
+  jadwal: BPJSUpdateJadwalItem[];
+}
+
+export interface BPJSAddAntreanDirectRequest {
+  kodebooking: string;
+  jenispasien: 'JKN' | 'NON JKN' | string;
+  nomorkartu: string;
+  nik: string;
+  nohp: string;
+  kodepoli: string;
+  namapoli: string;
+  pasienbaru: number;
+  norm: string;
+  tanggalperiksa: string;
+  kodedokter: number;
+  namadokter: string;
+  jampraktek: string;
+  jeniskunjungan: number;
+  nomorreferensi: string;
+  nomorantrean: string;
+  angkaantrean: number;
+  estimasidilayani: number;
+  sisakuotajkn: number;
+  kuotajkn: number;
+  sisakuotanonjkn: number;
+  kuotanonjkn: number;
+  keterangan: string;
+}
+
+export interface BPJSAddAntreanFarmasiRequest {
+  kodebooking: string;
+  jenisresep: 'racikan' | 'non racikan' | string;
+  nomorantrean: number;
+  keterangan: string;
+}
+
+export interface BPJSUpdateWaktuDirectRequest {
+  kodebooking: string;
+  taskid: number;
+  waktu: number;
+  jenisresep?: string;
+}
+
+export interface BPJSDashboardWaktuTungguItem {
+  kdppk: string;
+  nmppk: string;
+  kodepoli: string;
+  namapoli: string;
+  jumlah_antrean: number;
+  waktu_task1: number;
+  waktu_task2: number;
+  waktu_task3: number;
+  waktu_task4: number;
+  waktu_task5: number;
+  waktu_task6: number;
+  avg_waktu_task1: number;
+  avg_waktu_task2: number;
+  avg_waktu_task3: number;
+  avg_waktu_task4: number;
+  avg_waktu_task5: number;
+  avg_waktu_task6: number;
+  insertdate: number;
+  tanggal: string;
 }
 
 // Mapping Types
@@ -233,6 +312,9 @@ export const bpjsApi = {
       params: { kode_poli: kodePoli, tanggal }
     }),
 
+  updateJadwalDokter: (data: BPJSUpdateJadwalDokterRequest) =>
+    api.post<{ message: string }>('/bpjs/referensi/jadwal-dokter', data),
+
   // Poli Mapping
   getPoliMappings: (params?: { room_id?: number; is_active?: boolean }) => 
     api.get<{ data: BPJSPoliMapping[] }>('/bpjs/mapping/poli', { params }),
@@ -305,6 +387,22 @@ export const bpjsApi = {
   getPendaftaranAntrean: (tanggal: string) =>
     api.get<{ data: BPJSPendaftaranAntreanItem[] }>(`/bpjs/antrean/pendaftaran/${tanggal}`),
 
+  // Get active/unserved pendaftaran antrean from BPJS Antrian Online
+  getPendaftaranAktif: () =>
+    api.get<{ data: BPJSPendaftaranAntreanItem[] }>('/bpjs/antrean/pendaftaran-aktif'),
+
+  // Send direct POST /antrean/add
+  addAntreanManual: (data: BPJSAddAntreanDirectRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/add', data),
+
+  // Send direct POST /antrean/farmasi/add
+  addAntreanFarmasi: (data: BPJSAddAntreanFarmasiRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/farmasi/add', data),
+
+  // Send direct POST /antrean/updatewaktu
+  updateWaktuAntrean: (data: BPJSUpdateWaktuDirectRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/updatewaktu', data),
+
   // Batal antrean at BPJS Antrian Online
   batalAntrean: (kodebooking: string, keterangan: string) =>
     api.post<{ message: string; response_code: number; response_msg: string }>(
@@ -318,6 +416,14 @@ export const bpjsApi = {
   // Get list task by kode booking
   getListTask: (kodebooking: string) =>
     api.post<{ data: BPJSListTaskItem[] }>('/bpjs/antrean/getlisttask', { kodebooking }),
+
+  // Dashboard waktu tunggu per tanggal (waktu: 'rs' | 'server')
+  getDashboardTanggal: (tanggal: string, waktu: 'rs' | 'server') =>
+    api.get<{ data: BPJSDashboardWaktuTungguItem[] }>(`/bpjs/antrean/dashboard/tanggal/${tanggal}/${waktu}`),
+
+  // Dashboard waktu tunggu per bulan (waktu: 'rs' | 'server')
+  getDashboardBulan: (bulan: string, tahun: string, waktu: 'rs' | 'server') =>
+    api.get<{ data: BPJSDashboardWaktuTungguItem[] }>(`/bpjs/antrean/dashboard/bulan/${bulan}/tahun/${tahun}/${waktu}`),
 
   // === I-Care ===
   

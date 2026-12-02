@@ -82,9 +82,15 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		antrean.Use(middleware.RequirePermission("integrations.view"))
 		{
 			antrean.GET("/pendaftaran/:tanggal", handlers.GetBPJSPendaftaranAntrean)
+			antrean.GET("/pendaftaran-aktif", handlers.GetBPJSPendaftaranAktif)
 			antrean.GET("/pendaftaran-detail/:kodebooking", handlers.GetBPJSPendaftaranByKodeBooking)
+			antrean.POST("/add", handlers.AntreanAddManual)
+			antrean.POST("/farmasi/add", handlers.AntreanFarmasiAdd)
+			antrean.POST("/updatewaktu", handlers.AntreanUpdateWaktuDirect)
 			antrean.POST("/getlisttask", handlers.GetBPJSListTask)
 			antrean.POST("/batal", middleware.RequirePermission("registrations.delete"), handlers.BatalAntreanOnline)
+			antrean.GET("/dashboard/tanggal/:tanggal/:waktu", handlers.GetBPJSDashboardTanggal)
+			antrean.GET("/dashboard/bulan/:bulan/:tahun/:waktu", handlers.GetBPJSDashboardBulan)
 		}
 
 		// ==================== VCLAIM ====================

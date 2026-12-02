@@ -45,6 +45,87 @@ func newBPJSResponse(code int, message string, response interface{}) BPJSWebhook
 	return resp
 }
 
+// checkWebhookDoctorScheduleAvailable verifies whether the room and doctor schedule are active (not OFF/closed)
+// on the given service date and practice slot. Returns (false, reason) when the doctor is set OFF.
+func checkWebhookDoctorScheduleAvailable(roomID uint, employeeID uint, tanggal time.Time, jamPraktek string) (bool, string) {
+	dateStr := tanggal.Format("2006-01-02")
+
+	// 1. Pastikan ruangan aktif
+	var room models.Room
+	if err := database.DB.First(&room, roomID).Error; err == nil && !room.IsActive {
+		return false, "Poli / ruangan sedang nonaktif (tutup)"
+	}
+
+	// 2. Cek pengecualian jadwal tanggal tertentu (dokter cuti / ruangan libur)
+	var exceptions []models.ScheduleException
+	database.DB.Where("DATE(exception_date) = ? AND is_active = ? AND exception_type IN ?",
+		dateStr, true, []string{"closed", "holiday"}).
+		Where("room_id IS NULL OR room_id = ?", roomID).
+		Find(&exceptions)
+
+	for _, exc := range exceptions {
+		if exc.EmployeeID == nil || (employeeID > 0 && *exc.EmployeeID == employeeID) {
+			reason := strings.TrimSpace(exc.Reason)
+			if reason != "" {
+				return false, fmt.Sprintf("Jadwal dokter sedang OFF pada tanggal %s (%s)", dateStr, reason)
+			}
+			return false, fmt.Sprintf("Jadwal dokter sedang OFF / libur pada tanggal %s", dateStr)
+		}
+	}
+
+	if employeeID == 0 {
+		return true, ""
+	}
+
+	// 3. Cek jadwal rutin dokter pada ruangan & hari bersangkutan
+	dayOfWeek := int(tanggal.Weekday())
+	var daySchedules []models.DoctorSchedule
+	database.DB.Where("room_id = ? AND employee_id = ? AND day_of_week = ?", roomID, employeeID, dayOfWeek).
+		Find(&daySchedules)
+
+	if len(daySchedules) > 0 {
+		normReqJam := strings.ReplaceAll(strings.TrimSpace(jamPraktek), " ", "")
+		var candidates []models.DoctorSchedule
+		if normReqJam != "" {
+			for _, sch := range daySchedules {
+				slot := strings.ReplaceAll(strings.TrimSpace(sch.StartTime+"-"+sch.EndTime), " ", "")
+				if slot == normReqJam {
+					candidates = append(candidates, sch)
+				}
+			}
+		}
+		if len(candidates) == 0 {
+			candidates = daySchedules
+		}
+
+		for _, sch := range candidates {
+			if !sch.IsActive {
+				continue
+			}
+			if sch.EffectiveFrom != nil && dateStr < sch.EffectiveFrom.Format("2006-01-02") {
+				continue
+			}
+			if sch.EffectiveTo != nil && dateStr > sch.EffectiveTo.Format("2006-01-02") {
+				continue
+			}
+			return true, ""
+		}
+
+		return false, "Jadwal praktik dokter sedang OFF / nonaktif"
+	}
+
+	// Jika dokter punya jadwal di hari lain pada ruangan ini namun tidak di hari target
+	var otherDayCount int64
+	database.DB.Model(&models.DoctorSchedule{}).
+		Where("room_id = ? AND employee_id = ?", roomID, employeeID).
+		Count(&otherDayCount)
+	if otherDayCount > 0 {
+		return false, "Dokter tidak memiliki jadwal praktik aktif pada hari tersebut"
+	}
+
+	return true, ""
+}
+
 // ================================================
 // 1. TOKEN - Generate token untuk BPJS
 // GET /bpjs-webhook/token
@@ -196,6 +277,12 @@ func BPJSWebhookStatusAntrean(c *gin.Context) {
 		return
 	}
 
+	// Cek apakah jadwal dokter di ruangan sedang OFF atau ada exception libur/cuti
+	if ok, reason := checkWebhookDoctorScheduleAvailable(poliMapping.RoomID, dokterMapping.EmployeeID, tanggal, req.JamPraktek); !ok {
+		c.JSON(http.StatusBadRequest, newBPJSResponse(400, reason, nil))
+		return
+	}
+
 	// Hitung total antrean hari ini
 	var totalAntrean int64
 	database.DB.Model(&models.BPJSQueue{}).
@@ -325,6 +412,12 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 	if err := database.DB.Where("poli_mapping_id = ? AND kode_dokter_bpjs = ? AND is_active = ?",
 		poliMapping.ID, fmt.Sprintf("%d", req.KodeDokter), true).First(&dokterMapping).Error; err != nil {
 		c.JSON(http.StatusOK, newBPJSResponse(201, "Dokter tidak ditemukan di poli ini", nil))
+		return
+	}
+
+	// Cek apakah jadwal dokter di ruangan sedang OFF atau ada exception libur/cuti
+	if ok, reason := checkWebhookDoctorScheduleAvailable(poliMapping.RoomID, dokterMapping.EmployeeID, tanggal, req.JamPraktek); !ok {
+		c.JSON(http.StatusBadRequest, newBPJSResponse(400, reason, nil))
 		return
 	}
 
