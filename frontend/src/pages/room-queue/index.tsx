@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Phone, Clock, CheckCircle, XCircle, Pause, AlertCircle, Smartphone } from 'lucide-react';
+import { Phone, Clock, CheckCircle, XCircle, Pause, AlertCircle } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { formatPatientName } from '@/lib/print-utils';
@@ -204,7 +204,7 @@ export default function RoomQueueManagement() {
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { variant: any; icon: any; label: string }> = {
-      reserved: { variant: 'outline', icon: Smartphone, label: 'Reserved (MJKN)' },
+      reserved: { variant: 'outline', icon: Clock, label: 'Reserved (MJKN)' },
       waiting: { variant: 'secondary', icon: Clock, label: 'Waiting' },
       called: { variant: 'default', icon: Phone, label: 'Called' },
       serving: { variant: 'default', icon: AlertCircle, label: 'Serving' },
@@ -381,12 +381,22 @@ export default function RoomQueueManagement() {
                       <TableCell className="font-bold text-lg">
                         <div className="flex items-center gap-2">
                           {queue.queue_number}
-                          {queue.is_mjkn && (
-                            <Badge variant="outline" className="rounded-none bg-green-50 text-green-700 border-green-200 flex items-center gap-1">
-                              <Smartphone className="h-3 w-3" />
-                              MJKN
-                            </Badge>
-                          )}
+                          {(() => {
+                            const src = queue.registration_source || (queue.is_mjkn ? 'mjkn' : undefined);
+                            if (!src) return null;
+                            const label = src === 'mjkn' ? 'MJKN' : src === 'kiosk' ? 'KIOSK' : 'Create Registration';
+                            const cls =
+                              src === 'mjkn'
+                                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                : src === 'kiosk'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-slate-100 text-slate-700 border-slate-200';
+                            return (
+                              <Badge variant="outline" className={`rounded-none text-[10px] font-medium ${cls}`}>
+                                {label}
+                              </Badge>
+                            );
+                          })()}
                         </div>
                       </TableCell>
                       <TableCell>{queue.visit?.registration?.patient?.nama_lengkap || '-'}</TableCell>

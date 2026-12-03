@@ -13,11 +13,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// RoomQueueResponse extends RoomQueue with MJKN info
+// RoomQueueResponse extends RoomQueue with source & MJKN info
 type RoomQueueResponse struct {
 	models.RoomQueue
-	IsMJKN    bool              `json:"is_mjkn"`
-	BPJSQueue *models.BPJSQueue `json:"bpjs_queue,omitempty"`
+	IsMJKN             bool              `json:"is_mjkn"`
+	RegistrationSource string            `json:"registration_source"`
+	BPJSQueue          *models.BPJSQueue `json:"bpjs_queue,omitempty"`
 }
 
 // GetRoomQueues returns all room queues with filters
@@ -74,16 +75,25 @@ func GetRoomQueues(c *gin.Context) {
 		}
 	}
 
-	// Build response with MJKN info
+	// Build response with registration source & MJKN info
 	response := make([]RoomQueueResponse, len(queues))
 	for i, q := range queues {
+		regSource := "manual"
+		if q.Visit != nil && q.Visit.Registration != nil {
+			regSource = resolveRegistrationSource(q.Visit.Registration, false)
+		}
 		response[i] = RoomQueueResponse{
-			RoomQueue: q,
-			IsMJKN:    false,
+			RoomQueue:          q,
+			IsMJKN:             regSource == "mjkn",
+			RegistrationSource: regSource,
 		}
 		if bq, ok := bpjsQueueMap[q.ID]; ok {
-			response[i].IsMJKN = true
-			response[i].BPJSQueue = bq
+			if !bpjsService.IsNonBPJSQueue(bq.JenisPasien) && !strings.HasPrefix(bq.KodeBooking, "LOC") {
+				response[i].BPJSQueue = bq
+			}
+			if regSource == "mjkn" {
+				response[i].IsMJKN = true
+			}
 		}
 	}
 

@@ -447,7 +447,7 @@ export default function RegistrationIndex() {
       for (const reg of sortedData) {
         const regId = reg.ID || reg.id || 0;
         if (!regId) continue;
-        if (reg.bpjs_queue) {
+        if (reg.bpjs_queue && (reg.bpjs_queue.is_mjkn || reg.registration_source === "mjkn")) {
           nextMjknMap.set(regId, reg.bpjs_queue as BPJSQueue);
         }
         if (reg.spri_number) {

@@ -384,8 +384,18 @@ export default function BPJSQueueMonitoringPage() {
       cell: ({ row }) => {
         const queue = row.original;
         const isNonBPJS = (queue.jenis_pasien || "JKN").toUpperCase() !== "JKN";
+        const src =
+          queue.source ||
+          (queue.queue_id ? (queue.kode_booking?.startsWith("LOC") ? "kiosk" : "mjkn") : queue.registration_id ? "manual" : "kiosk");
+        const srcLabel = src === "mjkn" ? "MJKN" : src === "kiosk" ? "KIOSK" : "Create Registration";
+        const srcClass =
+          src === "mjkn"
+            ? "bg-sky-50 text-sky-700 border-sky-200"
+            : src === "kiosk"
+              ? "bg-amber-50 text-amber-800 border-amber-200"
+              : "bg-slate-100 text-slate-700 border-slate-200";
         return (
-          <div className="font-mono text-sm font-semibold flex items-center gap-2">
+          <div className="font-mono text-sm font-semibold flex items-center gap-1.5 flex-wrap">
             <span>{queue.kode_booking}</span>
             <span className="text-muted-foreground font-normal text-xs">{queue.nomor_antrean}</span>
             <Badge
@@ -398,6 +408,12 @@ export default function BPJSQueueMonitoringPage() {
               )}
             >
               {isNonBPJS ? "Non-BPJS" : "JKN"}
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn("text-[10px] font-sans font-medium", srcClass)}
+            >
+              {srcLabel}
             </Badge>
           </div>
         );

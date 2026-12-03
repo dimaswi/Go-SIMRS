@@ -93,6 +93,7 @@ type BPJSQueue struct {
 	AddAntreanMsg  string     `gorm:"type:text" json:"add_antrean_msg"`             // Response message dari /antrean/add
 	LastSyncAt     *time.Time `json:"last_sync_at"`
 	SyncError      string     `gorm:"type:text" json:"sync_error"`
+	Source         string     `gorm:"-" json:"source,omitempty"` // Computed: mjkn, kiosk, manual
 
 	// Relations
 	Patient       *Patient           `gorm:"foreignKey:PatientID" json:"patient,omitempty"`

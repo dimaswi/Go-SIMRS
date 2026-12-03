@@ -20,6 +20,8 @@ type RegistrationBPJSQueueInfo struct {
 	ID          uint   `json:"id"`
 	KodeBooking string `json:"kode_booking"`
 	Status      string `json:"status"`
+	JenisPasien string `json:"jenis_pasien,omitempty"`
+	IsMJKN      bool   `json:"is_mjkn"`
 }
 
 type RegistrationIndexItem struct {
@@ -203,6 +205,7 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 	}
 
 	regIDs := make([]uint, 0, len(registrations))
+	queueIDSet := make(map[uint]struct{})
 	bpjsInpatientRegIDs := make([]uint, 0)
 	sourceVisitIDSet := make(map[uint]struct{})
 	inpatientVisitIDSet := make(map[uint]struct{})
@@ -212,6 +215,9 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 
 	for _, reg := range registrations {
 		regIDs = append(regIDs, reg.ID)
+		if reg.QueueID != nil && *reg.QueueID > 0 {
+			queueIDSet[*reg.QueueID] = struct{}{}
+		}
 		if reg.PaymentMethod == "bpjs" && reg.RegistrationType == "inpatient" {
 			bpjsInpatientRegIDs = append(bpjsInpatientRegIDs, reg.ID)
 			if reg.SEPNumber != "" {
@@ -233,16 +239,41 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 		}
 	}
 
-	// Batch load active MJKN queues (booking / checkin) for visible registrations
+	// Batch load loket queue notes to accurately identify MJKN vs KIOSK registrations
+	queueNotesMap := make(map[uint]string)
+	if len(queueIDSet) > 0 {
+		qIDs := make([]uint, 0, len(queueIDSet))
+		for qid := range queueIDSet {
+			qIDs = append(qIDs, qid)
+		}
+		var queues []models.Queue
+		database.DB.Select("id, notes").Where("id IN ?", qIDs).Find(&queues)
+		for _, q := range queues {
+			queueNotesMap[q.ID] = q.Notes
+		}
+	}
+
+	regSourceMap := make(map[uint]string, len(registrations))
+	for i := range registrations {
+		reg := &registrations[i]
+		hasMJKNNote := reg.QueueID != nil && strings.Contains(queueNotesMap[*reg.QueueID], "Booking MJKN:")
+		regSourceMap[reg.ID] = resolveRegistrationSource(reg, hasMJKNNote)
+	}
+
+	// Batch load active BPJS/MJKN queues (booking / checkin) for visible registrations
 	bpjsQueueMap := make(map[uint]*RegistrationBPJSQueueInfo)
 	if len(regIDs) > 0 {
 		var bpjsQueues []models.BPJSQueue
-		database.DB.Select("id, registration_id, kode_booking, status").
+		database.DB.Select("id, registration_id, kode_booking, status, jenis_pasien").
 			Where("registration_id IN ? AND status IN ?", regIDs, []string{"booking", "checkin"}).
 			Order("id DESC").
 			Find(&bpjsQueues)
 		for _, q := range bpjsQueues {
 			if q.RegistrationID == nil {
+				continue
+			}
+			// Non-BPJS / local-only monitoring rows must never appear as MJKN/BPJS queue badges
+			if bpjsService.IsNonBPJSQueue(q.JenisPasien) || strings.HasPrefix(q.KodeBooking, "LOC") {
 				continue
 			}
 			existing, exists := bpjsQueueMap[*q.RegistrationID]
@@ -251,6 +282,8 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 					ID:          q.ID,
 					KodeBooking: q.KodeBooking,
 					Status:      q.Status,
+					JenisPasien: q.JenisPasien,
+					IsMJKN:      regSourceMap[*q.RegistrationID] == "mjkn",
 				}
 			}
 		}
@@ -334,6 +367,9 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 	}
 
 	for i, reg := range registrations {
+		if src, ok := regSourceMap[reg.ID]; ok {
+			reg.RegistrationSource = src
+		}
 		item := RegistrationIndexItem{
 			Registration: reg,
 			BPJSQueue:    bpjsQueueMap[reg.ID],
@@ -476,6 +512,9 @@ func GetRegistration(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Registration not found"})
 		return
 	}
+
+	hasMJKNNote := registration.Queue != nil && strings.Contains(registration.Queue.Notes, "Booking MJKN:")
+	registration.RegistrationSource = resolveRegistrationSource(&registration, hasMJKNNote)
 
 	c.JSON(http.StatusOK, gin.H{"data": registration})
 }
@@ -1318,6 +1357,7 @@ func CreateRegistration(c *gin.Context) {
 		RegistrationNumber: regNumber,
 		RegistrationDate:   startOfDay,
 		RegistrationType:   input.RegistrationType,
+		RegistrationSource: determineRegistrationSourceForCreate(database.DB, input.QueueID),
 		PatientID:          input.PatientID,
 		QueueID:            input.QueueID,
 		DestinationRoomID:  input.DestinationRoomID,
@@ -2606,6 +2646,7 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 		RegistrationNumber: regNumber,
 		RegistrationDate:   startOfDay,
 		RegistrationType:   input.RegistrationType,
+		RegistrationSource: determineRegistrationSourceForCreate(database.DB, input.QueueID),
 		PatientID:          input.PatientID,
 		QueueID:            input.QueueID,
 		DestinationRoomID:  input.DestinationRoomID,
@@ -4782,6 +4823,64 @@ func createLocalNonBPJSMonitoring(
 	}
 
 	database.DB.Create(&bq)
+}
+
+func determineRegistrationSourceForCreate(tx *gorm.DB, queueID *uint) string {
+	if queueID == nil || *queueID == 0 {
+		return "manual"
+	}
+	var q models.Queue
+	if err := tx.Select("notes").First(&q, *queueID).Error; err == nil && strings.Contains(q.Notes, "Booking MJKN:") {
+		return "mjkn"
+	}
+	var bq models.BPJSQueue
+	if err := tx.Select("kode_booking, keterangan, add_antrean_sent").
+		Where("queue_id = ? AND status != ?", *queueID, "batal").
+		First(&bq).Error; err == nil {
+		if !strings.HasPrefix(bq.KodeBooking, "LOC") && !strings.Contains(strings.ToLower(bq.Keterangan), "onsite") && bq.AddAntreanSent {
+			return "mjkn"
+		}
+	}
+	return "kiosk"
+}
+
+func resolveRegistrationSource(reg *models.Registration, hasMJKNQueueNotes bool) string {
+	if reg == nil {
+		return "manual"
+	}
+	if reg.RegistrationSource == "mjkn" {
+		return "mjkn"
+	}
+	if strings.Contains(reg.Notes, "Booking MJKN:") || hasMJKNQueueNotes || (reg.RegisteredBy != nil && reg.RegisteredBy.Username == "BPJS") {
+		return "mjkn"
+	}
+	if reg.RegistrationSource == "kiosk" || (reg.QueueID != nil && *reg.QueueID > 0) {
+		return "kiosk"
+	}
+	return "manual"
+}
+
+func resolveBPJSQueueSource(q *models.BPJSQueue) string {
+	if q == nil {
+		return "manual"
+	}
+	hasMJKNQueueNotes := q.Queue != nil && strings.Contains(q.Queue.Notes, "Booking MJKN:")
+	if q.Registration != nil {
+		return resolveRegistrationSource(q.Registration, hasMJKNQueueNotes)
+	}
+	if hasMJKNQueueNotes {
+		return "mjkn"
+	}
+	if q.QueueID != nil && *q.QueueID > 0 {
+		return "kiosk"
+	}
+	if q.RegistrationID != nil && *q.RegistrationID > 0 {
+		return "manual"
+	}
+	if !strings.HasPrefix(q.KodeBooking, "LOC") && !strings.Contains(strings.ToLower(q.Keterangan), "onsite") {
+		return "mjkn"
+	}
+	return "kiosk"
 }
 
 func activateScheduledRegistrationFromQueue(

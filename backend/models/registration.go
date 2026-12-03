@@ -12,6 +12,7 @@ type Registration struct {
 	RegistrationNumber string     `json:"registration_number" gorm:"size:30;uniqueIndex;not null"`
 	RegistrationDate   time.Time  `json:"registration_date" gorm:"type:date;not null;index"`
 	RegistrationType   string     `json:"registration_type" gorm:"size:20;default:'outpatient'"` // outpatient, inpatient, emergency
+	RegistrationSource string     `json:"registration_source" gorm:"size:30;default:'manual';index"` // mjkn, kiosk, manual
 	PatientID          uint       `json:"patient_id" gorm:"not null;index"`
 	Patient            *Patient   `json:"patient,omitempty" gorm:"foreignKey:PatientID"`
 	QueueID            *uint      `json:"queue_id"`

@@ -588,6 +588,7 @@ export interface BPJSQueue {
   sync_status: string;
   sync_error?: string;
   last_sync_at?: string;
+  source?: "mjkn" | "kiosk" | "manual";
   
   // AddAntrean tracking
   add_antrean_sent: boolean;

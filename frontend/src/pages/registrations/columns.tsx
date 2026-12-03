@@ -13,12 +13,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Eye, XCircle, Printer, Loader2, Ticket, User, Smartphone, CheckCircle, Stethoscope, BedDouble, Pencil, GitBranch } from "lucide-react";
+import { Eye, XCircle, Printer, Loader2, Ticket, User, CheckCircle, Stethoscope, BedDouble, Pencil, GitBranch } from "lucide-react";
 import type { Registration } from "@/lib/api/queue";
 import type { BPJSQueue } from "@/lib/api/bpjs";
 import {
   registrationStatusLabels,
   paymentMethodLabels,
+  registrationSourceLabels,
 } from "@/lib/api/queue";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -93,26 +94,27 @@ export function createRegistrationColumns(
 
         const canEditPayment = reg.status !== "cancelled" && reg.status !== "completed";
 
+        const regSource =
+          reg.registration_source ||
+          (mjknQueue || reg.notes?.includes("Booking MJKN:")
+            ? "mjkn"
+            : reg.queue_id
+              ? "kiosk"
+              : "manual");
+        const sourceLabel = registrationSourceLabels[regSource] || regSource;
+        const sourceColorClass =
+          regSource === "mjkn"
+            ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
+            : regSource === "kiosk"
+              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+
         return (
           <div className="flex flex-col min-w-0 gap-1.5">
             <div className="flex items-center gap-2">
               <span className="font-mono font-medium break-all">
                 {reg.registration_number}
               </span>
-              {mjknQueue && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex items-center justify-center h-5 w-5 rounded bg-blue-100 text-blue-600 flex-shrink-0">
-                        <Smartphone className="h-4 w-4" />
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Mobile JKN - {mjknQueue.kode_booking}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge className={cn(statusColorClass, "rounded-none h-5 px-1.5 text-[10px] py-0 leading-none")}>
@@ -128,6 +130,13 @@ export function createRegistrationColumns(
               >
                 {paymentMethodLabels[reg.payment_method]}
                 {canEditPayment && <Pencil className="h-2.5 w-2.5 ml-1" />}
+              </Badge>
+              <Badge
+                variant="outline"
+                title={regSource === "mjkn" && mjknQueue ? `Mobile JKN - ${mjknQueue.kode_booking}` : sourceLabel}
+                className={cn(sourceColorClass, "rounded-none h-5 px-1.5 text-[10px] py-0 leading-none font-medium")}
+              >
+                {sourceLabel}
               </Badge>
             </div>
           </div>

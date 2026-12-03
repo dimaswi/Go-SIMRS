@@ -95,6 +95,7 @@ export interface Registration {
   registration_number: string;
   registration_date: string;
   registration_type: "outpatient" | "inpatient" | "emergency";
+  registration_source?: "mjkn" | "kiosk" | "manual"; // Sumber pengambilan antrean: mjkn, kiosk, manual (create registration)
   patient_id: number;
   patient?: {
     ID?: number; // GORM uses uppercase ID
@@ -196,6 +197,8 @@ export interface Registration {
     id: number;
     kode_booking: string;
     status: string;
+    jenis_pasien?: string;
+    is_mjkn?: boolean;
   };
   spri_number?: string;
   spri_is_bpjs?: boolean;
@@ -475,6 +478,12 @@ export const registrationTypeLabels: Record<string, string> = {
   laboratory: "Laboratorium",
   emergency: "IGD",
   inpatient: "Rawat Inap",
+};
+
+export const registrationSourceLabels: Record<string, string> = {
+  mjkn: "MJKN",
+  kiosk: "KIOSK",
+  manual: "Create Registration",
 };
 
 export interface ParsedKioskNotes {

@@ -9,7 +9,6 @@ import { setPageTitle } from "@/lib/page-title";
 import {
   Loader2,
   User,
-  Smartphone,
   CheckCircle,
   Clock,
   AlertCircle,
@@ -26,6 +25,7 @@ import {
   registrationStatusLabels,
   paymentMethodLabels,
   registrationTypeLabels,
+  registrationSourceLabels,
 } from "@/lib/api/queue";
 import {
   AlertDialog,
@@ -608,12 +608,26 @@ export default function RegistrationShow() {
         onBack={() => navigate("/registrations")}
         badges={
           <>
-            {bpjsQueue && (
-              <Badge variant="outline" className="rounded-none border-green-200 bg-green-50 text-green-700">
-                <Smartphone className="mr-1 h-3 w-3" />
-                MJKN
-              </Badge>
-            )}
+            {(() => {
+              const regSource =
+                registration.registration_source ||
+                (registration.notes?.includes("Booking MJKN:")
+                  ? "mjkn"
+                  : registration.queue_id
+                    ? "kiosk"
+                    : "manual");
+              const sourceClass =
+                regSource === "mjkn"
+                  ? "border-sky-200 bg-sky-50 text-sky-700"
+                  : regSource === "kiosk"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-slate-200 bg-slate-100 text-slate-700";
+              return (
+                <Badge variant="outline" className={`rounded-none ${sourceClass}`}>
+                  {registrationSourceLabels[regSource] || regSource}
+                </Badge>
+              );
+            })()}
             <Badge variant={getStatusVariant(registration.status) as any} className="rounded-none">
               {registrationStatusLabels[registration.status]}
             </Badge>
@@ -886,8 +900,11 @@ export default function RegistrationShow() {
               </FlatSection>
             )}
 
-            {bpjsQueue && (
-              <FlatSection title="Informasi Antrian BPJS" eyebrow="MJKN Sync">
+            {bpjsQueue && (bpjsQueue.jenis_pasien || "JKN").toUpperCase() === "JKN" && (
+              <FlatSection
+                title="Informasi Antrian BPJS"
+                eyebrow={bpjsQueue.source === "mjkn" || registration.registration_source === "mjkn" ? "MJKN Sync" : "BPJS Antrol"}
+              >
                 <div className="space-y-4">
                   <div className="border border-border/70 bg-muted/30 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -896,7 +913,7 @@ export default function RegistrationShow() {
                           {bpjsQueue.status === "booking" && <Clock className="h-5 w-5 text-yellow-600" />}
                           {bpjsQueue.status === "checkin" && <CheckCircle className="h-5 w-5 text-green-600" />}
                           {bpjsQueue.status === "batal" && <AlertCircle className="h-5 w-5 text-red-600" />}
-                          {!['booking', 'checkin', 'batal'].includes(bpjsQueue.status) && <Smartphone className="h-5 w-5 text-blue-600" />}
+                          {!['booking', 'checkin', 'batal'].includes(bpjsQueue.status) && <Clock className="h-5 w-5 text-blue-600" />}
                         </div>
                         <div>
                           <div className="text-sm font-semibold text-foreground">

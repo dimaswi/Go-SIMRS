@@ -834,6 +834,7 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 			RegistrationNumber: regNumber,
 			RegistrationDate:   tanggal,
 			RegistrationType:   "outpatient",
+			RegistrationSource: "mjkn",
 			PatientID:          patient.ID,
 			QueueID:            &loketQueue.ID,
 			DestinationRoomID:  poliMapping.RoomID,

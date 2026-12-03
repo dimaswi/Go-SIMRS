@@ -1155,6 +1155,8 @@ func GetBPJSQueueByRegistration(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.Where("registration_id = ?", registrationID).
 		Preload("Patient").
+		Preload("Queue").
+		Preload("Registration").
 		Preload("PoliMapping").
 		Preload("DoctorMapping").
 		Preload("Room").
@@ -1162,6 +1164,8 @@ func GetBPJSQueueByRegistration(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Data BPJS tidak ditemukan untuk pendaftaran ini"})
 		return
 	}
+
+	queue.Source = resolveBPJSQueueSource(&queue)
 
 	c.JSON(http.StatusOK, gin.H{"data": queue})
 }
@@ -1248,6 +1252,7 @@ func GetBPJSQueues(c *gin.Context) {
 
 	for i := range queues {
 		sanitizeBPJSQueueIdentityForMonitoring(&queues[i])
+		queues[i].Source = resolveBPJSQueueSource(&queues[i])
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": queues})
