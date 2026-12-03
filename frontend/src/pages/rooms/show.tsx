@@ -944,6 +944,33 @@ export default function RoomShow() {
     }
   };
 
+  const handleRegisterSingleUnitAplicare = async (unitId: number) => {
+    if (!room) return;
+    try {
+      setRegisteringAplicare(true);
+      const response = await bpjsApi.aplicareCreateRoom({
+        room_id: room.id,
+        room_unit_id: unitId,
+        sync_mode: true,
+      });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: response.data.message || "Kamar berhasil didaftarkan ke Aplicare.",
+      });
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal mendaftarkan kamar",
+        description: error.response?.data?.error || "Kamar gagal didaftarkan ke Aplicare.",
+      });
+    } finally {
+      setRegisteringAplicare(false);
+    }
+  };
+
   const handleOpenLinkUnitDialog = (stat: {
     unitId: number;
     unitName: string;
@@ -1974,17 +2001,32 @@ export default function RoomShow() {
                               </div>
                               <div className="text-[10px] text-muted-foreground">tersedia</div>
                             </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenLinkUnitDialog(stat)}
-                              className="h-7 px-2 text-[11px] rounded-none shrink-0"
-                              title="Tautkan kamar ini ke ID kamar Aplicare"
-                            >
-                              <Link2 className="h-3 w-3 mr-1" />
-                              {stat.isExplicitlyLinked ? "Ubah" : "Tautkan"}
-                            </Button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!isRegistered && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleRegisterSingleUnitAplicare(stat.unitId)}
+                                  disabled={registeringAplicare}
+                                  className="h-7 px-2 text-[11px] rounded-none"
+                                  title="Daftarkan kamar ini sebagai kamar baru di BPJS Aplicare"
+                                >
+                                  <Plus className="h-3 w-3 mr-1" />
+                                  Daftarkan
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleOpenLinkUnitDialog(stat)}
+                                className="h-7 px-2 text-[11px] rounded-none"
+                                title="Tautkan kamar ini ke ID kamar Aplicare"
+                              >
+                                <Link2 className="h-3 w-3 mr-1" />
+                                {stat.isExplicitlyLinked ? "Ubah" : "Tautkan"}
+                              </Button>
+                            </div>
                           </div>
                         );
                       })}

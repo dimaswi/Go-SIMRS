@@ -708,6 +708,8 @@ export interface AplicareBedRequest {
 
 export interface AplicareCreateRoomPayload extends Partial<AplicareBedRequest> {
   room_id: number;
+  room_unit_id?: number;
+  room_unit_ids?: number[];
   sync_mode?: boolean; // true = update existing too; false = only create new
 }
 

@@ -173,7 +173,7 @@ var BPJSApotekConfigKeys = []IntegrationConfigKey{
 	{Integration: IntegrationTypeBPJSApotek, Key: "webhook_password", Description: "Password untuk BPJS webhook ke RS", IsEncrypted: false, IsSecret: true, Default: ""},
 }
 var BPJSRMEConfigKeys = createBPJSConfigKeys(IntegrationTypeBPJSRME, "RME")
-var BPJSAplicareConfigKeys = createBPJSConfigKeysCustomURL(IntegrationTypeBPJSAplicare, "Aplicare", "https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest", "")
+var BPJSAplicareConfigKeys = createBPJSConfigKeysCustomURL(IntegrationTypeBPJSAplicare, "Aplicare", "https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest", "https://new-api.bpjs-kesehatan.go.id/aplicaresws/rest")
 
 // E-Klaim Config Keys
 var EKlaimConfigKeys = []IntegrationConfigKey{

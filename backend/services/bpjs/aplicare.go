@@ -121,15 +121,22 @@ func NewAplicareClient() (*AplicareClient, error) {
 	}
 
 	// Pilih base URL sesuai environment
-	// Aplicare: dev=https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest (prod: belum ada URL resmi)
+	// Aplicare: dev=https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest, prod=https://new-api.bpjs-kesehatan.go.id/aplicaresws/rest
 	var baseURL string
 	if environment == "production" {
-		baseURL = configMap["base_url_prod"]
+		baseURL = strings.TrimSpace(configMap["base_url_prod"])
+		if baseURL == "" {
+			baseURL = "https://new-api.bpjs-kesehatan.go.id/aplicaresws/rest"
+		}
 	} else {
-		baseURL = configMap["base_url_dev"]
+		baseURL = strings.TrimSpace(configMap["base_url_dev"])
 	}
 	if baseURL != "" {
 		baseURL = strings.TrimRight(baseURL, "/")
+		// Cegah redirect http -> https yang menurunkan method POST menjadi GET (HTTP 405)
+		if strings.HasPrefix(baseURL, "http://") && strings.Contains(strings.ToLower(baseURL), "bpjs-kesehatan.go.id") {
+			baseURL = "https://" + strings.TrimPrefix(baseURL, "http://")
+		}
 	}
 
 	fmt.Printf("[Aplicare Client] Environment=%s, BaseURL=%s\n", environment, baseURL)
@@ -216,7 +223,11 @@ func (c *AplicareClient) request(method, endpoint string, body interface{}) ([]b
 
 	fmt.Printf("[Aplicare Response] Status=%d, Body=%s\n", resp.StatusCode, string(respBody))
 
-	logAplicareSync(method, fullURL, reqBodyStr, string(respBody), resp.StatusCode, int(duration), "")
+	errMsg := ""
+	if resp.StatusCode >= 400 {
+		errMsg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+	}
+	logAplicareSync(method, fullURL, reqBodyStr, string(respBody), resp.StatusCode, int(duration), errMsg)
 	return respBody, resp.StatusCode, nil
 }
 

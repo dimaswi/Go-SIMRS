@@ -267,11 +267,12 @@ type RoomUnitStat struct {
 func (r *Room) ComputeBedStatsByUnit(db *gorm.DB) []RoomUnitStat {
 	var stats []RoomUnitStat
 
-	db.Model(&Bed{}).
-		Select("room_units.id as unit_id, room_units.code as unit_code, room_units.name as unit_name, room_units.class, room_units.aplicare_kode_ruang, room_units.aplicare_kode_kelas, room_units.aplicare_nama_ruang, COUNT(beds.id) as total_beds, SUM(CASE WHEN beds.status = 'available' THEN 1 ELSE 0 END) as available_beds").
-		Joins("JOIN room_units ON room_units.id = beds.room_unit_id").
-		Where("room_units.room_id = ? AND room_units.deleted_at IS NULL AND beds.deleted_at IS NULL", r.ID).
+	db.Model(&RoomUnit{}).
+		Select("room_units.id as unit_id, room_units.code as unit_code, room_units.name as unit_name, room_units.class, room_units.aplicare_kode_ruang, room_units.aplicare_kode_kelas, room_units.aplicare_nama_ruang, COUNT(beds.id) as total_beds, COALESCE(SUM(CASE WHEN beds.status = 'available' THEN 1 ELSE 0 END), 0) as available_beds").
+		Joins("LEFT JOIN beds ON beds.room_unit_id = room_units.id AND beds.deleted_at IS NULL").
+		Where("room_units.room_id = ? AND room_units.deleted_at IS NULL AND room_units.is_active = ?", r.ID, true).
 		Group("room_units.id, room_units.code, room_units.name, room_units.class, room_units.aplicare_kode_ruang, room_units.aplicare_kode_kelas, room_units.aplicare_nama_ruang").
+		Order("room_units.floor ASC, room_units.name ASC").
 		Scan(&stats)
 
 	// Override availability calculation for Emergency rooms using virtual count

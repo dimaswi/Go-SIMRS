@@ -59,19 +59,21 @@ func AplicareReadBed(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": items})
 }
 
-// AplicareCreateRoom mendaftarkan ruangan ke BPJS Aplicare (create baru atau update yang sudah ada)
+// AplicareCreateRoom mendaftarkan ruangan/kamar ke BPJS Aplicare (create baru atau update yang sudah ada)
 func AplicareCreateRoom(c *gin.Context) {
 	var input struct {
-		RoomID               uint   `json:"room_id" binding:"required"`
-		SyncMode             bool   `json:"sync_mode"` // true = update existing too; false = only create new
-		KodeKelas            string `json:"kodekelas"`
-		KodeRuang            string `json:"koderuang"`
-		NamaRuang            string `json:"namaruang"`
-		Kapasitas            string `json:"kapasitas"`
-		Tersedia             string `json:"tersedia"`
-		TersediaPria         string `json:"tersediapria"`
-		TersediaWanita       string `json:"tersediawanita"`
-		TersediaPriaWanita   string `json:"tersediapriawanita"`
+		RoomID             uint   `json:"room_id" binding:"required"`
+		RoomUnitID         uint   `json:"room_unit_id"`
+		RoomUnitIDs        []uint `json:"room_unit_ids"`
+		SyncMode           bool   `json:"sync_mode"` // true = update existing too; false = only create new
+		KodeKelas          string `json:"kodekelas"`
+		KodeRuang          string `json:"koderuang"`
+		NamaRuang          string `json:"namaruang"`
+		Kapasitas          string `json:"kapasitas"`
+		Tersedia           string `json:"tersedia"`
+		TersediaPria       string `json:"tersediapria"`
+		TersediaWanita     string `json:"tersediawanita"`
+		TersediaPriaWanita string `json:"tersediapriawanita"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -92,7 +94,29 @@ func AplicareCreateRoom(c *gin.Context) {
 	}
 
 	// Compute bed stats per unit (Kamar)
-	unitStats := room.ComputeBedStatsByUnit(database.DB)
+	allStats := room.ComputeBedStatsByUnit(database.DB)
+	unitFilter := make(map[uint]bool)
+	if input.RoomUnitID > 0 {
+		unitFilter[input.RoomUnitID] = true
+	}
+	for _, uid := range input.RoomUnitIDs {
+		if uid > 0 {
+			unitFilter[uid] = true
+		}
+	}
+
+	unitStats := make([]models.RoomUnitStat, 0, len(allStats))
+	for _, st := range allStats {
+		if len(unitFilter) > 0 && !unitFilter[st.UnitID] {
+			continue
+		}
+		unitStats = append(unitStats, st)
+	}
+
+	if len(unitStats) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Belum ada kamar aktif pada ruangan ini"})
+		return
+	}
 
 	client, err := bpjsService.NewAplicareClient()
 	if err != nil {
@@ -230,6 +254,15 @@ func AplicareCreateRoom(c *gin.Context) {
 
 	if len(errors) > 0 && len(successResponses) == 0 {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": strings.Join(errors, ", ")})
+		return
+	}
+
+	if len(successResponses) == 0 && len(errors) == 0 {
+		c.JSON(http.StatusOK, gin.H{
+			"message":    fmt.Sprintf("Seluruh kamar terpilih pada %s sudah terdaftar di Aplicare", room.Name),
+			"data":       successResponses,
+			"has_errors": false,
+		})
 		return
 	}
 
