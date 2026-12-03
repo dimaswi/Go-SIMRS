@@ -110,7 +110,16 @@ export default function RoomsPage() {
   };
 
   const isAplicareMapped = (room: Room) =>
-    aplicareMappings.some((item) => item.koderuang === room.code);
+    aplicareMappings.some((item) => {
+      const kRuang = item.koderuang.toLowerCase();
+      if (kRuang === room.code.toLowerCase()) return true;
+      return (room.units || []).some((u) => {
+        if (u.aplicare_kode_ruang && u.aplicare_kode_ruang.toLowerCase() === kRuang) return true;
+        const code = (u.code || "").toLowerCase();
+        const shortCode = code.length > 10 ? code.slice(code.length - 10) : code;
+        return code === kRuang || shortCode === kRuang;
+      });
+    });
 
   const columns = createRoomColumns({
     onView: handleView,

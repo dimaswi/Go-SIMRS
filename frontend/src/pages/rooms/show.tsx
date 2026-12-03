@@ -52,6 +52,8 @@ import {
   Eye,
   Building2,
   Ban,
+  Link2,
+  Unlink,
 } from "lucide-react";
 import { UnitFormDialog } from "./components/kamar/unit-form-dialog";
 import { BedFormDialog } from "./components/bed/bed-form-dialog";
@@ -106,10 +108,23 @@ export default function RoomShow() {
   const [loading, setLoading] = useState(true);
   const [registeringAplicare, setRegisteringAplicare] = useState(false);
   const [aplicareMappings, setAplicareMappings] = useState<AplicareBedItem[]>([]);
+  const [allAplicareBeds, setAllAplicareBeds] = useState<AplicareBedItem[]>([]);
   const [aplicareDialogOpen, setAplicareDialogOpen] = useState(false);
   const [aplicareDeleteDialogOpen, setAplicareDeleteDialogOpen] = useState(false);
   const [aplicareRefKelas, setAplicareRefKelas] = useState<AplicareRefKelasItem[]>([]);
   const [_aplicareRefKelasLoading, setAplicareRefKelasLoading] = useState(false);
+
+  // Per-unit Aplicare link dialog state
+  const [linkingStat, setLinkingStat] = useState<{
+    unitId: number;
+    unitName: string;
+    unitCode: string;
+    defaultKodeKelas: string;
+  } | null>(null);
+  const [linkAplicareKodeRuang, setLinkAplicareKodeRuang] = useState("");
+  const [linkAplicareKodeKelas, setLinkAplicareKodeKelas] = useState("");
+  const [linkAplicareNamaRuang, setLinkAplicareNamaRuang] = useState("");
+  const [linkAplicareSubmitting, setLinkAplicareSubmitting] = useState(false);
 
   // Selected unit for bed management
   const [selectedUnit, setSelectedUnit] = useState<RoomUnit | null>(null);
@@ -274,24 +289,36 @@ export default function RoomShow() {
     try {
       const response = await bpjsApi.aplicareReadBed(1, 500);
       const items = response.data.data || [];
+      setAllAplicareBeds(items);
 
-      // Kumpulkan semua kode unit dari ruangan ini (max 10 karakter, sesuai truncation di backend)
-      const unitCodes = new Set(
-        (room.units || []).map((u) => {
-          const code = u.code || `${room.code}-${u.id}`;
-          // Konsisten dengan backend: ambil 10 karakter TERAKHIR
-          return code.length > 10 ? code.slice(code.length - 10) : code;
-        })
-      );
+      // Kumpulkan semua kode unit (termasuk tautan eksplisit dan fallback 10 karakter)
+      const explicitKeys = new Set<string>();
+      const unitCodes = new Set<string>();
+      for (const u of room.units || []) {
+        if (u.aplicare_kode_ruang) {
+          explicitKeys.add(`${(u.aplicare_kode_kelas || "").toLowerCase()}|${u.aplicare_kode_ruang.toLowerCase()}`);
+          unitCodes.add(u.aplicare_kode_ruang.toLowerCase());
+        }
+        const code = (u.code || `${room.code}-${u.id}`).toLowerCase();
+        unitCodes.add(code);
+        unitCodes.add(code.length > 10 ? code.slice(code.length - 10) : code);
+      }
 
-      // Kumpulkan semua unit yang sudah terdaftar di Aplicare
-      const mappedItems = items.filter((item) =>
-        unitCodes.has(item.koderuang) ||
-        item.koderuang === room.code
-      );
+      // Kumpulkan semua entri Aplicare yang tertaut/cocok ke ruangan ini
+      const mappedItems = items.filter((item) => {
+        const kRuang = item.koderuang.toLowerCase();
+        const kKelas = (item.kodekelas || "").toLowerCase();
+        return (
+          explicitKeys.has(`${kKelas}|${kRuang}`) ||
+          explicitKeys.has(`|${kRuang}`) ||
+          unitCodes.has(kRuang) ||
+          kRuang === room.code.toLowerCase()
+        );
+      });
 
       setAplicareMappings(mappedItems);
     } catch {
+      setAllAplicareBeds([]);
       setAplicareMappings([]);
     }
   }, [id, room]);
@@ -819,12 +846,19 @@ export default function RoomShow() {
     return room.units.map(unit => {
       const totalBeds = unit.beds?.length || 0;
       const availableBeds = unit.beds?.filter(b => b.status === 'available').length || 0;
+      const unitCode = unit.code || "";
+      const defaultKodeRuang = unitCode.length > 10 ? unitCode.slice(unitCode.length - 10) : unitCode;
 
       return {
-        unitCode: unit.code || "",
+        unitId: unit.id,
+        unitCode,
         unitName: unit.name || "",
         className: unit.class || "",
-        aplicareKodeKelas: mapRoomClassToAplicare(unit.class),
+        aplicareKodeKelas: unit.aplicare_kode_kelas || mapRoomClassToAplicare(unit.class),
+        aplicareKodeRuang: unit.aplicare_kode_ruang || "",
+        aplicareNamaRuang: unit.aplicare_nama_ruang || "",
+        effectiveKodeRuang: unit.aplicare_kode_ruang || defaultKodeRuang,
+        isExplicitlyLinked: Boolean(unit.aplicare_kode_ruang),
         total: totalBeds,
         available: availableBeds,
       };
@@ -910,6 +944,100 @@ export default function RoomShow() {
     }
   };
 
+  const handleOpenLinkUnitDialog = (stat: {
+    unitId: number;
+    unitName: string;
+    unitCode: string;
+    aplicareKodeKelas: string;
+    aplicareKodeRuang: string;
+    aplicareNamaRuang: string;
+  }) => {
+    setLinkingStat({
+      unitId: stat.unitId,
+      unitName: stat.unitName,
+      unitCode: stat.unitCode,
+      defaultKodeKelas: stat.aplicareKodeKelas,
+    });
+    setLinkAplicareKodeRuang(stat.aplicareKodeRuang);
+    setLinkAplicareKodeKelas(stat.aplicareKodeKelas);
+    setLinkAplicareNamaRuang(stat.aplicareNamaRuang);
+    if (allAplicareBeds.length === 0) {
+      loadAplicareMapping();
+    }
+  };
+
+  const handleSelectExistingAplicareBed = (compositeKey: string) => {
+    const [kodekelas, ...rest] = compositeKey.split("|");
+    const koderuang = rest.join("|");
+    const found = allAplicareBeds.find((b) => b.kodekelas === kodekelas && b.koderuang === koderuang);
+    if (found) {
+      setLinkAplicareKodeRuang(found.koderuang);
+      setLinkAplicareKodeKelas(found.kodekelas);
+      setLinkAplicareNamaRuang(found.namaruang);
+    }
+  };
+
+  const handleSaveUnitAplicareLink = async () => {
+    if (!linkingStat) return;
+    if (!linkAplicareKodeRuang.trim() || !linkAplicareKodeKelas.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Data belum lengkap",
+        description: "Kode ruang dan kode kelas Aplicare wajib diisi.",
+      });
+      return;
+    }
+    setLinkAplicareSubmitting(true);
+    try {
+      const res = await bpjsApi.aplicareLinkRoom({
+        room_unit_id: linkingStat.unitId,
+        koderuang: linkAplicareKodeRuang.trim(),
+        kodekelas: linkAplicareKodeKelas.trim(),
+        namaruang: linkAplicareNamaRuang.trim(),
+      });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: res.data.message || "Kamar SIMRS berhasil ditautkan ke Aplicare.",
+      });
+      setLinkingStat(null);
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal menautkan kamar",
+        description: error.response?.data?.error || "Gagal menyimpan tautan Aplicare.",
+      });
+    } finally {
+      setLinkAplicareSubmitting(false);
+    }
+  };
+
+  const handleUnlinkUnitAplicare = async () => {
+    if (!linkingStat) return;
+    setLinkAplicareSubmitting(true);
+    try {
+      const res = await bpjsApi.aplicareUnlinkRoom({ room_unit_id: linkingStat.unitId });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: res.data.message || "Tautan Aplicare berhasil dilepas.",
+      });
+      setLinkingStat(null);
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal melepas tautan",
+        description: error.response?.data?.error || "Gagal melepas tautan Aplicare.",
+      });
+    } finally {
+      setLinkAplicareSubmitting(false);
+    }
+  };
+
   const handleDeleteAplicare = async () => {
     if (!room || aplicareMappings.length === 0) return;
 
@@ -989,7 +1117,7 @@ export default function RoomShow() {
                 Monitoring
               </Button>
             )}
-            {hasPermission("integrations.manage") && room.has_bed && (
+            {(hasPermission("integrations.manage") || hasPermission("rooms.update")) && room.has_bed && (
               <Button
                 onClick={() => setAplicareDialogOpen(true)}
                 size="sm"
@@ -1002,7 +1130,9 @@ export default function RoomShow() {
                 ) : (
                   <BedDouble className="mr-1.5 h-3.5 w-3.5" />
                 )}
-                {aplicareMappings.length > 0 ? "Detail Aplicare" : "Tambah ke Aplicare"}
+                {aplicareMappings.length > 0 || unitStats.some((u) => u.isExplicitlyLinked)
+                  ? "Detail Aplicare"
+                  : "Tambah ke Aplicare"}
               </Button>
             )}
             {hasPermission("rooms.update") && (
@@ -1810,22 +1940,30 @@ export default function RoomShow() {
                       .sort((a, b) => a.unitName.localeCompare(b.unitName, 'id', { sensitivity: 'base' }))
                       .map((stat, index) => {
                         const isRegistered = aplicareMappings.some(mapping =>
+                          (stat.aplicareKodeRuang && stat.aplicareKodeRuang.toLowerCase() === mapping.koderuang.toLowerCase()) ||
                           stat.unitCode === mapping.koderuang ||
                           (stat.unitCode.length > 10 ? stat.unitCode.slice(stat.unitCode.length - 10) : stat.unitCode) === mapping.koderuang
                         );
                         const isFull = stat.total > 0 && stat.available === 0;
                         return (
-                          <div key={index} className="flex items-center gap-3 px-3.5 py-2.5">
+                          <div key={stat.unitId || index} className="flex items-center gap-3 px-3.5 py-2.5">
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs font-medium">{stat.unitName}</span>
-                                {isRegistered && (
+                                {stat.isExplicitlyLinked ? (
                                   <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50">
+                                    Tertaut: {stat.aplicareKodeRuang}
+                                  </Badge>
+                                ) : isRegistered ? (
+                                  <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] border-sky-300 text-sky-700 bg-sky-50">
                                     Terdaftar
                                   </Badge>
-                                )}
+                                ) : null}
                               </div>
-                              <div className="mt-0.5 text-[11px] font-mono text-muted-foreground">{stat.unitCode}</div>
+                              <div className="mt-0.5 text-[11px] font-mono text-muted-foreground">
+                                ID #{stat.unitId} &middot; {stat.unitCode}
+                                {stat.aplicareNamaRuang ? ` → ${stat.aplicareNamaRuang}` : ""}
+                              </div>
                             </div>
                             <Badge variant="outline" className="shrink-0 rounded-none font-mono text-[10px] h-5 px-1.5">
                               {stat.aplicareKodeKelas}
@@ -1836,6 +1974,17 @@ export default function RoomShow() {
                               </div>
                               <div className="text-[10px] text-muted-foreground">tersedia</div>
                             </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenLinkUnitDialog(stat)}
+                              className="h-7 px-2 text-[11px] rounded-none shrink-0"
+                              title="Tautkan kamar ini ke ID kamar Aplicare"
+                            >
+                              <Link2 className="h-3 w-3 mr-1" />
+                              {stat.isExplicitlyLinked ? "Ubah" : "Tautkan"}
+                            </Button>
                           </div>
                         );
                       })}
@@ -1908,6 +2057,126 @@ export default function RoomShow() {
                     </Button>
                   </>
                 )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={!!linkingStat} onOpenChange={(open) => !open && setLinkingStat(null)}>
+            <DialogContent className="sm:max-w-lg rounded-none">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+                  <Link2 className="h-4 w-4" />
+                  Tautkan Kamar SIMRS ke Aplicare
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {linkingStat ? `Kamar SIMRS: ${linkingStat.unitName} (ID #${linkingStat.unitId} · ${linkingStat.unitCode})` : ""}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3.5 py-2">
+                {allAplicareBeds.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Pilih dari Kamar Terdaftar di BPJS Aplicare</Label>
+                    <Select
+                      value={
+                        linkAplicareKodeKelas && linkAplicareKodeRuang
+                          ? `${linkAplicareKodeKelas}|${linkAplicareKodeRuang}`
+                          : ""
+                      }
+                      onValueChange={handleSelectExistingAplicareBed}
+                    >
+                      <SelectTrigger className="rounded-none h-9 text-xs">
+                        <SelectValue placeholder="Pilih kamar Aplicare..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {allAplicareBeds.map((b) => (
+                          <SelectItem key={`${b.kodekelas}|${b.koderuang}`} value={`${b.kodekelas}|${b.koderuang}`}>
+                            {b.namaruang} — {b.koderuang} ({b.kodekelas}) · {b.tersedia}/{b.kapasitas}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Kode Ruang Aplicare (koderuang)</Label>
+                    <Input
+                      value={linkAplicareKodeRuang}
+                      onChange={(e) => setLinkAplicareKodeRuang(e.target.value)}
+                      placeholder="Contoh: MWR-01"
+                      className="rounded-none h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Kode Kelas Aplicare (kodekelas)</Label>
+                    {aplicareRefKelas.length > 0 ? (
+                      <Select value={linkAplicareKodeKelas} onValueChange={setLinkAplicareKodeKelas}>
+                        <SelectTrigger className="rounded-none h-9 text-xs">
+                          <SelectValue placeholder="Pilih kelas..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {aplicareRefKelas.map((k) => (
+                            <SelectItem key={k.kodekelas} value={k.kodekelas}>
+                              {k.kodekelas} — {k.namakelas}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        value={linkAplicareKodeKelas}
+                        onChange={(e) => setLinkAplicareKodeKelas(e.target.value.toUpperCase())}
+                        placeholder="KL1 / KL2 / KL3 / VIP / VVP / ICU"
+                        className="rounded-none h-9 font-mono text-xs"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Nama Ruang di Aplicare (Opsional)</Label>
+                  <Input
+                    value={linkAplicareNamaRuang}
+                    onChange={(e) => setLinkAplicareNamaRuang(e.target.value)}
+                    placeholder="Kosongkan untuk pakai nama kamar/ruangan SIMRS"
+                    className="rounded-none h-9 text-xs"
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+                {linkingStat && unitStats.find((u) => u.unitId === linkingStat.unitId)?.isExplicitlyLinked ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUnlinkUnitAplicare}
+                    disabled={linkAplicareSubmitting}
+                    className="rounded-none text-destructive hover:text-destructive"
+                  >
+                    <Unlink className="h-3.5 w-3.5 mr-1.5" />
+                    Lepas Tautan
+                  </Button>
+                ) : (
+                  <div />
+                )}
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setLinkingStat(null)} className="rounded-none">
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveUnitAplicareLink}
+                    disabled={linkAplicareSubmitting}
+                    className="rounded-none"
+                  >
+                    {linkAplicareSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
+                    Simpan Tautan
+                  </Button>
+                </div>
               </DialogFooter>
             </DialogContent>
           </Dialog>

@@ -77,6 +77,9 @@ export interface RoomUnit {
   floor: number;
   capacity: number;
   class?: string;
+  aplicare_kode_ruang?: string;
+  aplicare_kode_kelas?: string;
+  aplicare_nama_ruang?: string;
   is_active: boolean;
   notes: string;
   room?: Room;

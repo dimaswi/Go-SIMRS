@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { RoomUnit } from './rooms';
 
 // BPJS Config Types
 export interface BPJSConfigValue {
@@ -454,12 +455,26 @@ export const bpjsApi = {
     api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/create', typeof payload === 'number' ? { room_id: payload } : payload),
 
   // Update ketersediaan tempat tidur
-  aplicareUpdateRoom: (roomId: number) =>
-    api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/update', { room_id: roomId }),
+  aplicareUpdateRoom: (roomId: number, options?: { koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/update', {
+      room_id: roomId,
+      ...(options || {}),
+    }),
 
-  // Hapus seluruh ruangan beserta unitnya dari Aplicare
-  aplicareDeleteRoom: (roomId: number) =>
-    api.post<{ message: string }>('/bpjs/aplicare/bed/delete', { room_id: roomId }),
+  // Hapus ruangan/unit dari Aplicare
+  aplicareDeleteRoom: (roomId?: number, options?: { koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string }>('/bpjs/aplicare/bed/delete', {
+      ...(roomId ? { room_id: roomId } : {}),
+      ...(options || {}),
+    }),
+
+  // Tautkan kamar SIMRS (RoomUnit) ke ID kamar Aplicare (koderuang + kodekelas)
+  aplicareLinkRoom: (payload: AplicareLinkPayload) =>
+    api.post<{ message: string; data: RoomUnit[] }>('/bpjs/aplicare/link', payload),
+
+  // Lepas tautan kamar SIMRS dari Aplicare
+  aplicareUnlinkRoom: (payload: { room_unit_id?: number; koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string }>('/bpjs/aplicare/unlink', payload),
 
   // === APOTEK ONLINE ===
 
@@ -696,6 +711,15 @@ export interface AplicareCreateRoomPayload extends Partial<AplicareBedRequest> {
   sync_mode?: boolean; // true = update existing too; false = only create new
 }
 
+export interface AplicareLinkPayload {
+  room_unit_ids?: number[];
+  room_unit_id?: number;
+  kodekelas: string;
+  koderuang: string;
+  namaruang?: string;
+  replace_existing?: boolean;
+}
+
 export interface AplicareRoom {
   id: number;
   code: string;
@@ -706,4 +730,5 @@ export interface AplicareRoom {
   is_active: boolean;
   total_beds: number;
   available_beds: number;
+  units?: RoomUnit[];
 }

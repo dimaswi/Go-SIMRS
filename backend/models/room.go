@@ -99,8 +99,11 @@ type RoomUnit struct {
 	Name      string         `gorm:"not null;size:100" json:"name"` // e.g., "Kamar 1"
 	Floor     int            `gorm:"default:1" json:"floor"`        // lantai berapa
 	Capacity  int            `gorm:"default:1" json:"capacity"`     // kapasitas bed di kamar ini
-	Class     string         `gorm:"size:50" json:"class"`          // kelas kamar (maps to patient_class master data)
-	IsActive  bool           `gorm:"default:true" json:"is_active"`
+	Class             string         `gorm:"size:50" json:"class"`                                // kelas kamar (maps to patient_class master data)
+	AplicareKodeRuang string         `gorm:"size:20;index" json:"aplicare_kode_ruang,omitempty"`   // Kode ruang tertaut di BPJS Aplicare
+	AplicareKodeKelas string         `gorm:"size:20" json:"aplicare_kode_kelas,omitempty"`         // Kode kelas tertaut di BPJS Aplicare
+	AplicareNamaRuang string         `gorm:"size:100" json:"aplicare_nama_ruang,omitempty"`        // Nama ruang tertaut di BPJS Aplicare
+	IsActive          bool           `gorm:"default:true" json:"is_active"`
 	Notes     string         `gorm:"type:text" json:"notes"`
 	// Floor plan layout position & size (relative to room/building)
 	PositionX int   `gorm:"default:0" json:"position_x"`
@@ -249,12 +252,15 @@ func (r *Room) ComputeBedStatsByClass(db *gorm.DB) []RoomClassStat {
 
 // RoomUnitStat holds the aggregated bed statistics per unit (Kamar) in a room
 type RoomUnitStat struct {
-	UnitID        uint
-	UnitCode      string
-	UnitName      string
-	Class         string
-	TotalBeds     int
-	AvailableBeds int
+	UnitID            uint
+	UnitCode          string
+	UnitName          string
+	Class             string
+	AplicareKodeRuang string
+	AplicareKodeKelas string
+	AplicareNamaRuang string
+	TotalBeds         int
+	AvailableBeds     int
 }
 
 // ComputeBedStatsByUnit computes the total and available beds grouped by Kamar (RoomUnit)
@@ -262,10 +268,10 @@ func (r *Room) ComputeBedStatsByUnit(db *gorm.DB) []RoomUnitStat {
 	var stats []RoomUnitStat
 
 	db.Model(&Bed{}).
-		Select("room_units.id as unit_id, room_units.code as unit_code, room_units.name as unit_name, room_units.class, COUNT(beds.id) as total_beds, SUM(CASE WHEN beds.status = 'available' THEN 1 ELSE 0 END) as available_beds").
+		Select("room_units.id as unit_id, room_units.code as unit_code, room_units.name as unit_name, room_units.class, room_units.aplicare_kode_ruang, room_units.aplicare_kode_kelas, room_units.aplicare_nama_ruang, COUNT(beds.id) as total_beds, SUM(CASE WHEN beds.status = 'available' THEN 1 ELSE 0 END) as available_beds").
 		Joins("JOIN room_units ON room_units.id = beds.room_unit_id").
 		Where("room_units.room_id = ? AND room_units.deleted_at IS NULL AND beds.deleted_at IS NULL", r.ID).
-		Group("room_units.id, room_units.code, room_units.name, room_units.class").
+		Group("room_units.id, room_units.code, room_units.name, room_units.class, room_units.aplicare_kode_ruang, room_units.aplicare_kode_kelas, room_units.aplicare_nama_ruang").
 		Scan(&stats)
 
 	// Override availability calculation for Emergency rooms using virtual count

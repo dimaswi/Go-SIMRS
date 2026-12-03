@@ -233,14 +233,16 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// ==================== APLICARE ====================
 		aplicare := bpjs.Group("/aplicare")
-		aplicare.Use(middleware.RequirePermission("integrations.view"))
+		aplicare.Use(middleware.RequireAnyPermission("integrations.view", "rooms.view", "rooms.update"))
 		{
 			aplicare.GET("/ref-kelas", handlers.AplicareGetRefKelas)
 			aplicare.GET("/bed", handlers.AplicareReadBed)
 			aplicare.GET("/rooms", handlers.AplicareGetRooms)
-			aplicare.POST("/bed/create", middleware.RequirePermission("integrations.manage"), handlers.AplicareCreateRoom)
-			aplicare.POST("/bed/update", middleware.RequirePermission("integrations.manage"), handlers.AplicareUpdateRoom)
-			aplicare.POST("/bed/delete", middleware.RequirePermission("integrations.manage"), handlers.AplicareDeleteRoom)
+			aplicare.POST("/bed/create", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareCreateRoom)
+			aplicare.POST("/bed/update", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareUpdateRoom)
+			aplicare.POST("/bed/delete", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareDeleteRoom)
+			aplicare.POST("/link", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareLinkRoom)
+			aplicare.POST("/unlink", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareUnlinkRoom)
 		}
 	}
 }

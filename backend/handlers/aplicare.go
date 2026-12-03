@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // AplicareGetRefKelas mengambil referensi kelas kamar dari BPJS Aplicare
@@ -108,28 +109,31 @@ func AplicareCreateRoom(c *gin.Context) {
 		}
 	}
 
+	targets := bpjsService.BuildAplicareTargetsForRoom(&room, unitStats)
+
 	var successResponses []bpjsService.AplicareBedRequest
 	var errors []string
 
-	for _, stat := range unitStats {
-		kodeKelas := bpjsService.MapRoomClassToAplicare(stat.Class)
-
-		unitCode := stat.UnitCode
-		if unitCode == "" {
-			unitCode = fmt.Sprintf("%s-%d", room.Code, stat.UnitID)
+	persistUnitLink := func(unitIDs []uint, req bpjsService.AplicareBedRequest) {
+		if len(unitIDs) == 0 {
+			return
 		}
+		database.DB.Model(&models.RoomUnit{}).
+			Where("id IN ? AND (aplicare_kode_ruang IS NULL OR aplicare_kode_ruang = '')", unitIDs).
+			Updates(map[string]interface{}{
+				"aplicare_kode_ruang": req.KodeRuang,
+				"aplicare_kode_kelas": req.KodeKelas,
+				"aplicare_nama_ruang": req.NamaRuang,
+			})
+	}
 
-		if len(unitCode) > 10 {
-			// Ambil 10 karakter TERAKHIR agar bagian unik (-001, -002, dst.) tetap terjaga
-			unitCode = unitCode[len(unitCode)-10:]
-		}
-
+	for _, target := range targets {
 		req := bpjsService.AplicareBedRequest{
-			KodeKelas:          kodeKelas,
-			KodeRuang:          unitCode,
-			NamaRuang:          stat.UnitName,
-			Kapasitas:          strconv.Itoa(stat.TotalBeds),
-			Tersedia:           strconv.Itoa(stat.AvailableBeds),
+			KodeKelas:          target.KodeKelas,
+			KodeRuang:          target.KodeRuang,
+			NamaRuang:          target.NamaRuang,
+			Kapasitas:          strconv.Itoa(target.TotalBeds),
+			Tersedia:           strconv.Itoa(target.AvailableBeds),
 			TersediaPria:       "0",
 			TersediaWanita:     "0",
 			TersediaPriaWanita: "0",
@@ -179,7 +183,7 @@ func AplicareCreateRoom(c *gin.Context) {
 		}
 
 		if len(missingFields) > 0 {
-			errors = append(errors, fmt.Sprintf("Field request Aplicare belum lengkap (%s) untuk kamar %s (kelas %s)", strings.Join(missingFields, ", "), stat.UnitName, stat.Class))
+			errors = append(errors, fmt.Sprintf("Field request Aplicare belum lengkap (%s) untuk kamar %s (kelas %s)", strings.Join(missingFields, ", "), target.NamaRuang, target.Class))
 			continue
 		}
 
@@ -190,8 +194,9 @@ func AplicareCreateRoom(c *gin.Context) {
 			if input.SyncMode {
 				// Sync mode: update ketersediaan kamar yang sudah terdaftar
 				if err := client.UpdateBed(req); err != nil {
-					errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v", stat.UnitName, err))
+					errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v", target.NamaRuang, err))
 				} else {
+					persistUnitLink(target.UnitIDs, req)
 					successResponses = append(successResponses, req)
 				}
 			}
@@ -207,16 +212,18 @@ func AplicareCreateRoom(c *gin.Context) {
 				strings.Contains(strings.ToLower(err.Error()), "already") {
 				if input.SyncMode {
 					if updateErr := client.UpdateBed(req); updateErr != nil {
-						errors = append(errors, fmt.Sprintf("Gagal mendaftarkan kamar %s: %v (update fallback gagal: %v)", stat.UnitName, err, updateErr))
+						errors = append(errors, fmt.Sprintf("Gagal mendaftarkan kamar %s: %v (update fallback gagal: %v)", target.NamaRuang, err, updateErr))
 					} else {
+						persistUnitLink(target.UnitIDs, req)
 						successResponses = append(successResponses, req)
 					}
 				}
 				// Jika bukan sync mode: skip (sudah ada, jangan duplikat)
 			} else {
-				errors = append(errors, fmt.Sprintf("Gagal mendaftarkan kamar %s: %v", stat.UnitName, err))
+				errors = append(errors, fmt.Sprintf("Gagal mendaftarkan kamar %s: %v", target.NamaRuang, err))
 			}
 		} else {
+			persistUnitLink(target.UnitIDs, req)
 			successResponses = append(successResponses, req)
 		}
 	}
@@ -241,7 +248,9 @@ func AplicareCreateRoom(c *gin.Context) {
 // AplicareUpdateRoom mengupdate ketersediaan tempat tidur secara manual
 func AplicareUpdateRoom(c *gin.Context) {
 	var input struct {
-		RoomID uint `json:"room_id" binding:"required"`
+		RoomID    uint   `json:"room_id" binding:"required"`
+		KodeRuang string `json:"koderuang"`
+		KodeKelas string `json:"kodekelas"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -261,6 +270,7 @@ func AplicareUpdateRoom(c *gin.Context) {
 	}
 
 	unitStats := room.ComputeBedStatsByUnit(database.DB)
+	targets := bpjsService.BuildAplicareTargetsForRoom(&room, unitStats)
 
 	client, err := bpjsService.NewAplicareClient()
 	if err != nil {
@@ -271,30 +281,23 @@ func AplicareUpdateRoom(c *gin.Context) {
 	var successResponses []bpjsService.AplicareBedRequest
 	var errors []string
 
-	for _, stat := range unitStats {
-		kodeKelas := bpjsService.MapRoomClassToAplicare(stat.Class)
+	filterKodeRuang := strings.TrimSpace(input.KodeRuang)
+	filterKodeKelas := strings.TrimSpace(input.KodeKelas)
 
-		kodeRuang := stat.UnitCode
-		if kodeRuang == "" {
-			kodeRuang = fmt.Sprintf("%s-%d", room.Code, stat.UnitID)
+	for _, target := range targets {
+		if filterKodeRuang != "" && !strings.EqualFold(target.KodeRuang, filterKodeRuang) {
+			continue
 		}
-		
-		// Ambil 10 karakter TERAKHIR agar bagian unik (-001, -002, dst.) tetap terjaga
-		if len(kodeRuang) > 10 {
-			kodeRuang = kodeRuang[len(kodeRuang)-10:]
-		}
-
-		namaRuang := stat.UnitName
-		if namaRuang == "" {
-			namaRuang = room.Name
+		if filterKodeKelas != "" && !strings.EqualFold(target.KodeKelas, filterKodeKelas) {
+			continue
 		}
 
 		req := bpjsService.AplicareBedRequest{
-			KodeKelas:          kodeKelas,
-			KodeRuang:          kodeRuang,
-			NamaRuang:          namaRuang,
-			Kapasitas:          strconv.Itoa(stat.TotalBeds),
-			Tersedia:           strconv.Itoa(stat.AvailableBeds),
+			KodeKelas:          target.KodeKelas,
+			KodeRuang:          target.KodeRuang,
+			NamaRuang:          target.NamaRuang,
+			Kapasitas:          strconv.Itoa(target.TotalBeds),
+			Tersedia:           strconv.Itoa(target.AvailableBeds),
 			TersediaPria:       "0",
 			TersediaWanita:     "0",
 			TersediaPriaWanita: "0",
@@ -304,16 +307,21 @@ func AplicareUpdateRoom(c *gin.Context) {
 			errStr := strings.ToLower(err.Error())
 			if strings.Contains(errStr, "tidak ditemukan") || strings.Contains(errStr, "data tidak ada") {
 				if createErr := client.CreateBed(req); createErr != nil {
-					errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v (create fallback failed: %v)", stat.UnitName, err, createErr))
+					errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v (create fallback failed: %v)", target.NamaRuang, err, createErr))
 				} else {
 					successResponses = append(successResponses, req)
 				}
 			} else {
-				errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v", stat.UnitName, err))
+				errors = append(errors, fmt.Sprintf("Gagal mengupdate kamar %s: %v", target.NamaRuang, err))
 			}
 		} else {
 			successResponses = append(successResponses, req)
 		}
+	}
+
+	if len(successResponses) == 0 && len(errors) == 0 && filterKodeRuang != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Kamar Aplicare %s tidak tertaut dengan unit aktif di ruangan %s", filterKodeRuang, room.Name)})
+		return
 	}
 
 	if len(errors) > 0 && len(successResponses) == 0 {
@@ -321,7 +329,7 @@ func AplicareUpdateRoom(c *gin.Context) {
 		return
 	}
 
-	message := fmt.Sprintf("Ketersediaan tempat tidur %d kelas ruangan %s berhasil diupdate", len(successResponses), room.Name)
+	message := fmt.Sprintf("Ketersediaan tempat tidur %d kelas/kamar ruangan %s berhasil diupdate", len(successResponses), room.Name)
 	if len(errors) > 0 {
 		message += fmt.Sprintf(" (dengan %d error: %s)", len(errors), strings.Join(errors, ", "))
 	}
@@ -333,14 +341,50 @@ func AplicareUpdateRoom(c *gin.Context) {
 	})
 }
 
-// AplicareDeleteRoom menghapus seluruh unit dalam satu ruangan dari BPJS Aplicare
+// AplicareDeleteRoom menghapus unit dalam ruangan (atau entri Aplicare spesifik) dari BPJS Aplicare
 func AplicareDeleteRoom(c *gin.Context) {
 	var input struct {
-		RoomID uint `json:"room_id" binding:"required"`
+		RoomID    uint   `json:"room_id"`
+		KodeRuang string `json:"koderuang"`
+		KodeKelas string `json:"kodekelas"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "room_id wajib diisi"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload tidak valid"})
+		return
+	}
+
+	filterKodeRuang := strings.TrimSpace(input.KodeRuang)
+	filterKodeKelas := strings.TrimSpace(input.KodeKelas)
+
+	if input.RoomID == 0 && (filterKodeRuang == "" || filterKodeKelas == "") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "room_id atau kombinasi koderuang & kodekelas wajib diisi"})
+		return
+	}
+
+	client, err := bpjsService.NewAplicareClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Gagal menginisialisasi Aplicare client: %v", err)})
+		return
+	}
+
+	// Direct delete when specific Aplicare koderuang & kodekelas is provided without room_id
+	if input.RoomID == 0 {
+		if err := client.DeleteBed(filterKodeKelas, filterKodeRuang); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Gagal menghapus kamar %s: %v", filterKodeRuang, err)})
+			return
+		}
+		database.DB.Model(&models.RoomUnit{}).
+			Where("aplicare_kode_ruang = ? AND aplicare_kode_kelas = ?", filterKodeRuang, filterKodeKelas).
+			Updates(map[string]interface{}{
+				"aplicare_kode_ruang": "",
+				"aplicare_kode_kelas": "",
+				"aplicare_nama_ruang": "",
+			})
+		c.JSON(http.StatusOK, gin.H{
+			"message":    fmt.Sprintf("Kamar %s (%s) berhasil dihapus dari Aplicare", filterKodeRuang, filterKodeKelas),
+			"has_errors": false,
+		})
 		return
 	}
 
@@ -351,33 +395,40 @@ func AplicareDeleteRoom(c *gin.Context) {
 	}
 
 	unitStats := room.ComputeBedStatsByUnit(database.DB)
-
-	client, err := bpjsService.NewAplicareClient()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Gagal menginisialisasi Aplicare client: %v", err)})
-		return
-	}
+	targets := bpjsService.BuildAplicareTargetsForRoom(&room, unitStats)
 
 	var errors []string
 	deletedCount := 0
 
-	for _, stat := range unitStats {
-		kodeKelas := bpjsService.MapRoomClassToAplicare(stat.Class)
-		kodeRuang := stat.UnitCode
-		if kodeRuang == "" {
-			kodeRuang = fmt.Sprintf("%s-%d", room.Code, stat.UnitID)
+	for _, target := range targets {
+		if filterKodeRuang != "" && !strings.EqualFold(target.KodeRuang, filterKodeRuang) {
+			continue
 		}
-		
-		// Ambil 10 karakter TERAKHIR
-		if len(kodeRuang) > 10 {
-			kodeRuang = kodeRuang[len(kodeRuang)-10:]
+		if filterKodeKelas != "" && !strings.EqualFold(target.KodeKelas, filterKodeKelas) {
+			continue
 		}
 
-		if err := client.DeleteBed(kodeKelas, kodeRuang); err != nil {
-			// Jika error karena tidak ditemukan, bisa diabaikan
+		if err := client.DeleteBed(target.KodeKelas, target.KodeRuang); err != nil {
 			if !strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") && !strings.Contains(strings.ToLower(err.Error()), "tidak ada") {
-				errors = append(errors, fmt.Sprintf("Gagal menghapus kamar %s: %v", stat.UnitName, err))
+				errors = append(errors, fmt.Sprintf("Gagal menghapus kamar %s: %v", target.NamaRuang, err))
+				continue
 			}
+		}
+		deletedCount++
+		if len(target.UnitIDs) > 0 {
+			database.DB.Model(&models.RoomUnit{}).
+				Where("id IN ?", target.UnitIDs).
+				Updates(map[string]interface{}{
+					"aplicare_kode_ruang": "",
+					"aplicare_kode_kelas": "",
+					"aplicare_nama_ruang": "",
+				})
+		}
+	}
+
+	if deletedCount == 0 && len(errors) == 0 && filterKodeRuang != "" && filterKodeKelas != "" {
+		if err := client.DeleteBed(filterKodeKelas, filterKodeRuang); err != nil {
+			errors = append(errors, fmt.Sprintf("Gagal menghapus kamar %s: %v", filterKodeRuang, err))
 		} else {
 			deletedCount++
 		}
@@ -399,10 +450,139 @@ func AplicareDeleteRoom(c *gin.Context) {
 	})
 }
 
+// AplicareLinkRoom menautkan satu atau lebih kamar SIMRS (RoomUnit) ke ID kamar Aplicare (koderuang + kodekelas)
+func AplicareLinkRoom(c *gin.Context) {
+	var input struct {
+		RoomUnitIDs     []uint `json:"room_unit_ids"`
+		RoomUnitID      uint   `json:"room_unit_id"`
+		KodeKelas       string `json:"kodekelas" binding:"required"`
+		KodeRuang       string `json:"koderuang" binding:"required"`
+		NamaRuang       string `json:"namaruang"`
+		ReplaceExisting bool   `json:"replace_existing"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kodekelas dan koderuang wajib diisi"})
+		return
+	}
+
+	kodeKelas := strings.TrimSpace(input.KodeKelas)
+	kodeRuang := strings.TrimSpace(input.KodeRuang)
+	namaRuang := strings.TrimSpace(input.NamaRuang)
+
+	unitIDs := make([]uint, 0, len(input.RoomUnitIDs)+1)
+	seen := make(map[uint]bool)
+	for _, id := range input.RoomUnitIDs {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			unitIDs = append(unitIDs, id)
+		}
+	}
+	if input.RoomUnitID > 0 && !seen[input.RoomUnitID] {
+		unitIDs = append(unitIDs, input.RoomUnitID)
+	}
+
+	if len(unitIDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Pilih minimal satu kamar SIMRS untuk ditautkan"})
+		return
+	}
+
+	tx := database.DB.Begin()
+	if input.ReplaceExisting {
+		if err := tx.Model(&models.RoomUnit{}).
+			Where("aplicare_kode_ruang = ? AND aplicare_kode_kelas = ?", kodeRuang, kodeKelas).
+			Updates(map[string]interface{}{
+				"aplicare_kode_ruang": "",
+				"aplicare_kode_kelas": "",
+				"aplicare_nama_ruang": "",
+			}).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui tautan kamar sebelumnya"})
+			return
+		}
+	}
+
+	if err := tx.Model(&models.RoomUnit{}).
+		Where("id IN ?", unitIDs).
+		Updates(map[string]interface{}{
+			"aplicare_kode_ruang": kodeRuang,
+			"aplicare_kode_kelas": kodeKelas,
+			"aplicare_nama_ruang": namaRuang,
+		}).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menautkan kamar SIMRS ke Aplicare"})
+		return
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan tautan kamar"})
+		return
+	}
+
+	var updatedUnits []models.RoomUnit
+	database.DB.Where("id IN ?", unitIDs).Find(&updatedUnits)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": fmt.Sprintf("Berhasil menautkan %d kamar SIMRS ke Aplicare %s (%s)", len(updatedUnits), kodeRuang, kodeKelas),
+		"data":    updatedUnits,
+	})
+}
+
+// AplicareUnlinkRoom melepas tautan antara kamar SIMRS (RoomUnit) dan Aplicare
+func AplicareUnlinkRoom(c *gin.Context) {
+	var input struct {
+		RoomUnitID uint   `json:"room_unit_id"`
+		KodeKelas  string `json:"kodekelas"`
+		KodeRuang  string `json:"koderuang"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload tidak valid"})
+		return
+	}
+
+	query := database.DB.Model(&models.RoomUnit{})
+	if input.RoomUnitID > 0 {
+		query = query.Where("id = ?", input.RoomUnitID)
+	} else if strings.TrimSpace(input.KodeRuang) != "" {
+		kodeRuang := strings.TrimSpace(input.KodeRuang)
+		kodeKelas := strings.TrimSpace(input.KodeKelas)
+		if kodeKelas != "" {
+			query = query.Where("aplicare_kode_ruang = ? AND aplicare_kode_kelas = ?", kodeRuang, kodeKelas)
+		} else {
+			query = query.Where("aplicare_kode_ruang = ?", kodeRuang)
+		}
+	} else {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "room_unit_id atau koderuang wajib diisi"})
+		return
+	}
+
+	res := query.Updates(map[string]interface{}{
+		"aplicare_kode_ruang": "",
+		"aplicare_kode_kelas": "",
+		"aplicare_nama_ruang": "",
+	})
+	if res.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal melepas tautan kamar Aplicare"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Tautan kamar Aplicare berhasil dilepas",
+	})
+}
+
 // AplicareGetRooms mengambil daftar ruangan rawat inap SIMRS yang memiliki bed
 func AplicareGetRooms(c *gin.Context) {
 	var rooms []models.Room
-	if err := database.DB.Preload("Units").Where("has_bed = ? AND is_active = ?", true, true).
+	if err := database.DB.
+		Preload("Units", func(db *gorm.DB) *gorm.DB {
+			return db.Where("deleted_at IS NULL").Order("floor ASC, name ASC, code ASC")
+		}).
+		Preload("Units.Beds", func(db *gorm.DB) *gorm.DB {
+			return db.Where("deleted_at IS NULL").Order("bed_number ASC, id ASC")
+		}).
+		Where("has_bed = ? AND is_active = ?", true, true).
 		Order("name ASC").
 		Find(&rooms).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data ruangan"})
