@@ -345,7 +345,7 @@ export const bpjsApi = {
     api.post<{ message: string; data: Record<string, unknown> }>('/bpjs/mapping/dokter/sync'),
 
   // BPJS Queue (Antrian MJKN)
-  getQueues: (params?: { date?: string; status?: string; kode_poli?: string; limit?: number }) =>
+  getQueues: (params?: { date?: string; status?: string; kode_poli?: string; jenis_pasien?: string; limit?: number }) =>
     api.get<{ data: BPJSQueue[] }>('/bpjs/queue', { params }),
   
   getQueueByRegistration: (registrationId: number) =>
@@ -600,6 +600,9 @@ export interface BPJSQueue {
     no_rm: string;
     nama_lengkap: string;
     nik: string;
+    no_hp?: string;
+    no_bpjs?: string;
+    is_final?: boolean;
   };
   registration?: {
     id: number;

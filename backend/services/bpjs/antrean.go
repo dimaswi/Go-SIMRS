@@ -36,12 +36,23 @@ type AddAntreanRequest struct {
 	Keterangan       string `json:"keterangan"`
 }
 
+// IsNonBPJSQueue returns true when a queue belongs to a non-BPJS (Umum/Asuransi) patient
+// and therefore must never be sent to BPJS Antrian Online servers.
+func IsNonBPJSQueue(jenisPasien string) bool {
+	trimmed := strings.TrimSpace(jenisPasien)
+	return trimmed != "" && !strings.EqualFold(trimmed, "JKN")
+}
+
 // AddAntrean registers a queue to BPJS Antrian Online
 // This must be called before any task updates
 // Returns: success bool, code int, message string
 // PENTING: Fungsi ini TIDAK menyimpan ke database, caller harus save sendiri
 // untuk menghindari deadlock jika dipanggil dalam transaction
 func AddAntrean(queue *models.BPJSQueue) (bool, int, string) {
+	if queue == nil || IsNonBPJSQueue(queue.JenisPasien) {
+		return false, 0, "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return false, 0, "Gagal inisialisasi BPJS client: " + err.Error()
@@ -317,6 +328,13 @@ type BatalAntreanRequest struct {
 // Returns: success bool, code int, message string
 // Note: client.Request already validates metadata.code and returns error for non-200
 func BatalAntrean(kodeBooking string, keterangan string) (bool, int, string) {
+	var localQueue models.BPJSQueue
+	if err := database.DB.Select("jenis_pasien").Where("kode_booking = ?", kodeBooking).First(&localQueue).Error; err == nil {
+		if IsNonBPJSQueue(localQueue.JenisPasien) {
+			return true, 200, "Dibatalkan secara lokal (Non-BPJS)"
+		}
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return false, 0, "Gagal inisialisasi BPJS client: " + err.Error()

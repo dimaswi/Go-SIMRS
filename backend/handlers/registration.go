@@ -1799,14 +1799,15 @@ func CreateRegistration(c *gin.Context) {
 		}
 	}
 
-	// Link & check-in MJKN BPJSQueue if registration was completed from an incomplete-patient MJKN queue
+	// Reconcile linked BPJSQueue (from MJKN or Kiosk Onsite BPJS) according to final payment method
 	var linkedMJKNQueue *models.BPJSQueue
+	var cancelBPJSKodeBooking string
 	if input.QueueID != nil {
+		now := time.Now()
 		var queue models.Queue
 		if err := tx.First(&queue, *input.QueueID).Error; err == nil {
 			// Update queue to completed status (registration done)
 			queue.Status = "completed"
-			now := time.Now()
 			if queue.ServicedAt == nil {
 				queue.ServicedAt = &now
 			}
@@ -1814,30 +1815,31 @@ func CreateRegistration(c *gin.Context) {
 			tx.Save(&queue)
 		}
 
-		var bq models.BPJSQueue
-		if err := tx.Where("queue_id = ? AND status != ?", *input.QueueID, "batal").First(&bq).Error; err == nil {
-			now := time.Now()
-			bq.RegistrationID = &registration.ID
-			bq.PatientID = &patient.ID
-			bq.NoRM = patient.NoRM
-			bq.NamaPasien = patient.NamaLengkap
-			bq.RoomID = &input.DestinationRoomID
-			if visit != nil {
-				bq.VisitID = &visit.ID
-			}
-			if roomQueue != nil {
-				bq.RoomQueueID = &roomQueue.ID
-				bq.NomorAntrean = roomQueue.QueueNumber
-			}
-			bq.Status = "checkin"
-			bq.WaktuCheckin = &now
-			bq.Task3At = &now
-			tx.Save(&bq)
-			linkedMJKNQueue = &bq
+		var docPtr *models.Employee
+		if input.DoctorID != nil && doctor.ID > 0 {
+			docPtr = &doctor
 		}
+		linkedMJKNQueue, cancelBPJSKodeBooking = reconcileQueueBPJSOnRegistrationTx(
+			tx,
+			*input.QueueID,
+			&registration,
+			&patient,
+			&room,
+			docPtr,
+			visit,
+			roomQueue,
+			input.PaymentMethod,
+			input.BPJSNumber,
+			input.SEPNumber,
+			now,
+		)
 	}
 
 	tx.Commit()
+
+	if cancelBPJSKodeBooking != "" {
+		go bpjsService.BatalAntrean(cancelBPJSKodeBooking, "Pendaftaran dialihkan ke non-BPJS / non-Rawat Jalan")
+	}
 
 	// Reload with associations
 	database.DB.Preload("Patient").Preload("DestinationRoom").
@@ -1887,6 +1889,12 @@ func CreateRegistration(c *gin.Context) {
 				fmt.Printf("[BPJS On-Site] Registration %s: %s\n", registration.RegistrationNumber, bpjsResult.Message)
 			}
 		}()
+	} else if visit != nil {
+		var docPtr *models.Employee
+		if input.DoctorID != nil && doctor.ID > 0 {
+			docPtr = &doctor
+		}
+		go createLocalNonBPJSMonitoring(&patient, &registration, visit, roomQueue, &room, docPtr)
 	}
 
 	// Send notification to destination room
@@ -2631,20 +2639,28 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 	}
 	tx.Save(&queue)
 
-	var linkedBQ models.BPJSQueue
-	if err := tx.Where("queue_id = ? AND status != ?", queue.ID, "batal").First(&linkedBQ).Error; err == nil {
-		linkedBQ.RegistrationID = &registration.ID
-		linkedBQ.PatientID = &patient.ID
-		linkedBQ.NoRM = patient.NoRM
-		linkedBQ.NamaPasien = patient.NamaLengkap
-		linkedBQ.RoomID = &input.DestinationRoomID
-		linkedBQ.Status = "checkin"
-		linkedBQ.WaktuCheckin = &now
-		linkedBQ.Task3At = &now
-		tx.Save(&linkedBQ)
-	}
+	linkedBQ, cancelBooking := reconcileQueueBPJSOnRegistrationTx(
+		tx,
+		queue.ID,
+		&registration,
+		&patient,
+		&room,
+		nil,
+		nil,
+		nil,
+		input.PaymentMethod,
+		input.BPJSNumber,
+		input.SEPNumber,
+		now,
+	)
 
 	tx.Commit()
+
+	if cancelBooking != "" {
+		go bpjsService.BatalAntrean(cancelBooking, "Pendaftaran dialihkan ke non-BPJS / non-Rawat Jalan")
+	} else if linkedBQ != nil {
+		go sendMJKNQueueTasksAsync(linkedBQ)
+	}
 
 	// Reload with associations
 	database.DB.Preload("Patient").Preload("DestinationRoom").
@@ -4517,10 +4533,255 @@ func sendMJKNQueueTasksAsync(bq *models.BPJSQueue) {
 
 	t3 := now
 	t2 := now.Add(-3 * time.Minute)
-	t1 := now.Add(-8 * time.Minute)
+	if bq.Task2At != nil && bq.Task2At.Before(t3) {
+		t2 = *bq.Task2At
+	}
+	t1 := t2.Add(-5 * time.Minute)
+	if bq.Task1At != nil && bq.Task1At.Before(t2) {
+		t1 = *bq.Task1At
+	}
 	bpjsService.UpdateTask(bq.KodeBooking, 1, t1, nil)
 	bpjsService.UpdateTask(bq.KodeBooking, 2, t2, nil)
 	bpjsService.UpdateTask(bq.KodeBooking, 3, t3, nil)
+}
+
+func reconcileQueueBPJSOnRegistrationTx(
+	tx *gorm.DB,
+	queueID uint,
+	registration *models.Registration,
+	patient *models.Patient,
+	room *models.Room,
+	doctor *models.Employee,
+	visit *models.Visit,
+	roomQueue *models.RoomQueue,
+	paymentMethod string,
+	bpjsNumber string,
+	sepNumber string,
+	now time.Time,
+) (*models.BPJSQueue, string) {
+	var bq models.BPJSQueue
+	if err := tx.Where("queue_id = ? AND status != ?", queueID, "batal").First(&bq).Error; err != nil {
+		return nil, ""
+	}
+
+	isBPJSVisit := strings.EqualFold(paymentMethod, "bpjs") && room != nil && room.ServiceType == "rawat_jalan"
+
+	bq.RegistrationID = &registration.ID
+	if room != nil {
+		bq.RoomID = &room.ID
+		if strings.TrimSpace(room.QueueCode) != "" {
+			bq.KodePoli = truncateMaxLen(strings.ToUpper(room.QueueCode), 10)
+		} else if strings.TrimSpace(room.Code) != "" {
+			bq.KodePoli = truncateMaxLen(room.Code, 10)
+		}
+		if room.Name != "" {
+			bq.NamaPoli = room.Name
+		}
+	}
+	if patient != nil {
+		bq.PatientID = &patient.ID
+		bq.NoRM = patient.NoRM
+		bq.NamaPasien = patient.NamaLengkap
+		bq.NoHP = patient.NoHP
+		bq.NIK = patient.NIK
+		if isBPJSVisit {
+			if bpjsNumber != "" {
+				bq.NoKartu = bpjsNumber
+			} else if bq.NoKartu == "" {
+				bq.NoKartu = patient.NoBPJS
+			}
+		} else {
+			bq.NoKartu = ""
+		}
+	} else if isBPJSVisit && bpjsNumber != "" {
+		bq.NoKartu = bpjsNumber
+	}
+
+	if doctor != nil && doctor.ID > 0 {
+		bq.NamaDokter = doctor.NamaLengkap
+	}
+
+	if visit != nil {
+		bq.VisitID = &visit.ID
+	}
+	if roomQueue != nil {
+		bq.RoomQueueID = &roomQueue.ID
+		bq.NomorAntrean = roomQueue.QueueNumber
+	}
+	bq.Status = "checkin"
+	bq.WaktuCheckin = &now
+	bq.Task3At = &now
+	if bq.Task1At == nil {
+		t1 := now.Add(-8 * time.Minute)
+		bq.Task1At = &t1
+	}
+	if bq.Task2At == nil {
+		t2 := now.Add(-3 * time.Minute)
+		bq.Task2At = &t2
+	}
+
+	// Jika pendaftaran akhir bukan BPJS Rawat Jalan, pantau secara lokal (NON-JKN) tanpa mengirim ke BPJS
+	if !isBPJSVisit {
+		cancelBooking := ""
+		if bq.AddAntreanSent && !bpjsService.IsNonBPJSQueue(bq.JenisPasien) {
+			cancelBooking = bq.KodeBooking
+			bq.KodeBooking = fmt.Sprintf("LOC%s%05d", now.Format("060102150405"), registration.ID)
+		}
+		bq.JenisPasien = "NON-JKN"
+		bq.SyncStatus = "local_only"
+		bq.AddAntreanSent = false
+		bq.AddAntreanCode = 0
+		bq.AddAntreanMsg = ""
+		bq.SyncError = ""
+		bq.PoliMappingID = nil
+		bq.DoctorMappingID = nil
+		bq.Keterangan = "Non-BPJS (pantauan lokal, tidak dikirim ke BPJS)"
+		tx.Save(&bq)
+		return nil, cancelBooking
+	}
+
+	bq.JenisPasien = "JKN"
+	if !bq.AddAntreanSent && bq.AddAntreanCode != 200 {
+		bq.SyncStatus = "pending"
+	}
+
+	if room != nil {
+		var poliMapping models.BPJSPoliMapping
+		if err := tx.Where("room_id = ? AND is_active = ?", room.ID, true).First(&poliMapping).Error; err == nil {
+			pmID := poliMapping.ID
+			bq.PoliMappingID = &pmID
+			bq.KodePoli = truncateMaxLen(poliMapping.KodePoliBPJS, 10)
+			bq.NamaPoli = poliMapping.NamaPoliBPJS
+			if strings.HasPrefix(bq.KodeBooking, "LOC") && poliMapping.KodePoliBPJS != "" {
+				bq.KodeBooking = generateKodeBookingOnSite(now, poliMapping.KodePoliBPJS)
+			}
+			if doctor != nil && doctor.ID > 0 {
+				var dokterMapping models.BPJSDoctorMapping
+				if err := tx.Where("poli_mapping_id = ? AND employee_id = ? AND is_active = ?", poliMapping.ID, doctor.ID, true).First(&dokterMapping).Error; err == nil {
+					dmID := dokterMapping.ID
+					bq.DoctorMappingID = &dmID
+					bq.KodeDokter = dokterMapping.KodeDokterBPJS
+					bq.NamaDokter = dokterMapping.NamaDokterBPJS
+					if dokterMapping.JamPraktek != "" {
+						bq.JamPraktek = dokterMapping.JamPraktek
+					}
+				}
+			}
+		}
+	}
+
+	if sepNumber != "" {
+		var sep models.SEP
+		if err := tx.Where("no_sep = ?", sepNumber).First(&sep).Error; err == nil {
+			if sep.NoRujukan != "" {
+				bq.NomorReferensi = sep.NoRujukan
+			}
+			if sep.AsalRujukan == "1" {
+				bq.JenisKunjungan = 1
+			} else if sep.AsalRujukan == "2" {
+				bq.JenisKunjungan = 4
+			}
+		}
+	}
+
+	bq.Keterangan = ""
+	tx.Save(&bq)
+
+	return &bq, ""
+}
+
+func createLocalNonBPJSMonitoring(
+	patient *models.Patient,
+	registration *models.Registration,
+	visit *models.Visit,
+	roomQueue *models.RoomQueue,
+	room *models.Room,
+	doctor *models.Employee,
+) {
+	if registration == nil || patient == nil || room == nil {
+		return
+	}
+
+	// Hindari duplikasi jika sudah ada monitoring record untuk registrasi atau queue loket ini
+	var count int64
+	check := database.DB.Model(&models.BPJSQueue{}).Where("registration_id = ?", registration.ID)
+	if registration.QueueID != nil && *registration.QueueID > 0 {
+		check = database.DB.Model(&models.BPJSQueue{}).Where("registration_id = ? OR queue_id = ?", registration.ID, *registration.QueueID)
+	}
+	check.Count(&count)
+	if count > 0 {
+		return
+	}
+
+	now := time.Now()
+	kodePoli := "UMUM"
+	if strings.TrimSpace(room.QueueCode) != "" {
+		kodePoli = truncateMaxLen(strings.ToUpper(room.QueueCode), 10)
+	} else if strings.TrimSpace(room.Code) != "" {
+		kodePoli = truncateMaxLen(room.Code, 10)
+	}
+
+	nomorAntrean := registration.RegistrationNumber
+	angkaAntrean := 1
+	var roomQueueID *uint
+	if roomQueue != nil {
+		rqID := roomQueue.ID
+		roomQueueID = &rqID
+		if roomQueue.QueueNumber != "" {
+			nomorAntrean = roomQueue.QueueNumber
+		}
+		if extracted := extractAngkaAntrean(nomorAntrean); extracted > 0 {
+			angkaAntrean = extracted
+		}
+	}
+
+	namaDokter := ""
+	if doctor != nil {
+		namaDokter = doctor.NamaLengkap
+	}
+
+	t1 := now
+	t2 := now
+	t3 := now
+	var visitID *uint
+	if visit != nil {
+		vid := visit.ID
+		visitID = &vid
+	}
+
+	bq := models.BPJSQueue{
+		KodeBooking:      fmt.Sprintf("LOC%s%05d", now.Format("060102150405"), registration.ID),
+		NomorAntrean:     nomorAntrean,
+		AngkaAntrean:     angkaAntrean,
+		TanggalPeriksa:   registration.RegistrationDate,
+		JamPraktek:       "08:00-17:00",
+		KodePoli:         kodePoli,
+		NamaPoli:         room.Name,
+		NamaDokter:       namaDokter,
+		JenisPasien:      "NON-JKN",
+		NIK:              patient.NIK,
+		NoHP:             patient.NoHP,
+		NoRM:             patient.NoRM,
+		NamaPasien:       patient.NamaLengkap,
+		JenisKunjungan:   1,
+		EstimasiDilayani: now.UnixMilli(),
+		Status:           "checkin",
+		Keterangan:       "Non-BPJS (pantauan lokal, tidak dikirim ke BPJS)",
+		WaktuCheckin:     &now,
+		Task1At:          &t1,
+		Task2At:          &t2,
+		Task3At:          &t3,
+		PatientID:        &patient.ID,
+		QueueID:          registration.QueueID,
+		RegistrationID:   &registration.ID,
+		VisitID:          visitID,
+		RoomQueueID:      roomQueueID,
+		RoomID:           &room.ID,
+		SyncStatus:       "local_only",
+		AddAntreanSent:   false,
+	}
+
+	database.DB.Create(&bq)
 }
 
 func activateScheduledRegistrationFromQueue(
@@ -4635,24 +4896,54 @@ func activateScheduledRegistrationFromQueue(
 	}
 
 	var linkedBPJSQueue *models.BPJSQueue
+	var cancelBooking string
 	var bq models.BPJSQueue
 	if err := tx.Where("registration_id = ? AND status != ?", linkedReg.ID, "batal").First(&bq).Error; err == nil {
-		bq.Status = "checkin"
-		bq.WaktuCheckin = &now
-		bq.Task3At = &now
-		bq.RoomID = &input.DestinationRoomID
-		if patient != nil {
-			bq.NoRM = patient.NoRM
-			bq.NamaPasien = patient.NamaLengkap
+		if !strings.EqualFold(linkedReg.PaymentMethod, "bpjs") || room.ServiceType != "rawat_jalan" {
+			if bq.AddAntreanSent && !bpjsService.IsNonBPJSQueue(bq.JenisPasien) {
+				cancelBooking = bq.KodeBooking
+				bq.KodeBooking = fmt.Sprintf("LOC%s%05d", now.Format("060102150405"), linkedReg.ID)
+			}
+			bq.JenisPasien = "NON-JKN"
+			bq.SyncStatus = "local_only"
+			bq.AddAntreanSent = false
+			bq.AddAntreanCode = 0
+			bq.AddAntreanMsg = ""
+			bq.SyncError = ""
+			bq.Status = "checkin"
+			bq.WaktuCheckin = &now
+			bq.Task3At = &now
+			bq.RoomID = &input.DestinationRoomID
+			if patient != nil {
+				bq.NoRM = patient.NoRM
+				bq.NamaPasien = patient.NamaLengkap
+			}
+			if activeVisit != nil {
+				bq.VisitID = &activeVisit.ID
+			}
+			if activeRoomQueue != nil {
+				bq.RoomQueueID = &activeRoomQueue.ID
+			}
+			bq.Keterangan = "Non-BPJS (pantauan lokal, tidak dikirim ke BPJS)"
+			tx.Save(&bq)
+		} else {
+			bq.Status = "checkin"
+			bq.WaktuCheckin = &now
+			bq.Task3At = &now
+			bq.RoomID = &input.DestinationRoomID
+			if patient != nil {
+				bq.NoRM = patient.NoRM
+				bq.NamaPasien = patient.NamaLengkap
+			}
+			if activeVisit != nil {
+				bq.VisitID = &activeVisit.ID
+			}
+			if activeRoomQueue != nil {
+				bq.RoomQueueID = &activeRoomQueue.ID
+			}
+			tx.Save(&bq)
+			linkedBPJSQueue = &bq
 		}
-		if activeVisit != nil {
-			bq.VisitID = &activeVisit.ID
-		}
-		if activeRoomQueue != nil {
-			bq.RoomQueueID = &activeRoomQueue.ID
-		}
-		tx.Save(&bq)
-		linkedBPJSQueue = &bq
 	}
 
 	completeLinkedLoketQueueTx(tx, linkedReg.ID, linkedReg.QueueID, now)
@@ -4662,7 +4953,9 @@ func activateScheduledRegistrationFromQueue(
 		return true
 	}
 
-	if linkedBPJSQueue != nil {
+	if cancelBooking != "" {
+		go bpjsService.BatalAntrean(cancelBooking, "Pendaftaran dialihkan ke non-BPJS / non-Rawat Jalan")
+	} else if linkedBPJSQueue != nil {
 		go sendMJKNQueueTasksAsync(linkedBPJSQueue)
 	}
 

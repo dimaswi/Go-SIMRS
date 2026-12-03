@@ -1220,6 +1220,15 @@ func GetBPJSQueues(c *gin.Context) {
 		query = query.Where("kode_poli = ?", kodePoli)
 	}
 
+	// Filter by jenis_pasien (JKN / NON-JKN)
+	if jenisPasien := strings.TrimSpace(c.Query("jenis_pasien")); jenisPasien != "" {
+		if strings.EqualFold(jenisPasien, "JKN") {
+			query = query.Where("UPPER(jenis_pasien) = ?", "JKN")
+		} else {
+			query = query.Where("UPPER(jenis_pasien) != ?", "JKN")
+		}
+	}
+
 	// Order by created_at desc
 	query = query.Order("created_at DESC")
 
@@ -1237,7 +1246,57 @@ func GetBPJSQueues(c *gin.Context) {
 		return
 	}
 
+	for i := range queues {
+		sanitizeBPJSQueueIdentityForMonitoring(&queues[i])
+	}
+
 	c.JSON(http.StatusOK, gin.H{"data": queues})
+}
+
+func sanitizeBPJSQueueIdentityForMonitoring(q *models.BPJSQueue) {
+	if q == nil {
+		return
+	}
+	isComplete := false
+	if q.Patient != nil {
+		isComplete = q.Patient.IsFinal
+	} else if q.RegistrationID != nil {
+		isComplete = true
+	}
+
+	if !isComplete {
+		q.NamaPasien = "Pasien Baru (Belum Dilengkapi)"
+		q.NoRM = ""
+		q.NIK = ""
+		q.NoKartu = ""
+		q.NoHP = ""
+		if q.Patient != nil {
+			q.Patient.NamaLengkap = "Pasien Baru (Belum Dilengkapi)"
+			q.Patient.NoRM = ""
+			q.Patient.NIK = ""
+			q.Patient.NoHP = ""
+			q.Patient.NoBPJS = ""
+		}
+		return
+	}
+
+	if q.Patient != nil {
+		if q.Patient.NamaLengkap != "" {
+			q.NamaPasien = q.Patient.NamaLengkap
+		}
+		if q.Patient.NoRM != "" {
+			q.NoRM = q.Patient.NoRM
+		}
+		if q.Patient.NIK != "" {
+			q.NIK = q.Patient.NIK
+		}
+		if q.Patient.NoHP != "" {
+			q.NoHP = q.Patient.NoHP
+		}
+		if !bpjs.IsNonBPJSQueue(q.JenisPasien) && q.NoKartu == "" && q.Patient.NoBPJS != "" {
+			q.NoKartu = q.Patient.NoBPJS
+		}
+	}
 }
 
 // ActivateBPJSQueueCheckin activates BPJS queue (check-in by registration staff)
@@ -1333,19 +1392,29 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		}
 	}
 
-	// 5. Daftarkan antrean ke BPJS dulu (harus sebelum commit dan update task)
+	// 5. Daftarkan antrean ke BPJS hanya untuk pasien JKN (bukan Non-BPJS)
 	// PENTING: Jika AddAntrean gagal (metadata.code != 200), BATALKAN check-in, JANGAN update DB
-	addSuccess, addCode, addMsg := bpjs.AddAntrean(&queue)
+	isNonBPJS := bpjs.IsNonBPJSQueue(queue.JenisPasien)
+	var addSuccess bool
+	var addCode int
+	var addMsg string
 
-	if !addSuccess {
-		// AddAntrean gagal, rollback semua perubahan, TIDAK update database apapun
-		tx.Rollback()
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error":            fmt.Sprintf("Gagal mendaftarkan antrean ke BPJS: [%d] %s", addCode, addMsg),
-			"add_antrean_code": addCode,
-			"add_antrean_msg":  addMsg,
-		})
-		return
+	if isNonBPJS {
+		queue.SyncStatus = "local_only"
+		addMsg = "Pantauan lokal Non-BPJS"
+	} else {
+		addSuccess, addCode, addMsg = bpjs.AddAntrean(&queue)
+
+		if !addSuccess {
+			// AddAntrean gagal, rollback semua perubahan, TIDAK update database apapun
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":            fmt.Sprintf("Gagal mendaftarkan antrean ke BPJS: [%d] %s", addCode, addMsg),
+				"add_antrean_code": addCode,
+				"add_antrean_msg":  addMsg,
+			})
+			return
+		}
 	}
 
 	// AddAntrean SUKSES (metadata.code = 200), baru save queue dengan data sync
@@ -1361,10 +1430,12 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		return
 	}
 
-	// Kirim Task 3 (tunggu di poli) secara async
-	go func() {
-		bpjsService.UpdateTaskAsync(queue.KodeBooking, 3, now, nil)
-	}()
+	// Kirim Task 3 (tunggu di poli) secara async hanya untuk pasien BPJS
+	if !isNonBPJS {
+		go func() {
+			bpjsService.UpdateTaskAsync(queue.KodeBooking, 3, now, nil)
+		}()
+	}
 
 	// Reload queue untuk dapat data terbaru
 	database.DB.Preload("Patient").
@@ -1376,10 +1447,15 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		Preload("RoomQueue").
 		First(&queue, queueID)
 
+	msg := "Check-in berhasil. Antrian telah diaktifkan dan terdaftar di BPJS."
+	if isNonBPJS {
+		msg = "Check-in lokal berhasil (Non-BPJS)."
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message":             "Check-in berhasil. Antrian telah diaktifkan dan terdaftar di BPJS.",
+		"message":             msg,
 		"data":                queue,
-		"add_antrean_sent":    true,
+		"add_antrean_sent":    !isNonBPJS,
 		"add_antrean_code":    addCode,
 		"add_antrean_msg":     addMsg,
 		"add_antrean_success": addSuccess,
@@ -1415,6 +1491,11 @@ func SendBPJSTaskManual(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.First(&queue, queueID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Antrian BPJS tidak ditemukan"})
+		return
+	}
+
+	if bpjs.IsNonBPJSQueue(queue.JenisPasien) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"})
 		return
 	}
 
@@ -1595,7 +1676,7 @@ func CancelBPJSQueue(c *gin.Context) {
 	var bpjsCancelSuccess bool
 	var bpjsCancelCode int
 	var bpjsCancelMsg string
-	if queue.AddAntreanSent {
+	if queue.AddAntreanSent && !bpjs.IsNonBPJSQueue(queue.JenisPasien) {
 		bpjsCancelSuccess, bpjsCancelCode, bpjsCancelMsg = bpjs.BatalAntrean(queue.KodeBooking, "Dibatalkan oleh petugas pendaftaran")
 	}
 
@@ -1618,6 +1699,11 @@ func RetryAddAntrean(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.Preload("Patient").First(&queue, queueID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Antrian BPJS tidak ditemukan"})
+		return
+	}
+
+	if bpjs.IsNonBPJSQueue(queue.JenisPasien) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"})
 		return
 	}
 

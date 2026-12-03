@@ -12,6 +12,7 @@ import (
 
 	"starter/backend/database"
 	"starter/backend/models"
+	bpjsService "starter/backend/services/bpjs"
 )
 
 // GetQueues godoc
@@ -236,6 +237,15 @@ func CreateQueue(c *gin.Context) {
 		return
 	}
 
+	// Catat setiap antrean onsite ke bpjs_queues agar semua antrean (BPJS maupun Non-BPJS)
+	// ter-track di Monitoring Antrian sejak ambil nomor.
+	// Antrean Non-BPJS ditandai JenisPasien="NON-JKN" (SyncStatus="local_only") dan TIDAK pernah dikirim ke BPJS.
+	if err := createBPJSMonitoringEntryForOnsiteQueueTx(tx, &queue, destRoom, input.Notes, queueDate); err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mencatat monitoring antrean"})
+		return
+	}
+
 	if err := tx.Commit().Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal commit transaksi"})
 		return
@@ -247,17 +257,214 @@ func CreateQueue(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"data": queue})
 }
 
-func extractNIKFromQueueNotes(notes string) string {
+func extractQueueNoteField(notes string, fieldName string) string {
+	prefix := strings.ToLower(strings.TrimSpace(fieldName)) + ":"
 	for _, part := range strings.Split(notes, "|") {
 		trimmed := strings.TrimSpace(part)
-		if len(trimmed) < 4 {
+		if len(trimmed) < len(prefix) {
 			continue
 		}
-		if strings.EqualFold(trimmed[:4], "NIK:") {
-			return strings.TrimSpace(trimmed[4:])
+		if strings.EqualFold(trimmed[:len(prefix)], prefix) {
+			return strings.TrimSpace(trimmed[len(prefix):])
 		}
 	}
 	return ""
+}
+
+func extractNIKFromQueueNotes(notes string) string {
+	return extractQueueNoteField(notes, "NIK")
+}
+
+func stripTrailingParenSuffix(val string) string {
+	val = strings.TrimSpace(val)
+	if idx := strings.LastIndex(val, "("); idx > 0 && strings.HasSuffix(val, ")") {
+		return strings.TrimSpace(val[:idx])
+	}
+	return val
+}
+
+func truncateMaxLen(s string, maxLen int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen]
+}
+
+func createBPJSMonitoringEntryForOnsiteQueueTx(
+	tx *gorm.DB,
+	queue *models.Queue,
+	room *models.Room,
+	notes string,
+	queueDate time.Time,
+) error {
+	isBPJS := strings.EqualFold(queue.QueueType, "bpjs") && room != nil && room.ServiceType == "rawat_jalan"
+
+	var poliMapping models.BPJSPoliMapping
+	hasPoliMapping := false
+	if room != nil {
+		if err := tx.Where("room_id = ? AND is_active = ?", room.ID, true).First(&poliMapping).Error; err == nil {
+			hasPoliMapping = true
+		}
+	}
+
+	var dokterMapping models.BPJSDoctorMapping
+	hasDokterMapping := false
+	dokterName := stripTrailingParenSuffix(extractQueueNoteField(notes, "Dokter"))
+	if hasPoliMapping {
+		if dokterName != "" {
+			likePattern := "%" + dokterName + "%"
+			if err := tx.Where("poli_mapping_id = ? AND is_active = ? AND (employee_name ILIKE ? OR nama_dokter_bpjs ILIKE ?)",
+				poliMapping.ID, true, likePattern, likePattern).First(&dokterMapping).Error; err == nil {
+				hasDokterMapping = true
+			}
+		}
+		if !hasDokterMapping {
+			if err := tx.Where("poli_mapping_id = ? AND is_active = ?", poliMapping.ID, true).Order("id ASC").First(&dokterMapping).Error; err == nil {
+				hasDokterMapping = true
+			}
+		}
+	}
+
+	nik := extractNIKFromQueueNotes(notes)
+	var patient models.Patient
+	patientFound := false
+	if nik != "" {
+		if err := tx.Where("nik = ?", nik).First(&patient).Error; err == nil {
+			patientFound = true
+		}
+	}
+
+	namaPasien := "Pasien Baru (Belum Dilengkapi)"
+	noKartu := ""
+	noHP := ""
+	noRM := ""
+	nikToStore := ""
+	var patientID *uint
+	if patientFound {
+		pid := patient.ID
+		patientID = &pid
+		if patient.IsFinal {
+			namaPasien = patient.NamaLengkap
+			noHP = patient.NoHP
+			noRM = patient.NoRM
+			nikToStore = patient.NIK
+			if nikToStore == "" {
+				nikToStore = nik
+			}
+			if isBPJS {
+				noKartu = patient.NoBPJS
+			}
+		} else if isBPJS {
+			nikToStore = patient.NIK
+			if nikToStore == "" {
+				nikToStore = nik
+			}
+		}
+	}
+	nik = nikToStore
+
+	angkaAntrean := extractAngkaAntrean(queue.QueueNumber)
+	if angkaAntrean <= 0 {
+		angkaAntrean = 1
+	}
+
+	jamPraktek := "08:00-17:00"
+	kodeDokter := ""
+	namaDokter := dokterName
+	var dokterMappingID *uint
+	if hasDokterMapping {
+		dmID := dokterMapping.ID
+		dokterMappingID = &dmID
+		if dokterMapping.JamPraktek != "" {
+			jamPraktek = dokterMapping.JamPraktek
+		}
+		kodeDokter = dokterMapping.KodeDokterBPJS
+		namaDokter = dokterMapping.NamaDokterBPJS
+	}
+
+	jamParts := strings.Split(jamPraktek, "-")
+	jamMulai := "08:00"
+	if len(jamParts) > 0 && strings.TrimSpace(jamParts[0]) != "" {
+		jamMulai = strings.TrimSpace(jamParts[0])
+	}
+	startTime, _ := time.Parse("15:04", jamMulai)
+	estimasiTime := time.Date(queueDate.Year(), queueDate.Month(), queueDate.Day(),
+		startTime.Hour(), startTime.Minute(), 0, 0, queueDate.Location())
+	estimasiTime = estimasiTime.Add(time.Duration((angkaAntrean-1)*15) * time.Minute)
+
+	now := time.Now()
+	queueID := queue.ID
+
+	var roomID *uint
+	kodePoli := "LOKET"
+	namaPoli := "Loket Pendaftaran"
+	if room != nil {
+		rid := room.ID
+		roomID = &rid
+		namaPoli = room.Name
+		if strings.TrimSpace(room.QueueCode) != "" {
+			kodePoli = truncateMaxLen(strings.ToUpper(room.QueueCode), 10)
+		} else if strings.TrimSpace(room.Code) != "" {
+			kodePoli = truncateMaxLen(room.Code, 10)
+		} else {
+			kodePoli = "UMUM"
+		}
+	}
+	var poliMappingID *uint
+	if hasPoliMapping {
+		pmID := poliMapping.ID
+		poliMappingID = &pmID
+		kodePoli = truncateMaxLen(poliMapping.KodePoliBPJS, 10)
+		if poliMapping.NamaPoliBPJS != "" {
+			namaPoli = poliMapping.NamaPoliBPJS
+		}
+	}
+
+	jenisPasien := "NON-JKN"
+	syncStatus := "local_only"
+	kodeBooking := fmt.Sprintf("LOC%s%05d", now.Format("060102150405"), queue.ID)
+	keterangan := "Antrean Non-BPJS (pantauan lokal, tidak dikirim ke BPJS)"
+	if isBPJS {
+		jenisPasien = "JKN"
+		syncStatus = "pending"
+		keterangan = "Antrean onsite BPJS (menunggu pendaftaran)"
+		if hasPoliMapping {
+			kodeBooking = generateKodeBookingOnSite(now, poliMapping.KodePoliBPJS)
+		}
+	}
+
+	bpjsQueue := models.BPJSQueue{
+		KodeBooking:      kodeBooking,
+		NomorAntrean:     queue.QueueNumber,
+		AngkaAntrean:     angkaAntrean,
+		TanggalPeriksa:   queueDate,
+		JamPraktek:       jamPraktek,
+		KodePoli:         kodePoli,
+		NamaPoli:         namaPoli,
+		KodeDokter:       kodeDokter,
+		NamaDokter:       namaDokter,
+		JenisPasien:      jenisPasien,
+		NoKartu:          noKartu,
+		NIK:              nik,
+		NoHP:             noHP,
+		NoRM:             noRM,
+		NamaPasien:       namaPasien,
+		JenisKunjungan:   1,
+		EstimasiDilayani: estimasiTime.UnixMilli(),
+		Status:           "booking",
+		Keterangan:       keterangan,
+		Task1At:          &now,
+		PatientID:        patientID,
+		QueueID:          &queueID,
+		RoomID:           roomID,
+		PoliMappingID:    poliMappingID,
+		DoctorMappingID:  dokterMappingID,
+		SyncStatus:       syncStatus,
+		AddAntreanSent:   false,
+	}
+
+	return tx.Create(&bpjsQueue).Error
 }
 
 // generateQueueNumberTx generates the next queue number within a transaction (race-safe)
@@ -332,6 +539,10 @@ func CallNextQueue(c *gin.Context) {
 
 	database.DB.Save(&queue)
 
+	database.DB.Model(&models.BPJSQueue{}).
+		Where("queue_id = ? AND status != ? AND task2_at IS NULL", queue.ID, "batal").
+		Update("task2_at", now)
+
 	// Reload with associations
 	database.DB.Preload("CalledBy").Preload("Counter").First(&queue, queue.ID)
 
@@ -376,6 +587,10 @@ func CallQueue(c *gin.Context) {
 	queue.CalledByID = &userIDUint
 
 	database.DB.Save(&queue)
+
+	database.DB.Model(&models.BPJSQueue{}).
+		Where("queue_id = ? AND status != ? AND task2_at IS NULL", queue.ID, "batal").
+		Update("task2_at", now)
 
 	// Reload with associations
 	database.DB.Preload("CalledBy").Preload("Counter").First(&queue, queue.ID)
@@ -440,6 +655,18 @@ func CancelQueue(c *gin.Context) {
 
 	queue.Status = "cancelled"
 	database.DB.Save(&queue)
+
+	var linkedBQ models.BPJSQueue
+	if err := database.DB.Where("queue_id = ? AND status != ?", queue.ID, "batal").First(&linkedBQ).Error; err == nil {
+		now := time.Now()
+		linkedBQ.Status = "batal"
+		linkedBQ.WaktuBatal = &now
+		linkedBQ.Keterangan = "Dibatalkan di antrean loket"
+		database.DB.Save(&linkedBQ)
+		if linkedBQ.AddAntreanSent && !bpjsService.IsNonBPJSQueue(linkedBQ.JenisPasien) {
+			go bpjsService.BatalAntrean(linkedBQ.KodeBooking, "Dibatalkan di antrean loket")
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{"data": queue})
 }

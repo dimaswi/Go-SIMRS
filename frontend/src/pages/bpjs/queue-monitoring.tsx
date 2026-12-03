@@ -96,6 +96,7 @@ export default function BPJSQueueMonitoringPage() {
   // Filters
   const [dateFilter, setDateFilter] = useState<string>(format(new Date(), "yyyy-MM-dd"));
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [jenisPasienFilter, setJenisPasienFilter] = useState<string>("all");
 
   // Active main tab
   const [mainTab, setMainTab] = useState("lokal");
@@ -127,6 +128,7 @@ export default function BPJSQueueMonitoringPage() {
       const params: Record<string, string> = {};
       if (dateFilter) params.date = dateFilter;
       if (statusFilter !== "all") params.status = statusFilter;
+      if (jenisPasienFilter !== "all") params.jenis_pasien = jenisPasienFilter;
 
       const response = await bpjsApi.getQueues(params);
       setQueues(response.data.data || []);
@@ -139,7 +141,7 @@ export default function BPJSQueueMonitoringPage() {
     } finally {
       setLoading(false);
     }
-  }, [dateFilter, statusFilter, toast]);
+  }, [dateFilter, statusFilter, jenisPasienFilter, toast]);
 
   useEffect(() => {
     loadQueues();
@@ -366,6 +368,13 @@ export default function BPJSQueueMonitoringPage() {
 
 
 
+  const hasCompleteIdentity = (queue: BPJSQueue): boolean => {
+    if (queue.patient) {
+      return Boolean(queue.patient.is_final);
+    }
+    return Boolean(queue.registration_id);
+  };
+
   const filteredQueues = queues;
 
   const lokalColumns = useMemo<ColumnDef<QueueWithTaskLogs>[]>(() => [
@@ -374,22 +383,58 @@ export default function BPJSQueueMonitoringPage() {
       accessorKey: "kode_booking",
       cell: ({ row }) => {
         const queue = row.original;
+        const isNonBPJS = (queue.jenis_pasien || "JKN").toUpperCase() !== "JKN";
         return (
           <div className="font-mono text-sm font-semibold flex items-center gap-2">
-            {queue.kode_booking}
+            <span>{queue.kode_booking}</span>
             <span className="text-muted-foreground font-normal text-xs">{queue.nomor_antrean}</span>
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-[10px] font-sans font-medium",
+                isNonBPJS
+                  ? "bg-slate-50 text-slate-600 border-slate-200"
+                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+              )}
+            >
+              {isNonBPJS ? "Non-BPJS" : "JKN"}
+            </Badge>
           </div>
         );
       },
     },
     {
-      header: "Nama Pasien",
+      header: "Identitas Pasien",
       accessorKey: "nama_pasien",
       cell: ({ row }) => {
         const queue = row.original;
+        const isNonBPJS = (queue.jenis_pasien || "JKN").toUpperCase() !== "JKN";
+        const complete = hasCompleteIdentity(queue);
+        if (!complete) {
+          return (
+            <div className="text-xs italic text-muted-foreground">
+              Pasien Baru (Belum Dilengkapi)
+            </div>
+          );
+        }
+        const nama = queue.patient?.nama_lengkap || queue.nama_pasien || "-";
+        const noRm = queue.patient?.no_rm || queue.no_rm || "";
+        const nik = queue.patient?.nik || queue.nik || "";
+        const noKartu = !isNonBPJS ? (queue.no_kartu || queue.patient?.no_bpjs || "") : "";
         return (
-          <div className="font-medium text-sm truncate max-w-[300px]" title={queue.nama_pasien}>
-            {queue.nama_pasien}
+          <div className="max-w-[320px]">
+            <div className="font-medium text-sm truncate" title={nama}>
+              {nama}
+            </div>
+            <div className="text-[11px] text-muted-foreground font-mono truncate">
+              {[
+                noRm ? `RM: ${noRm}` : null,
+                nik ? `NIK: ${nik}` : null,
+                noKartu ? `BPJS: ${noKartu}` : null,
+              ]
+                .filter(Boolean)
+                .join(" • ") || "-"}
+            </div>
           </div>
         );
       },
@@ -399,6 +444,10 @@ export default function BPJSQueueMonitoringPage() {
       id: "task_timeline",
       cell: ({ row }) => {
         const queue = row.original;
+        const isNonBPJS = (queue.jenis_pasien || "JKN").toUpperCase() !== "JKN";
+        if (isNonBPJS) {
+          return <span className="text-xs text-muted-foreground">-</span>;
+        }
         return (
           <div className="flex items-center gap-1">
             {[
@@ -447,8 +496,14 @@ export default function BPJSQueueMonitoringPage() {
       accessorKey: "last_sync_at",
       cell: ({ row }) => {
         const queue = row.original;
+        const isNonBPJS = (queue.jenis_pasien || "JKN").toUpperCase() !== "JKN";
         return (
           <div className="flex items-center gap-2">
+            {isNonBPJS && (
+              <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600 border-slate-200">
+                Lokal
+              </Badge>
+            )}
             {queue.last_sync_at && (
               <div className="text-[12px] text-muted-foreground whitespace-nowrap" title={format(new Date(queue.last_sync_at), "dd/MM HH:mm")}>
                 {format(new Date(queue.last_sync_at), "HH:mm")}
@@ -604,7 +659,7 @@ export default function BPJSQueueMonitoringPage() {
     <BPJSPageFrame
       icon={Activity}
       title="Monitoring Antrian BPJS"
-      description="Pantau pengiriman task antrean lokal dan data antrean online BPJS"
+      description="Pantau antrean lokal (BPJS & Non-BPJS) serta data antrean online BPJS"
       noPadding
     >
       <Tabs value={mainTab} onValueChange={setMainTab} className="w-full">
@@ -652,6 +707,16 @@ export default function BPJSQueueMonitoringPage() {
                       onChange={(e) => setDateFilter(e.target.value)}
                       className="h-8 w-[155px] rounded-none text-xs bg-white dark:bg-neutral-950"
                     />
+                    <Select value={jenisPasienFilter} onValueChange={setJenisPasienFilter}>
+                      <SelectTrigger className="h-8 w-[140px] rounded-none text-xs bg-white dark:bg-neutral-950">
+                        <SelectValue placeholder="Penjamin" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-none">
+                        <SelectItem value="all">Semua Penjamin</SelectItem>
+                        <SelectItem value="JKN">BPJS (JKN)</SelectItem>
+                        <SelectItem value="NON-JKN">Non-BPJS</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
                       <SelectTrigger className="h-8 w-[130px] rounded-none text-xs bg-white dark:bg-neutral-950">
                         <SelectValue placeholder="Status" />
@@ -799,24 +864,45 @@ export default function BPJSQueueMonitoringPage() {
 
                 <div className="space-y-1">
                   <p className="text-muted-foreground">Nama Pasien</p>
-                  <p className="font-medium">{selectedQueueDetail.nama_pasien}</p>
+                  <p className="font-medium">
+                    {hasCompleteIdentity(selectedQueueDetail)
+                      ? selectedQueueDetail.patient?.nama_lengkap || selectedQueueDetail.nama_pasien || "-"
+                      : "Pasien Baru (Belum Dilengkapi)"}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-muted-foreground">No. RM</p>
-                  <p className="font-mono">{selectedQueueDetail.no_rm}</p>
+                  <p className="font-mono">
+                    {hasCompleteIdentity(selectedQueueDetail)
+                      ? selectedQueueDetail.patient?.no_rm || selectedQueueDetail.no_rm || "-"
+                      : "-"}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-muted-foreground">No. Kartu BPJS</p>
-                  <p className="font-mono">{selectedQueueDetail.no_kartu}</p>
+                  <p className="font-mono">
+                    {hasCompleteIdentity(selectedQueueDetail) &&
+                    (selectedQueueDetail.jenis_pasien || "JKN").toUpperCase() === "JKN"
+                      ? selectedQueueDetail.no_kartu || selectedQueueDetail.patient?.no_bpjs || "-"
+                      : "-"}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-muted-foreground">NIK</p>
-                  <p className="font-mono">{selectedQueueDetail.nik}</p>
+                  <p className="font-mono">
+                    {hasCompleteIdentity(selectedQueueDetail)
+                      ? selectedQueueDetail.patient?.nik || selectedQueueDetail.nik || "-"
+                      : "-"}
+                  </p>
                 </div>
 
                 <div className="space-y-1">
                   <p className="text-muted-foreground">No. HP</p>
-                  <p>{selectedQueueDetail.no_hp}</p>
+                  <p>
+                    {hasCompleteIdentity(selectedQueueDetail)
+                      ? selectedQueueDetail.patient?.no_hp || selectedQueueDetail.no_hp || "-"
+                      : "-"}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-muted-foreground">Jenis Pasien</p>
@@ -837,7 +923,9 @@ export default function BPJSQueueMonitoringPage() {
                 </div>
               </div>
 
-              {selectedQueueDetail.task_logs && selectedQueueDetail.task_logs.length > 0 && (
+              {(selectedQueueDetail.jenis_pasien || "JKN").toUpperCase() === "JKN" &&
+                selectedQueueDetail.task_logs &&
+                selectedQueueDetail.task_logs.length > 0 && (
                 <div className="mt-4">
                   <p className="font-medium mb-2">Riwayat Pengiriman Task BPJS</p>
                   <div className="border rounded-md overflow-hidden bg-background">
