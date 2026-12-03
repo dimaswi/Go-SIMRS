@@ -577,6 +577,7 @@ export interface BPJSQueue {
   
   // SIMRS Relations
   patient_id?: number;
+  queue_id?: number;
   registration_id?: number;
   visit_id?: number;
   room_queue_id?: number;
