@@ -45,7 +45,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.GET("/organization", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatOrganization)
 
 			// Search patient by NIK
-			satusehat.GET("/patient", middleware.RequirePermission("integrations.view"), handlers.SearchSatuSehatPatient)
+			satusehat.GET("/patient", middleware.RequireAnyPermission("integrations.view", "patients.view", "patients.update", "registrations.view"), handlers.SearchSatuSehatPatient)
 
 			// Search practitioner by NIK
 			satusehat.GET("/practitioner", middleware.RequirePermission("integrations.view"), handlers.SearchSatuSehatPractitioner)
@@ -69,7 +69,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.GET("/readiness", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatReadiness)
 
 			// Lookup IHS Number for patient
-			satusehat.POST("/patient/:id/lookup", middleware.RequirePermission("integrations.manage"), handlers.LookupPatientIHS)
+			satusehat.POST("/patient/:id/lookup", middleware.RequireAnyPermission("integrations.manage", "patients.update", "patients.create", "registrations.update", "registrations.create"), handlers.LookupPatientIHS)
 
 			// Lookup IHS Number for practitioner
 			satusehat.POST("/practitioner/:id/lookup", middleware.RequirePermission("integrations.manage"), handlers.LookupPractitionerIHS)

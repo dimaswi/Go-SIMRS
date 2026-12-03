@@ -128,6 +128,7 @@ const menuItems: MenuItem[] = [
       { path: '/billing', label: 'Kasir & Billing', icon: Receipt, permission: 'billing.view' },
     ]
   },
+  { path: '/patients', label: 'Pasien', icon: UserRound, permission: 'patients.view' },
   {
     path: '/room-management',
     label: 'Manajemen Ruangan',
@@ -191,7 +192,6 @@ const menuItems: MenuItem[] = [
     label: 'Master Data',
     icon: Building2,
     submenu: [
-      { path: '/patients', label: 'Pasien', icon: UserRound, permission: 'patients.view' },
       { path: '/employees', label: 'Pegawai', icon: UserCog, permission: 'employees.view' },
       { path: '/rooms', label: 'Ruangan', icon: BedDouble, permission: 'rooms.view' },
       { path: '/buildings', label: 'Gedung', icon: Building2, permission: 'buildings.view' },
@@ -248,7 +248,7 @@ const navigationSections: NavigationSection[] = [
   {
     id: 'daily-operations',
     title: 'Operasional',
-    paths: ['/dashboard', '/front-office', '/room-management', '/logistics', '/nutrition'],
+    paths: ['/dashboard', '/front-office', '/patients', '/room-management', '/logistics', '/nutrition'],
   },
   {
     id: 'monitoring',

@@ -301,6 +301,7 @@ func CheckInBySuratKontrol(c *gin.Context) {
 	}
 
 	completeLinkedLoketQueueTx(tx, reg.ID, reg.QueueID, now)
+	touchPatientLastVisitTx(tx, reg.PatientID, now)
 
 	tx.Commit()
 

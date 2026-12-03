@@ -1875,6 +1875,8 @@ func CreateRegistration(c *gin.Context) {
 		)
 	}
 
+	touchPatientLastVisitTx(tx, patient.ID, time.Now())
+
 	tx.Commit()
 
 	if cancelBPJSKodeBooking != "" {
@@ -2695,6 +2697,8 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 		now,
 	)
 
+	touchPatientLastVisitTx(tx, patient.ID, time.Now())
+
 	tx.Commit()
 
 	if cancelBooking != "" {
@@ -3121,6 +3125,8 @@ func CheckInScheduledRegistration(c *gin.Context) {
 	}
 
 	completeLinkedLoketQueueTx(tx, registration.ID, registration.QueueID, now)
+
+	touchPatientLastVisitTx(tx, registration.PatientID, now)
 
 	tx.Commit()
 
@@ -3691,6 +3697,8 @@ func BPJSCheckinWithSEP(c *gin.Context) {
 	}
 
 	completeLinkedLoketQueueTx(tx, registration.ID, registration.QueueID, now)
+
+	touchPatientLastVisitTx(tx, registration.PatientID, now)
 
 	tx.Commit()
 
@@ -4523,6 +4531,15 @@ func GetKontrolInfo(c *gin.Context) {
 	})
 }
 
+func touchPatientLastVisitTx(tx *gorm.DB, patientID uint, visitTime time.Time) {
+	if patientID == 0 {
+		return
+	}
+	tx.Model(&models.Patient{}).
+		Where("id = ? AND (tanggal_kunjungan_terakhir IS NULL OR tanggal_kunjungan_terakhir < ?)", patientID, visitTime).
+		Update("tanggal_kunjungan_terakhir", visitTime)
+}
+
 func completeLinkedLoketQueueTx(tx *gorm.DB, registrationID uint, queueID *uint, now time.Time) {
 	updates := map[string]interface{}{
 		"status":       "completed",
@@ -5046,6 +5063,7 @@ func activateScheduledRegistrationFromQueue(
 	}
 
 	completeLinkedLoketQueueTx(tx, linkedReg.ID, linkedReg.QueueID, now)
+	touchPatientLastVisitTx(tx, linkedReg.PatientID, now)
 
 	if err := tx.Commit().Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal commit aktivasi antrean"})

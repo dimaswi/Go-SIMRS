@@ -2,9 +2,13 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
 import { patientsApi } from '@/lib/api';
 import type { Patient } from '@/lib/api';
+import { vclaimApi, type VClaimPeserta } from '@/lib/api/vclaim';
+import { satuSehatApi } from '@/lib/api/integrations';
 import { usePermission } from '@/hooks/usePermission';
 import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -15,12 +19,26 @@ import {
   Trash2,
   User,
   CheckCircle,
+  CheckCircle2,
   XCircle,
   Smartphone,
+  Search,
+  RefreshCw,
+  Save,
+  AlertCircle,
 } from 'lucide-react';
 import { format, parseISO, differenceInYears } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { formatPatientName } from '@/lib/print-utils';
+
+interface SatuSehatPatientEntry {
+  id: string;
+  name: string;
+  gender?: string;
+  birthDate?: string;
+  identifiers: { system?: string; value?: string }[];
+  active?: boolean;
+}
 
 export default function PatientShow() {
   const navigate = useNavigate();
@@ -34,6 +52,32 @@ export default function PatientShow() {
   const [finalizing, setFinalizing] = useState(false);
   const [unfinalizing, setUnfinalizing] = useState(false);
 
+  // BPJS VClaim Peserta Lookup State
+  const [bpjsMode, setBpjsMode] = useState<'nik' | 'nokartu'>('nik');
+  const [bpjsQuery, setBpjsQuery] = useState('');
+  const [bpjsTglSep, setBpjsTglSep] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [bpjsLoading, setBpjsLoading] = useState(false);
+  const [bpjsApplying, setBpjsApplying] = useState(false);
+  const [bpjsError, setBpjsError] = useState<string | null>(null);
+  const [bpjsResult, setBpjsResult] = useState<VClaimPeserta | null>(null);
+
+  // SatuSehat Patient Lookup State
+  const [ssLookupLoading, setSsLookupLoading] = useState(false);
+  const [ssLookupResult, setSsLookupResult] = useState<{
+    message: string;
+    nik: string;
+    nama_lokal: string;
+    nama_satusehat: string;
+    satusehat_id: string;
+  } | null>(null);
+  const [ssLookupError, setSsLookupError] = useState<string | null>(null);
+
+  const [ssSearchNik, setSsSearchNik] = useState('');
+  const [ssSearchLoading, setSsSearchLoading] = useState(false);
+  const [ssSearchError, setSsSearchError] = useState<string | null>(null);
+  const [ssSearchTotal, setSsSearchTotal] = useState<number | null>(null);
+  const [ssSearchEntries, setSsSearchEntries] = useState<SatuSehatPatientEntry[]>([]);
+
   useEffect(() => {
     setPageTitle('Detail Pasien');
     loadPatient();
@@ -42,7 +86,15 @@ export default function PatientShow() {
   const loadPatient = async () => {
     try {
       const response = await patientsApi.getById(Number(patientId));
-      setPatient(response.data);
+      const data: Patient = response.data;
+      setPatient(data);
+      setSsSearchNik((prev) => prev || data.nik || '');
+      if (data.no_bpjs && !data.nik) {
+        setBpjsMode('nokartu');
+        setBpjsQuery((prev) => prev || data.no_bpjs || '');
+      } else {
+        setBpjsQuery((prev) => prev || data.nik || data.no_bpjs || '');
+      }
     } catch (error) {
       toast({
         variant: "destructive",
@@ -100,6 +152,164 @@ export default function PatientShow() {
       });
     } finally {
       setUnfinalizing(false);
+    }
+  };
+
+  const handleSwitchBpjsMode = (mode: 'nik' | 'nokartu') => {
+    setBpjsMode(mode);
+    setBpjsError(null);
+    if (patient) {
+      setBpjsQuery(mode === 'nik' ? (patient.nik || '') : (patient.no_bpjs || ''));
+    }
+  };
+
+  const handleCheckBpjs = async () => {
+    const cleanQuery = bpjsQuery.replace(/\D/g, '').trim();
+    const tglSep = bpjsTglSep || format(new Date(), 'yyyy-MM-dd');
+
+    if (bpjsMode === 'nik' && cleanQuery.length !== 16) {
+      setBpjsError('NIK harus terdiri dari 16 digit angka.');
+      return;
+    }
+    if (bpjsMode === 'nokartu' && cleanQuery.length < 13) {
+      setBpjsError('Nomor Kartu BPJS minimal 13 digit.');
+      return;
+    }
+
+    setBpjsLoading(true);
+    setBpjsError(null);
+    setBpjsResult(null);
+    try {
+      const res =
+        bpjsMode === 'nik'
+          ? await vclaimApi.getPesertaByNIK(cleanQuery, tglSep)
+          : await vclaimApi.getPesertaByNoKartu(cleanQuery, tglSep);
+
+      if (res.data?.data) {
+        setBpjsResult(res.data.data);
+      } else {
+        setBpjsError('Data peserta BPJS tidak ditemukan.');
+      }
+    } catch (err: any) {
+      setBpjsError(err.response?.data?.error || 'Gagal mengecek kepesertaan BPJS.');
+    } finally {
+      setBpjsLoading(false);
+    }
+  };
+
+  const handleApplyBpjsToPatient = async () => {
+    if (!patient || !bpjsResult) return;
+    const kelasMap: Record<string, string> = { '1': 'Kelas 1', '2': 'Kelas 2', '3': 'Kelas 3' };
+    const mappedKelas =
+      kelasMap[bpjsResult.hakKelas?.kode] || bpjsResult.hakKelas?.keterangan || patient.kelas_bpjs || '';
+    const faskesName = bpjsResult.provUmum?.nmProvider || patient.faskes_tingkat_1 || '';
+
+    setBpjsApplying(true);
+    try {
+      await patientsApi.update(patient.id, {
+        nama_lengkap: patient.nama_lengkap,
+        jenis_kelamin: patient.jenis_kelamin,
+        jenis_jaminan: 'BPJS',
+        no_bpjs: bpjsResult.noKartu || patient.no_bpjs,
+        kelas_bpjs: mappedKelas,
+        faskes_tingkat_1: faskesName,
+      });
+      toast({
+        variant: 'success',
+        title: 'Berhasil',
+        description: `Data BPJS (${bpjsResult.noKartu}) disimpan ke profil pasien.`,
+      });
+      await loadPatient();
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Gagal menyimpan data BPJS',
+        description: err.response?.data?.error || 'Terjadi kesalahan saat menyimpan ke data pasien.',
+      });
+    } finally {
+      setBpjsApplying(false);
+    }
+  };
+
+  const handleLookupSatuSehat = async () => {
+    if (!patient) return;
+    if (!patient.nik) {
+      setSsLookupError('NIK pasien belum diisi, tidak dapat melakukan lookup IHS.');
+      return;
+    }
+
+    setSsLookupLoading(true);
+    setSsLookupError(null);
+    setSsLookupResult(null);
+    try {
+      const res = await satuSehatApi.lookupPatientIHS(patient.id);
+      setSsLookupResult(res.data);
+      toast({
+        variant: 'success',
+        title: 'Lookup SatuSehat Berhasil',
+        description: `IHS Number: ${res.data.satusehat_id}`,
+      });
+      await loadPatient();
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        'Gagal melakukan lookup pasien ke SatuSehat.';
+      setSsLookupError(msg);
+    } finally {
+      setSsLookupLoading(false);
+    }
+  };
+
+  const handleSearchSatuSehatByNik = async () => {
+    const cleanNik = ssSearchNik.replace(/\D/g, '').trim();
+    if (cleanNik.length !== 16) {
+      setSsSearchError('NIK harus terdiri dari 16 digit angka.');
+      return;
+    }
+
+    setSsSearchLoading(true);
+    setSsSearchError(null);
+    setSsSearchTotal(null);
+    setSsSearchEntries([]);
+    try {
+      const res = await satuSehatApi.searchPatient(cleanNik);
+      const bundle = res.data?.data as Record<string, any> | undefined;
+      const rawEntries = Array.isArray(bundle?.entry) ? bundle.entry : [];
+      const total = typeof bundle?.total === 'number' ? bundle.total : rawEntries.length;
+
+      const parsed: SatuSehatPatientEntry[] = rawEntries
+        .map((item: any) => {
+          const r = item?.resource;
+          if (!r) return null;
+          const names = Array.isArray(r.name) ? r.name : [];
+          const primaryName =
+            names[0]?.text ||
+            (Array.isArray(names[0]?.given) ? `${names[0].given.join(' ')} ${names[0]?.family || ''}`.trim() : '') ||
+            '-';
+          const identifiers = Array.isArray(r.identifier)
+            ? r.identifier.map((idItem: any) => ({
+                system: idItem?.system,
+                value: idItem?.value,
+              }))
+            : [];
+          return {
+            id: String(r.id || '-'),
+            name: primaryName,
+            gender: r.gender,
+            birthDate: r.birthDate,
+            identifiers,
+            active: typeof r.active === 'boolean' ? r.active : undefined,
+          };
+        })
+        .filter(Boolean) as SatuSehatPatientEntry[];
+
+      setSsSearchTotal(total);
+      setSsSearchEntries(parsed);
+    } catch (err: any) {
+      setSsSearchError(err.response?.data?.error || 'Gagal mencari data pasien di SatuSehat.');
+    } finally {
+      setSsSearchLoading(false);
     }
   };
 
@@ -212,6 +422,11 @@ export default function PatientShow() {
                 Belum Final
               </Badge>
             )}
+            {patient.satusehat_id && (
+              <Badge variant="outline" className="rounded-none bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800 font-mono text-[10px]">
+                IHS: {patient.satusehat_id}
+              </Badge>
+            )}
             <Badge variant={getStatusVariant(patient.status)} className="rounded-none">
               {patient.status}
             </Badge>
@@ -286,6 +501,364 @@ export default function PatientShow() {
 
       <PageContent noPadding className="flex-none min-w-0">
         <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          {/* Tools Cek BPJS & SatuSehat (2 Kolom di Bagian Atas) */}
+          <section className="p-4 sm:p-5 bg-neutral-50/40 dark:bg-neutral-900/20">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              {/* Kolom Kiri: Cek Kepesertaan BPJS Kesehatan (VClaim) */}
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-background p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-200 dark:border-neutral-800">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Cek Kepesertaan BPJS (VClaim)
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-mono">
+                      {bpjsMode === 'nik' ? 'GET /Peserta/nik/{nik}/tglSEP/{tglSEP}' : 'GET /Peserta/nokartu/{noKartu}/tglSEP/{tglSEP}'}
+                    </div>
+                  </div>
+                  <div className="inline-flex border border-neutral-300 dark:border-neutral-700 bg-background">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchBpjsMode('nik')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        bpjsMode === 'nik'
+                          ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Via NIK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchBpjsMode('nokartu')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold border-l border-neutral-300 dark:border-neutral-700 transition-colors ${
+                        bpjsMode === 'nokartu'
+                          ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Via NOKA
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-5 space-y-1">
+                    <Label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {bpjsMode === 'nik' ? 'NIK (16 Digit)' : 'No. Kartu (NOKA)'}
+                    </Label>
+                    <Input
+                      value={bpjsQuery}
+                      onChange={(e) => setBpjsQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCheckBpjs();
+                        }
+                      }}
+                      placeholder={bpjsMode === 'nik' ? '16 digit NIK...' : '13 digit NOKA...'}
+                      className="h-8 rounded-none font-mono text-xs bg-background"
+                    />
+                  </div>
+                  <div className="sm:col-span-4 space-y-1">
+                    <Label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Tgl SEP
+                    </Label>
+                    <Input
+                      type="date"
+                      value={bpjsTglSep}
+                      onChange={(e) => setBpjsTglSep(e.target.value)}
+                      className="h-8 rounded-none text-xs bg-background"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleCheckBpjs}
+                      disabled={bpjsLoading}
+                      className="w-full h-8 rounded-none text-xs font-semibold shadow-none"
+                    >
+                      {bpjsLoading ? (
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Search className="mr-1.5 h-3.5 w-3.5" />
+                      )}
+                      Cek
+                    </Button>
+                  </div>
+                </div>
+
+                {bpjsError && (
+                  <div className="flex items-start gap-2 border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{bpjsError}</span>
+                  </div>
+                )}
+
+                {bpjsResult && (
+                  <div className="space-y-2.5 border border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/30 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {bpjsResult.statusPeserta?.kode === '0' ? (
+                          <Badge className="rounded-none bg-emerald-600 text-white text-[10px] font-semibold">
+                            <CheckCircle2 className="mr-1 h-3 w-3" />
+                            {bpjsResult.statusPeserta?.keterangan || 'AKTIF'} ({bpjsResult.statusPeserta?.kode})
+                          </Badge>
+                        ) : (
+                          <Badge variant="destructive" className="rounded-none text-[10px] font-semibold">
+                            <XCircle className="mr-1 h-3 w-3" />
+                            {bpjsResult.statusPeserta?.keterangan || 'TIDAK AKTIF'} ({bpjsResult.statusPeserta?.kode || '-'})
+                          </Badge>
+                        )}
+                        <span className="text-xs font-semibold text-foreground">{bpjsResult.nama}</span>
+                      </div>
+                      {hasPermission('patients.update') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleApplyBpjsToPatient}
+                          disabled={bpjsApplying}
+                          className="h-7 rounded-none text-[11px] font-semibold shadow-none bg-background"
+                        >
+                          {bpjsApplying ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <Save className="mr-1 h-3 w-3" />
+                          )}
+                          Simpan ke Pasien
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. Kartu / NIK</div>
+                        <div className="mt-0.5 text-xs font-mono text-foreground">
+                          <span className="font-semibold">{bpjsResult.noKartu || '-'}</span> &middot; {bpjsResult.nik || '-'}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Hak Kelas / PISA / Sex</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          {bpjsResult.hakKelas?.keterangan || '-'} {bpjsResult.hakKelas?.kode ? `(${bpjsResult.hakKelas.kode})` : ''} &middot; PISA {bpjsResult.pisa || '-'} &middot; {bpjsResult.sex || '-'}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Jenis Peserta</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          {bpjsResult.jenisPeserta?.keterangan || '-'} {bpjsResult.jenisPeserta?.kode ? `(${bpjsResult.jenisPeserta.kode})` : ''}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Faskes Tk. 1</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          {bpjsResult.provUmum?.nmProvider || '-'} {bpjsResult.provUmum?.kdProvider ? `(${bpjsResult.provUmum.kdProvider})` : ''}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tgl Lahir & Umur</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          {bpjsResult.tglLahir || '-'} ({bpjsResult.umur?.umurSekarang || '-'})
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">TMT / TAT / Cetak Kartu</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          {bpjsResult.tglTMT || '-'} / {bpjsResult.tglTAT || '-'} / {bpjsResult.tglCetakKartu || '-'}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">No. MR / Telp (BPJS)</div>
+                        <div className="mt-0.5 text-xs font-mono text-foreground">
+                          {bpjsResult.mr?.noMR || bpjsResult.noMr || '-'} / {bpjsResult.mr?.noTelepon || '-'}
+                        </div>
+                      </div>
+                      <div className="bg-background px-2.5 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dinsos / SKTM / PRB / COB</div>
+                        <div className="mt-0.5 text-xs text-foreground">
+                          Dinsos: {bpjsResult.informasi?.dinsos || '-'} &middot; SKTM: {bpjsResult.informasi?.noSKTM || '-'} &middot; PRB: {bpjsResult.informasi?.prolanisPRB || '-'} &middot; COB: {bpjsResult.cob?.nmAsuransi || '-'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Kolom Kanan: SatuSehat Patient (IHS) */}
+              <div className="border border-neutral-200 dark:border-neutral-800 bg-background p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-200 dark:border-neutral-800">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      SatuSehat Patient (IHS)
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-mono">
+                      GET /Patient?identifier=https://fhir.kemkes.go.id/id/nik|&#123;nik&#125;
+                    </div>
+                  </div>
+                  {(hasPermission('integrations.manage') ||
+                    hasPermission('patients.update') ||
+                    hasPermission('patients.create') ||
+                    hasPermission('registrations.update') ||
+                    hasPermission('registrations.create')) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={patient.satusehat_id ? 'outline' : 'default'}
+                      onClick={handleLookupSatuSehat}
+                      disabled={ssLookupLoading || !patient.nik}
+                      className="h-7 rounded-none text-[11px] font-semibold shadow-none"
+                    >
+                      {ssLookupLoading ? (
+                        <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="mr-1.5 h-3 w-3" />
+                      )}
+                      {patient.satusehat_id ? 'Lookup Ulang IHS' : 'Lookup & Simpan IHS'}
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800">
+                  <div className="bg-background px-2.5 py-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Status IHS</div>
+                    <div className="mt-0.5">
+                      {patient.satusehat_id ? (
+                        <Badge className="rounded-none bg-emerald-600 text-white text-[10px] font-semibold">
+                          <CheckCircle2 className="mr-1 h-3 w-3" />
+                          Terhubung
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="rounded-none text-[10px] font-semibold">
+                          <AlertCircle className="mr-1 h-3 w-3" />
+                          Belum Lookup
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="bg-background px-2.5 py-2 sm:col-span-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">IHS Number (satusehat_id)</div>
+                    <div className="mt-0.5 text-xs font-mono font-semibold text-foreground break-all">{patient.satusehat_id || '-'}</div>
+                  </div>
+                </div>
+
+                {ssLookupError && (
+                  <div className="flex items-start gap-2 border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{ssLookupError}</span>
+                  </div>
+                )}
+
+                {ssLookupResult && (
+                  <div className="border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 p-2.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>{ssLookupResult.message}</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                      <div>
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground">IHS Number: </span>
+                        <span className="font-mono font-semibold text-foreground">{ssLookupResult.satusehat_id}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground">Nama SatuSehat: </span>
+                        <span className="text-foreground">{ssLookupResult.nama_satusehat || '-'}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end pt-1">
+                  <div className="sm:col-span-8 space-y-1">
+                    <Label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Cek SatuSehat Patient via NIK (16 Digit)
+                    </Label>
+                    <Input
+                      value={ssSearchNik}
+                      onChange={(e) => setSsSearchNik(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSearchSatuSehatByNik();
+                        }
+                      }}
+                      placeholder="Masukkan 16 digit NIK..."
+                      className="h-8 rounded-none font-mono text-xs bg-background"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleSearchSatuSehatByNik}
+                      disabled={ssSearchLoading}
+                      className="w-full h-8 rounded-none text-xs font-semibold shadow-none bg-background"
+                    >
+                      {ssSearchLoading ? (
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Search className="mr-1.5 h-3.5 w-3.5" />
+                      )}
+                      Cek SatuSehat
+                    </Button>
+                  </div>
+                </div>
+
+                {ssSearchError && (
+                  <div className="flex items-start gap-2 border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{ssSearchError}</span>
+                  </div>
+                )}
+
+                {ssSearchTotal !== null && ssSearchEntries.length === 0 && !ssSearchError && (
+                  <div className="border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                    Patient dengan NIK <span className="font-mono font-semibold">{ssSearchNik}</span> tidak ditemukan di SatuSehat (total: 0).
+                  </div>
+                )}
+
+                {ssSearchEntries.length > 0 && (
+                  <div className="space-y-2">
+                    {ssSearchEntries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-neutral-200 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700"
+                      >
+                        <div className="bg-background px-2.5 py-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">IHS Number</div>
+                          <div className="mt-0.5 text-xs font-mono font-semibold text-foreground">{entry.id}</div>
+                        </div>
+                        <div className="bg-background px-2.5 py-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Nama SatuSehat</div>
+                          <div className="mt-0.5 text-xs font-semibold text-foreground">{entry.name}</div>
+                        </div>
+                        <div className="bg-background px-2.5 py-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Gender / Tgl Lahir</div>
+                          <div className="mt-0.5 text-xs text-foreground">
+                            {entry.gender || '-'} / {entry.birthDate || '-'}
+                          </div>
+                        </div>
+                        <div className="bg-background px-2.5 py-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Identifier</div>
+                          <div className="mt-0.5 space-y-0.5 text-[11px] font-mono text-foreground">
+                            {entry.identifiers.length > 0
+                              ? entry.identifiers.map((idItem, idx) => (
+                                  <div key={idx} className="truncate" title={`${idItem.system || ''}: ${idItem.value || ''}`}>
+                                    {idItem.system?.split('/').pop()}: {idItem.value}
+                                  </div>
+                                ))
+                              : '-'}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
           {/* Identitas Pasien */}
           <section className="p-4 sm:p-5 space-y-4">
             <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
@@ -446,7 +1019,11 @@ export default function PatientShow() {
                   </div>
                   <div className="bg-background px-3.5 py-2.5">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kelas BPJS</div>
-                    <div className="mt-1 text-xs text-foreground">Kelas {patient.kelas_bpjs || "-"}</div>
+                    <div className="mt-1 text-xs text-foreground">
+                      {patient.kelas_bpjs
+                        ? (patient.kelas_bpjs.toLowerCase().startsWith('kelas') ? patient.kelas_bpjs : `Kelas ${patient.kelas_bpjs}`)
+                        : "-"}
+                    </div>
                   </div>
                   <div className="bg-background px-3.5 py-2.5">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Faskes Tingkat 1</div>

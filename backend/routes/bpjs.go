@@ -94,13 +94,17 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		}
 
 		// ==================== VCLAIM ====================
+		// Peserta lookup (accessible from patient detail/forms as well as registrations)
+		vclaimPeserta := bpjs.Group("/vclaim/peserta")
+		vclaimPeserta.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		{
+			vclaimPeserta.GET("/nokartu/:noKartu", handlers.VClaimGetPesertaByNoKartu)
+			vclaimPeserta.GET("/nik/:nik", handlers.VClaimGetPesertaByNIK)
+		}
+
 		vclaim := bpjs.Group("/vclaim")
 		vclaim.Use(middleware.RequirePermission("registrations.view"))
 		{
-			// Peserta
-			vclaim.GET("/peserta/nokartu/:noKartu", handlers.VClaimGetPesertaByNoKartu)
-			vclaim.GET("/peserta/nik/:nik", handlers.VClaimGetPesertaByNIK)
-
 			// Rujukan
 			vclaim.GET("/rujukan/nomor/:noRujukan", handlers.VClaimGetRujukanByNomor)
 			vclaim.GET("/rujukan/peserta/:noKartu", handlers.VClaimGetRujukanByPeserta)
