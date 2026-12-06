@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -137,6 +137,31 @@ export function FingerprintBridgeDialog({
   const [downloading, setDownloading] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
+  const [relayConnected, setRelayConnected] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setRelayConnected(null);
+      return;
+    }
+    let cancelled = false;
+    const checkStatus = async () => {
+      try {
+        const res = await bpjsApi.getFingerprintRelayStatus();
+        if (!cancelled) {
+          setRelayConnected(Boolean(res.data?.relay_connected));
+        }
+      } catch {
+        // Ignore transient status poll errors
+      }
+    };
+    void checkStatus();
+    const timer = window.setInterval(checkStatus, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [open]);
 
   if (!payload) return null;
 
@@ -175,10 +200,20 @@ export function FingerprintBridgeDialog({
         toast({ variant: "success", title: "Berhasil", description: attempt.message });
         onLaunched?.(attempt.message);
       } else {
+        let isRelayUp = false;
+        try {
+          const statusRes = await bpjsApi.getFingerprintRelayStatus();
+          isRelayUp = Boolean(statusRes.data?.relay_connected);
+          setRelayConnected(isRelayUp);
+        } catch {
+          // Keep default false
+        }
         toast({
           variant: "destructive",
-          title: "Tray App belum terhubung",
-          description: "Pastikan SIMRS-BPJS-Fingerprint.exe yang baru sudah dijalankan di PC Windows ini (atau izinkan Localhost di ikon Singa Brave).",
+          title: "Tray App belum terhubung ke PC ini",
+          description: isRelayUp
+            ? "Relay terhubung, coba klik Coba Sambungkan sekali lagi."
+            : "SIMRS-BPJS-Fingerprint.exe belum aktif/terhubung ke server. Unduh & jalankan ulang .exe terbaru (otomatis menggantikan versi lama), lalu klik Coba Sambungkan.",
         });
       }
     } finally {
@@ -244,8 +279,15 @@ export function FingerprintBridgeDialog({
           <div className="border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-foreground">Setup Native Tray App (1x per PC Loket)</span>
-              <Badge variant="outline" className="rounded-none text-[10px] shrink-0">
-                HTTPS Relay + Lokal
+              <Badge
+                variant="outline"
+                className={
+                  relayConnected
+                    ? "rounded-none text-[10px] shrink-0 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    : "rounded-none text-[10px] shrink-0"
+                }
+              >
+                {relayConnected ? "HTTPS Relay Terhubung" : "HTTPS Relay + Lokal"}
               </Badge>
             </div>
             <ol className="list-decimal list-inside space-y-1 text-muted-foreground leading-relaxed">

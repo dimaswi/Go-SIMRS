@@ -303,6 +303,9 @@ export const bpjsApi = {
       responseType: 'blob',
     }),
 
+  getFingerprintRelayStatus: () =>
+    api.get<{ relay_connected: boolean; last_seen_seconds: number }>('/bpjs/fingerprint/relay/status'),
+
   // Logs
   getLogs: (params?: { status?: string; date?: string; endpoint?: string; limit?: number }) => 
     api.get<{ data: BPJSSyncLog[] }>('/bpjs/logs', { params }),

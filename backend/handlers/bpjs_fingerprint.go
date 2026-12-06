@@ -261,15 +261,52 @@ func PollBPJSFingerprintRelay(c *gin.Context) {
 	sess := markRelayActive(userID)
 	timer := time.NewTimer(25 * time.Second)
 	defer timer.Stop()
+	heartbeat := time.NewTicker(10 * time.Second)
+	defer heartbeat.Stop()
 
-	select {
-	case req := <-sess.ch:
-		c.JSON(http.StatusOK, req)
-	case <-timer.C:
-		c.Status(http.StatusNoContent)
-	case <-c.Request.Context().Done():
-		return
+	for {
+		select {
+		case req := <-sess.ch:
+			markRelayActive(userID)
+			c.JSON(http.StatusOK, req)
+			return
+		case <-heartbeat.C:
+			markRelayActive(userID)
+		case <-timer.C:
+			markRelayActive(userID)
+			c.Status(http.StatusNoContent)
+			return
+		case <-c.Request.Context().Done():
+			return
+		}
 	}
+}
+
+// GetBPJSFingerprintRelayStatus reports whether the current user has an active outbound relay Tray App.
+func GetBPJSFingerprintRelayStatus(c *gin.Context) {
+	userID := currentAuthUserID(c)
+	connected := false
+	lastSeenSeconds := -1
+
+	if userID > 0 {
+		trayRelayMu.Lock()
+		sess, ok := trayRelaySessions[userID]
+		trayRelayMu.Unlock()
+		if ok {
+			sess.mu.Lock()
+			if !sess.lastSeen.IsZero() {
+				diff := time.Since(sess.lastSeen)
+				lastSeenSeconds = int(diff.Seconds())
+				connected = diff < 40*time.Second
+			}
+			sess.mu.Unlock()
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"relay_connected":   connected,
+		"last_seen_seconds": lastSeenSeconds,
+	})
 }
 
 func resolveTrayExePath() (string, error) {

@@ -63,3 +63,28 @@ func TestTrayOverlayConfigAndToken(t *testing.T) {
 		t.Fatalf("unexpected extracted config: %+v", cfg)
 	}
 }
+
+func TestRelayStatusHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	markRelayActive(99)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/bpjs/fingerprint/relay/status", nil)
+	c.Set("userID", uint(99))
+
+	GetBPJSFingerprintRelayStatus(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	var resp struct {
+		RelayConnected  bool `json:"relay_connected"`
+		LastSeenSeconds int  `json:"last_seen_seconds"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("invalid json: %v", err)
+	}
+	if !resp.RelayConnected || resp.LastSeenSeconds < 0 {
+		t.Fatalf("expected active relay for user 99, got %+v", resp)
+	}
+}
