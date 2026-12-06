@@ -1,9 +1,15 @@
 package middleware
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net/http"
+	"os"
 	"starter/backend/database"
 	"starter/backend/models"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +36,41 @@ const cacheDuration = 5 * time.Minute
 
 func SetJWTSecret(secret string) {
 	jwtSecret = []byte(secret)
+}
+
+func trayTokenSecret() []byte {
+	if len(jwtSecret) > 0 {
+		return jwtSecret
+	}
+	if env := strings.TrimSpace(os.Getenv("JWT_SECRET")); env != "" {
+		return []byte(env)
+	}
+	return []byte("simrs-fp-tray-default-secret")
+}
+
+// SignFingerprintTrayToken generates a deterministic HMAC-signed token bound to a user ID.
+func SignFingerprintTrayToken(userID uint) string {
+	mac := hmac.New(sha256.New, trayTokenSecret())
+	mac.Write([]byte(fmt.Sprintf("fp-tray:%d", userID)))
+	sig := hex.EncodeToString(mac.Sum(nil))
+	return fmt.Sprintf("%d.%s", userID, sig)
+}
+
+// VerifyFingerprintTrayToken validates a tray relay token and returns the user ID.
+func VerifyFingerprintTrayToken(token string) (uint, bool) {
+	parts := strings.SplitN(strings.TrimSpace(token), ".", 2)
+	if len(parts) != 2 {
+		return 0, false
+	}
+	uid64, err := strconv.ParseUint(parts[0], 10, 64)
+	if err != nil || uid64 == 0 {
+		return 0, false
+	}
+	expected := SignFingerprintTrayToken(uint(uid64))
+	if !hmac.Equal([]byte(token), []byte(expected)) {
+		return 0, false
+	}
+	return uint(uid64), true
 }
 
 // InvalidatePermissionCache clears the permission cache

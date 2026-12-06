@@ -49,7 +49,7 @@ export interface BPJSFingerprintLaunchRequest {
 export interface BPJSFingerprintLaunchResponse {
   message: string;
   data: {
-    mode?: 'server_windows' | 'client_bridge';
+    mode?: 'server_windows' | 'client_bridge' | 'relay_dispatched';
     executable_path: string;
     username?: string;
     password?: string;
@@ -298,7 +298,10 @@ export const bpjsApi = {
     api.post<BPJSFingerprintLaunchResponse>('/bpjs/fingerprint/launch', data),
 
   downloadFingerprintTrayApp: () =>
-    api.get<Blob>('/bpjs/fingerprint/tray-exe', { responseType: 'blob' }),
+    api.get<Blob>('/bpjs/fingerprint/tray-exe', {
+      params: { origin: window.location.origin },
+      responseType: 'blob',
+    }),
 
   // Logs
   getLogs: (params?: { status?: string; date?: string; endpoint?: string; limit?: number }) => 

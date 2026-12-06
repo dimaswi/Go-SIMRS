@@ -27,7 +27,7 @@ export type FingerprintBridgePayload = BPJSFingerprintLaunchResponse["data"];
 
 export interface FingerprintLaunchAttemptResult {
   launched: boolean;
-  source: "server" | "client_bridge" | "needs_bridge";
+  source: "server" | "relay" | "client_bridge" | "needs_bridge";
   message: string;
   payload?: FingerprintBridgePayload;
 }
@@ -67,12 +67,21 @@ export async function launchBPJSFingerprintWithBridge(
     try {
       await navigator.clipboard.writeText(request.bpjs_card_number);
     } catch {
-      // Clipboard API may be unavailable in non-HTTPS contexts
+      // Clipboard API may be unavailable
     }
   }
 
   const res = await bpjsApi.launchFingerprintApp(request);
   const payload = res.data.data;
+
+  if (payload?.mode === "relay_dispatched") {
+    return {
+      launched: true,
+      source: "relay",
+      message: res.data.message,
+      payload,
+    };
+  }
 
   if (payload?.mode !== "client_bridge") {
     return {
@@ -138,7 +147,7 @@ export function FingerprintBridgeDialog({
       triggerBlobDownload(res.data, "SIMRS-BPJS-Fingerprint.exe");
       toast({
         title: "SIMRS Tray App diunduh",
-        description: "Jalankan SIMRS-BPJS-Fingerprint.exe di PC Windows Anda, lalu klik Coba Sambungkan.",
+        description: "Jalankan SIMRS-BPJS-Fingerprint.exe di PC Windows Anda, lalu tunggu beberapa detik & klik Coba Sambungkan.",
       });
     } catch (error: any) {
       toast({
@@ -154,17 +163,22 @@ export function FingerprintBridgeDialog({
   const handleRetryTray = async () => {
     setRetrying(true);
     try {
-      const ok = await postToLocalWindowsTray(payload);
-      if (ok) {
+      const attempt = await launchBPJSFingerprintWithBridge({
+        executable_path: payload.executable_path,
+        username: payload.username,
+        password: payload.password,
+        auto_submit: payload.auto_submit,
+        bpjs_card_number: payload.bpjs_card_number,
+      });
+      if (attempt.launched) {
         onOpenChange(false);
-        const msg = "Aplikasi sidik jari BPJS dibuka oleh SIMRS Tray App (No. Kartu disalin).";
-        toast({ variant: "success", title: "Berhasil", description: msg });
-        onLaunched?.(msg);
+        toast({ variant: "success", title: "Berhasil", description: attempt.message });
+        onLaunched?.(attempt.message);
       } else {
         toast({
           variant: "destructive",
-          title: "Tray App belum terdeteksi",
-          description: "Pastikan SIMRS-BPJS-Fingerprint.exe sudah dijalankan dan ikonnya tampil di System Tray Windows.",
+          title: "Tray App belum terhubung",
+          description: "Pastikan SIMRS-BPJS-Fingerprint.exe yang baru sudah dijalankan di PC Windows ini (atau izinkan Localhost di ikon Singa Brave).",
         });
       }
     } finally {
@@ -196,8 +210,8 @@ export function FingerprintBridgeDialog({
                 SIMRS BPJS Fingerprint Tray App
               </DialogTitle>
               <DialogDescription className="text-xs leading-relaxed">
-                Gunakan aplikasi native Windows (<span className="font-mono font-semibold text-foreground">.exe</span>) agar browser bisa membuka{" "}
-                <span className="font-mono font-semibold text-foreground">After.exe</span> langsung di PC loket tanpa PowerShell/script.
+                Aplikasi tray native Windows (<span className="font-mono font-semibold text-foreground">.exe</span>) ini terhubung ke server via HTTPS sehingga aman di Brave Shields &amp; membuka{" "}
+                <span className="font-mono font-semibold text-foreground">After.exe</span> langsung di PC loket.
               </DialogDescription>
             </div>
           </div>
@@ -229,15 +243,15 @@ export function FingerprintBridgeDialog({
 
           <div className="border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-foreground">Setup Native Tray App (Cukup 1x per PC Loket)</span>
+              <span className="font-semibold text-foreground">Setup Native Tray App (1x per PC Loket)</span>
               <Badge variant="outline" className="rounded-none text-[10px] shrink-0">
-                Native Windows .exe
+                HTTPS Relay + Lokal
               </Badge>
             </div>
             <ol className="list-decimal list-inside space-y-1 text-muted-foreground leading-relaxed">
               <li>Klik <strong className="text-foreground">Download Tray App (.exe)</strong> untuk mengunduh <span className="font-mono text-foreground">SIMRS-BPJS-Fingerprint.exe</span>.</li>
-              <li>Jalankan file <span className="font-mono text-foreground">.exe</span> tersebut di PC loket Windows (otomatis aktif di System Tray &amp; auto-start saat login).</li>
-              <li>Klik <strong className="text-foreground">Coba Sambungkan</strong> — tombol Sidik Jari di SIMRS akan langsung membuka <span className="font-mono text-foreground">After.exe</span> di depan browser &amp; menyalin NOKA.</li>
+              <li>Jalankan file <span className="font-mono text-foreground">.exe</span> tersebut di PC loket (otomatis terhubung ke akun SIMRS Anda &amp; auto-start saat login Windows).</li>
+              <li>Klik <strong className="text-foreground">Coba Sambungkan</strong> untuk langsung membuka <span className="font-mono text-foreground">After.exe</span>.</li>
             </ol>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button

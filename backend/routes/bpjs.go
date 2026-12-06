@@ -9,6 +9,9 @@ import (
 
 // SetupBPJSRoutes configures all BPJS-related routes
 func SetupBPJSRoutes(api *gin.RouterGroup) {
+	// Token-authenticated long-poll relay for Windows Tray App client
+	api.GET("/bpjs/fingerprint/relay/poll", handlers.PollBPJSFingerprintRelay)
+
 	bpjs := api.Group("/bpjs")
 	{
 		// Protected routes - require authentication

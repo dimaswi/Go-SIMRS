@@ -4,12 +4,17 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"starter/backend/pkg/fpbridge"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -20,7 +25,8 @@ var (
 	advapi32 = syscall.NewLazyDLL("advapi32.dll")
 
 	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
-	procCreateMutexW        = kernel32.NewProc("CreateMutexW")
+	procCreateMutexW        = user32.NewProc("CreateMutexW") // fallback below
+	procCreateMutexK32      = kernel32.NewProc("CreateMutexW")
 	procRegisterClassExW    = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW     = user32.NewProc("CreateWindowExW")
 	procDefWindowProcW      = user32.NewProc("DefWindowProcW")
@@ -76,6 +82,13 @@ const (
 	errAlready    = 183
 	runRegPath    = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runRegName    = "SIMRSBPJSFingerprint"
+)
+
+var (
+	_            = procCreateMutexW
+	relayMu      sync.RWMutex
+	relayStatus  = "Belum terpasang ke server (Mode lokal 127.0.0.1:47291)"
+	relayPollURL string
 )
 
 type wndClassExW struct {
@@ -134,6 +147,58 @@ func utf16Copy(dst []uint16, s string) {
 	dst[len(dst)-1] = 0
 }
 
+func setRelayStatus(s string) {
+	relayMu.Lock()
+	relayStatus = s
+	relayMu.Unlock()
+}
+
+func getRelayStatus() string {
+	relayMu.RLock()
+	defer relayMu.RUnlock()
+	return relayStatus
+}
+
+func configFilePath() string {
+	dir := os.Getenv("LOCALAPPDATA")
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "SIMRS-BPJS-Fingerprint", "config.json")
+}
+
+func loadOrSyncRelayConfig() *fpbridge.TrayEmbeddedConfig {
+	if exePath, err := os.Executable(); err == nil {
+		if f, err := os.Open(exePath); err == nil {
+			stat, _ := f.Stat()
+			size := stat.Size()
+			readStart := int64(0)
+			if size > 8192 {
+				readStart = size - 8192
+			}
+			_, _ = f.Seek(readStart, io.SeekStart)
+			tail, _ := io.ReadAll(f)
+			_ = f.Close()
+			if cfg := fpbridge.ExtractEmbeddedConfig(tail); cfg != nil {
+				cfgPath := configFilePath()
+				_ = os.MkdirAll(filepath.Dir(cfgPath), 0755)
+				if raw, mErr := json.MarshalIndent(cfg, "", "  "); mErr == nil {
+					_ = os.WriteFile(cfgPath, raw, 0600)
+				}
+				return cfg
+			}
+		}
+	}
+
+	if data, err := os.ReadFile(configFilePath()); err == nil {
+		var cfg fpbridge.TrayEmbeddedConfig
+		if json.Unmarshal(data, &cfg) == nil && cfg.ServerURL != "" && cfg.Token != "" {
+			return &cfg
+		}
+	}
+	return nil
+}
+
 func isAutoStartEnabled() bool {
 	subKey, _ := syscall.UTF16PtrFromString(runRegPath)
 	valName, _ := syscall.UTF16PtrFromString(runRegName)
@@ -178,7 +243,7 @@ func showContextMenu(hwnd uintptr) {
 	}
 	defer procDestroyMenu.Call(hMenu)
 
-	title, _ := syscall.UTF16PtrFromString("SIMRS BPJS Bridge (Port 47291)")
+	title, _ := syscall.UTF16PtrFromString(getRelayStatus())
 	openTxt, _ := syscall.UTF16PtrFromString("Buka Aplikasi Sidik Jari (After.exe)")
 	autoTxt, _ := syscall.UTF16PtrFromString("Auto-Start saat Login Windows")
 	exitTxt, _ := syscall.UTF16PtrFromString("Keluar")
@@ -198,6 +263,66 @@ func showContextMenu(hwnd uintptr) {
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 	procSetForegroundWindow.Call(hwnd)
 	procTrackPopupMenu.Call(hMenu, tpmBottomAl|tpmRightBtn, uintptr(pt.X), uintptr(pt.Y), 0, hwnd, 0)
+}
+
+func handleLaunchPayload(req fpbridge.LaunchRequest) {
+	if strings.TrimSpace(req.BPJSCardNumber) != "" {
+		_ = fpbridge.CopyToClipboard(strings.TrimSpace(req.BPJSCardNumber))
+	}
+	_ = fpbridge.LaunchAndFill(req)
+}
+
+func startOutboundRelay(cfg *fpbridge.TrayEmbeddedConfig) {
+	if cfg == nil || cfg.ServerURL == "" || cfg.Token == "" {
+		return
+	}
+	pollURL := strings.TrimRight(cfg.ServerURL, "/") + "/api/bpjs/fingerprint/relay/poll?token=" + url.QueryEscape(cfg.Token)
+	relayPollURL = pollURL
+	client := &http.Client{Timeout: 35 * time.Second}
+
+	for {
+		req, err := http.NewRequest(http.MethodGet, pollURL, nil)
+		if err != nil {
+			setRelayStatus("Relay URL tidak valid")
+			time.Sleep(5 * time.Second)
+			continue
+		}
+
+		resp, err := client.Do(req)
+		if err != nil {
+			setRelayStatus("Relay terputus, menyambung ulang...")
+			time.Sleep(3 * time.Second)
+			continue
+		}
+
+		if resp.StatusCode == http.StatusUnauthorized {
+			_ = resp.Body.Close()
+			setRelayStatus("Token relay kedaluwarsa — unduh ulang Tray App")
+			time.Sleep(30 * time.Second)
+			continue
+		}
+
+		if resp.StatusCode == http.StatusNoContent {
+			_ = resp.Body.Close()
+			setRelayStatus("Terhubung ke Server SIMRS (" + cfg.ServerURL + ")")
+			continue
+		}
+
+		if resp.StatusCode == http.StatusOK {
+			setRelayStatus("Terhubung ke Server SIMRS (" + cfg.ServerURL + ")")
+			var launchReq fpbridge.LaunchRequest
+			decErr := json.NewDecoder(resp.Body).Decode(&launchReq)
+			_ = resp.Body.Close()
+			if decErr == nil {
+				go handleLaunchPayload(launchReq)
+			}
+			continue
+		}
+
+		_ = resp.Body.Close()
+		setRelayStatus("Server HTTP " + resp.Status + " — mencoba ulang")
+		time.Sleep(5 * time.Second)
+	}
 }
 
 func startHTTPServer() {
@@ -234,12 +359,7 @@ func startHTTPServer() {
 			http.Error(w, "Invalid payload", http.StatusBadRequest)
 			return
 		}
-		if strings.TrimSpace(req.BPJSCardNumber) != "" {
-			_ = fpbridge.CopyToClipboard(strings.TrimSpace(req.BPJSCardNumber))
-		}
-		go func(payload fpbridge.LaunchRequest) {
-			_ = fpbridge.LaunchAndFill(payload)
-		}(req)
+		go handleLaunchPayload(req)
 
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"ok":true,"message":"Aplikasi sidik jari BPJS dibuka oleh Tray App"}`))
@@ -252,9 +372,11 @@ func main() {
 	runtime.LockOSThread()
 
 	mutexName, _ := syscall.UTF16PtrFromString(`Local\SIMRSBPJSFingerprintTrayMutex`)
-	_, _, callErr := procCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(mutexName)))
+	_, _, callErr := procCreateMutexK32.Call(0, 0, uintptr(unsafe.Pointer(mutexName)))
 	if errno, ok := callErr.(syscall.Errno); ok && errno == errAlready {
-		msg, _ := syscall.UTF16PtrFromString("SIMRS BPJS Fingerprint Bridge sudah berjalan di System Tray (127.0.0.1:47291).")
+		// Refresh saved config if newly downloaded exe with new overlay was started
+		_ = loadOrSyncRelayConfig()
+		msg, _ := syscall.UTF16PtrFromString("SIMRS BPJS Fingerprint Bridge sudah berjalan di System Tray.")
 		capTxt, _ := syscall.UTF16PtrFromString("SIMRS BPJS Bridge")
 		procMessageBoxW.Call(0, uintptr(unsafe.Pointer(msg)), uintptr(unsafe.Pointer(capTxt)), mbIconInfo)
 		return
@@ -264,6 +386,11 @@ func main() {
 		setAutoStart(true)
 	}
 
+	cfg := loadOrSyncRelayConfig()
+	if cfg != nil {
+		setRelayStatus("Menyambungkan ke " + cfg.ServerURL + "...")
+		go startOutboundRelay(cfg)
+	}
 	go startHTTPServer()
 
 	hInst, _, _ := procGetModuleHandleW.Call(0)
@@ -325,9 +452,13 @@ func main() {
 	nid.UCallbackMessage = wmAppTray
 	nid.HIcon = hIcon
 	nid.DwInfoFlags = niifInfo
-	utf16Copy(nid.SzTip[:], "SIMRS BPJS Fingerprint Bridge (127.0.0.1:47291)")
+	utf16Copy(nid.SzTip[:], "SIMRS BPJS Fingerprint Bridge")
 	utf16Copy(nid.SzInfoTitle[:], "SIMRS BPJS Fingerprint Bridge")
-	utf16Copy(nid.SzInfo[:], "Bridge aktif di System Tray. Klik tombol sidik jari di SIMRS untuk membuka After.exe.")
+	if cfg != nil && relayPollURL != "" {
+		utf16Copy(nid.SzInfo[:], "Terhubung ke "+cfg.ServerURL+". Klik tombol sidik jari di SIMRS untuk membuka After.exe.")
+	} else {
+		utf16Copy(nid.SzInfo[:], "Bridge aktif di System Tray (127.0.0.1:47291).")
+	}
 	procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&nid)))
 
 	var m msgStruct

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -8,9 +9,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"starter/backend/database"
+	"starter/backend/middleware"
 	"starter/backend/models"
 	"starter/backend/pkg/fpbridge"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,6 +28,85 @@ type launchBPJSFingerprintRequest struct {
 	AutoSubmit     bool   `json:"auto_submit"`
 	BPJSCardNumber string `json:"bpjs_card_number"`
 	PatientNIK     string `json:"patient_nik"`
+}
+
+type trayRelaySession struct {
+	mu       sync.Mutex
+	lastSeen time.Time
+	ch       chan fpbridge.LaunchRequest
+}
+
+var (
+	trayRelayMu       sync.Mutex
+	trayRelaySessions = make(map[uint]*trayRelaySession)
+)
+
+func getOrCreateRelaySession(userID uint) *trayRelaySession {
+	trayRelayMu.Lock()
+	defer trayRelayMu.Unlock()
+	sess, ok := trayRelaySessions[userID]
+	if !ok {
+		sess = &trayRelaySession{
+			ch: make(chan fpbridge.LaunchRequest, 4),
+		}
+		trayRelaySessions[userID] = sess
+	}
+	return sess
+}
+
+func markRelayActive(userID uint) *trayRelaySession {
+	sess := getOrCreateRelaySession(userID)
+	sess.mu.Lock()
+	sess.lastSeen = time.Now()
+	sess.mu.Unlock()
+	return sess
+}
+
+func dispatchToRelay(userID uint, req fpbridge.LaunchRequest) bool {
+	if userID == 0 {
+		return false
+	}
+	trayRelayMu.Lock()
+	sess, ok := trayRelaySessions[userID]
+	trayRelayMu.Unlock()
+	if !ok {
+		return false
+	}
+
+	sess.mu.Lock()
+	active := time.Since(sess.lastSeen) < 40*time.Second
+	sess.mu.Unlock()
+	if !active {
+		return false
+	}
+
+	select {
+	case sess.ch <- req:
+		return true
+	default:
+		// Replace stale item if queue full
+		select {
+		case <-sess.ch:
+		default:
+		}
+		select {
+		case sess.ch <- req:
+			return true
+		default:
+			return false
+		}
+	}
+}
+
+func currentAuthUserID(c *gin.Context) uint {
+	val, exists := c.Get("userID")
+	if !exists {
+		return 0
+	}
+	if uid, ok := val.(uint); ok {
+		return uid
+	}
+	return 0
 }
 
 func resolveBPJSFingerprintInput(input launchBPJSFingerprintRequest) (executablePath, username, password, bpjsCardNumber string, err error, status int) {
@@ -66,8 +149,8 @@ func resolveBPJSFingerprintInput(input launchBPJSFingerprintRequest) (executable
 	return executablePath, username, password, bpjsCardNumber, nil, http.StatusOK
 }
 
-// LaunchBPJSFingerprintApp opens After.exe natively on Windows localhost or returns
-// client_bridge parameters for the native Windows Tray App when running on Linux.
+// LaunchBPJSFingerprintApp opens After.exe natively on Windows localhost, dispatches via
+// outbound HTTPS relay when client Tray App is connected, or returns client_bridge payload.
 func LaunchBPJSFingerprintApp(c *gin.Context) {
 	var input launchBPJSFingerprintRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -78,6 +161,32 @@ func LaunchBPJSFingerprintApp(c *gin.Context) {
 	executablePath, username, password, bpjsCardNumber, err, statusCode := resolveBPJSFingerprintInput(input)
 	if err != nil {
 		c.JSON(statusCode, gin.H{"error": err.Error()})
+		return
+	}
+
+	launchReq := fpbridge.LaunchRequest{
+		ExecutablePath: executablePath,
+		Username:       username,
+		Password:       password,
+		AutoSubmit:     input.AutoSubmit,
+		BPJSCardNumber: bpjsCardNumber,
+	}
+
+	// Prefer active HTTPS outbound relay from client Tray App (immune to Brave Shields / PNA).
+	if userID := currentAuthUserID(c); dispatchToRelay(userID, launchReq) {
+		msg := "Aplikasi sidik jari BPJS dibuka oleh SIMRS Tray App"
+		if bpjsCardNumber != "" {
+			msg += " (No. Kartu disalin)"
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"message": msg,
+			"data": gin.H{
+				"mode":             "relay_dispatched",
+				"executable_path":  executablePath,
+				"auto_submit":      input.AutoSubmit,
+				"bpjs_card_number": bpjsCardNumber,
+			},
+		})
 		return
 	}
 
@@ -116,13 +225,7 @@ func LaunchBPJSFingerprintApp(c *gin.Context) {
 		return
 	}
 
-	if err := fpbridge.LaunchAndFill(fpbridge.LaunchRequest{
-		ExecutablePath: executablePath,
-		Username:       username,
-		Password:       password,
-		AutoSubmit:     input.AutoSubmit,
-		BPJSCardNumber: bpjsCardNumber,
-	}); err != nil {
+	if err := fpbridge.LaunchAndFill(launchReq); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":  "Gagal membuka aplikasi sidik jari BPJS",
 			"detail": err.Error(),
@@ -146,6 +249,29 @@ func LaunchBPJSFingerprintApp(c *gin.Context) {
 	})
 }
 
+// PollBPJSFingerprintRelay holds a long-poll HTTP request from the client Windows Tray App.
+func PollBPJSFingerprintRelay(c *gin.Context) {
+	token := strings.TrimSpace(c.Query("token"))
+	userID, ok := middleware.VerifyFingerprintTrayToken(token)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token Tray App tidak valid"})
+		return
+	}
+
+	sess := markRelayActive(userID)
+	timer := time.NewTimer(25 * time.Second)
+	defer timer.Stop()
+
+	select {
+	case req := <-sess.ch:
+		c.JSON(http.StatusOK, req)
+	case <-timer.C:
+		c.Status(http.StatusNoContent)
+	case <-c.Request.Context().Done():
+		return
+	}
+}
+
 func resolveTrayExePath() (string, error) {
 	candidates := []string{"bpjs-fingerprint-tray.exe"}
 	if exePath, err := os.Executable(); err == nil {
@@ -157,7 +283,6 @@ func resolveTrayExePath() (string, error) {
 		}
 	}
 
-	// Dev fallback: compile on demand if Go toolchain is present alongside ./cmd/fingerprint-tray
 	if _, err := os.Stat(filepath.Join("cmd", "fingerprint-tray")); err == nil {
 		outPath := filepath.Join(os.TempDir(), "bpjs-fingerprint-tray.exe")
 		cmd := exec.Command("go", "build", "-ldflags=-s -w -H=windowsgui", "-o", outPath, "./cmd/fingerprint-tray")
@@ -171,7 +296,50 @@ func resolveTrayExePath() (string, error) {
 	return "", fmt.Errorf("binary bpjs-fingerprint-tray.exe tidak ditemukan di server")
 }
 
-// DownloadBPJSFingerprintTrayApp serves the native Windows Go tray helper executable (SIMRS-BPJS-Fingerprint.exe).
+func resolveOriginURL(c *gin.Context) string {
+	if origin := strings.TrimSpace(c.Query("origin")); strings.HasPrefix(origin, "http://") || strings.HasPrefix(origin, "https://") {
+		return strings.TrimRight(origin, "/")
+	}
+	scheme := strings.TrimSpace(c.GetHeader("X-Forwarded-Proto"))
+	if scheme == "" {
+		if c.Request.TLS != nil {
+			scheme = "https"
+		} else {
+			scheme = "http"
+		}
+	}
+	host := strings.TrimSpace(c.GetHeader("X-Forwarded-Host"))
+	if host == "" {
+		host = c.Request.Host
+	}
+	if host == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s://%s", scheme, host)
+}
+
+func buildTrayExeWithConfig(rawExe []byte, serverURL, token string) []byte {
+	if serverURL == "" || token == "" {
+		return rawExe
+	}
+	cfgJSON, err := json.Marshal(fpbridge.TrayEmbeddedConfig{
+		ServerURL: serverURL,
+		Token:     token,
+	})
+	if err != nil {
+		return rawExe
+	}
+	trailer := append([]byte("\n"+fpbridge.OverlayStartMarker), cfgJSON...)
+	trailer = append(trailer, []byte(fpbridge.OverlayEndMarker+"\n")...)
+
+	out := make([]byte, len(rawExe)+len(trailer))
+	copy(out, rawExe)
+	copy(out[len(rawExe):], trailer)
+	return out
+}
+
+// DownloadBPJSFingerprintTrayApp serves the personalized native Windows Go tray executable
+// with embedded server URL and signed relay token in the PE overlay.
 func DownloadBPJSFingerprintTrayApp(c *gin.Context) {
 	exePath, err := resolveTrayExePath()
 	if err != nil {
@@ -179,14 +347,21 @@ func DownloadBPJSFingerprintTrayApp(c *gin.Context) {
 		return
 	}
 
-	data, err := os.ReadFile(exePath)
+	rawExe, err := os.ReadFile(exePath)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membaca file Tray App: " + err.Error()})
 		return
 	}
 
+	serverURL := resolveOriginURL(c)
+	token := ""
+	if userID := currentAuthUserID(c); userID > 0 {
+		token = middleware.SignFingerprintTrayToken(userID)
+	}
+	personalized := buildTrayExeWithConfig(rawExe, serverURL, token)
+
 	c.Header("Content-Disposition", `attachment; filename="SIMRS-BPJS-Fingerprint.exe"`)
-	c.Data(http.StatusOK, "application/octet-stream", data)
+	c.Data(http.StatusOK, "application/octet-stream", personalized)
 }
 
 func loadBPJSFingerprintCredentials() (string, string, error) {

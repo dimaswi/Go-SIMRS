@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"starter/backend/middleware"
+	"starter/backend/pkg/fpbridge"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -41,5 +43,23 @@ func TestLaunchBPJSFingerprintValidation(t *testing.T) {
 	LaunchBPJSFingerprintApp(c)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for non-.exe path, got %d", w.Code)
+	}
+}
+
+func TestTrayOverlayConfigAndToken(t *testing.T) {
+	token := middleware.SignFingerprintTrayToken(42)
+	uid, ok := middleware.VerifyFingerprintTrayToken(token)
+	if !ok || uid != 42 {
+		t.Fatalf("failed to verify signed tray token: ok=%v uid=%d", ok, uid)
+	}
+
+	fakeExe := []byte("MZ....fake_pe_payload....")
+	wrapped := buildTrayExeWithConfig(fakeExe, "https://simrs.klinikmuhammadiyahkedungadem.id", token)
+	cfg := fpbridge.ExtractEmbeddedConfig(wrapped)
+	if cfg == nil {
+		t.Fatalf("expected embedded overlay config to be extracted")
+	}
+	if cfg.ServerURL != "https://simrs.klinikmuhammadiyahkedungadem.id" || cfg.Token != token {
+		t.Fatalf("unexpected extracted config: %+v", cfg)
 	}
 }
