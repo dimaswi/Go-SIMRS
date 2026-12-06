@@ -265,7 +265,7 @@ export default function CheckInScannerPage() {
       }
     } catch {
       const rawText = data.trim();
-      if (rawText.length >= 5) {
+      if (rawText.length >= 3) {
         await processCheckInByRegNo(rawText);
       } else {
         toast({
@@ -314,22 +314,36 @@ export default function CheckInScannerPage() {
     }
   };
 
-  // Check-in via Nomor Registrasi SIMRS atau Kode Booking MJKN
+  // Check-in via Nomor Registrasi SIMRS, Kode Booking MJKN, atau Nomor Antrian (khusus hari ini)
   const processCheckInByRegNo = async (regNo: string) => {
     setLoading(true);
     try {
+      const normalized = regNo.trim().toUpperCase();
+      const now = new Date();
+      const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
       let searchResult = await registrationApi.getAll({
-        registration_number: regNo,
+        registration_number: normalized,
         limit: 1,
-      } as any);
+      });
       let regs = searchResult.data.data || [];
-      let match = regs.find((r: any) => r.registration_number === regNo);
+      let match = regs.find((r: any) => r.registration_number?.toUpperCase() === normalized);
 
       if (!match) {
         searchResult = await registrationApi.getAll({
-          kode_booking: regNo,
+          kode_booking: normalized,
           limit: 1,
-        } as any);
+        });
+        regs = searchResult.data.data || [];
+        if (regs.length > 0) match = regs[0];
+      }
+
+      if (!match) {
+        searchResult = await registrationApi.getAll({
+          queue_number: normalized,
+          date: todayLocal,
+          limit: 1,
+        });
         regs = searchResult.data.data || [];
         if (regs.length > 0) match = regs[0];
       }
@@ -339,7 +353,7 @@ export default function CheckInScannerPage() {
       } else {
         setCheckInResult({
           success: false,
-          message: `Pendaftaran atau Kode Booking "${regNo}" tidak ditemukan.`,
+          message: `Pendaftaran, Kode Booking, atau Nomor Antrian "${normalized}" aktif hari ini tidak ditemukan.`,
         });
         setLoading(false);
       }
@@ -396,7 +410,7 @@ export default function CheckInScannerPage() {
         variant: "destructive",
         title: "Input Kosong",
         description:
-          "Masukkan nomor registrasi, kode booking MJKN, atau nomor surat kontrol.",
+          "Masukkan nomor antrian hari ini (mis. D001), nomor registrasi, kode booking MJKN, atau nomor surat kontrol.",
       });
       return;
     }
@@ -909,7 +923,9 @@ export default function CheckInScannerPage() {
                       </div>
 
                       <p className="text-sm font-medium leading-relaxed text-slate-600">
-                        Masukkan <strong className="text-slate-900">Kode Booking MJKN</strong>,{" "}
+                        Masukkan <strong className="text-slate-900">Nomor Antrian</strong> (mis.{" "}
+                        <span className="font-mono text-xs">D001</span>),{" "}
+                        <strong className="text-slate-900">Kode Booking MJKN</strong>,{" "}
                         <strong className="text-slate-900">Nomor Registrasi</strong> (mis.{" "}
                         <span className="font-mono text-xs">REG202601050001</span>), atau{" "}
                         <strong className="text-slate-900">Nomor Surat Kontrol BPJS</strong>{" "}
@@ -923,7 +939,7 @@ export default function CheckInScannerPage() {
                         onKeyDown={(e) => {
                           if (e.key === "Enter") void handleManualCheckIn();
                         }}
-                        placeholder="Ketik Kode Booking / No. Registrasi / No. SK..."
+                        placeholder="Ketik No. Antrian (D001) / Kode Booking / No. Reg..."
                         className="h-16 w-full rounded-2xl border-2 border-slate-300 bg-slate-50 px-5 font-mono text-2xl font-black tracking-wider text-slate-900 placeholder:text-lg placeholder:font-semibold focus:border-blue-600 focus:bg-white focus:outline-none"
                       />
                     </div>

@@ -33,6 +33,7 @@ export interface RoomQueue {
   updated_at: string;
   // MJKN/BPJS info
   is_mjkn?: boolean;
+  registration_source?: 'mjkn' | 'kiosk' | 'manual';
   bpjs_queue?: BPJSQueueInfo;
 }
 

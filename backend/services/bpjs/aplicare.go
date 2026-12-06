@@ -121,15 +121,22 @@ func NewAplicareClient() (*AplicareClient, error) {
 	}
 
 	// Pilih base URL sesuai environment
-	// Aplicare: dev=https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest (prod: belum ada URL resmi)
+	// Aplicare: dev=https://dvlp.bpjs-kesehatan.go.id:8888/aplicaresws/rest, prod=https://new-api.bpjs-kesehatan.go.id/aplicaresws/rest
 	var baseURL string
 	if environment == "production" {
-		baseURL = configMap["base_url_prod"]
+		baseURL = strings.TrimSpace(configMap["base_url_prod"])
+		if baseURL == "" {
+			baseURL = "https://new-api.bpjs-kesehatan.go.id/aplicaresws/rest"
+		}
 	} else {
-		baseURL = configMap["base_url_dev"]
+		baseURL = strings.TrimSpace(configMap["base_url_dev"])
 	}
 	if baseURL != "" {
 		baseURL = strings.TrimRight(baseURL, "/")
+		// Cegah redirect http -> https yang menurunkan method POST menjadi GET (HTTP 405)
+		if strings.HasPrefix(baseURL, "http://") && strings.Contains(strings.ToLower(baseURL), "bpjs-kesehatan.go.id") {
+			baseURL = "https://" + strings.TrimPrefix(baseURL, "http://")
+		}
 	}
 
 	fmt.Printf("[Aplicare Client] Environment=%s, BaseURL=%s\n", environment, baseURL)
@@ -216,7 +223,11 @@ func (c *AplicareClient) request(method, endpoint string, body interface{}) ([]b
 
 	fmt.Printf("[Aplicare Response] Status=%d, Body=%s\n", resp.StatusCode, string(respBody))
 
-	logAplicareSync(method, fullURL, reqBodyStr, string(respBody), resp.StatusCode, int(duration), "")
+	errMsg := ""
+	if resp.StatusCode >= 400 {
+		errMsg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+	}
+	logAplicareSync(method, fullURL, reqBodyStr, string(respBody), resp.StatusCode, int(duration), errMsg)
 	return respBody, resp.StatusCode, nil
 }
 
@@ -415,6 +426,91 @@ func MapRoomClassToAplicare(roomClass string) string {
 	}
 }
 
+// AplicareUnitTarget represents an aggregated Aplicare bed room target built from one or more SIMRS room units.
+type AplicareUnitTarget struct {
+	KodeKelas        string
+	KodeRuang        string
+	NamaRuang        string
+	Class            string
+	TotalBeds        int
+	AvailableBeds    int
+	UnitIDs          []uint
+	UnitNames        []string
+	ExplicitlyLinked bool
+}
+
+// BuildAplicareTargetsForRoom resolves and aggregates SIMRS RoomUnit statistics into Aplicare targets.
+// Explicitly linked units (aplicare_kode_ruang/aplicare_kode_kelas) take priority over auto-generated codes.
+func BuildAplicareTargetsForRoom(room *models.Room, stats []models.RoomUnitStat) []AplicareUnitTarget {
+	targets := make([]AplicareUnitTarget, 0, len(stats))
+	indexByKey := make(map[string]int, len(stats))
+
+	for _, stat := range stats {
+		explicit := strings.TrimSpace(stat.AplicareKodeRuang) != ""
+
+		kodeRuang := strings.TrimSpace(stat.AplicareKodeRuang)
+		if kodeRuang == "" {
+			kodeRuang = stat.UnitCode
+			if kodeRuang == "" {
+				kodeRuang = fmt.Sprintf("%s-%d", room.Code, stat.UnitID)
+			}
+			// Ambil 10 karakter TERAKHIR agar bagian unik (-001, -002, dst.) tetap terjaga
+			if len(kodeRuang) > 10 {
+				kodeRuang = kodeRuang[len(kodeRuang)-10:]
+			}
+		}
+
+		kodeKelas := strings.TrimSpace(stat.AplicareKodeKelas)
+		if kodeKelas == "" {
+			kodeKelas = MapRoomClassToAplicare(stat.Class)
+		}
+
+		namaRuang := strings.TrimSpace(stat.AplicareNamaRuang)
+		if namaRuang == "" {
+			namaRuang = stat.UnitName
+			if namaRuang == "" {
+				namaRuang = room.Name
+			}
+		}
+
+		key := kodeKelas + "|" + kodeRuang
+		if idx, exists := indexByKey[key]; exists {
+			targets[idx].TotalBeds += stat.TotalBeds
+			targets[idx].AvailableBeds += stat.AvailableBeds
+			targets[idx].UnitIDs = append(targets[idx].UnitIDs, stat.UnitID)
+			if stat.UnitName != "" {
+				targets[idx].UnitNames = append(targets[idx].UnitNames, stat.UnitName)
+			}
+			targets[idx].ExplicitlyLinked = targets[idx].ExplicitlyLinked || explicit
+			// If multiple SIMRS units map to one Aplicare room without custom namaRuang, prefer parent room name
+			if strings.TrimSpace(stat.AplicareNamaRuang) == "" && room.Name != "" {
+				targets[idx].NamaRuang = room.Name
+			}
+			continue
+		}
+
+		unitNames := make([]string, 0, 1)
+		if stat.UnitName != "" {
+			unitNames = append(unitNames, stat.UnitName)
+		}
+
+		indexByKey[key] = len(targets)
+		targets = append(targets, AplicareUnitTarget{
+			KodeKelas:        kodeKelas,
+			KodeRuang:        kodeRuang,
+			NamaRuang:        namaRuang,
+			Class:            stat.Class,
+			TotalBeds:        stat.TotalBeds,
+			AvailableBeds:    stat.AvailableBeds,
+			UnitIDs:          []uint{stat.UnitID},
+			UnitNames:        unitNames,
+			ExplicitlyLinked: explicit,
+		})
+	}
+
+	return targets
+}
+
 // UpdateRoomBedAvailability menghitung ketersediaan bed pada suatu room dan update ke Aplicare.
 // source menjelaskan pemicu sinkronisasi agar jejak log lebih mudah dibaca.
 func UpdateRoomBedAvailability(roomID uint, source string) {
@@ -438,6 +534,7 @@ func UpdateRoomBedAvailability(roomID uint, source string) {
 		}
 
 		unitStats := room.ComputeBedStatsByUnit(database.DB)
+		targets := BuildAplicareTargetsForRoom(&room, unitStats)
 		fmt.Printf("[Aplicare] Mulai sync room %s source=%s\n", room.Code, source)
 
 		client, err := NewAplicareClient()
@@ -446,51 +543,43 @@ func UpdateRoomBedAvailability(roomID uint, source string) {
 			return
 		}
 
-		for _, stat := range unitStats {
-			kodeKelas := MapRoomClassToAplicare(stat.Class)
+		existingByKey := make(map[string]bool)
+		existingByCode := make(map[string]bool)
+		if beds, err := client.ReadBed(1, 500); err == nil {
+			for _, b := range beds {
+				existingByKey[b.KodeKelas+"|"+b.KodeRuang] = true
+				existingByCode[b.KodeRuang] = true
+			}
+		} else {
+			fmt.Printf("[Aplicare] Gagal membaca daftar kamar Aplicare room %s source=%s: %v\n", room.Code, source, err)
+			return
+		}
 
-			kodeRuang := stat.UnitCode
-			if kodeRuang == "" {
-				kodeRuang = fmt.Sprintf("%s-%d", room.Code, stat.UnitID)
-			}
-			
-			// Ambil 10 karakter TERAKHIR agar bagian unik (-001, -002, dst.) tetap terjaga
-			if len(kodeRuang) > 10 {
-				kodeRuang = kodeRuang[len(kodeRuang)-10:]
-			}
-
-			namaRuang := stat.UnitName
-			if namaRuang == "" {
-				namaRuang = room.Name
-			}
-
-			mapped, _, err := client.IsRoomMappedInAplicare(kodeRuang)
-			if err != nil {
-				fmt.Printf("[Aplicare] Gagal cek mapping kamar %s source=%s: %v\n", kodeRuang, source, err)
-				continue
-			}
+		for _, target := range targets {
+			key := target.KodeKelas + "|" + target.KodeRuang
+			mapped := existingByKey[key] || existingByCode[target.KodeRuang]
 			if !mapped {
-				fmt.Printf("[Aplicare] Skip update kamar %s source=%s karena belum termapping di Aplicare\n", kodeRuang, source)
+				fmt.Printf("[Aplicare] Skip update kamar %s (%s) source=%s karena belum termapping di Aplicare\n", target.KodeRuang, target.KodeKelas, source)
 				continue
 			}
 
 			req := AplicareBedRequest{
-				KodeKelas:          kodeKelas,
-				KodeRuang:          kodeRuang,
-				NamaRuang:          namaRuang,
-				Kapasitas:          strconv.Itoa(stat.TotalBeds),
-				Tersedia:           strconv.Itoa(stat.AvailableBeds),
+				KodeKelas:          target.KodeKelas,
+				KodeRuang:          target.KodeRuang,
+				NamaRuang:          target.NamaRuang,
+				Kapasitas:          strconv.Itoa(target.TotalBeds),
+				Tersedia:           strconv.Itoa(target.AvailableBeds),
 				TersediaPria:       "0",
 				TersediaWanita:     "0",
 				TersediaPriaWanita: "0",
 			}
 
 			if err := client.UpdateBed(req); err != nil {
-				fmt.Printf("[Aplicare] Gagal update bed availability kamar %s kelas %s source=%s: %v\n", kodeRuang, stat.Class, source, err)
+				fmt.Printf("[Aplicare] Gagal update bed availability kamar %s kelas %s source=%s: %v\n", target.KodeRuang, target.KodeKelas, source, err)
 				continue
 			}
 
-			fmt.Printf("[Aplicare] Berhasil update bed availability kamar %s kelas %s source=%s: kapasitas=%d tersedia=%d\n", kodeRuang, stat.Class, source, stat.TotalBeds, stat.AvailableBeds)
+			fmt.Printf("[Aplicare] Berhasil update bed availability kamar %s kelas %s source=%s: kapasitas=%d tersedia=%d\n", target.KodeRuang, target.KodeKelas, source, target.TotalBeds, target.AvailableBeds)
 		}
 	}()
 }

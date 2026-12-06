@@ -45,6 +45,87 @@ func newBPJSResponse(code int, message string, response interface{}) BPJSWebhook
 	return resp
 }
 
+// checkWebhookDoctorScheduleAvailable verifies whether the room and doctor schedule are active (not OFF/closed)
+// on the given service date and practice slot. Returns (false, reason) when the doctor is set OFF.
+func checkWebhookDoctorScheduleAvailable(roomID uint, employeeID uint, tanggal time.Time, jamPraktek string) (bool, string) {
+	dateStr := tanggal.Format("2006-01-02")
+
+	// 1. Pastikan ruangan aktif
+	var room models.Room
+	if err := database.DB.First(&room, roomID).Error; err == nil && !room.IsActive {
+		return false, "Poli / ruangan sedang nonaktif (tutup)"
+	}
+
+	// 2. Cek pengecualian jadwal tanggal tertentu (dokter cuti / ruangan libur)
+	var exceptions []models.ScheduleException
+	database.DB.Where("DATE(exception_date) = ? AND is_active = ? AND exception_type IN ?",
+		dateStr, true, []string{"closed", "holiday"}).
+		Where("room_id IS NULL OR room_id = ?", roomID).
+		Find(&exceptions)
+
+	for _, exc := range exceptions {
+		if exc.EmployeeID == nil || (employeeID > 0 && *exc.EmployeeID == employeeID) {
+			reason := strings.TrimSpace(exc.Reason)
+			if reason != "" {
+				return false, fmt.Sprintf("Jadwal dokter sedang OFF pada tanggal %s (%s)", dateStr, reason)
+			}
+			return false, fmt.Sprintf("Jadwal dokter sedang OFF / libur pada tanggal %s", dateStr)
+		}
+	}
+
+	if employeeID == 0 {
+		return true, ""
+	}
+
+	// 3. Cek jadwal rutin dokter pada ruangan & hari bersangkutan
+	dayOfWeek := int(tanggal.Weekday())
+	var daySchedules []models.DoctorSchedule
+	database.DB.Where("room_id = ? AND employee_id = ? AND day_of_week = ?", roomID, employeeID, dayOfWeek).
+		Find(&daySchedules)
+
+	if len(daySchedules) > 0 {
+		normReqJam := strings.ReplaceAll(strings.TrimSpace(jamPraktek), " ", "")
+		var candidates []models.DoctorSchedule
+		if normReqJam != "" {
+			for _, sch := range daySchedules {
+				slot := strings.ReplaceAll(strings.TrimSpace(sch.StartTime+"-"+sch.EndTime), " ", "")
+				if slot == normReqJam {
+					candidates = append(candidates, sch)
+				}
+			}
+		}
+		if len(candidates) == 0 {
+			candidates = daySchedules
+		}
+
+		for _, sch := range candidates {
+			if !sch.IsActive {
+				continue
+			}
+			if sch.EffectiveFrom != nil && dateStr < sch.EffectiveFrom.Format("2006-01-02") {
+				continue
+			}
+			if sch.EffectiveTo != nil && dateStr > sch.EffectiveTo.Format("2006-01-02") {
+				continue
+			}
+			return true, ""
+		}
+
+		return false, "Jadwal praktik dokter sedang OFF / nonaktif"
+	}
+
+	// Jika dokter punya jadwal di hari lain pada ruangan ini namun tidak di hari target
+	var otherDayCount int64
+	database.DB.Model(&models.DoctorSchedule{}).
+		Where("room_id = ? AND employee_id = ?", roomID, employeeID).
+		Count(&otherDayCount)
+	if otherDayCount > 0 {
+		return false, "Dokter tidak memiliki jadwal praktik aktif pada hari tersebut"
+	}
+
+	return true, ""
+}
+
 // ================================================
 // 1. TOKEN - Generate token untuk BPJS
 // GET /bpjs-webhook/token
@@ -196,6 +277,12 @@ func BPJSWebhookStatusAntrean(c *gin.Context) {
 		return
 	}
 
+	// Cek apakah jadwal dokter di ruangan sedang OFF atau ada exception libur/cuti
+	if ok, reason := checkWebhookDoctorScheduleAvailable(poliMapping.RoomID, dokterMapping.EmployeeID, tanggal, req.JamPraktek); !ok {
+		c.JSON(http.StatusBadRequest, newBPJSResponse(400, reason, nil))
+		return
+	}
+
 	// Hitung total antrean hari ini
 	var totalAntrean int64
 	database.DB.Model(&models.BPJSQueue{}).
@@ -328,6 +415,12 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 		return
 	}
 
+	// Cek apakah jadwal dokter di ruangan sedang OFF atau ada exception libur/cuti
+	if ok, reason := checkWebhookDoctorScheduleAvailable(poliMapping.RoomID, dokterMapping.EmployeeID, tanggal, req.JamPraktek); !ok {
+		c.JSON(http.StatusBadRequest, newBPJSResponse(400, reason, nil))
+		return
+	}
+
 	// Hitung kuota (dibutuhkan semua response termasuk dedup)
 	kuotaJKN := dokterMapping.KuotaJKN
 	kuotaNonJKN := dokterMapping.KuotaNonJKN
@@ -348,10 +441,17 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 		Count(&nonJknCount)
 
 	// Cek duplikat booking
+	dateStr := tanggal.Format("2006-01-02")
 	var existingQueue models.BPJSQueue
-	if err := database.DB.Where("no_kartu = ? AND DATE(tanggal_periksa) = ? AND kode_poli = ? AND status != ?",
-		req.NomorKartu, tanggal.Format("2006-01-02"), req.KodePoli, "batal").
-		First(&existingQueue).Error; err == nil {
+	dupQuery := database.DB.Where("DATE(tanggal_periksa) = ? AND kode_poli = ? AND status != ?", dateStr, req.KodePoli, "batal")
+	if req.NIK != "" && req.NomorKartu != "" {
+		dupQuery = dupQuery.Where("(no_kartu = ? OR nik = ?)", req.NomorKartu, req.NIK)
+	} else if req.NomorKartu != "" {
+		dupQuery = dupQuery.Where("no_kartu = ?", req.NomorKartu)
+	} else if req.NIK != "" {
+		dupQuery = dupQuery.Where("nik = ?", req.NIK)
+	}
+	if (req.NomorKartu != "" || req.NIK != "") && dupQuery.First(&existingQueue).Error == nil {
 		// Sudah ada booking, return data yang ada
 		c.JSON(http.StatusOK, newBPJSResponse(200, "Ok", gin.H{
 			"nomorantrean":     existingQueue.NomorAntrean,
@@ -368,6 +468,24 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 			"keterangan":       "Anda sudah memiliki booking",
 		}))
 		return
+	}
+
+	// Cek apakah sudah ada antrean loket onsite aktif untuk NIK + poli + tanggal yang sama
+	// agar tidak terjadi antrean ganda antara MJKN dan Onsite dalam 1 poli
+	if req.NIK != "" {
+		var existingLoketQueue models.Queue
+		if err := database.DB.Where(
+			"room_id = ? AND DATE(queue_date) = ? AND status IN ? AND notes LIKE ?",
+			poliMapping.RoomID, dateStr,
+			[]string{"waiting", "called", "serving"},
+			"%NIK: "+req.NIK+"%",
+		).First(&existingLoketQueue).Error; err == nil {
+			c.JSON(http.StatusOK, newBPJSResponse(201,
+				fmt.Sprintf("Pasien sudah memiliki antrean onsite aktif di poli ini (No. Antrean: %s)", existingLoketQueue.QueueNumber),
+				nil,
+			))
+			return
+		}
 	}
 
 	// Cari pasien berdasarkan NIK atau nomor kartu BPJS
@@ -393,6 +511,20 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 	// Setelah pasien dibuat, MJKN akan retry Ambil Antrean otomatis
 	if !patientFound {
 		c.JSON(http.StatusOK, newBPJSResponse(202, "Pasien belum memiliki rekam medis, silakan daftar ke faskes.", nil))
+		return
+	}
+
+	// Cek apakah pasien sudah memiliki registrasi aktif (onsite/sudah check-in) di poli & tanggal yang sama
+	var activeReg models.Registration
+	if err := database.DB.Where(
+		"patient_id = ? AND destination_room_id = ? AND DATE(COALESCE(scheduled_date, registration_date)) = ? AND status IN ?",
+		patient.ID, poliMapping.RoomID, dateStr,
+		[]string{models.RegistrationStatusRegistered, models.RegistrationStatusInQueue, models.RegistrationStatusInProgress},
+	).First(&activeReg).Error; err == nil {
+		c.JSON(http.StatusOK, newBPJSResponse(201,
+			fmt.Sprintf("Pasien sudah terdaftar pada poli dan tanggal yang sama (%s)", activeReg.RegistrationNumber),
+			nil,
+		))
 		return
 	}
 
@@ -473,6 +605,24 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 			estimasiTime = estimasiTime.Add(time.Duration((angkaAntrean-1)*15) * time.Minute)
 			estimasiDilayani := estimasiTime.UnixMilli()
 
+			// Buat entri antrean loket jika registration belum tertaut ke antrean loket
+			var loketQueueID *uint = existingScheduledReg.QueueID
+			if loketQueueID == nil {
+				followUpRoom := poliMapping.Room
+				if followUpRoom == nil {
+					var r models.Room
+					if err := database.DB.First(&r, poliMapping.RoomID).Error; err == nil {
+						followUpRoom = &r
+					}
+				}
+				if followUpRoom != nil {
+					if lq, lqErr := createLoketQueueForMJKN(database.DB, followUpRoom, dokterMapping.NamaDokterBPJS, &patient, req.NIK, nomorAntrean, tanggal, kodeBooking); lqErr == nil {
+						loketQueueID = &lq.ID
+						database.DB.Model(&existingScheduledReg).Update("queue_id", lq.ID)
+					}
+				}
+			}
+
 			bpjsQueue := models.BPJSQueue{
 				KodeBooking:      kodeBooking,
 				NomorAntrean:     nomorAntrean,
@@ -494,6 +644,7 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 				EstimasiDilayani: estimasiDilayani,
 				Status:           "booking",
 				PatientID:        &patient.ID,
+				QueueID:          loketQueueID,
 				PoliMappingID:    &poliMapping.ID,
 				DoctorMappingID:  &dokterMapping.ID,
 				RoomID:           &poliMapping.RoomID,
@@ -572,23 +723,12 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 		queueCode = "A"
 	}
 
-	// Hitung nomor antrian MJKN dari RoomQueue dengan row locking (SELECT FOR UPDATE)
-	// Filter prefix queueCode saja agar tidak bentrok dengan nomor loket (A/B/E) di ruangan yang sama.
-	var lastRoomQueue models.RoomQueue
-	var queueNum int
-	if err := tx.Set("gorm:query_option", "FOR UPDATE").
-		Where("room_id = ? AND queue_date = ? AND queue_number LIKE ?", poliMapping.RoomID, tanggal, queueCode+"%").
-		Order("queue_number DESC").First(&lastRoomQueue).Error; err != nil {
-		queueNum = 1
-	} else {
-		var lastNum int
-		if n, _ := fmt.Sscanf(lastRoomQueue.QueueNumber, queueCode+"%d", &lastNum); n == 1 && lastNum > 0 {
-			queueNum = lastNum + 1
-		} else {
-			queueNum = 1
-		}
+	nomorAntrean, genErr := generateRoomQueueNumberByPrefix(tx, poliMapping.RoomID, queueCode, tanggal)
+	if genErr != nil {
+		tx.Rollback()
+		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat nomor antrean ruangan", nil))
+		return
 	}
-	nomorAntrean := fmt.Sprintf("%s%03d", queueCode, queueNum)
 	angkaAntrean := computeDailyRoomAngkaAntrean(tx, poliMapping.RoomID, tanggal, 0)
 
 	// 3. Estimasi dilayani
@@ -603,140 +743,193 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 	estimasiTime = estimasiTime.Add(time.Duration((angkaAntrean-1)*15) * time.Minute)
 	estimasiDilayani := estimasiTime.UnixMilli()
 
-	// 4. Buat Registration (status: scheduled untuk MJKN)
-	regNumber := generateRegistrationNumberForBPJSTx(tx, tanggal)
-	var visitCount int64
-	tx.Model(&models.Registration{}).Where("patient_id = ?", patient.ID).Count(&visitCount)
+	// 4. Selalu masukkan ke Antrean Loket (/queues) menggunakan prefix ruangan yang sama
+	loketQueue, lqErr := createLoketQueueForMJKN(tx, room, dokterMapping.NamaDokterBPJS, &patient, req.NIK, nomorAntrean, tanggal, kodeBooking)
+	if lqErr != nil {
+		tx.Rollback()
+		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat antrean loket: "+lqErr.Error(), nil))
+		return
+	}
 
-	// Cari atau buat user sistem BPJS untuk RegisteredByID
-	var bpjsUser models.User
-	if err := tx.Where("username = ?", "BPJS").First(&bpjsUser).Error; err != nil {
-		// Cari atau buat role sistem
-		var systemRole models.Role
-		if err := tx.Where("name = ?", "System").First(&systemRole).Error; err != nil {
-			systemRole = models.Role{
-				Name:        "System",
-				Description: "Akun sistem otomatis",
+	var bpjsQueue models.BPJSQueue
+	keteranganResponse := "Peserta harap datang ke loket pendaftaran atau anjungan check-in"
+
+	if !patient.IsFinal {
+		// Pasien baru / data rekam medis belum lengkap:
+		// JANGAN buat Registration/Visit/RoomQueue dulu; cukup buat antrean loket + BPJSQueue
+		// agar petugas melengkapi data di loket pendaftaran.
+		keteranganResponse = "Pasien baru / data belum lengkap, silakan ke loket pendaftaran untuk melengkapi data"
+		bpjsQueue = models.BPJSQueue{
+			KodeBooking:      kodeBooking,
+			NomorAntrean:     nomorAntrean,
+			AngkaAntrean:     angkaAntrean,
+			TanggalPeriksa:   tanggal,
+			JamPraktek:       req.JamPraktek,
+			KodePoli:         req.KodePoli,
+			NamaPoli:         poliMapping.NamaPoliBPJS,
+			KodeDokter:       fmt.Sprintf("%d", req.KodeDokter),
+			NamaDokter:       dokterMapping.NamaDokterBPJS,
+			JenisPasien:      "JKN",
+			NoKartu:          req.NomorKartu,
+			NIK:              req.NIK,
+			NoHP:             req.NoHP,
+			NoRM:             patient.NoRM,
+			NamaPasien:       patient.NamaLengkap,
+			JenisKunjungan:   req.JenisKunjungan,
+			NomorReferensi:   req.NomorReferensi,
+			EstimasiDilayani: estimasiDilayani,
+			Status:           "booking",
+			Keterangan:       keteranganResponse,
+			PatientID:        &patient.ID,
+			QueueID:          &loketQueue.ID,
+			PoliMappingID:    &poliMapping.ID,
+			DoctorMappingID:  &dokterMapping.ID,
+			RoomID:           &poliMapping.RoomID,
+		}
+		if err := tx.Create(&bpjsQueue).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal menyimpan antrean BPJS: "+err.Error(), nil))
+			return
+		}
+	} else {
+		// Pasien sudah terdaftar (IsFinal == true): buat Registration (scheduled) + Visit + RoomQueue + BPJSQueue
+		regNumber := generateRegistrationNumberForBPJSTx(tx, tanggal)
+		var visitCount int64
+		tx.Model(&models.Registration{}).Where("patient_id = ?", patient.ID).Count(&visitCount)
+
+		// Cari atau buat user sistem BPJS untuk RegisteredByID
+		var bpjsUser models.User
+		if err := tx.Where("username = ?", "BPJS").First(&bpjsUser).Error; err != nil {
+			// Cari atau buat role sistem
+			var systemRole models.Role
+			if err := tx.Where("name = ?", "System").First(&systemRole).Error; err != nil {
+				systemRole = models.Role{
+					Name:        "System",
+					Description: "Akun sistem otomatis",
+				}
+				if err := tx.Create(&systemRole).Error; err != nil {
+					tx.Rollback()
+					c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat role sistem: "+err.Error(), nil))
+					return
+				}
 			}
-			if err := tx.Create(&systemRole).Error; err != nil {
+
+			// Buat user sistem BPJS
+			bpjsUser = models.User{
+				Username: "BPJS",
+				FullName: "Sistem BPJS/MJKN",
+				Email:    "bpjs@system.local",
+				Password: "-", // Tidak bisa login
+				IsActive: false,
+				RoleID:   systemRole.ID,
+			}
+			if err := tx.Create(&bpjsUser).Error; err != nil {
 				tx.Rollback()
-				c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat role sistem: "+err.Error(), nil))
+				c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat user sistem BPJS: "+err.Error(), nil))
 				return
 			}
 		}
 
-		// Buat user sistem BPJS
-		bpjsUser = models.User{
-			Username: "BPJS",
-			FullName: "Sistem BPJS/MJKN",
-			Email:    "bpjs@system.local",
-			Password: "-", // Tidak bisa login
-			IsActive: false,
-			RoleID:   systemRole.ID,
+		registration := models.Registration{
+			RegistrationNumber: regNumber,
+			RegistrationDate:   tanggal,
+			RegistrationType:   "outpatient",
+			RegistrationSource: "mjkn",
+			PatientID:          patient.ID,
+			QueueID:            &loketQueue.ID,
+			DestinationRoomID:  poliMapping.RoomID,
+			DoctorID:           &dokterMapping.EmployeeID,
+			PaymentMethod:      "bpjs",
+			BPJSNumber:         req.NomorKartu,
+			Complaint:          "",
+			Status:             models.RegistrationStatusScheduled, // Scheduled untuk MJKN
+			Notes:              fmt.Sprintf("Booking MJKN: %s", kodeBooking),
+			VisitNumber:        int(visitCount + 1),
+			ScheduledDate:      &tanggal,
+			RegisteredByID:     bpjsUser.ID,
 		}
-		if err := tx.Create(&bpjsUser).Error; err != nil {
+
+		if err := tx.Create(&registration).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat user sistem BPJS: "+err.Error(), nil))
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat pendaftaran: "+err.Error(), nil))
 			return
 		}
-	}
 
-	registration := models.Registration{
-		RegistrationNumber: regNumber,
-		RegistrationDate:   tanggal,
-		RegistrationType:   "outpatient",
-		PatientID:          patient.ID,
-		DestinationRoomID:  poliMapping.RoomID,
-		DoctorID:           &dokterMapping.EmployeeID,
-		PaymentMethod:      "bpjs",
-		BPJSNumber:         req.NomorKartu,
-		Complaint:          "",
-		Status:             models.RegistrationStatusScheduled, // Scheduled untuk MJKN
-		Notes:              fmt.Sprintf("Booking MJKN: %s", kodeBooking),
-		VisitNumber:        int(visitCount + 1),
-		ScheduledDate:      &tanggal,
-		RegisteredByID:     bpjsUser.ID,
-	}
+		// 5. Buat Visit (status: scheduled untuk MJKN)
+		visitNumber := generateVisitNumberForBPJSTx(tx, tanggal)
+		visit := models.Visit{
+			VisitNumber:    visitNumber,
+			RegistrationID: registration.ID,
+			RoomID:         poliMapping.RoomID,
+			DoctorID:       &dokterMapping.EmployeeID,
+			VisitType:      models.VisitTypeOutpatient,
+			VisitPurpose:   "Pemeriksaan via MJKN",
+			Status:         models.VisitStatusScheduled, // Scheduled untuk MJKN
+			Complaint:      "",
+			Notes:          fmt.Sprintf("Booking MJKN: %s", kodeBooking),
+		}
 
-	if err := tx.Create(&registration).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat pendaftaran: "+err.Error(), nil))
-		return
-	}
+		if err := tx.Create(&visit).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat kunjungan: "+err.Error(), nil))
+			return
+		}
 
-	// 5. Buat Visit (status: scheduled untuk MJKN)
-	visitNumber := generateVisitNumberForBPJSTx(tx, tanggal)
-	visit := models.Visit{
-		VisitNumber:    visitNumber,
-		RegistrationID: registration.ID,
-		RoomID:         poliMapping.RoomID,
-		DoctorID:       &dokterMapping.EmployeeID,
-		VisitType:      models.VisitTypeOutpatient,
-		VisitPurpose:   "Pemeriksaan via MJKN",
-		Status:         models.VisitStatusScheduled, // Scheduled untuk MJKN
-		Complaint:      "",
-		Notes:          fmt.Sprintf("Booking MJKN: %s", kodeBooking),
-	}
+		// 6. Buat RoomQueue (status: reserved untuk MJKN - belum aktif di layar)
+		roomQueue := models.RoomQueue{
+			QueueNumber:       nomorAntrean,
+			QueueCode:         queueCode,
+			QueueDate:         tanggal,
+			VisitID:           visit.ID,
+			RoomID:            poliMapping.RoomID,
+			Priority:          models.RoomQueuePriorityNormal,
+			Status:            models.RoomQueueStatusReserved, // Reserved untuk MJKN
+			EstimatedWaitTime: (angkaAntrean - 1) * 15,
+			Notes:             fmt.Sprintf("MJKN Booking: %s", kodeBooking),
+		}
 
-	if err := tx.Create(&visit).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat kunjungan: "+err.Error(), nil))
-		return
-	}
+		if err := tx.Create(&roomQueue).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat antrian: "+err.Error(), nil))
+			return
+		}
 
-	// 6. Buat RoomQueue (status: reserved untuk MJKN - belum aktif di layar)
-	roomQueue := models.RoomQueue{
-		QueueNumber:       nomorAntrean,
-		QueueCode:         queueCode,
-		QueueDate:         tanggal,
-		VisitID:           visit.ID,
-		RoomID:            poliMapping.RoomID,
-		Priority:          models.RoomQueuePriorityNormal,
-		Status:            models.RoomQueueStatusReserved, // Reserved untuk MJKN
-		EstimatedWaitTime: (angkaAntrean - 1) * 15,
-		Notes:             fmt.Sprintf("MJKN Booking: %s", kodeBooking),
-	}
+		// 7. Buat BPJSQueue dan link ke Queue, Registration, Visit, RoomQueue
+		bpjsQueue = models.BPJSQueue{
+			KodeBooking:      kodeBooking,
+			NomorAntrean:     nomorAntrean,
+			AngkaAntrean:     angkaAntrean,
+			TanggalPeriksa:   tanggal,
+			JamPraktek:       req.JamPraktek,
+			KodePoli:         req.KodePoli,
+			NamaPoli:         poliMapping.NamaPoliBPJS,
+			KodeDokter:       fmt.Sprintf("%d", req.KodeDokter),
+			NamaDokter:       dokterMapping.NamaDokterBPJS,
+			JenisPasien:      "JKN",
+			NoKartu:          req.NomorKartu,
+			NIK:              req.NIK,
+			NoHP:             req.NoHP,
+			NoRM:             patient.NoRM,
+			NamaPasien:       patient.NamaLengkap,
+			JenisKunjungan:   req.JenisKunjungan,
+			NomorReferensi:   req.NomorReferensi,
+			EstimasiDilayani: estimasiDilayani,
+			Status:           "booking",
+			PatientID:        &patient.ID,
+			QueueID:          &loketQueue.ID,
+			PoliMappingID:    &poliMapping.ID,
+			DoctorMappingID:  &dokterMapping.ID,
+			RoomID:           &poliMapping.RoomID,
+			RegistrationID:   &registration.ID,
+			VisitID:          &visit.ID,
+			RoomQueueID:      &roomQueue.ID,
+		}
 
-	if err := tx.Create(&roomQueue).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membuat antrian: "+err.Error(), nil))
-		return
-	}
-
-	// 7. Buat BPJSQueue dan link ke Registration, Visit, RoomQueue
-	bpjsQueue := models.BPJSQueue{
-		KodeBooking:      kodeBooking,
-		NomorAntrean:     nomorAntrean,
-		AngkaAntrean:     angkaAntrean,
-		TanggalPeriksa:   tanggal,
-		JamPraktek:       req.JamPraktek,
-		KodePoli:         req.KodePoli,
-		NamaPoli:         poliMapping.NamaPoliBPJS,
-		KodeDokter:       fmt.Sprintf("%d", req.KodeDokter),
-		NamaDokter:       dokterMapping.NamaDokterBPJS,
-		JenisPasien:      "JKN",
-		NoKartu:          req.NomorKartu,
-		NIK:              req.NIK,
-		NoHP:             req.NoHP,
-		NoRM:             patient.NoRM,
-		NamaPasien:       patient.NamaLengkap,
-		JenisKunjungan:   req.JenisKunjungan,
-		NomorReferensi:   req.NomorReferensi,
-		EstimasiDilayani: estimasiDilayani,
-		Status:           "booking",
-		PatientID:        &patient.ID,
-		PoliMappingID:    &poliMapping.ID,
-		DoctorMappingID:  &dokterMapping.ID,
-		RoomID:           &poliMapping.RoomID,
-		RegistrationID:   &registration.ID,
-		VisitID:          &visit.ID,
-		RoomQueueID:      &roomQueue.ID,
-	}
-
-	if err := tx.Create(&bpjsQueue).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal menyimpan antrean BPJS: "+err.Error(), nil))
-		return
+		if err := tx.Create(&bpjsQueue).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal menyimpan antrean BPJS: "+err.Error(), nil))
+			return
+		}
 	}
 
 	// Commit transaction
@@ -792,7 +985,7 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 		"kuotajkn":         kuotaJKN,
 		"sisakuotanonjkn":  kuotaNonJKN - int(nonJknCount),
 		"kuotanonjkn":      kuotaNonJKN,
-		"keterangan":       "Peserta harap datang ke loket pendaftaran untuk check-in",
+		"keterangan":       keteranganResponse,
 	}))
 }
 
@@ -942,6 +1135,19 @@ func BPJSWebhookBatalAntrean(c *gin.Context) {
 		}
 	}
 
+	// 5. Update Queue loket status ke cancelled
+	if queue.QueueID != nil {
+		if err := tx.Model(&models.Queue{}).Where("id = ?", *queue.QueueID).
+			Updates(map[string]interface{}{
+				"status":     "cancelled",
+				"updated_at": now,
+			}).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal membatalkan antrean loket", nil))
+			return
+		}
+	}
+
 	// Commit transaction
 	if err := tx.Commit().Error; err != nil {
 		c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal commit transaksi: "+err.Error(), nil))
@@ -986,6 +1192,10 @@ func BPJSWebhookCheckIn(c *gin.Context) {
 	}
 	if queue.Status == "checkin" {
 		c.JSON(http.StatusOK, newBPJSResponse(200, "Ok", nil))
+		return
+	}
+	if queue.RegistrationID == nil {
+		c.JSON(http.StatusOK, newBPJSResponse(201, "Data pasien belum dilengkapi di loket pendaftaran, silakan datang ke loket terlebih dahulu", nil))
 		return
 	}
 
@@ -1044,6 +1254,21 @@ func BPJSWebhookCheckIn(c *gin.Context) {
 			}).Error; err != nil {
 			tx.Rollback()
 			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal update status antrian", nil))
+			return
+		}
+	}
+
+	// 4b. Tandai antrean loket selesai jika pasien langsung check-in
+	if queue.QueueID != nil {
+		if err := tx.Model(&models.Queue{}).Where("id = ? AND status != ?", *queue.QueueID, "cancelled").
+			Updates(map[string]interface{}{
+				"status":       "completed",
+				"serviced_at":  gorm.Expr("COALESCE(serviced_at, ?)", waktuCheckin),
+				"completed_at": waktuCheckin,
+				"updated_at":   waktuCheckin,
+			}).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusOK, newBPJSResponse(201, "Gagal update antrean loket", nil))
 			return
 		}
 	}
@@ -1359,4 +1584,107 @@ func generateVisitNumberForBPJSTx(tx *gorm.DB, tanggal time.Time) string {
 		Count(&count)
 
 	return fmt.Sprintf("VIS%s%04d", dateStr, count+1)
+}
+
+func mjknServiceLabel(room *models.Room) string {
+	if room == nil {
+		return "Rawat Jalan"
+	}
+	switch room.ServiceType {
+	case "penunjang", "penunjang_medis":
+		switch room.RoomType {
+		case "radiologi":
+			return "Radiologi"
+		case "laboratorium", "laboratorium_pk", "laboratorium_pa":
+			return "Laboratorium"
+		default:
+			return "Penunjang Medis"
+		}
+	case "farmasi":
+		return "Farmasi"
+	default:
+		return "Rawat Jalan"
+	}
+}
+
+func createLoketQueueForMJKN(
+	tx *gorm.DB,
+	room *models.Room,
+	dokterName string,
+	patient *models.Patient,
+	nikInput string,
+	nomorAntrean string,
+	tanggal time.Time,
+	kodeBooking string,
+) (*models.Queue, error) {
+	var counter models.Counter
+	if err := tx.Where("is_active = ?", true).Order("is_open DESC, display_order ASC, id ASC").First(&counter).Error; err != nil {
+		counter = models.Counter{
+			Name:         "Loket 1",
+			Code:         "L1",
+			IsActive:     true,
+			IsOpen:       true,
+			DisplayOrder: 1,
+		}
+		if createErr := tx.Create(&counter).Error; createErr != nil {
+			return nil, createErr
+		}
+	}
+
+	nik := strings.TrimSpace(nikInput)
+	if nik == "" && patient != nil {
+		nik = strings.TrimSpace(patient.NIK)
+	}
+
+	patientLabel := ""
+	statusLabel := "Data Belum Lengkap (MJKN)"
+	if patient != nil {
+		if patient.NoRM != "" {
+			patientLabel = fmt.Sprintf("%s (%s)", patient.NamaLengkap, patient.NoRM)
+		} else {
+			patientLabel = patient.NamaLengkap
+		}
+		if patient.IsFinal {
+			statusLabel = "Sudah Terdaftar (MJKN)"
+		}
+	}
+
+	noteParts := []string{
+		fmt.Sprintf("Layanan: %s", mjknServiceLabel(room)),
+	}
+	if room != nil && room.Name != "" {
+		noteParts = append(noteParts, fmt.Sprintf("Ruangan: %s", room.Name))
+	}
+	if dokterName != "" {
+		noteParts = append(noteParts, fmt.Sprintf("Dokter: %s", dokterName))
+	}
+	if nik != "" {
+		noteParts = append(noteParts, fmt.Sprintf("NIK: %s", nik))
+	}
+	if patientLabel != "" {
+		noteParts = append(noteParts, fmt.Sprintf("Pasien: %s", patientLabel))
+	}
+	noteParts = append(noteParts, fmt.Sprintf("Status: %s", statusLabel))
+	if kodeBooking != "" {
+		noteParts = append(noteParts, fmt.Sprintf("Booking MJKN: %s", kodeBooking))
+	}
+
+	queueDate := time.Date(tanggal.Year(), tanggal.Month(), tanggal.Day(), 0, 0, 0, 0, tanggal.Location())
+	loketQueue := models.Queue{
+		QueueNumber: nomorAntrean,
+		QueueDate:   queueDate,
+		QueueType:   "bpjs",
+		CounterID:   counter.ID,
+		Status:      "waiting",
+		Notes:       strings.Join(noteParts, " | "),
+	}
+	if room != nil && room.ID > 0 {
+		roomID := room.ID
+		loketQueue.RoomID = &roomID
+	}
+
+	if err := tx.Create(&loketQueue).Error; err != nil {
+		return nil, err
+	}
+	return &loketQueue, nil
 }

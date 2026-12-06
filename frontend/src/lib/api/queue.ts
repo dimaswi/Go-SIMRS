@@ -9,6 +9,13 @@ export interface Queue {
   queue_type: "general" | "bpjs" | "emergency";
   counter_id: number; // Counter ID (FK to counters table)
   counter?: Counter; // Counter relation
+  room_id?: number; // Destination room ID for room-prefixed queue ticket
+  room?: {
+    id: number;
+    code: string;
+    name: string;
+    queue_code?: string;
+  };
   status: "waiting" | "called" | "serving" | "completed" | "cancelled" | "skipped";
   called_at?: string;
   serviced_at?: string;
@@ -36,6 +43,7 @@ export interface QueueSummary {
 export interface CreateQueueInput {
   queue_type: "general" | "bpjs" | "emergency";
   counter_id: number; // Counter ID
+  room_id?: number; // Optional destination room to use room queue_code prefix
   notes?: string;
 }
 
@@ -87,6 +95,7 @@ export interface Registration {
   registration_number: string;
   registration_date: string;
   registration_type: "outpatient" | "inpatient" | "emergency";
+  registration_source?: "mjkn" | "kiosk" | "manual"; // Sumber pengambilan antrean: mjkn, kiosk, manual (create registration)
   patient_id: number;
   patient?: {
     ID?: number; // GORM uses uppercase ID
@@ -188,6 +197,8 @@ export interface Registration {
     id: number;
     kode_booking: string;
     status: string;
+    jenis_pasien?: string;
+    is_mjkn?: boolean;
   };
   spri_number?: string;
   spri_is_bpjs?: boolean;
@@ -266,6 +277,9 @@ export const registrationApi = {
     destination_room_id?: number;
     registration_type?: string;
     service_type?: string;
+    registration_number?: string;
+    kode_booking?: string;
+    queue_number?: string;
     include_index_summary?: boolean;
   }) =>
     api.get<{
@@ -464,6 +478,12 @@ export const registrationTypeLabels: Record<string, string> = {
   laboratory: "Laboratorium",
   emergency: "IGD",
   inpatient: "Rawat Inap",
+};
+
+export const registrationSourceLabels: Record<string, string> = {
+  mjkn: "MJKN",
+  kiosk: "KIOSK",
+  manual: "Create Registration",
 };
 
 export interface ParsedKioskNotes {

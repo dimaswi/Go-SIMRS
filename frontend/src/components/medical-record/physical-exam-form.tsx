@@ -50,13 +50,10 @@ import {
   emitMedicalRecordTabSaved,
   MEDICAL_RECORD_TAB_SAVED_EVENT,
 } from "./tab-indicator";
-import { COPY_FROM_HISTORY_EVENT } from "./copy-from-history-drawer";
 import {
   saveFormDraft,
   loadFormDraft,
   clearFormDraft,
-  loadPendingCopy,
-  clearPendingCopy,
 } from "@/lib/form-persistence";
 import { useToast } from "@/hooks/use-toast";
 
@@ -570,63 +567,8 @@ export function PhysicalExamForm({
           emitMedicalRecordTabSaved("physical-exam", false);
         }
 
-        // Check for pending copy from history (takes priority over draft)
-        const pendingCopy = loadPendingCopy<any>("physical-exam");
-        if (pendingCopy) {
-          const newData = {
-            general_condition: pendingCopy.general_condition || "",
-            consciousness: pendingCopy.consciousness || "",
-            blood_pressure_systolic: String(
-              pendingCopy.systolic || pendingCopy.blood_pressure_systolic || ""
-            ),
-            blood_pressure_diastolic: String(
-              pendingCopy.diastolic || pendingCopy.blood_pressure_diastolic || ""
-            ),
-            heart_rate: pendingCopy.heart_rate ? String(pendingCopy.heart_rate) : "",
-            respiratory_rate: pendingCopy.respiratory_rate ? String(pendingCopy.respiratory_rate) : "",
-            temperature: pendingCopy.temperature ? String(pendingCopy.temperature) : "",
-            oxygen_saturation: pendingCopy.oxygen_saturation ? String(pendingCopy.oxygen_saturation) : "",
-            weight: pendingCopy.weight ? String(pendingCopy.weight) : "",
-            height: pendingCopy.height ? String(pendingCopy.height) : "",
-            bmi: Number(pendingCopy.bmi) || 0,
-            upper_arm_circum: pendingCopy.upper_arm_circum || "",
-            head_circum: pendingCopy.head_circum || "",
-            waist: pendingCopy.waist || "",
-            head: pendingCopy.head || "",
-            eyes: pendingCopy.eyes || "",
-            ears: pendingCopy.ears || "",
-            nose: pendingCopy.nose || "",
-            throat: pendingCopy.throat || "",
-            neck: pendingCopy.neck || "",
-            chest: pendingCopy.chest || pendingCopy.thorax || "",
-            heart: pendingCopy.heart || pendingCopy.cardiac || "",
-            lungs: pendingCopy.lungs || pendingCopy.pulmonary || "",
-            abdomen: pendingCopy.abdomen || "",
-            extremities: pendingCopy.extremities || "",
-            skin: pendingCopy.skin || "",
-            neurological: pendingCopy.neurological || "",
-            other_findings: pendingCopy.other_findings || "",
-            ecg_performed: pendingCopy.ecg_performed || false,
-            ecg_result: pendingCopy.ecg_result || "",
-            ecg_interpretation: pendingCopy.ecg_interpretation || "",
-            ecg_notes: pendingCopy.ecg_notes || "",
-            ctg_performed: pendingCopy.ctg_performed || false,
-            ctg_result: pendingCopy.ctg_result || "",
-            ctg_interpretation: pendingCopy.ctg_interpretation || "",
-            ctg_notes: pendingCopy.ctg_notes || "",
-            pelvic_performed: pendingCopy.pelvic_performed || false,
-            pelvic_result: pendingCopy.pelvic_result || "",
-            pelvic_notes: pendingCopy.pelvic_notes || "",
-            pain_method: pendingCopy.pain_method || "nrs",
-            pain_scale: Number(pendingCopy.pain_scale) || 0,
-            pain_location: pendingCopy.pain_location || "",
-          };
-          applyLoadedData(newData);
-          emitMedicalRecordTabSaved("physical-exam", false);
-        }
-
         // Auto-load from triage when physical exam does not exist yet.
-        if (!hasExistingPhysicalExam && !draft && !pendingCopy) {
+        if (!hasExistingPhysicalExam && !draft) {
           try {
             const triageRes = await medicalRecordsApi.getTriage(visitId);
             const triage = triageRes.data as any;
@@ -946,94 +888,6 @@ export function PhysicalExamForm({
         handler as EventListener,
       );
   }, [visitId, useExternalData]);
-
-  // Listen for copy-from-history events
-  useEffect(() => {
-    if (useExternalData) return;
-    const handler = (e: Event) => {
-      const ev = e as CustomEvent<{ section: string; data: any }>;
-      if (ev.detail?.section !== "physical-exam" || !ev.detail.data) return;
-      clearPendingCopy("physical-exam");
-      const d = ev.detail.data;
-      const newData = {
-        general_condition: d.general_condition || "",
-        consciousness: d.consciousness || "",
-        blood_pressure_systolic: d.systolic || d.blood_pressure_systolic ? String(d.systolic || d.blood_pressure_systolic) : "",
-        blood_pressure_diastolic: d.diastolic || d.blood_pressure_diastolic ? String(d.diastolic || d.blood_pressure_diastolic) : "",
-        heart_rate: d.heart_rate ? String(d.heart_rate) : "",
-        respiratory_rate: d.respiratory_rate ? String(d.respiratory_rate) : "",
-        temperature: d.temperature ? String(d.temperature) : "",
-        oxygen_saturation: d.oxygen_saturation ? String(d.oxygen_saturation) : "",
-        weight: d.weight ? String(d.weight) : "",
-        height: d.height ? String(d.height) : "",
-        bmi: d.bmi ? Number(d.bmi) : 0,
-        upper_arm_circum: d.upper_arm_circum || "",
-        head_circum: d.head_circum || "",
-        waist: d.waist || "",
-        head: d.head || "",
-        eyes: d.eyes || "",
-        ears: d.ears || "",
-        nose: d.nose || "",
-        throat: d.throat || "",
-        neck: d.neck || "",
-        chest: d.chest || d.thorax || "",
-        heart: d.heart || d.cardiac || "",
-        lungs: d.lungs || d.pulmonary || "",
-        abdomen: d.abdomen || "",
-        extremities: d.extremities || "",
-        skin: d.skin || "",
-        neurological: d.neurological || "",
-        other_findings: d.other_findings || "",
-        ecg_performed: d.ecg_performed || false,
-        ecg_result: d.ecg_result || "",
-        ecg_interpretation: d.ecg_interpretation || "",
-        ecg_notes: d.ecg_notes || "",
-        ctg_performed: d.ctg_performed || false,
-        ctg_result: d.ctg_result || "",
-        ctg_interpretation: d.ctg_interpretation || "",
-        ctg_notes: d.ctg_notes || "",
-        pelvic_performed: d.pelvic_performed || false,
-        pelvic_result: d.pelvic_result || "",
-        pelvic_notes: d.pelvic_notes || "",
-        pain_method: d.pain_method || "nrs",
-        pain_scale: d.pain_scale ? Number(d.pain_scale) : 0,
-        pain_location: d.pain_location || "",
-      };
-      setFormData(newData);
-      // Auto-check sections that have data
-      const checked: Record<string, boolean> = {};
-      [
-        "head",
-        "eyes",
-        "ears",
-        "nose",
-        "throat",
-        "neck",
-        "chest",
-        "heart",
-        "lungs",
-        "abdomen",
-        "extremities",
-        "skin",
-        "neurological",
-      ].forEach((key) => {
-        if (
-          newData[key as keyof typeof newData] &&
-          String(newData[key as keyof typeof newData]).trim()
-        ) {
-          checked[key] = true;
-        }
-      });
-      setCheckedSections(checked);
-      emitMedicalRecordTabSaved("physical-exam", false);
-    };
-    window.addEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-    return () =>
-      window.removeEventListener(
-        COPY_FROM_HISTORY_EVENT,
-        handler as EventListener,
-      );
-  }, [useExternalData]);
 
   if (loading) {
     return (

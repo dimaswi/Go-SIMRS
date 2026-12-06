@@ -1,5 +1,4 @@
-import { useState, useCallback, type ReactNode } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import { useState, useCallback } from "react";
 import { DataTable } from "@/components/ui/data-table";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -45,6 +44,11 @@ import {
   ClipboardList,
   ChevronUp,
   ExternalLink,
+  Clock,
+  Calendar,
+  Plus,
+  Send,
+  BarChart3,
 } from "lucide-react";
 import { vclaimApi, type VClaimListRencanaKontrolItem, type VClaimPersetujuanSEPItem } from "@/lib/api/vclaim";
 import { bpjsApi, type BPJSPendaftaranAntreanItem, type BPJSListTaskItem } from "@/lib/api/bpjs";
@@ -69,7 +73,15 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { BPJSPageFrame } from "./shared-page-chrome";
+import {
+  BPJSPageFrame,
+  EmptyResult,
+  FriendlyResult,
+  ResultCards,
+  ToolWorkspace,
+} from "./shared-page-chrome";
+import { AntrolToolsPanels } from "./antrol-tools";
+import { VClaimReferensiToolsPanels } from "./vclaim-referensi-tools";
 
 const DEFAULT_BPJS_FINGERPRINT_EXECUTABLE = String.raw`C:\Program Files (x86)\BPJS Kesehatan\Aplikasi Sidik Jari BPJS Kesehatan\After.exe`;
 
@@ -79,213 +91,6 @@ const getSEPSchema = z.object({
 });
 
 type GetSEPForm = z.infer<typeof getSEPSchema>;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function toHumanLabel(key: string): string {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[_.-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function toHumanValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
-  if (typeof value === "boolean") return value ? "Ya" : "Tidak";
-  return String(value);
-}
-
-function extractPrimitiveEntries(obj: Record<string, unknown>) {
-  return Object.entries(obj).filter(([, value]) => {
-    const t = typeof value;
-    return value == null || t === "string" || t === "number" || t === "boolean";
-  });
-}
-
-function EmptyResult({
-  title,
-  message,
-}: {
-  title: string;
-  message: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed bg-muted/10 px-5 py-10 text-center">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{message}</p>
-    </div>
-  );
-}
-
-function ResultCards({ entries }: { entries: Array<[string, unknown]> }) {
-  return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {entries.map(([key, value]) => (
-        <div key={key} className="rounded-2xl border bg-background px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {toHumanLabel(key)}
-          </p>
-          <p className="mt-2 break-words text-sm font-medium text-foreground">
-            {toHumanValue(value)}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ResultTable({ rows }: { rows: unknown[] }) {
-  if (!rows.length) {
-    return <EmptyResult title="Data kosong" message="Tidak ada baris yang dapat ditampilkan." />;
-  }
-
-  const normalizedRows = rows.map((row) => {
-    if (isPlainObject(row)) {
-      return row;
-    }
-    return { hasil: row };
-  });
-
-  const columns = Array.from(
-    new Set(
-      normalizedRows.flatMap((row) => extractPrimitiveEntries(row).map(([key]) => key)),
-    ),
-  );
-
-  const visibleColumns = columns.length ? columns : ["hasil"];
-
-  const tableColumns: ColumnDef<Record<string, unknown>>[] = visibleColumns.map((column) => ({
-    id: column,
-    header: toHumanLabel(column),
-    cell: ({ row }) => (
-      <div className="text-sm text-foreground">{toHumanValue(row.original[column])}</div>
-    ),
-  }));
-
-  return (
-    <DataTable
-      columns={tableColumns}
-      data={normalizedRows}
-      showSearch={true}
-      showPagination={true}
-      pageSize={15}
-    />
-  );
-}
-
-function FriendlyResult({ data }: { data: unknown }) {
-  if (!data) {
-    return <EmptyResult title="Belum ada hasil" message="Isi parameter lalu jalankan tool untuk melihat hasilnya." />;
-  }
-
-  if (Array.isArray(data)) {
-    return <ResultTable rows={data} />;
-  }
-
-  if (!isPlainObject(data)) {
-    return <ResultCards entries={[["hasil", data]]} />;
-  }
-
-  const summaryEntries = extractPrimitiveEntries(data);
-  const directArrayEntries = Object.entries(data)
-    .filter(([, value]) => Array.isArray(value))
-    .map(([key, value]) => ({
-      key,
-      label: toHumanLabel(key),
-      rows: value as unknown[],
-    }));
-  const nestedArrayEntries = Object.entries(data)
-    .filter(([, value]) => isPlainObject(value))
-    .flatMap(([parentKey, value]) =>
-      Object.entries(value as Record<string, unknown>)
-        .filter(([, nestedValue]) => Array.isArray(nestedValue))
-        .map(([key, nestedValue]) => ({
-          key: `${parentKey}.${key}`,
-          label: `${toHumanLabel(parentKey)} - ${toHumanLabel(key)}`,
-          rows: nestedValue as unknown[],
-        })),
-    );
-  const arraySections = [...directArrayEntries, ...nestedArrayEntries];
-
-  if (!summaryEntries.length && !arraySections.length) {
-    return <EmptyResult title="Hasil tidak terbaca" message="Data diterima, tetapi tidak ada deskripsi atau daftar yang bisa ditampilkan." />;
-  }
-
-  return (
-    <div className="space-y-4">
-      {summaryEntries.length > 0 && <ResultCards entries={summaryEntries} />}
-      {arraySections.map((section) => (
-        <div key={section.key} className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {section.label}
-          </p>
-          <ResultTable rows={section.rows} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ToolWorkspace({
-  eyebrow,
-  title,
-  description,
-  formTitle,
-  formDescription,
-  form,
-  resultTitle,
-  resultDescription,
-  result,
-  resultMeta,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-  formTitle: string;
-  formDescription: string;
-  form: ReactNode;
-  resultTitle: string;
-  resultDescription: string;
-  result: ReactNode;
-  resultMeta?: ReactNode;
-}) {
-  return (
-    <section className="space-y-5">
-      <div className="space-y-1 pb-3 border-b border-neutral-200 dark:border-neutral-800">
-        <p className="text-[10px] font-mono font-semibold uppercase tracking-wider text-neutral-500">
-          {eyebrow}
-        </p>
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">{title}</h2>
-        <p className="max-w-3xl text-xs text-muted-foreground">{description}</p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:divide-x xl:divide-neutral-200 dark:xl:divide-neutral-800 items-start">
-        <div className="space-y-3">
-          <div className="space-y-0.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{formTitle}</h3>
-            <p className="text-xs text-muted-foreground">{formDescription}</p>
-          </div>
-          <div className="space-y-3">{form}</div>
-        </div>
-
-        <div className="space-y-3 min-h-[360px] xl:pl-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{resultTitle}</h3>
-              <p className="text-xs text-muted-foreground">{resultDescription}</p>
-            </div>
-            {resultMeta}
-          </div>
-          <div>{result}</div>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export default function BPJSToolsPage() {
   const { toast } = useToast();
@@ -322,6 +127,9 @@ export default function BPJSToolsPage() {
   const [manualJnsPengajuan, setManualJnsPengajuan] = useState("1"); // 1=Backdate, 2=Finger Print
   const [manualKeterangan, setManualKeterangan] = useState("");
   const [manualApprovalSubmitting, setManualApprovalSubmitting] = useState(false);
+
+  // Pengajuan & Approval mode tab
+  const [pengajuanMode, setPengajuanMode] = useState<"daftar" | "pengajuan" | "approval">("daftar");
 
   // Pengajuan SEP state
   const [pengajuanNoKartu, setPengajuanNoKartu] = useState("");
@@ -825,13 +633,34 @@ export default function BPJSToolsPage() {
         { key: "get-sep", label: "Get SEP", icon: FileText },
         { key: "surat-kontrol", label: "Surat Kontrol", icon: ClipboardList },
         { key: "pengajuan-approval", label: "Pengajuan & Approval", icon: ShieldCheck },
+        { key: "vclaim-ref-poli", label: "Referensi Poli", icon: Building2 },
+        { key: "vclaim-ref-diagnosa", label: "Referensi Diagnosa", icon: Activity },
+        { key: "vclaim-ref-faskes", label: "Referensi Faskes", icon: Hospital },
+        { key: "vclaim-ref-dokter", label: "Referensi Dokter DPJP", icon: Stethoscope },
+        { key: "vclaim-ref-spesialistik", label: "Spesialistik Faskes", icon: Filter },
+        { key: "vclaim-ref-wilayah", label: "Referensi Wilayah", icon: ClipboardList },
       ],
     },
     {
       key: "antrol",
       label: "Antrol",
       icon: ListOrdered,
-      items: [{ key: "antrian-online", label: "Antrian Online", icon: Activity }],
+      items: [
+        { key: "antrian-online", label: "Antrean Per Tanggal", icon: Activity },
+        { key: "antrol-belum-dilayani", label: "Antrean Belum Dilayani", icon: ListOrdered },
+        { key: "antrol-kodebooking", label: "Antrean Per Kode Booking", icon: Search },
+        { key: "antrol-ref-poli", label: "Referensi Poli", icon: Building2 },
+        { key: "antrol-ref-dokter", label: "Referensi Dokter", icon: Stethoscope },
+        { key: "antrol-jadwal-dokter", label: "Referensi Jadwal Dokter", icon: Calendar },
+        { key: "antrol-update-jadwal", label: "Update Jadwal Dokter", icon: Save },
+        { key: "antrol-add", label: "Tambah Antrean", icon: Plus },
+        { key: "antrol-farmasi-add", label: "Tambah Antrean Farmasi", icon: Pill },
+        { key: "antrol-update-waktu", label: "Update Waktu / Task ID", icon: Clock },
+        { key: "antrol-get-list-task", label: "List Waktu / Task ID", icon: ClipboardList },
+        { key: "antrol-batal", label: "Batal Antrean", icon: X },
+        { key: "antrol-dashboard-tanggal", label: "Dashboard Per Tanggal", icon: BarChart3 },
+        { key: "antrol-dashboard-bulan", label: "Dashboard Per Bulan", icon: Send },
+      ],
     },
     {
       key: "icare",
@@ -873,7 +702,7 @@ export default function BPJSToolsPage() {
       description="Utilitas VClaim, Antrean Online, I-Care, Sidik Jari, dan Apotek Online BPJS"
       noPadding
     >
-      <div>
+      <div className="w-full max-w-full min-w-0">
         <Tabs
           value={activeModule.key}
           onValueChange={(val) => {
@@ -882,10 +711,10 @@ export default function BPJSToolsPage() {
           }}
           variant="inline"
         >
-          <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4">
-            <TabsList className="bg-transparent h-10 rounded-none p-0 gap-1">
+          <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-3 overflow-x-auto">
+            <TabsList className="bg-transparent h-9 rounded-none p-0 gap-1">
               {moduleMenus.map((module) => (
-                <TabsTrigger key={module.key} value={module.key} className="rounded-none text-xs font-semibold">
+                <TabsTrigger key={module.key} value={module.key} className="rounded-none h-9 px-3 text-xs font-semibold">
                   <module.icon className="h-3.5 w-3.5 mr-1.5" />
                   {module.label}
                 </TabsTrigger>
@@ -893,16 +722,16 @@ export default function BPJSToolsPage() {
             </TabsList>
           </div>
 
-          <div className="grid lg:grid-cols-[220px_minmax(0,1fr)] lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
-            <aside className="p-3 sm:p-4 bg-neutral-50/30 dark:bg-neutral-900/20">
-              <div className="space-y-1">
+          <div className="grid lg:grid-cols-[204px_minmax(0,1fr)] lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
+            <aside className="p-2 bg-neutral-50/30 dark:bg-neutral-900/20 border-b lg:border-b-0 border-neutral-200 dark:border-neutral-800">
+              <div className="flex flex-wrap lg:flex-col gap-0.5">
                 {activeModule.items.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     onClick={() => setActiveTab(item.key)}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-none border-l-2 px-3 py-2 text-left text-xs transition-colors",
+                      "flex lg:w-full items-center gap-2 rounded-none border-l-2 px-2.5 py-1.5 text-left text-xs transition-colors",
                       activeTab === item.key
                         ? "border-neutral-900 dark:border-white bg-neutral-100 dark:bg-neutral-800 font-semibold text-foreground"
                         : "border-transparent text-muted-foreground hover:bg-neutral-100/60 dark:hover:bg-neutral-800/50 hover:text-foreground",
@@ -915,82 +744,57 @@ export default function BPJSToolsPage() {
               </div>
             </aside>
 
-            <div className="p-4 sm:p-5 space-y-6">
+            <div className="w-full max-w-full min-w-0 p-3 sm:p-4">
               {activeTab === "get-sep" && (
                 <ToolWorkspace
-                  eyebrow="VClaim"
-                  title="Get SEP"
-                  description="Ambil detail SEP dari BPJS lalu simpan ke database bila diperlukan."
-                  formTitle="Parameter pencarian"
-                  formDescription="Masukkan nomor SEP yang ingin dicek di layanan VClaim."
                   form={
-                    <form onSubmit={form.handleSubmit(handleGetSEP)} className="space-y-3">
-                      <div>
+                    <form onSubmit={form.handleSubmit(handleGetSEP)} className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-80">
+                        <Label htmlFor="sep-search">Nomor SEP</Label>
                         <Input id="sep-search" placeholder="Masukkan nomor SEP" {...form.register("noSEP")} />
                         {form.formState.errors.noSEP && (
-                          <p className="mt-1 text-xs text-destructive">{form.formState.errors.noSEP.message}</p>
+                          <p className="mt-1 text-[11px] text-destructive">{form.formState.errors.noSEP.message}</p>
                         )}
                       </div>
-                      <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                      <Button type="submit" size="sm" className="h-8 text-xs" disabled={loading}>
+                        {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                         Cari SEP
                       </Button>
                     </form>
                   }
-                  resultTitle="Hasil data SEP"
-                  resultDescription="Data peserta dan detail SEP akan tampil dalam bentuk kartu informasi."
                   resultMeta={
                     sepData ? (
-                      <Button onClick={handleSaveSEP} size="sm" variant="outline" disabled={saving}>
-                        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                      <Button onClick={handleSaveSEP} size="sm" variant="outline" className="h-8 text-xs" disabled={saving}>
+                        {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
                         Simpan ke Database
                       </Button>
                     ) : null
                   }
                   result={
                     sepData ? (
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Peserta</p>
-                          <ResultCards
-                            entries={[
-                              ["Nama Peserta", sepData.peserta?.nama],
-                              ["Nomor Kartu", sepData.peserta?.noKartu],
-                              ["Nomor Rekam Medis", sepData.peserta?.noMr],
-                              ["Tanggal Lahir", sepData.peserta?.tglLahir],
-                              ["Jenis Kelamin", sepData.peserta?.kelamin === "L" ? "Laki-laki" : sepData.peserta?.kelamin === "P" ? "Perempuan" : "-"],
-                              ["Hak Kelas", sepData.peserta?.hakKelas || sepData.klsRawat?.klsRawatHak],
-                            ]}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Detail SEP</p>
-                          <ResultCards
-                            entries={[
-                              ["Nomor SEP", sepData.noSep],
-                              ["Tanggal SEP", sepData.tglSep],
-                              ["Jenis Pelayanan", sepData.jnsPelayanan],
-                              ["Kelas Rawat", sepData.kelasRawat],
-                              ["Poli", sepData.poli],
-                              ["Tujuan Kunjungan", sepData.tujuanKunj?.nama],
-                              ["Status Kecelakaan", sepData.nmstatusKecelakaan],
-                              ["Nomor Rujukan", sepData.noRujukan],
-                            ]}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Diagnosa dan DPJP</p>
-                          <ResultCards
-                            entries={[
-                              ["Diagnosa", sepData.diagnosa],
-                              ["DPJP", sepData.dpjp?.nmDPJP ? `${sepData.dpjp.nmDPJP}${sepData.dpjp.kdDPJP ? ` (${sepData.dpjp.kdDPJP})` : ""}` : "-"],
-                              ["Catatan", sepData.catatan],
-                            ]}
-                          />
-                        </div>
-                      </div>
+                      <ResultCards
+                        entries={[
+                          ["Nama Peserta", sepData.peserta?.nama],
+                          ["Nomor Kartu", sepData.peserta?.noKartu],
+                          ["Nomor Rekam Medis", sepData.peserta?.noMr],
+                          ["Tanggal Lahir", sepData.peserta?.tglLahir],
+                          ["Jenis Kelamin", sepData.peserta?.kelamin === "L" ? "Laki-laki" : sepData.peserta?.kelamin === "P" ? "Perempuan" : "-"],
+                          ["Hak Kelas", sepData.peserta?.hakKelas || sepData.klsRawat?.klsRawatHak],
+                          ["Nomor SEP", sepData.noSep],
+                          ["Tanggal SEP", sepData.tglSep],
+                          ["Jenis Pelayanan", sepData.jnsPelayanan],
+                          ["Kelas Rawat", sepData.kelasRawat],
+                          ["Poli", sepData.poli],
+                          ["Tujuan Kunjungan", sepData.tujuanKunj?.nama],
+                          ["Status Kecelakaan", sepData.nmstatusKecelakaan],
+                          ["Nomor Rujukan", sepData.noRujukan],
+                          ["Diagnosa", sepData.diagnosa],
+                          ["DPJP", sepData.dpjp?.nmDPJP ? `${sepData.dpjp.nmDPJP}${sepData.dpjp.kdDPJP ? ` (${sepData.dpjp.kdDPJP})` : ""}` : "-"],
+                          ["Catatan", sepData.catatan],
+                        ]}
+                      />
                     ) : (
-                      <EmptyResult title="Belum ada data SEP" message="Masukkan nomor SEP lalu jalankan pencarian." />
+                      <EmptyResult title="Belum ada data SEP" message="Masukkan nomor SEP lalu tekan Cari SEP." />
                     )
                   }
                 />
@@ -998,14 +802,9 @@ export default function BPJSToolsPage() {
 
               {activeTab === "surat-kontrol" && (
                 <ToolWorkspace
-                  eyebrow="VClaim"
-                  title="Surat Kontrol"
-                  description="Cari surat kontrol peserta dan lakukan pembatalan bila diperlukan."
-                  formTitle="Filter pencarian"
-                  formDescription="Isi nomor kartu dan periode pencarian surat kontrol."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-48">
                         <Label htmlFor="sk-no-kartu">No. Kartu BPJS</Label>
                         <Input
                           id="sk-no-kartu"
@@ -1015,49 +814,41 @@ export default function BPJSToolsPage() {
                           onKeyDown={(e) => e.key === "Enter" && handleSearchSuratKontrol()}
                         />
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <Label>Bulan</Label>
-                          <Select value={skBulan} onValueChange={setSkBulan}>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"].map((n, i) => (
-                                <SelectItem key={i + 1} value={String(i + 1)}>{n}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>Tahun</Label>
-                          <Select value={skTahun} onValueChange={setSkTahun}>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i).map((year) => (
-                                <SelectItem key={year} value={String(year)}>{year}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                      <div className="w-32">
+                        <Label>Bulan</Label>
+                        <Select value={skBulan} onValueChange={setSkBulan}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"].map((n, i) => (
+                              <SelectItem key={i + 1} value={String(i + 1)}>{n}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="w-24">
+                        <Label>Tahun</Label>
+                        <Select value={skTahun} onValueChange={setSkTahun}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i).map((year) => (
+                              <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label>Jenis Filter</Label>
-                        <div className="mt-1 grid grid-cols-2 gap-2">
-                          <Button type="button" variant={skFilter === "1" ? "default" : "outline"} onClick={() => setSkFilter("1")}>Terbit</Button>
-                          <Button type="button" variant={skFilter === "2" ? "default" : "outline"} onClick={() => setSkFilter("2")}>Kontrol</Button>
+                        <div className="flex items-center gap-1 rounded-md border bg-background p-0.5 h-8">
+                          <Button type="button" size="sm" className="h-7 px-2.5 text-xs" variant={skFilter === "1" ? "default" : "ghost"} onClick={() => setSkFilter("1")}>Terbit</Button>
+                          <Button type="button" size="sm" className="h-7 px-2.5 text-xs" variant={skFilter === "2" ? "default" : "ghost"} onClick={() => setSkFilter("2")}>Kontrol</Button>
                         </div>
                       </div>
-                      <Button onClick={handleSearchSuratKontrol} className="w-full" disabled={skLoading}>
-                        {skLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                      <Button onClick={handleSearchSuratKontrol} size="sm" className="h-8 text-xs" disabled={skLoading}>
+                        {skLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                         Cari Surat Kontrol
                       </Button>
                     </div>
                   }
-                  resultTitle="Daftar surat kontrol"
-                  resultDescription="Semua data surat kontrol ditampilkan dalam bentuk tabel agar mudah dibaca dan ditindaklanjuti."
                   resultMeta={skData.length > 0 ? <Badge variant="secondary">{skData.length} data</Badge> : null}
                   result={
                     skSearched ? (
@@ -1105,126 +896,54 @@ export default function BPJSToolsPage() {
                           data={skData}
                           showSearch={true}
                           showPagination={true}
-                          pageSize={15}
+                          pageSize={8}
                         />
                       ) : (
                         <EmptyResult title="Tidak ada surat kontrol" message="Data surat kontrol tidak ditemukan untuk parameter yang dipilih." />
                       )
                     ) : (
-                      <EmptyResult title="Belum ada pencarian" message="Isi filter lalu tekan tombol cari untuk melihat daftar surat kontrol." />
+                      <EmptyResult title="Belum ada pencarian" message="Isi filter lalu tekan Cari Surat Kontrol." />
                     )
                   }
                 />
               )}
 
               {activeTab === "pengajuan-approval" && (
-                <ToolWorkspace
-                  eyebrow="VClaim"
-                  title="Pengajuan dan Approval SEP"
-                  description="Gunakan area kiri untuk mengajukan SEP atau approval manual, lalu cek daftar approval di area hasil."
-                  formTitle="Form pengajuan"
-                  formDescription="Semua input pengajuan dan approval manual dikelompokkan dalam satu panel kerja."
-                  form={
-                    <div className="space-y-4">
-                      <div className="space-y-3 border-b pb-5">
-                        <div>
-                          <p className="text-sm font-semibold">Pengajuan SEP</p>
-                          <p className="text-xs text-muted-foreground">Ajukan kebutuhan SEP baru ke BPJS.</p>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                          <div>
-                            <Label>No. Kartu BPJS</Label>
-                            <Input value={pengajuanNoKartu} onChange={(e) => setPengajuanNoKartu(e.target.value)} placeholder="0001234567890" />
-                          </div>
-                          <div>
-                            <Label>Tgl SEP</Label>
-                            <Input type="date" value={pengajuanTglSep} onChange={(e) => setPengajuanTglSep(e.target.value)} />
-                          </div>
-                          <div>
-                            <Label>Jenis Pelayanan</Label>
-                            <Select value={pengajuanJnsPelayanan} onValueChange={setPengajuanJnsPelayanan}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="2">Rawat Jalan</SelectItem>
-                                <SelectItem value="1">Rawat Inap</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label>Jenis Pengajuan</Label>
-                            <Select value={pengajuanJnsPengajuan} onValueChange={setPengajuanJnsPengajuan}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="1">Backdate</SelectItem>
-                                <SelectItem value="2">Finger Print</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div>
-                          <Label>Keterangan</Label>
-                          <Input value={pengajuanKeterangan} onChange={(e) => setPengajuanKeterangan(e.target.value)} placeholder="Tuliskan alasan pengajuan" />
-                        </div>
-                        <Button onClick={handlePengajuanSEP} className="w-full" disabled={pengajuanSubmitting}>
-                          {pengajuanSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
-                          Ajukan SEP
-                        </Button>
-                      </div>
-
-                      <div className="space-y-3 pt-1">
-                        <div>
-                          <p className="text-sm font-semibold">Approval Manual</p>
-                          <p className="text-xs text-muted-foreground">Gunakan bila approval perlu diajukan tanpa memilih dari daftar.</p>
-                        </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                          <div>
-                            <Label>No. Kartu BPJS</Label>
-                            <Input value={manualNoKartu} onChange={(e) => setManualNoKartu(e.target.value)} placeholder="0001234567890" />
-                          </div>
-                          <div>
-                            <Label>Tgl SEP</Label>
-                            <Input type="date" value={manualTglSep} onChange={(e) => setManualTglSep(e.target.value)} />
-                          </div>
-                          <div>
-                            <Label>Jenis Pelayanan</Label>
-                            <Select value={manualJnsPelayanan} onValueChange={setManualJnsPelayanan}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="2">Rawat Jalan</SelectItem>
-                                <SelectItem value="1">Rawat Inap</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label>Jenis Pengajuan</Label>
-                            <Select value={manualJnsPengajuan} onValueChange={setManualJnsPengajuan}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="1">Backdate</SelectItem>
-                                <SelectItem value="2">Finger Print</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div>
-                          <Label>Keterangan</Label>
-                          <Input value={manualKeterangan} onChange={(e) => setManualKeterangan(e.target.value)} placeholder="Tuliskan alasan approval manual" />
-                        </div>
-                        <Button onClick={handleManualApprovalSEP} className="w-full" disabled={manualApprovalSubmitting}>
-                          {manualApprovalSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                          Ajukan Approval Manual
-                        </Button>
-                      </div>
+                <div className="w-full max-w-full min-w-0 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 p-2.5 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
+                    <div className="flex flex-wrap items-center gap-1 rounded-md border bg-background p-0.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={pengajuanMode === "daftar" ? "default" : "ghost"}
+                        className="h-7 px-3 text-xs"
+                        onClick={() => setPengajuanMode("daftar")}
+                      >
+                        Daftar Approval
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={pengajuanMode === "pengajuan" ? "default" : "ghost"}
+                        className="h-7 px-3 text-xs"
+                        onClick={() => setPengajuanMode("pengajuan")}
+                      >
+                        Ajukan SEP
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={pengajuanMode === "approval" ? "default" : "ghost"}
+                        className="h-7 px-3 text-xs"
+                        onClick={() => setPengajuanMode("approval")}
+                      >
+                        Approval Manual
+                      </Button>
                     </div>
-                  }
-                  resultTitle="Daftar SEP yang menunggu approval"
-                  resultDescription="Gunakan filter periode untuk melihat daftar approval yang perlu ditindaklanjuti."
-                  resultMeta={approvalData.length > 0 ? <Badge variant="secondary">{approvalData.length} data</Badge> : null}
-                  result={
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-end gap-3 border-b pb-4">
-                        <div className="w-40">
-                          <Label>Bulan</Label>
+
+                    {pengajuanMode === "daftar" && (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="w-32">
                           <Select value={approvalBulan} onValueChange={setApprovalBulan}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
@@ -1234,8 +953,7 @@ export default function BPJSToolsPage() {
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="w-32">
-                          <Label>Tahun</Label>
+                        <div className="w-24">
                           <Select value={approvalTahun} onValueChange={setApprovalTahun}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
@@ -1245,104 +963,186 @@ export default function BPJSToolsPage() {
                             </SelectContent>
                           </Select>
                         </div>
-                        <Button onClick={handleSearchApprovalSEP} disabled={approvalLoading}>
-                          {approvalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                          Cari Daftar Approval
+                        <Button size="sm" className="h-8 text-xs" onClick={handleSearchApprovalSEP} disabled={approvalLoading}>
+                          {approvalLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                          Cari Approval
+                        </Button>
+                        {approvalData.length > 0 && <Badge variant="secondary">{approvalData.length} data</Badge>}
+                      </div>
+                    )}
+                  </div>
+
+                  {pengajuanMode === "pengajuan" && (
+                    <div className="rounded-md border border-neutral-200 dark:border-neutral-800 bg-background p-3 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                        <div>
+                          <Label>No. Kartu BPJS</Label>
+                          <Input value={pengajuanNoKartu} onChange={(e) => setPengajuanNoKartu(e.target.value)} placeholder="0001234567890" />
+                        </div>
+                        <div>
+                          <Label>Tgl SEP</Label>
+                          <Input type="date" value={pengajuanTglSep} onChange={(e) => setPengajuanTglSep(e.target.value)} />
+                        </div>
+                        <div>
+                          <Label>Jenis Pelayanan</Label>
+                          <Select value={pengajuanJnsPelayanan} onValueChange={setPengajuanJnsPelayanan}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="2">Rawat Jalan</SelectItem>
+                              <SelectItem value="1">Rawat Inap</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Jenis Pengajuan</Label>
+                          <Select value={pengajuanJnsPengajuan} onValueChange={setPengajuanJnsPengajuan}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">Backdate</SelectItem>
+                              <SelectItem value="2">Finger Print</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Keterangan</Label>
+                          <Input value={pengajuanKeterangan} onChange={(e) => setPengajuanKeterangan(e.target.value)} placeholder="Alasan pengajuan" />
+                        </div>
+                        <Button onClick={handlePengajuanSEP} size="sm" className="h-8 text-xs" disabled={pengajuanSubmitting}>
+                          {pengajuanSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />}
+                          Ajukan SEP
                         </Button>
                       </div>
-
-                      {approvalSearched ? (
-                        approvalData.length > 0 ? (
-                          <DataTable
-                            columns={[
-                              {
-                                header: "No. Kartu",
-                                accessorKey: "noKartu",
-                                cell: ({ row }) => <span className="font-mono text-xs">{row.original.noKartu}</span>,
-                              },
-                              { header: "Nama", accessorKey: "nama" },
-                              { header: "Tgl SEP", accessorKey: "tglsep" },
-                              {
-                                header: "Pelayanan",
-                                accessorKey: "jnspelayanan",
-                                cell: ({ row }) => (row.original.jnspelayanan === "RI" ? "Rawat Inap" : "Rawat Jalan"),
-                              },
-                              {
-                                header: "Status",
-                                accessorKey: "status",
-                                cell: ({ row }) => (
-                                  <Badge variant="outline" className="rounded-none bg-amber-50 text-amber-700 border-amber-300">
-                                    {row.original.status}
-                                  </Badge>
-                                ),
-                              },
-                              {
-                                header: "Aksi",
-                                id: "actions",
-                                cell: ({ row }) => (
-                                  <div className="text-right">
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="rounded-none"
-                                      onClick={() => {
-                                        setApprovalDialog(row.original);
-                                        setApprovalKeterangan("");
-                                      }}
-                                      disabled={approvalSubmitting === row.original.noKartu}
-                                    >
-                                      {approvalSubmitting === row.original.noKartu ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                                      Approval
-                                    </Button>
-                                  </div>
-                                ),
-                              },
-                            ]}
-                            data={approvalData}
-                            showSearch={true}
-                            showPagination={true}
-                            pageSize={15}
-                          />
-                        ) : (
-                          <EmptyResult title="Tidak ada SEP menunggu approval" message="Tidak ditemukan data approval untuk periode yang dipilih." />
-                        )
-                      ) : (
-                        <EmptyResult title="Belum ada pencarian" message="Pilih bulan dan tahun lalu tekan tombol cari untuk menampilkan daftar approval." />
-                      )}
                     </div>
-                  }
-                />
+                  )}
+
+                  {pengajuanMode === "approval" && (
+                    <div className="rounded-md border border-neutral-200 dark:border-neutral-800 bg-background p-3 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                        <div>
+                          <Label>No. Kartu BPJS</Label>
+                          <Input value={manualNoKartu} onChange={(e) => setManualNoKartu(e.target.value)} placeholder="0001234567890" />
+                        </div>
+                        <div>
+                          <Label>Tgl SEP</Label>
+                          <Input type="date" value={manualTglSep} onChange={(e) => setManualTglSep(e.target.value)} />
+                        </div>
+                        <div>
+                          <Label>Jenis Pelayanan</Label>
+                          <Select value={manualJnsPelayanan} onValueChange={setManualJnsPelayanan}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="2">Rawat Jalan</SelectItem>
+                              <SelectItem value="1">Rawat Inap</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Jenis Pengajuan</Label>
+                          <Select value={manualJnsPengajuan} onValueChange={setManualJnsPengajuan}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">Backdate</SelectItem>
+                              <SelectItem value="2">Finger Print</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Keterangan</Label>
+                          <Input value={manualKeterangan} onChange={(e) => setManualKeterangan(e.target.value)} placeholder="Alasan approval" />
+                        </div>
+                        <Button onClick={handleManualApprovalSEP} size="sm" className="h-8 text-xs" disabled={manualApprovalSubmitting}>
+                          {manualApprovalSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />}
+                          Approval Manual
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {pengajuanMode === "daftar" && (
+                    approvalSearched ? (
+                      approvalData.length > 0 ? (
+                        <DataTable
+                          columns={[
+                            {
+                              header: "No. Kartu",
+                              accessorKey: "noKartu",
+                              cell: ({ row }) => <span className="font-mono text-xs">{row.original.noKartu}</span>,
+                            },
+                            { header: "Nama", accessorKey: "nama" },
+                            { header: "Tgl SEP", accessorKey: "tglsep" },
+                            {
+                              header: "Pelayanan",
+                              accessorKey: "jnspelayanan",
+                              cell: ({ row }) => (row.original.jnspelayanan === "RI" ? "Rawat Inap" : "Rawat Jalan"),
+                            },
+                            {
+                              header: "Status",
+                              accessorKey: "status",
+                              cell: ({ row }) => (
+                                <Badge variant="outline" className="rounded-none bg-amber-50 text-amber-700 border-amber-300">
+                                  {row.original.status}
+                                </Badge>
+                              ),
+                            },
+                            {
+                              header: "Aksi",
+                              id: "actions",
+                              cell: ({ row }) => (
+                                <div className="text-right">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="rounded-none h-7 text-xs"
+                                    onClick={() => {
+                                      setApprovalDialog(row.original);
+                                      setApprovalKeterangan("");
+                                    }}
+                                    disabled={approvalSubmitting === row.original.noKartu}
+                                  >
+                                    {approvalSubmitting === row.original.noKartu ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />}
+                                    Approval
+                                  </Button>
+                                </div>
+                              ),
+                            },
+                          ]}
+                          data={approvalData}
+                          showSearch={true}
+                          showPagination={true}
+                          pageSize={8}
+                        />
+                      ) : (
+                        <EmptyResult title="Tidak ada SEP menunggu approval" message="Tidak ditemukan data approval untuk periode yang dipilih." />
+                      )
+                    ) : (
+                      <EmptyResult title="Belum ada pencarian" message="Pilih bulan dan tahun lalu tekan Cari Approval." />
+                    )
+                  )}
+                </div>
               )}
 
               {activeTab === "icare" && (
                 <ToolWorkspace
-                  eyebrow="I-Care"
-                  title="Validasi I-Care"
-                  description="Validasi nomor kartu dan kode dokter untuk membuka sesi BPJS I-Care."
-                  formTitle="Parameter validasi"
-                  formDescription="Isi nomor kartu dan kode dokter BPJS untuk membuka I-Care."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-52">
                         <Label>No. Kartu BPJS</Label>
                         <Input value={icareNoKartu} onChange={(e) => setIcareNoKartu(e.target.value)} placeholder="0001234567890" onKeyDown={(e) => e.key === "Enter" && handleICareValidate()} />
                       </div>
-                      <div>
+                      <div className="w-full sm:w-40">
                         <Label>Kode Dokter BPJS</Label>
                         <Input value={icareKodeDokter} onChange={(e) => setIcareKodeDokter(e.target.value)} placeholder="12345" onKeyDown={(e) => e.key === "Enter" && handleICareValidate()} />
                       </div>
-                      <Button onClick={handleICareValidate} className="w-full" disabled={icareLoading}>
-                        {icareLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
+                      <Button onClick={handleICareValidate} size="sm" className="h-8 text-xs" disabled={icareLoading}>
+                        {icareLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="mr-1.5 h-3.5 w-3.5" />}
                         Buka I-Care
                       </Button>
                     </div>
                   }
-                  resultTitle="Status validasi"
-                  resultDescription="Status sesi I-Care aktif akan tampil di area ini."
                   resultMeta={
                     icareUrl ? (
-                      <Button size="sm" variant="outline" onClick={() => setIcareOpen(true)}>
-                        <ExternalLink className="mr-2 h-4 w-4" />
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setIcareOpen(true)}>
+                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                         Buka Lagi
                       </Button>
                     ) : null
@@ -1357,7 +1157,7 @@ export default function BPJSToolsPage() {
                         ]}
                       />
                     ) : (
-                      <EmptyResult title="Belum ada sesi I-Care" message="Setelah validasi berhasil, status sesi akan ditampilkan di sini." />
+                      <EmptyResult title="Belum ada sesi I-Care" message="Masukkan nomor kartu dan kode dokter lalu tekan Buka I-Care." />
                     )
                   }
                 />
@@ -1365,14 +1165,9 @@ export default function BPJSToolsPage() {
 
               {activeTab === "fingerprint-launch" && (
                 <ToolWorkspace
-                  eyebrow="Sidik Jari"
-                  title="Aplikasi Sidik Jari BPJS"
-                  description="Buka After.exe dari server Windows lokal lalu isi field username dan password secara otomatis. Fitur ini hanya bekerja bila backend berjalan di desktop Windows yang sama dengan aplikasi BPJS."
-                  formTitle="Parameter login"
-                  formDescription="Path executable bisa diubah bila aplikasi BPJS dipasang di lokasi lain."
                   form={
-                    <div className="space-y-4">
-                      <div>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                      <div className="md:col-span-5">
                         <Label htmlFor="fingerprint-executable">Path After.exe</Label>
                         <Input
                           id="fingerprint-executable"
@@ -1381,59 +1176,52 @@ export default function BPJSToolsPage() {
                           placeholder={DEFAULT_BPJS_FINGERPRINT_EXECUTABLE}
                         />
                       </div>
-                      <div>
+                      <div className="md:col-span-2">
                         <Label htmlFor="fingerprint-username">Username</Label>
                         <Input
                           id="fingerprint-username"
                           value={fingerprintUsername}
                           onChange={(event) => setFingerprintUsername(event.target.value)}
-                          placeholder="Masukkan username aplikasi BPJS"
+                          placeholder="Username"
                         />
                       </div>
-                      <div>
+                      <div className="md:col-span-2">
                         <Label htmlFor="fingerprint-password">Password</Label>
                         <Input
                           id="fingerprint-password"
                           type="password"
                           value={fingerprintPassword}
                           onChange={(event) => setFingerprintPassword(event.target.value)}
-                          placeholder="Masukkan password aplikasi BPJS"
+                          placeholder="Password"
                         />
                       </div>
-                      <div className="flex items-start gap-3 rounded-xl border bg-muted/10 px-4 py-3">
-                        <Checkbox
-                          id="fingerprint-auto-submit"
-                          checked={fingerprintAutoSubmit}
-                          onCheckedChange={(checked) => setFingerprintAutoSubmit(checked === true)}
-                        />
-                        <div className="space-y-1">
-                          <Label htmlFor="fingerprint-auto-submit" className="text-sm font-medium">
-                            Login otomatis setelah field terisi
-                          </Label>
-                          <p className="text-xs text-muted-foreground">
-                            Jika tidak dicentang, sistem hanya membuka aplikasi dan mengisi username serta password.
-                          </p>
-                        </div>
+                      <div className="md:col-span-3 flex items-center justify-between gap-2">
+                        <label htmlFor="fingerprint-auto-submit" className="flex items-center gap-1.5 cursor-pointer select-none text-[11px] font-medium">
+                          <Checkbox
+                            id="fingerprint-auto-submit"
+                            checked={fingerprintAutoSubmit}
+                            onCheckedChange={(checked) => setFingerprintAutoSubmit(checked === true)}
+                          />
+                          Auto Login
+                        </label>
+                        <Button type="button" size="sm" className="h-8 text-xs shrink-0" disabled={fingerprintLoading} onClick={handleLaunchFingerprintApp}>
+                          {fingerprintLoading ? (
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Fingerprint className="mr-1.5 h-3.5 w-3.5" />
+                          )}
+                          Buka Aplikasi
+                        </Button>
                       </div>
-                      <Button type="button" className="w-full" disabled={fingerprintLoading} onClick={handleLaunchFingerprintApp}>
-                        {fingerprintLoading ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Fingerprint className="mr-2 h-4 w-4" />
-                        )}
-                        Buka Aplikasi Sidik Jari
-                      </Button>
                     </div>
                   }
-                  resultTitle="Status eksekusi"
-                  resultDescription="Status launch dan automasi input dari backend Windows lokal."
                   result={
                     fingerprintResult ? (
                       <FriendlyResult data={fingerprintResult} />
                     ) : (
                       <EmptyResult
                         title="Belum dijalankan"
-                        message="Isi kredensial lalu jalankan tool untuk membuka aplikasi sidik jari BPJS."
+                        message="Isi kredensial lalu klik Buka Aplikasi untuk menjalankan sidik jari BPJS."
                       />
                     )
                   }
@@ -1442,25 +1230,18 @@ export default function BPJSToolsPage() {
 
               {activeTab === "antrian-online" && (
                 <ToolWorkspace
-                  eyebrow="Antrol"
-                  title="Pendaftaran Antrean Online"
-                  description="Pantau daftar antrean BPJS per tanggal, lalu buka task atau detail pendaftaran dari hasil tabel."
-                  formTitle="Filter tanggal"
-                  formDescription="Pilih tanggal layanan untuk melihat antrean yang sudah terdaftar di BPJS."
                   form={
-                    <div className="space-y-3">
-                      <div>
-                        <Label>Tanggal</Label>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-44">
+                        <Label>Tanggal Layanan</Label>
                         <Input type="date" value={antreanTanggal} onChange={(e) => setAntreanTanggal(e.target.value)} />
                       </div>
-                      <Button onClick={handleSearchAntrean} className="w-full" disabled={antreanLoading}>
-                        {antreanLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                      <Button onClick={handleSearchAntrean} size="sm" className="h-8 text-xs" disabled={antreanLoading}>
+                        {antreanLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                         Cari Antrean
                       </Button>
                     </div>
                   }
-                  resultTitle="Daftar antrean"
-                  resultDescription="Seluruh hasil antrean ditampilkan dalam tabel. Detail dan task dibuka dari baris yang dipilih."
                   resultMeta={antreanData.length > 0 ? <Badge variant="secondary">{antreanData.length} antrean</Badge> : null}
                   result={
                     antreanSearched ? (
@@ -1551,7 +1332,7 @@ export default function BPJSToolsPage() {
                             data={antreanData}
                             showSearch={true}
                             showPagination={true}
-                            pageSize={15}
+                            pageSize={8}
                           />
                         ) : (
                           <EmptyResult title="Tidak ada antrean" message="Tidak ditemukan antrean BPJS pada tanggal yang dipilih." />
@@ -1634,60 +1415,45 @@ export default function BPJSToolsPage() {
                 />
               )}
 
+              <VClaimReferensiToolsPanels activeTab={activeTab} />
+
+              <AntrolToolsPanels activeTab={activeTab} />
+
               {activeTab === "apotek-dpho" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi DPHO"
-                  description="Ambil daftar referensi DPHO dari BPJS Apotek Online."
-                  formTitle="Aksi"
-                  formDescription="Gunakan tombol di bawah ini untuk memuat seluruh referensi DPHO."
                   form={
-                    <Button onClick={handleApotekReferensiDPHO} className="w-full" disabled={apotekLoading === "apotek-dpho"}>
-                      {apotekLoading === "apotek-dpho" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                    <Button onClick={handleApotekReferensiDPHO} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-dpho"}>
+                      {apotekLoading === "apotek-dpho" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                       Ambil Referensi DPHO
                     </Button>
                   }
-                  resultTitle="Hasil referensi DPHO"
-                  resultDescription="Jika hasil berupa daftar, sistem akan menampilkannya sebagai tabel."
                   result={<FriendlyResult data={apotekDPHOResult} />}
                 />
               )}
 
               {activeTab === "apotek-setting" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi Apotek"
-                  description="Cari referensi apotek berdasarkan kode apotek BPJS."
-                  formTitle="Parameter pencarian"
-                  formDescription="Masukkan kode apotek yang ingin dicek."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-56">
                         <Label>Kode Apotek</Label>
                         <Input value={apotekKodeApotek} onChange={(e) => setApotekKodeApotek(e.target.value)} placeholder="Contoh: 0112A017" />
                       </div>
-                      <Button onClick={handleApotekReferensiSetting} className="w-full" disabled={apotekLoading === "apotek-setting"}>
-                        {apotekLoading === "apotek-setting" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                      <Button onClick={handleApotekReferensiSetting} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-setting"}>
+                        {apotekLoading === "apotek-setting" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                         Cari Referensi Apotek
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil referensi apotek"
-                  resultDescription="Deskripsi apotek akan muncul sebagai kartu informasi atau tabel bila berupa daftar."
                   result={<FriendlyResult data={apotekSettingResult} />}
                 />
               )}
 
               {activeTab === "apotek-ppk" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi PPK"
-                  description="Cari fasilitas kesehatan berdasarkan jenis faskes dan nama faskes."
-                  formTitle="Parameter pencarian"
-                  formDescription="Tentukan jenis faskes dan masukkan nama faskes yang ingin dicari."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-40">
                         <Label>Jenis Faskes</Label>
                         <Select value={apotekJenisFaskes} onValueChange={setApotekJenisFaskes}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1697,159 +1463,122 @@ export default function BPJSToolsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div>
+                      <div className="w-full sm:w-60">
                         <Label>Nama Faskes</Label>
                         <Input value={apotekNamaFaskes} onChange={(e) => setApotekNamaFaskes(e.target.value)} placeholder="Nama faskes" />
                       </div>
-                      <Button onClick={handleApotekReferensiPPK} className="w-full" disabled={apotekLoading === "apotek-ppk"}>
-                        {apotekLoading === "apotek-ppk" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                        Cari Referensi PPK
+                      <Button onClick={handleApotekReferensiPPK} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-ppk"}>
+                        {apotekLoading === "apotek-ppk" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                        Cari PPK
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil referensi PPK"
-                  resultDescription="Daftar fasilitas kesehatan akan ditampilkan dalam tabel."
                   result={<FriendlyResult data={apotekPPKResult} />}
                 />
               )}
 
               {activeTab === "apotek-obat" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi Obat"
-                  description="Cari referensi obat berdasarkan jenis obat, tanggal resep, dan kata kunci pencarian."
-                  formTitle="Parameter pencarian"
-                  formDescription="Lengkapi semua parameter sebelum menjalankan pencarian referensi obat."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-40">
                         <Label>Kode Jenis Obat</Label>
-                        <Input value={apotekKodeJenisObat} onChange={(e) => setApotekKodeJenisObat(e.target.value)} placeholder="Kosongkan jika tidak ingin difilter" />
+                        <Input value={apotekKodeJenisObat} onChange={(e) => setApotekKodeJenisObat(e.target.value)} placeholder="Opsional" />
                       </div>
-                      <div>
+                      <div className="w-40">
                         <Label>Tanggal Resep</Label>
                         <Input type="date" value={apotekTglResep} onChange={(e) => setApotekTglResep(e.target.value)} />
                       </div>
-                      <div>
+                      <div className="w-full sm:w-48">
                         <Label>Filter Obat</Label>
-                        <Input value={apotekFilterObat} onChange={(e) => setApotekFilterObat(e.target.value)} placeholder="Boleh dikosongkan" />
+                        <Input value={apotekFilterObat} onChange={(e) => setApotekFilterObat(e.target.value)} placeholder="Kata kunci (opsional)" />
                       </div>
-                      <Button onClick={handleApotekReferensiObat} className="w-full" disabled={apotekLoading === "apotek-obat"}>
-                        {apotekLoading === "apotek-obat" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                        Cari Referensi Obat
+                      <Button onClick={handleApotekReferensiObat} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-obat"}>
+                        {apotekLoading === "apotek-obat" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                        Cari Obat
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil referensi obat"
-                  resultDescription="Hasil pencarian obat akan ditampilkan dalam format tabel atau kartu deskripsi."
                   result={<FriendlyResult data={apotekObatResult} />}
                 />
               )}
 
               {activeTab === "apotek-poli" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi Poli"
-                  description="Cari referensi poli berdasarkan kode atau nama poli."
-                  formTitle="Parameter pencarian"
-                  formDescription="Masukkan kode poli atau nama poli yang ingin dicari."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-56">
                         <Label>Kode atau Nama Poli</Label>
                         <Input value={apotekCariPoli} onChange={(e) => setApotekCariPoli(e.target.value)} placeholder="Contoh: INT" />
                       </div>
-                      <Button onClick={handleApotekReferensiPoli} className="w-full" disabled={apotekLoading === "apotek-poli"}>
-                        {apotekLoading === "apotek-poli" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                        Cari Referensi Poli
+                      <Button onClick={handleApotekReferensiPoli} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-poli"}>
+                        {apotekLoading === "apotek-poli" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                        Cari Poli
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil referensi poli"
-                  resultDescription="Hasil ditampilkan dalam bentuk tabel untuk memudahkan pembacaan daftar poli."
                   result={<FriendlyResult data={apotekPoliResult} />}
                 />
               )}
 
               {activeTab === "apotek-sep" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="No Kunjungan / SEP"
-                  description="Cari data kunjungan berdasarkan nomor SEP atau nomor kunjungan yang dimiliki pasien."
-                  formTitle="Parameter pencarian"
-                  formDescription="Masukkan nomor SEP atau nomor kunjungan BPJS."
                   form={
-                    <div className="space-y-3">
-                      <div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-full sm:w-64">
                         <Label>Nomor Kunjungan / SEP</Label>
                         <Input value={apotekNoSEP} onChange={(e) => setApotekNoSEP(e.target.value)} placeholder="Contoh: 1202R0010318V000092" />
                       </div>
-                      <Button onClick={handleApotekCariSEP} className="w-full" disabled={apotekLoading === "apotek-sep"}>
-                        {apotekLoading === "apotek-sep" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                        Cari No Kunjungan / SEP
+                      <Button onClick={handleApotekCariSEP} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-sep"}>
+                        {apotekLoading === "apotek-sep" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                        Cari Kunjungan / SEP
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil pencarian kunjungan"
-                  resultDescription="Detail kunjungan akan disajikan sebagai kartu, dan daftar akan ditampilkan dalam tabel."
                   result={<FriendlyResult data={apotekSEPResult} />}
                 />
               )}
 
               {activeTab === "apotek-spesialistik" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Referensi Spesialis"
-                  description="Ambil daftar referensi spesialis atau spesialistik yang tersedia di BPJS Apotek Online."
-                  formTitle="Aksi"
-                  formDescription="Klik tombol di bawah untuk memuat daftar spesialis."
                   form={
-                    <Button onClick={handleApotekSpesialistik} className="w-full" disabled={apotekLoading === "apotek-spesialistik"}>
-                      {apotekLoading === "apotek-spesialistik" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                    <Button onClick={handleApotekSpesialistik} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-spesialistik"}>
+                      {apotekLoading === "apotek-spesialistik" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                       Ambil Referensi Spesialis
                     </Button>
                   }
-                  resultTitle="Hasil referensi spesialis"
-                  resultDescription="Daftar spesialis akan ditampilkan dalam tabel yang seragam dengan modul lain."
                   result={<FriendlyResult data={apotekSpesialistikResult} />}
                 />
               )}
 
               {activeTab === "apotek-klaim" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Data Klaim"
-                  description="Laporan rekap data klaim apotek online BPJS."
-                  formTitle="Parameter Laporan"
-                  formDescription="Pilih bulan, tahun, jenis obat, dan status verifikasi."
                   form={
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <Label>Bulan</Label>
-                          <Select value={apotekKlaimBulan} onValueChange={setApotekKlaimBulan}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 12 }).map((_, i) => (
-                                <SelectItem key={i + 1} value={String(i + 1)}>Bulan {i + 1}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>Tahun</Label>
-                          <Select value={apotekKlaimTahun} onValueChange={setApotekKlaimTahun}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 5 }).map((_, i) => {
-                                const year = new Date().getFullYear() - i;
-                                return <SelectItem key={year} value={String(year)}>{year}</SelectItem>;
-                              })}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-32">
+                        <Label>Bulan</Label>
+                        <Select value={apotekKlaimBulan} onValueChange={setApotekKlaimBulan}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 12 }).map((_, i) => (
+                              <SelectItem key={i + 1} value={String(i + 1)}>Bulan {i + 1}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <div>
+                      <div className="w-24">
+                        <Label>Tahun</Label>
+                        <Select value={apotekKlaimTahun} onValueChange={setApotekKlaimTahun}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 5 }).map((_, i) => {
+                              const year = new Date().getFullYear() - i;
+                              return <SelectItem key={year} value={String(year)}>{year}</SelectItem>;
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="w-44">
                         <Label>Jenis Obat</Label>
                         <Select value={apotekKlaimJenisObat} onValueChange={setApotekKlaimJenisObat}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1861,7 +1590,7 @@ export default function BPJSToolsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div>
+                      <div className="w-40">
                         <Label>Status</Label>
                         <Select value={apotekKlaimStatus} onValueChange={setApotekKlaimStatus}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1871,60 +1600,49 @@ export default function BPJSToolsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <Button onClick={handleApotekKlaim} className="w-full" disabled={apotekLoading === "apotek-klaim"}>
-                        {apotekLoading === "apotek-klaim" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                        Tampilkan Data Klaim
+                      <Button onClick={handleApotekKlaim} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-klaim"}>
+                        {apotekLoading === "apotek-klaim" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                        Tampilkan Klaim
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil Laporan Klaim"
-                  resultDescription="Menampilkan rekap jumlah data klaim dan daftar SEP beserta biayanya."
                   result={<FriendlyResult data={apotekKlaimResult} />}
                 />
               )}
 
               {activeTab === "apotek-rekap-prb" && (
                 <ToolWorkspace
-                  eyebrow="Apotek Online"
-                  title="Rekap Peserta PRB"
-                  description="Daftar peserta PRB yang telah dilayani oleh Apotek pada bulan dan tahun tertentu."
-                  formTitle="Parameter Laporan"
-                  formDescription="Pilih tahun dan bulan laporan."
                   form={
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <Label>Bulan</Label>
-                          <Select value={apotekPrbBulan} onValueChange={setApotekPrbBulan}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 12 }).map((_, i) => (
-                                <SelectItem key={i + 1} value={String(i + 1)}>Bulan {i + 1}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>Tahun</Label>
-                          <Select value={apotekPrbTahun} onValueChange={setApotekPrbTahun}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 5 }).map((_, i) => {
-                                const year = new Date().getFullYear() - i;
-                                return <SelectItem key={year} value={String(year)}>{year}</SelectItem>;
-                              })}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="w-32">
+                        <Label>Bulan</Label>
+                        <Select value={apotekPrbBulan} onValueChange={setApotekPrbBulan}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 12 }).map((_, i) => (
+                              <SelectItem key={i + 1} value={String(i + 1)}>Bulan {i + 1}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <Button onClick={handleApotekRekapPrb} className="w-full" disabled={apotekLoading === "apotek-rekap-prb"}>
-                        {apotekLoading === "apotek-rekap-prb" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                      <div className="w-24">
+                        <Label>Tahun</Label>
+                        <Select value={apotekPrbTahun} onValueChange={setApotekPrbTahun}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 5 }).map((_, i) => {
+                              const year = new Date().getFullYear() - i;
+                              return <SelectItem key={year} value={String(year)}>{year}</SelectItem>;
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button onClick={handleApotekRekapPrb} size="sm" className="h-8 text-xs" disabled={apotekLoading === "apotek-rekap-prb"}>
+                        {apotekLoading === "apotek-rekap-prb" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                         Tampilkan Rekap PRB
                       </Button>
                     </div>
                   }
-                  resultTitle="Hasil Rekap Peserta PRB"
-                  resultDescription="Daftar peserta PRB beserta informasi obat dan diagnosa."
                   result={<FriendlyResult data={apotekPrbResult} />}
                 />
               )}

@@ -2,6 +2,17 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +25,7 @@ import { PageShell, PageHeader, PageContent } from "@/components/layout/page-she
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import { bpjsApi, roomsApi, masterDataApi, type Room, type RoomUnit, type Bed, type RoomStaff, type MasterData, type DoctorSchedule } from "@/lib/api";
+import { bpjsApi, roomsApi, schedulesApi, masterDataApi, type Room, type RoomUnit, type Bed, type RoomStaff, type MasterData, type DoctorSchedule, type ScheduleException } from "@/lib/api";
 import type { AplicareBedItem, AplicareRefKelasItem, BPJSPoliMapping } from "@/lib/api/bpjs";
 import { roomProceduresApi } from "@/lib/api/procedures";
 import type { RoomProcedure } from "@/lib/api/procedures";
@@ -40,6 +51,9 @@ import {
   Monitor,
   Eye,
   Building2,
+  Ban,
+  Link2,
+  Unlink,
 } from "lucide-react";
 import { UnitFormDialog } from "./components/kamar/unit-form-dialog";
 import { BedFormDialog } from "./components/bed/bed-form-dialog";
@@ -94,10 +108,23 @@ export default function RoomShow() {
   const [loading, setLoading] = useState(true);
   const [registeringAplicare, setRegisteringAplicare] = useState(false);
   const [aplicareMappings, setAplicareMappings] = useState<AplicareBedItem[]>([]);
+  const [allAplicareBeds, setAllAplicareBeds] = useState<AplicareBedItem[]>([]);
   const [aplicareDialogOpen, setAplicareDialogOpen] = useState(false);
   const [aplicareDeleteDialogOpen, setAplicareDeleteDialogOpen] = useState(false);
   const [aplicareRefKelas, setAplicareRefKelas] = useState<AplicareRefKelasItem[]>([]);
   const [_aplicareRefKelasLoading, setAplicareRefKelasLoading] = useState(false);
+
+  // Per-unit Aplicare link dialog state
+  const [linkingStat, setLinkingStat] = useState<{
+    unitId: number;
+    unitName: string;
+    unitCode: string;
+    defaultKodeKelas: string;
+  } | null>(null);
+  const [linkAplicareKodeRuang, setLinkAplicareKodeRuang] = useState("");
+  const [linkAplicareKodeKelas, setLinkAplicareKodeKelas] = useState("");
+  const [linkAplicareNamaRuang, setLinkAplicareNamaRuang] = useState("");
+  const [linkAplicareSubmitting, setLinkAplicareSubmitting] = useState(false);
 
   // Selected unit for bed management
   const [selectedUnit, setSelectedUnit] = useState<RoomUnit | null>(null);
@@ -129,6 +156,14 @@ export default function RoomShow() {
   const [editingDoctorSchedule, setEditingDoctorSchedule] = useState<DoctorSchedule | null>(null);
   const [deleteDoctorScheduleDialogOpen, setDeleteDoctorScheduleDialogOpen] = useState(false);
   const [doctorScheduleToDelete, setDoctorScheduleToDelete] = useState<number | null>(null);
+  const [togglingScheduleId, setTogglingScheduleId] = useState<number | null>(null);
+  const [scheduleExceptions, setScheduleExceptions] = useState<ScheduleException[]>([]);
+  const [offDateDialogOpen, setOffDateDialogOpen] = useState(false);
+  const [offEmployeeId, setOffEmployeeId] = useState<string>("all");
+  const [offDate, setOffDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [offReason, setOffReason] = useState("Dokter Off / Cuti");
+  const [savingOffDate, setSavingOffDate] = useState(false);
+  const [deletingExceptionId, setDeletingExceptionId] = useState<number | null>(null);
 
   // Room Procedures states
   const [roomProcedures, setRoomProcedures] = useState<RoomProcedure[]>([]);
@@ -176,6 +211,13 @@ export default function RoomShow() {
       if (roomData.has_schedule) {
         const doctorSchedulesRes = await roomsApi.getDoctorSchedules(parseInt(id));
         setDoctorSchedules(doctorSchedulesRes.data.data || []);
+
+        try {
+          const exceptionsRes = await schedulesApi.getExceptions({ room_id: parseInt(id) });
+          setScheduleExceptions(exceptionsRes.data.data || []);
+        } catch {
+          setScheduleExceptions([]);
+        }
 
         try {
           const poliMapRes = await bpjsApi.getPoliMappings({ room_id: parseInt(id) });
@@ -247,24 +289,36 @@ export default function RoomShow() {
     try {
       const response = await bpjsApi.aplicareReadBed(1, 500);
       const items = response.data.data || [];
+      setAllAplicareBeds(items);
 
-      // Kumpulkan semua kode unit dari ruangan ini (max 10 karakter, sesuai truncation di backend)
-      const unitCodes = new Set(
-        (room.units || []).map((u) => {
-          const code = u.code || `${room.code}-${u.id}`;
-          // Konsisten dengan backend: ambil 10 karakter TERAKHIR
-          return code.length > 10 ? code.slice(code.length - 10) : code;
-        })
-      );
+      // Kumpulkan semua kode unit (termasuk tautan eksplisit dan fallback 10 karakter)
+      const explicitKeys = new Set<string>();
+      const unitCodes = new Set<string>();
+      for (const u of room.units || []) {
+        if (u.aplicare_kode_ruang) {
+          explicitKeys.add(`${(u.aplicare_kode_kelas || "").toLowerCase()}|${u.aplicare_kode_ruang.toLowerCase()}`);
+          unitCodes.add(u.aplicare_kode_ruang.toLowerCase());
+        }
+        const code = (u.code || `${room.code}-${u.id}`).toLowerCase();
+        unitCodes.add(code);
+        unitCodes.add(code.length > 10 ? code.slice(code.length - 10) : code);
+      }
 
-      // Kumpulkan semua unit yang sudah terdaftar di Aplicare
-      const mappedItems = items.filter((item) =>
-        unitCodes.has(item.koderuang) ||
-        item.koderuang === room.code
-      );
+      // Kumpulkan semua entri Aplicare yang tertaut/cocok ke ruangan ini
+      const mappedItems = items.filter((item) => {
+        const kRuang = item.koderuang.toLowerCase();
+        const kKelas = (item.kodekelas || "").toLowerCase();
+        return (
+          explicitKeys.has(`${kKelas}|${kRuang}`) ||
+          explicitKeys.has(`|${kRuang}`) ||
+          unitCodes.has(kRuang) ||
+          kRuang === room.code.toLowerCase()
+        );
+      });
 
       setAplicareMappings(mappedItems);
     } catch {
+      setAllAplicareBeds([]);
       setAplicareMappings([]);
     }
   }, [id, room]);
@@ -575,6 +629,125 @@ export default function RoomShow() {
     }
   };
 
+  const handleToggleDoctorScheduleActive = async (schedule: DoctorSchedule) => {
+    if (!id) return;
+    const nextActive = !schedule.is_active;
+    setTogglingScheduleId(schedule.id);
+    try {
+      await roomsApi.updateDoctorSchedule(parseInt(id), schedule.id, {
+        employee_id: schedule.employee_id,
+        day_of_week: schedule.day_of_week,
+        start_time: schedule.start_time,
+        end_time: schedule.end_time,
+        max_patients: schedule.max_patients,
+        consult_fee: schedule.consult_fee,
+        is_active: nextActive,
+        effective_from: schedule.effective_from,
+        effective_to: schedule.effective_to,
+        notes: schedule.notes,
+      });
+      setDoctorSchedules((prev) =>
+        prev.map((s) => (s.id === schedule.id ? { ...s, is_active: nextActive } : s)),
+      );
+      const docName = schedule.employee?.nama_lengkap || "Dokter";
+      toast({
+        variant: "success",
+        title: nextActive ? "Jadwal Diaktifkan (ON)" : "Jadwal Dinonaktifkan (OFF)",
+        description: nextActive
+          ? `${docName} (${schedule.start_time}-${schedule.end_time}) kembali aktif untuk pendaftaran & MJKN.`
+          : `${docName} (${schedule.start_time}-${schedule.end_time}) diset OFF. Pengambilan antrean MJKN otomatis ditolak.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal mengubah status jadwal dokter.",
+      });
+    } finally {
+      setTogglingScheduleId(null);
+    }
+  };
+
+  const roomDoctorsForOff = useMemo(() => {
+    const map = new Map<number, string>();
+    doctorSchedules.forEach((sch) => {
+      if (sch.employee_id && sch.employee?.nama_lengkap) {
+        map.set(sch.employee_id, sch.employee.nama_lengkap);
+      }
+    });
+    staff.forEach((st) => {
+      if (
+        st.employee_id &&
+        st.employee?.nama_lengkap &&
+        st.employee?.tipe_karyawan?.toLowerCase() === "dokter"
+      ) {
+        map.set(st.employee_id, st.employee.nama_lengkap);
+      }
+    });
+    return Array.from(map.entries()).map(([employee_id, nama_lengkap]) => ({
+      employee_id,
+      nama_lengkap,
+    }));
+  }, [doctorSchedules, staff]);
+
+  const handleSaveOffDate = async () => {
+    if (!id || !offDate) {
+      toast({
+        variant: "destructive",
+        title: "Validasi",
+        description: "Tanggal off wajib diisi.",
+      });
+      return;
+    }
+    setSavingOffDate(true);
+    try {
+      await schedulesApi.createException({
+        room_id: parseInt(id),
+        ...(offEmployeeId !== "all" ? { employee_id: parseInt(offEmployeeId, 10) } : {}),
+        exception_date: offDate,
+        exception_type: "closed",
+        reason: offReason.trim() || "Dokter Off",
+        is_active: true,
+      });
+      toast({
+        variant: "success",
+        title: "Jadwal Off Tersimpan",
+        description: `Tanggal ${offDate} ditandai OFF dan akan menolak antrean MJKN.`,
+      });
+      setOffDateDialogOpen(false);
+      loadData();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal menyimpan jadwal off dokter.",
+      });
+    } finally {
+      setSavingOffDate(false);
+    }
+  };
+
+  const handleDeleteOffDate = async (exceptionId: number) => {
+    setDeletingExceptionId(exceptionId);
+    try {
+      await schedulesApi.deleteException(exceptionId);
+      setScheduleExceptions((prev) => prev.filter((exc) => exc.id !== exceptionId));
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: "Status Off dokter berhasil dibatalkan.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error!",
+        description: error.response?.data?.error || "Gagal menghapus status off dokter.",
+      });
+    } finally {
+      setDeletingExceptionId(null);
+    }
+  };
+
   const confirmDeleteRoomProcedure = async () => {
     if (!id || !roomProcedureToDelete) return;
 
@@ -673,12 +846,19 @@ export default function RoomShow() {
     return room.units.map(unit => {
       const totalBeds = unit.beds?.length || 0;
       const availableBeds = unit.beds?.filter(b => b.status === 'available').length || 0;
+      const unitCode = unit.code || "";
+      const defaultKodeRuang = unitCode.length > 10 ? unitCode.slice(unitCode.length - 10) : unitCode;
 
       return {
-        unitCode: unit.code || "",
+        unitId: unit.id,
+        unitCode,
         unitName: unit.name || "",
         className: unit.class || "",
-        aplicareKodeKelas: mapRoomClassToAplicare(unit.class),
+        aplicareKodeKelas: unit.aplicare_kode_kelas || mapRoomClassToAplicare(unit.class),
+        aplicareKodeRuang: unit.aplicare_kode_ruang || "",
+        aplicareNamaRuang: unit.aplicare_nama_ruang || "",
+        effectiveKodeRuang: unit.aplicare_kode_ruang || defaultKodeRuang,
+        isExplicitlyLinked: Boolean(unit.aplicare_kode_ruang),
         total: totalBeds,
         available: availableBeds,
       };
@@ -764,6 +944,127 @@ export default function RoomShow() {
     }
   };
 
+  const handleRegisterSingleUnitAplicare = async (unitId: number) => {
+    if (!room) return;
+    try {
+      setRegisteringAplicare(true);
+      const response = await bpjsApi.aplicareCreateRoom({
+        room_id: room.id,
+        room_unit_id: unitId,
+        sync_mode: true,
+      });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: response.data.message || "Kamar berhasil didaftarkan ke Aplicare.",
+      });
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal mendaftarkan kamar",
+        description: error.response?.data?.error || "Kamar gagal didaftarkan ke Aplicare.",
+      });
+    } finally {
+      setRegisteringAplicare(false);
+    }
+  };
+
+  const handleOpenLinkUnitDialog = (stat: {
+    unitId: number;
+    unitName: string;
+    unitCode: string;
+    aplicareKodeKelas: string;
+    aplicareKodeRuang: string;
+    aplicareNamaRuang: string;
+  }) => {
+    setLinkingStat({
+      unitId: stat.unitId,
+      unitName: stat.unitName,
+      unitCode: stat.unitCode,
+      defaultKodeKelas: stat.aplicareKodeKelas,
+    });
+    setLinkAplicareKodeRuang(stat.aplicareKodeRuang);
+    setLinkAplicareKodeKelas(stat.aplicareKodeKelas);
+    setLinkAplicareNamaRuang(stat.aplicareNamaRuang);
+    if (allAplicareBeds.length === 0) {
+      loadAplicareMapping();
+    }
+  };
+
+  const handleSelectExistingAplicareBed = (compositeKey: string) => {
+    const [kodekelas, ...rest] = compositeKey.split("|");
+    const koderuang = rest.join("|");
+    const found = allAplicareBeds.find((b) => b.kodekelas === kodekelas && b.koderuang === koderuang);
+    if (found) {
+      setLinkAplicareKodeRuang(found.koderuang);
+      setLinkAplicareKodeKelas(found.kodekelas);
+      setLinkAplicareNamaRuang(found.namaruang);
+    }
+  };
+
+  const handleSaveUnitAplicareLink = async () => {
+    if (!linkingStat) return;
+    if (!linkAplicareKodeRuang.trim() || !linkAplicareKodeKelas.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Data belum lengkap",
+        description: "Kode ruang dan kode kelas Aplicare wajib diisi.",
+      });
+      return;
+    }
+    setLinkAplicareSubmitting(true);
+    try {
+      const res = await bpjsApi.aplicareLinkRoom({
+        room_unit_id: linkingStat.unitId,
+        koderuang: linkAplicareKodeRuang.trim(),
+        kodekelas: linkAplicareKodeKelas.trim(),
+        namaruang: linkAplicareNamaRuang.trim(),
+      });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: res.data.message || "Kamar SIMRS berhasil ditautkan ke Aplicare.",
+      });
+      setLinkingStat(null);
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal menautkan kamar",
+        description: error.response?.data?.error || "Gagal menyimpan tautan Aplicare.",
+      });
+    } finally {
+      setLinkAplicareSubmitting(false);
+    }
+  };
+
+  const handleUnlinkUnitAplicare = async () => {
+    if (!linkingStat) return;
+    setLinkAplicareSubmitting(true);
+    try {
+      const res = await bpjsApi.aplicareUnlinkRoom({ room_unit_id: linkingStat.unitId });
+      toast({
+        variant: "success",
+        title: "Berhasil!",
+        description: res.data.message || "Tautan Aplicare berhasil dilepas.",
+      });
+      setLinkingStat(null);
+      await loadData();
+      await loadAplicareMapping();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal melepas tautan",
+        description: error.response?.data?.error || "Gagal melepas tautan Aplicare.",
+      });
+    } finally {
+      setLinkAplicareSubmitting(false);
+    }
+  };
+
   const handleDeleteAplicare = async () => {
     if (!room || aplicareMappings.length === 0) return;
 
@@ -843,7 +1144,7 @@ export default function RoomShow() {
                 Monitoring
               </Button>
             )}
-            {hasPermission("integrations.manage") && room.has_bed && (
+            {(hasPermission("integrations.manage") || hasPermission("rooms.update")) && room.has_bed && (
               <Button
                 onClick={() => setAplicareDialogOpen(true)}
                 size="sm"
@@ -856,7 +1157,9 @@ export default function RoomShow() {
                 ) : (
                   <BedDouble className="mr-1.5 h-3.5 w-3.5" />
                 )}
-                {aplicareMappings.length > 0 ? "Detail Aplicare" : "Tambah ke Aplicare"}
+                {aplicareMappings.length > 0 || unitStats.some((u) => u.isExplicitlyLinked)
+                  ? "Detail Aplicare"
+                  : "Tambah ke Aplicare"}
               </Button>
             )}
             {hasPermission("rooms.update") && (
@@ -1126,6 +1429,10 @@ export default function RoomShow() {
                                   Tarik Jadwal HFIS
                                 </Button>
                               )}
+                              <Button variant="outline" onClick={() => setOffDateDialogOpen(true)} size="sm" className="h-8 text-xs">
+                                <Ban className="mr-1.5 h-3.5 w-3.5" />
+                                Dokter Off (Tanggal)
+                              </Button>
                               <Button onClick={handleAddDoctorSchedule} size="sm" className="h-8 text-xs">
                                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                                 Tambah Jadwal Dokter
@@ -1146,8 +1453,17 @@ export default function RoomShow() {
                                 {daySchedules.length > 0 ? (
                                   <div className="divide-y divide-border/40">
                                     {daySchedules.map(schedule => (
-                                      <div key={schedule.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
+                                      <div
+                                        key={schedule.id}
+                                        className={`flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs ${!schedule.is_active ? "opacity-60" : ""}`}
+                                      >
                                         <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                          <Badge
+                                            variant={schedule.is_active ? "outline" : "destructive"}
+                                            className={schedule.is_active ? "h-5 text-[10px] bg-green-500/10 text-green-700 border-green-500/30" : "h-5 text-[10px]"}
+                                          >
+                                            {schedule.is_active ? "ON" : "OFF"}
+                                          </Badge>
                                           <span className="font-medium text-foreground">{schedule.employee?.nama_lengkap || 'Unknown'}</span>
                                           <span className="inline-flex items-center gap-1 text-muted-foreground font-mono text-[11px]">
                                             <Clock className="h-3 w-3" />
@@ -1163,7 +1479,14 @@ export default function RoomShow() {
                                           )}
                                         </div>
                                         {hasPermission('rooms.update') && (
-                                          <div className="flex items-center gap-1 shrink-0">
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <div className="flex items-center gap-1.5 pr-1" title={schedule.is_active ? "Matikan jadwal (OFF untuk MJKN)" : "Aktifkan kembali jadwal"}>
+                                              <Switch
+                                                checked={schedule.is_active}
+                                                disabled={togglingScheduleId === schedule.id}
+                                                onCheckedChange={() => handleToggleDoctorScheduleActive(schedule)}
+                                              />
+                                            </div>
                                             <Button
                                               variant="ghost"
                                               size="icon"
@@ -1196,6 +1519,56 @@ export default function RoomShow() {
                         <div className="text-center py-12 text-xs text-muted-foreground">
                           <User className="h-7 w-7 mx-auto mb-2 opacity-40" />
                           <p>Belum ada jadwal dokter</p>
+                        </div>
+                      )}
+
+                      {scheduleExceptions.length > 0 && (
+                        <div className="border-t border-border/70 px-4 py-3 space-y-2 bg-muted/20">
+                          <div className="flex items-center justify-between gap-2">
+                            <h5 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                              <Ban className="h-3.5 w-3.5 text-destructive" />
+                              Jadwal Dokter / Ruangan Off (Tanggal Tertentu)
+                            </h5>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {scheduleExceptions.length} jadwal off
+                            </Badge>
+                          </div>
+                          <div className="divide-y divide-border/60 rounded-md border bg-background">
+                            {scheduleExceptions.map((exc) => {
+                              const excDateStr = exc.exception_date ? exc.exception_date.slice(0, 10) : "-";
+                              return (
+                                <div key={exc.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <Badge variant="destructive" className="h-5 text-[10px] font-mono">
+                                      OFF {excDateStr}
+                                    </Badge>
+                                    <span className="font-medium text-foreground">
+                                      {exc.employee?.nama_lengkap || "Semua Dokter (Ruangan Tutup)"}
+                                    </span>
+                                    {exc.reason && (
+                                      <span className="text-muted-foreground">• {exc.reason}</span>
+                                    )}
+                                  </div>
+                                  {hasPermission('rooms.update') && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 text-xs text-destructive"
+                                      disabled={deletingExceptionId === exc.id}
+                                      onClick={() => handleDeleteOffDate(exc.id)}
+                                    >
+                                      {deletingExceptionId === exc.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                      )}
+                                      Batalkan Off
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1378,6 +1751,72 @@ export default function RoomShow() {
             isUgd={room?.has_schedule === false || ['ugd', 'igd', 'gawat_darurat', 'rawat_inap'].includes(room?.service_type?.toLowerCase() || '')}
           />
 
+          <Dialog open={offDateDialogOpen} onOpenChange={setOffDateDialogOpen}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <Ban className="h-4 w-4 text-destructive" />
+                  Atur Dokter Off (Tanggal Tertentu)
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Dokter atau ruangan yang ditandai OFF pada tanggal tertentu akan otomatis menolak pengambilan antrean Mobile JKN dengan HTTP 400.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Dokter</Label>
+                  <Select value={offEmployeeId} onValueChange={setOffEmployeeId}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Pilih dokter" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Semua Dokter di Ruangan Ini (Ruangan Tutup)</SelectItem>
+                      {roomDoctorsForOff.map((doc) => (
+                        <SelectItem key={doc.employee_id} value={String(doc.employee_id)}>
+                          {doc.nama_lengkap}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Tanggal Off</Label>
+                  <Input
+                    type="date"
+                    value={offDate}
+                    onChange={(e) => setOffDate(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Alasan / Keterangan</Label>
+                  <Textarea
+                    rows={2}
+                    value={offReason}
+                    onChange={(e) => setOffReason(e.target.value)}
+                    placeholder="Contoh: Dokter cuti / izin / tidak praktik"
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" size="sm" onClick={() => setOffDateDialogOpen(false)}>
+                  Batal
+                </Button>
+                <Button variant="destructive" size="sm" onClick={handleSaveOffDate} disabled={savingOffDate}>
+                  {savingOffDate ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      Menyimpan...
+                    </>
+                  ) : (
+                    "Simpan Jadwal Off"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           <RoomProcedureFormDialog
             open={roomProcedureDialogOpen}
             onOpenChange={setRoomProcedureDialogOpen}
@@ -1528,22 +1967,30 @@ export default function RoomShow() {
                       .sort((a, b) => a.unitName.localeCompare(b.unitName, 'id', { sensitivity: 'base' }))
                       .map((stat, index) => {
                         const isRegistered = aplicareMappings.some(mapping =>
+                          (stat.aplicareKodeRuang && stat.aplicareKodeRuang.toLowerCase() === mapping.koderuang.toLowerCase()) ||
                           stat.unitCode === mapping.koderuang ||
                           (stat.unitCode.length > 10 ? stat.unitCode.slice(stat.unitCode.length - 10) : stat.unitCode) === mapping.koderuang
                         );
                         const isFull = stat.total > 0 && stat.available === 0;
                         return (
-                          <div key={index} className="flex items-center gap-3 px-3.5 py-2.5">
+                          <div key={stat.unitId || index} className="flex items-center gap-3 px-3.5 py-2.5">
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs font-medium">{stat.unitName}</span>
-                                {isRegistered && (
+                                {stat.isExplicitlyLinked ? (
                                   <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50">
+                                    Tertaut: {stat.aplicareKodeRuang}
+                                  </Badge>
+                                ) : isRegistered ? (
+                                  <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] border-sky-300 text-sky-700 bg-sky-50">
                                     Terdaftar
                                   </Badge>
-                                )}
+                                ) : null}
                               </div>
-                              <div className="mt-0.5 text-[11px] font-mono text-muted-foreground">{stat.unitCode}</div>
+                              <div className="mt-0.5 text-[11px] font-mono text-muted-foreground">
+                                ID #{stat.unitId} &middot; {stat.unitCode}
+                                {stat.aplicareNamaRuang ? ` → ${stat.aplicareNamaRuang}` : ""}
+                              </div>
                             </div>
                             <Badge variant="outline" className="shrink-0 rounded-none font-mono text-[10px] h-5 px-1.5">
                               {stat.aplicareKodeKelas}
@@ -1553,6 +2000,32 @@ export default function RoomShow() {
                                 {stat.available}/{stat.total}
                               </div>
                               <div className="text-[10px] text-muted-foreground">tersedia</div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!isRegistered && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleRegisterSingleUnitAplicare(stat.unitId)}
+                                  disabled={registeringAplicare}
+                                  className="h-7 px-2 text-[11px] rounded-none"
+                                  title="Daftarkan kamar ini sebagai kamar baru di BPJS Aplicare"
+                                >
+                                  <Plus className="h-3 w-3 mr-1" />
+                                  Daftarkan
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleOpenLinkUnitDialog(stat)}
+                                className="h-7 px-2 text-[11px] rounded-none"
+                                title="Tautkan kamar ini ke ID kamar Aplicare"
+                              >
+                                <Link2 className="h-3 w-3 mr-1" />
+                                {stat.isExplicitlyLinked ? "Ubah" : "Tautkan"}
+                              </Button>
                             </div>
                           </div>
                         );
@@ -1626,6 +2099,126 @@ export default function RoomShow() {
                     </Button>
                   </>
                 )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={!!linkingStat} onOpenChange={(open) => !open && setLinkingStat(null)}>
+            <DialogContent className="sm:max-w-lg rounded-none">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+                  <Link2 className="h-4 w-4" />
+                  Tautkan Kamar SIMRS ke Aplicare
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {linkingStat ? `Kamar SIMRS: ${linkingStat.unitName} (ID #${linkingStat.unitId} · ${linkingStat.unitCode})` : ""}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3.5 py-2">
+                {allAplicareBeds.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Pilih dari Kamar Terdaftar di BPJS Aplicare</Label>
+                    <Select
+                      value={
+                        linkAplicareKodeKelas && linkAplicareKodeRuang
+                          ? `${linkAplicareKodeKelas}|${linkAplicareKodeRuang}`
+                          : ""
+                      }
+                      onValueChange={handleSelectExistingAplicareBed}
+                    >
+                      <SelectTrigger className="rounded-none h-9 text-xs">
+                        <SelectValue placeholder="Pilih kamar Aplicare..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {allAplicareBeds.map((b) => (
+                          <SelectItem key={`${b.kodekelas}|${b.koderuang}`} value={`${b.kodekelas}|${b.koderuang}`}>
+                            {b.namaruang} — {b.koderuang} ({b.kodekelas}) · {b.tersedia}/{b.kapasitas}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Kode Ruang Aplicare (koderuang)</Label>
+                    <Input
+                      value={linkAplicareKodeRuang}
+                      onChange={(e) => setLinkAplicareKodeRuang(e.target.value)}
+                      placeholder="Contoh: MWR-01"
+                      className="rounded-none h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Kode Kelas Aplicare (kodekelas)</Label>
+                    {aplicareRefKelas.length > 0 ? (
+                      <Select value={linkAplicareKodeKelas} onValueChange={setLinkAplicareKodeKelas}>
+                        <SelectTrigger className="rounded-none h-9 text-xs">
+                          <SelectValue placeholder="Pilih kelas..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {aplicareRefKelas.map((k) => (
+                            <SelectItem key={k.kodekelas} value={k.kodekelas}>
+                              {k.kodekelas} — {k.namakelas}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        value={linkAplicareKodeKelas}
+                        onChange={(e) => setLinkAplicareKodeKelas(e.target.value.toUpperCase())}
+                        placeholder="KL1 / KL2 / KL3 / VIP / VVP / ICU"
+                        className="rounded-none h-9 font-mono text-xs"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Nama Ruang di Aplicare (Opsional)</Label>
+                  <Input
+                    value={linkAplicareNamaRuang}
+                    onChange={(e) => setLinkAplicareNamaRuang(e.target.value)}
+                    placeholder="Kosongkan untuk pakai nama kamar/ruangan SIMRS"
+                    className="rounded-none h-9 text-xs"
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+                {linkingStat && unitStats.find((u) => u.unitId === linkingStat.unitId)?.isExplicitlyLinked ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUnlinkUnitAplicare}
+                    disabled={linkAplicareSubmitting}
+                    className="rounded-none text-destructive hover:text-destructive"
+                  >
+                    <Unlink className="h-3.5 w-3.5 mr-1.5" />
+                    Lepas Tautan
+                  </Button>
+                ) : (
+                  <div />
+                )}
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setLinkingStat(null)} className="rounded-none">
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveUnitAplicareLink}
+                    disabled={linkAplicareSubmitting}
+                    className="rounded-none"
+                  >
+                    {linkAplicareSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
+                    Simpan Tautan
+                  </Button>
+                </div>
               </DialogFooter>
             </DialogContent>
           </Dialog>

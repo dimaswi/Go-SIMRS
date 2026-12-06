@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { RoomUnit } from './rooms';
 
 // BPJS Config Types
 export interface BPJSConfigValue {
@@ -102,6 +103,8 @@ export interface BPJSApotekDPHOData {
 export interface BPJSReferensiPoli {
   kdpoli: string;
   nmpoli: string;
+  kdsubspesialis?: string;
+  nmsubspesialis?: string;
 }
 
 export interface BPJSReferensiDokter {
@@ -114,11 +117,88 @@ export interface BPJSJadwalDokter {
   namadokter: string;
   kodepoli: string;
   namapoli: string;
+  kodesubspesialis?: string;
+  namasubspesialis?: string;
   hari: number;
   namahari: string;
   jadwal: string;
   libur: number;
   kapasitaspasien: number;
+}
+
+export interface BPJSUpdateJadwalItem {
+  hari: string;
+  buka: string;
+  tutup: string;
+}
+
+export interface BPJSUpdateJadwalDokterRequest {
+  kodepoli: string;
+  kodesubspesialis: string;
+  kodedokter: number;
+  jadwal: BPJSUpdateJadwalItem[];
+}
+
+export interface BPJSAddAntreanDirectRequest {
+  kodebooking: string;
+  jenispasien: 'JKN' | 'NON JKN' | string;
+  nomorkartu: string;
+  nik: string;
+  nohp: string;
+  kodepoli: string;
+  namapoli: string;
+  pasienbaru: number;
+  norm: string;
+  tanggalperiksa: string;
+  kodedokter: number;
+  namadokter: string;
+  jampraktek: string;
+  jeniskunjungan: number;
+  nomorreferensi: string;
+  nomorantrean: string;
+  angkaantrean: number;
+  estimasidilayani: number;
+  sisakuotajkn: number;
+  kuotajkn: number;
+  sisakuotanonjkn: number;
+  kuotanonjkn: number;
+  keterangan: string;
+}
+
+export interface BPJSAddAntreanFarmasiRequest {
+  kodebooking: string;
+  jenisresep: 'racikan' | 'non racikan' | string;
+  nomorantrean: number;
+  keterangan: string;
+}
+
+export interface BPJSUpdateWaktuDirectRequest {
+  kodebooking: string;
+  taskid: number;
+  waktu: number;
+  jenisresep?: string;
+}
+
+export interface BPJSDashboardWaktuTungguItem {
+  kdppk: string;
+  nmppk: string;
+  kodepoli: string;
+  namapoli: string;
+  jumlah_antrean: number;
+  waktu_task1: number;
+  waktu_task2: number;
+  waktu_task3: number;
+  waktu_task4: number;
+  waktu_task5: number;
+  waktu_task6: number;
+  avg_waktu_task1: number;
+  avg_waktu_task2: number;
+  avg_waktu_task3: number;
+  avg_waktu_task4: number;
+  avg_waktu_task5: number;
+  avg_waktu_task6: number;
+  insertdate: number;
+  tanggal: string;
 }
 
 // Mapping Types
@@ -233,6 +313,9 @@ export const bpjsApi = {
       params: { kode_poli: kodePoli, tanggal }
     }),
 
+  updateJadwalDokter: (data: BPJSUpdateJadwalDokterRequest) =>
+    api.post<{ message: string }>('/bpjs/referensi/jadwal-dokter', data),
+
   // Poli Mapping
   getPoliMappings: (params?: { room_id?: number; is_active?: boolean }) => 
     api.get<{ data: BPJSPoliMapping[] }>('/bpjs/mapping/poli', { params }),
@@ -263,7 +346,7 @@ export const bpjsApi = {
     api.post<{ message: string; data: Record<string, unknown> }>('/bpjs/mapping/dokter/sync'),
 
   // BPJS Queue (Antrian MJKN)
-  getQueues: (params?: { date?: string; status?: string; kode_poli?: string; limit?: number }) =>
+  getQueues: (params?: { date?: string; status?: string; kode_poli?: string; jenis_pasien?: string; limit?: number }) =>
     api.get<{ data: BPJSQueue[] }>('/bpjs/queue', { params }),
   
   getQueueByRegistration: (registrationId: number) =>
@@ -305,6 +388,22 @@ export const bpjsApi = {
   getPendaftaranAntrean: (tanggal: string) =>
     api.get<{ data: BPJSPendaftaranAntreanItem[] }>(`/bpjs/antrean/pendaftaran/${tanggal}`),
 
+  // Get active/unserved pendaftaran antrean from BPJS Antrian Online
+  getPendaftaranAktif: () =>
+    api.get<{ data: BPJSPendaftaranAntreanItem[] }>('/bpjs/antrean/pendaftaran-aktif'),
+
+  // Send direct POST /antrean/add
+  addAntreanManual: (data: BPJSAddAntreanDirectRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/add', data),
+
+  // Send direct POST /antrean/farmasi/add
+  addAntreanFarmasi: (data: BPJSAddAntreanFarmasiRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/farmasi/add', data),
+
+  // Send direct POST /antrean/updatewaktu
+  updateWaktuAntrean: (data: BPJSUpdateWaktuDirectRequest) =>
+    api.post<{ message: string; response_code: number; data: unknown }>('/bpjs/antrean/updatewaktu', data),
+
   // Batal antrean at BPJS Antrian Online
   batalAntrean: (kodebooking: string, keterangan: string) =>
     api.post<{ message: string; response_code: number; response_msg: string }>(
@@ -318,6 +417,14 @@ export const bpjsApi = {
   // Get list task by kode booking
   getListTask: (kodebooking: string) =>
     api.post<{ data: BPJSListTaskItem[] }>('/bpjs/antrean/getlisttask', { kodebooking }),
+
+  // Dashboard waktu tunggu per tanggal (waktu: 'rs' | 'server')
+  getDashboardTanggal: (tanggal: string, waktu: 'rs' | 'server') =>
+    api.get<{ data: BPJSDashboardWaktuTungguItem[] }>(`/bpjs/antrean/dashboard/tanggal/${tanggal}/${waktu}`),
+
+  // Dashboard waktu tunggu per bulan (waktu: 'rs' | 'server')
+  getDashboardBulan: (bulan: string, tahun: string, waktu: 'rs' | 'server') =>
+    api.get<{ data: BPJSDashboardWaktuTungguItem[] }>(`/bpjs/antrean/dashboard/bulan/${bulan}/tahun/${tahun}/${waktu}`),
 
   // === I-Care ===
   
@@ -348,12 +455,26 @@ export const bpjsApi = {
     api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/create', typeof payload === 'number' ? { room_id: payload } : payload),
 
   // Update ketersediaan tempat tidur
-  aplicareUpdateRoom: (roomId: number) =>
-    api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/update', { room_id: roomId }),
+  aplicareUpdateRoom: (roomId: number, options?: { koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string; data: AplicareBedRequest }>('/bpjs/aplicare/bed/update', {
+      room_id: roomId,
+      ...(options || {}),
+    }),
 
-  // Hapus seluruh ruangan beserta unitnya dari Aplicare
-  aplicareDeleteRoom: (roomId: number) =>
-    api.post<{ message: string }>('/bpjs/aplicare/bed/delete', { room_id: roomId }),
+  // Hapus ruangan/unit dari Aplicare
+  aplicareDeleteRoom: (roomId?: number, options?: { koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string }>('/bpjs/aplicare/bed/delete', {
+      ...(roomId ? { room_id: roomId } : {}),
+      ...(options || {}),
+    }),
+
+  // Tautkan kamar SIMRS (RoomUnit) ke ID kamar Aplicare (koderuang + kodekelas)
+  aplicareLinkRoom: (payload: AplicareLinkPayload) =>
+    api.post<{ message: string; data: RoomUnit[] }>('/bpjs/aplicare/link', payload),
+
+  // Lepas tautan kamar SIMRS dari Aplicare
+  aplicareUnlinkRoom: (payload: { room_unit_id?: number; koderuang?: string; kodekelas?: string }) =>
+    api.post<{ message: string }>('/bpjs/aplicare/unlink', payload),
 
   // === APOTEK ONLINE ===
 
@@ -471,6 +592,7 @@ export interface BPJSQueue {
   
   // SIMRS Relations
   patient_id?: number;
+  queue_id?: number;
   registration_id?: number;
   visit_id?: number;
   room_queue_id?: number;
@@ -482,6 +604,7 @@ export interface BPJSQueue {
   sync_status: string;
   sync_error?: string;
   last_sync_at?: string;
+  source?: "mjkn" | "kiosk" | "manual";
   
   // AddAntrean tracking
   add_antrean_sent: boolean;
@@ -494,6 +617,9 @@ export interface BPJSQueue {
     no_rm: string;
     nama_lengkap: string;
     nik: string;
+    no_hp?: string;
+    no_bpjs?: string;
+    is_final?: boolean;
   };
   registration?: {
     id: number;
@@ -582,7 +708,18 @@ export interface AplicareBedRequest {
 
 export interface AplicareCreateRoomPayload extends Partial<AplicareBedRequest> {
   room_id: number;
+  room_unit_id?: number;
+  room_unit_ids?: number[];
   sync_mode?: boolean; // true = update existing too; false = only create new
+}
+
+export interface AplicareLinkPayload {
+  room_unit_ids?: number[];
+  room_unit_id?: number;
+  kodekelas: string;
+  koderuang: string;
+  namaruang?: string;
+  replace_existing?: boolean;
 }
 
 export interface AplicareRoom {
@@ -595,4 +732,5 @@ export interface AplicareRoom {
   is_active: boolean;
   total_beds: number;
   available_beds: number;
+  units?: RoomUnit[];
 }

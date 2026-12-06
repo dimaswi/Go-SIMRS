@@ -86,6 +86,40 @@ export interface VClaimRujukanWrapper {
   asalFaskes?: string;
 }
 
+export interface VClaimRujukanKeluarListItem {
+  noRujukan: string;
+  tglRujukan: string;
+  jnsPelayanan: string;
+  noSep: string;
+  noKartu: string;
+  nama: string;
+  ppkDirujuk: string;
+  namaPpkDirujuk: string;
+}
+
+export interface VClaimRujukanKeluarDetail {
+  noRujukan: string;
+  noSep: string;
+  noKartu: string;
+  nama: string;
+  kelasRawat: string;
+  kelamin: string;
+  tglLahir: string;
+  tglSep: string;
+  tglRujukan: string;
+  tglRencanaKunjungan: string;
+  ppkDirujuk: string;
+  namaPpkDirujuk: string;
+  jnsPelayanan: string;
+  catatan: string;
+  diagRujukan: string;
+  namaDiagRujukan: string;
+  tipeRujukan: string;
+  namaTipeRujukan: string;
+  poliRujukan: string;
+  namaPoliRujukan: string;
+}
+
 export interface VClaimReferralLocal {
   id: number;
   no_rujukan: string;
@@ -709,13 +743,28 @@ export const vclaimApi = {
     }),
 
   // Rujukan
-  getRujukanByNomor: (noRujukan: string) =>
-    api.get<{ data: VClaimRujukan; message: string }>(`/bpjs/vclaim/rujukan/nomor/${noRujukan}`),
+  getRujukanByNomor: (noRujukan: string, asalFaskes: string = "1") =>
+    api.get<{ data: VClaimRujukanWrapper; message: string }>(`/bpjs/vclaim/rujukan/nomor/${noRujukan}`, {
+      params: { asalFaskes }
+    }),
 
   getRujukanByPeserta: (noKartu: string, asalFaskes: string = "1") =>
     api.get<{ data: VClaimRujukan[]; message: string }>(`/bpjs/vclaim/rujukan/peserta/${noKartu}`, {
       params: { asalFaskes }
     }),
+
+  getRujukanJumlahSEP: (noRujukan: string, asalRujukan: string = "1") =>
+    api.get<{ data: { jumlah_sep: string } }>('/bpjs/vclaim/rujukan/jumlah-sep', {
+      params: { no_rujukan: noRujukan, asal_rujukan: asalRujukan }
+    }),
+
+  getListRujukanKeluar: (tglMulai: string, tglAkhir: string) =>
+    api.get<{ data: VClaimRujukanKeluarListItem[] }>('/bpjs/vclaim/rujukan/keluar', {
+      params: { tgl_mulai: tglMulai, tgl_akhir: tglAkhir }
+    }),
+
+  getRujukanKeluarByNomor: (noRujukan: string) =>
+    api.get<{ data: VClaimRujukanKeluarDetail }>(`/bpjs/vclaim/rujukan/keluar/${noRujukan}`),
 
   getRujukanByVisit: (visitId: number) =>
     api.get<{ data: VClaimReferralLocal }>(`/bpjs/vclaim/rujukan/visit/${visitId}`),

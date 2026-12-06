@@ -36,12 +36,23 @@ type AddAntreanRequest struct {
 	Keterangan       string `json:"keterangan"`
 }
 
+// IsNonBPJSQueue returns true when a queue belongs to a non-BPJS (Umum/Asuransi) patient
+// and therefore must never be sent to BPJS Antrian Online servers.
+func IsNonBPJSQueue(jenisPasien string) bool {
+	trimmed := strings.TrimSpace(jenisPasien)
+	return trimmed != "" && !strings.EqualFold(trimmed, "JKN")
+}
+
 // AddAntrean registers a queue to BPJS Antrian Online
 // This must be called before any task updates
 // Returns: success bool, code int, message string
 // PENTING: Fungsi ini TIDAK menyimpan ke database, caller harus save sendiri
 // untuk menghindari deadlock jika dipanggil dalam transaction
 func AddAntrean(queue *models.BPJSQueue) (bool, int, string) {
+	if queue == nil || IsNonBPJSQueue(queue.JenisPasien) {
+		return false, 0, "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return false, 0, "Gagal inisialisasi BPJS client: " + err.Error()
@@ -317,6 +328,13 @@ type BatalAntreanRequest struct {
 // Returns: success bool, code int, message string
 // Note: client.Request already validates metadata.code and returns error for non-200
 func BatalAntrean(kodeBooking string, keterangan string) (bool, int, string) {
+	var localQueue models.BPJSQueue
+	if err := database.DB.Select("jenis_pasien").Where("kode_booking = ?", kodeBooking).First(&localQueue).Error; err == nil {
+		if IsNonBPJSQueue(localQueue.JenisPasien) {
+			return true, 200, "Dibatalkan secara lokal (Non-BPJS)"
+		}
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return false, 0, "Gagal inisialisasi BPJS client: " + err.Error()
@@ -366,6 +384,21 @@ type PendaftaranAntreanItem struct {
 	Status           string          `json:"status"`
 }
 
+func unmarshalAntreanList[T any](raw []byte) ([]T, error) {
+	var items []T
+	if err := json.Unmarshal(raw, &items); err == nil {
+		return items, nil
+	}
+
+	var wrapped struct {
+		List []T `json:"list"`
+	}
+	if err := json.Unmarshal(raw, &wrapped); err != nil {
+		return nil, fmt.Errorf("gagal parse response: %w", err)
+	}
+	return wrapped.List, nil
+}
+
 // GetPendaftaranAntrean fetches registered queue list from BPJS by date
 // GET /antrean/pendaftaran/tanggal/{tanggal}
 // Note: client.Request already handles metadata check + decryption, returns raw response content
@@ -381,12 +414,7 @@ func GetPendaftaranAntrean(tanggal string) ([]PendaftaranAntreanItem, error) {
 		return nil, fmt.Errorf("request gagal: %w", err)
 	}
 
-	var items []PendaftaranAntreanItem
-	if err := json.Unmarshal(response, &items); err != nil {
-		return nil, fmt.Errorf("gagal parse response: %w", err)
-	}
-
-	return items, nil
+	return unmarshalAntreanList[PendaftaranAntreanItem](response)
 }
 
 // GetPendaftaranByKodeBooking fetches specific pendaftaran antrean by kode booking
@@ -403,12 +431,23 @@ func GetPendaftaranByKodeBooking(kodeBooking string) ([]PendaftaranAntreanItem, 
 		return nil, fmt.Errorf("request gagal: %w", err)
 	}
 
-	var items []PendaftaranAntreanItem
-	if err := json.Unmarshal(response, &items); err != nil {
-		return nil, fmt.Errorf("gagal parse response: %w", err)
+	return unmarshalAntreanList[PendaftaranAntreanItem](response)
+}
+
+// GetPendaftaranAktif fetches active/unserved queue list from BPJS
+// GET /antrean/pendaftaran/aktif
+func GetPendaftaranAktif() ([]PendaftaranAntreanItem, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
 	}
 
-	return items, nil
+	response, _, err := client.Request("GET", "/antrean/pendaftaran/aktif", nil)
+	if err != nil {
+		return nil, fmt.Errorf("request gagal: %w", err)
+	}
+
+	return unmarshalAntreanList[PendaftaranAntreanItem](response)
 }
 
 // ListTaskItem represents a task item from BPJS getlisttask
@@ -438,18 +477,103 @@ func GetListTask(kodeBooking string) ([]ListTaskItem, error) {
 		return nil, fmt.Errorf("request gagal: %w", err)
 	}
 
-	// Response can be an array or an object with "list" key
-	var items []ListTaskItem
-	if err := json.Unmarshal(response, &items); err == nil {
-		return items, nil
+	return unmarshalAntreanList[ListTaskItem](response)
+}
+
+// AddAntreanFarmasiRequest represents the request body for adding pharmacy queue to BPJS
+type AddAntreanFarmasiRequest struct {
+	KodeBooking  string `json:"kodebooking" binding:"required"`
+	JenisResep   string `json:"jenisresep" binding:"required"` // racikan / non racikan
+	NomorAntrean int    `json:"nomorantrean"`
+	Keterangan   string `json:"keterangan"`
+}
+
+// UpdateWaktuAntreanDirectRequest represents direct payload for POST /antrean/updatewaktu
+type UpdateWaktuAntreanDirectRequest struct {
+	KodeBooking string `json:"kodebooking" binding:"required"`
+	TaskID      int    `json:"taskid" binding:"required"`
+	Waktu       int64  `json:"waktu" binding:"required"`
+	JenisResep  string `json:"jenisresep,omitempty"`
+}
+
+// DashboardWaktuTungguItem represents BPJS Antrol waiting time dashboard metrics
+type DashboardWaktuTungguItem struct {
+	KdPPK         string  `json:"kdppk"`
+	NmPPK         string  `json:"nmppk"`
+	KodePoli      string  `json:"kodepoli"`
+	NamaPoli      string  `json:"namapoli"`
+	JumlahAntrean int     `json:"jumlah_antrean"`
+	WaktuTask1    float64 `json:"waktu_task1"`
+	WaktuTask2    float64 `json:"waktu_task2"`
+	WaktuTask3    float64 `json:"waktu_task3"`
+	WaktuTask4    float64 `json:"waktu_task4"`
+	WaktuTask5    float64 `json:"waktu_task5"`
+	WaktuTask6    float64 `json:"waktu_task6"`
+	AvgWaktuTask1 float64 `json:"avg_waktu_task1"`
+	AvgWaktuTask2 float64 `json:"avg_waktu_task2"`
+	AvgWaktuTask3 float64 `json:"avg_waktu_task3"`
+	AvgWaktuTask4 float64 `json:"avg_waktu_task4"`
+	AvgWaktuTask5 float64 `json:"avg_waktu_task5"`
+	AvgWaktuTask6 float64 `json:"avg_waktu_task6"`
+	InsertDate    int64   `json:"insertdate"`
+	Tanggal       string  `json:"tanggal"`
+}
+
+// SendAddAntreanDirect sends a direct POST /antrean/add request to BPJS
+func SendAddAntreanDirect(req AddAntreanRequest) ([]byte, int, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, 0, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
+	}
+	return client.Request("POST", "/antrean/add", req)
+}
+
+// SendAddAntreanFarmasi sends a POST /antrean/farmasi/add request to BPJS
+func SendAddAntreanFarmasi(req AddAntreanFarmasiRequest) ([]byte, int, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, 0, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
+	}
+	return client.Request("POST", "/antrean/farmasi/add", req)
+}
+
+// SendUpdateWaktuDirect sends a direct POST /antrean/updatewaktu request to BPJS
+func SendUpdateWaktuDirect(req UpdateWaktuAntreanDirectRequest) ([]byte, int, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, 0, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
+	}
+	return client.Request("POST", "/antrean/updatewaktu", req)
+}
+
+// GetDashboardWaktuTungguTanggal fetches waiting time dashboard by date and time source (rs/server)
+func GetDashboardWaktuTungguTanggal(tanggal, waktu string) ([]DashboardWaktuTungguItem, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
 	}
 
-	var obj struct {
-		List []ListTaskItem `json:"list"`
-	}
-	if err := json.Unmarshal(response, &obj); err != nil {
-		return nil, fmt.Errorf("gagal parse response: %w", err)
+	endpoint := fmt.Sprintf("/dashboard/waktutunggu/tanggal/%s/waktu/%s", tanggal, waktu)
+	response, _, err := client.Request("GET", endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("request gagal: %w", err)
 	}
 
-	return obj.List, nil
+	return unmarshalAntreanList[DashboardWaktuTungguItem](response)
+}
+
+// GetDashboardWaktuTungguBulan fetches waiting time dashboard by month, year, and time source (rs/server)
+func GetDashboardWaktuTungguBulan(bulan, tahun, waktu string) ([]DashboardWaktuTungguItem, error) {
+	client, err := NewClient()
+	if err != nil {
+		return nil, fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
+	}
+
+	endpoint := fmt.Sprintf("/dashboard/waktutunggu/bulan/%s/tahun/%s/waktu/%s", bulan, tahun, waktu)
+	response, _, err := client.Request("GET", endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("request gagal: %w", err)
+	}
+
+	return unmarshalAntreanList[DashboardWaktuTungguItem](response)
 }

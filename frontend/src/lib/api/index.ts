@@ -65,6 +65,9 @@ export type {
   IntegrationConfigValue,
   IntegrationConfigMap,
   IntegrationConnectionTestResult,
+  NetworkInterfaceInfo,
+  BPJSRouteProbe,
+  OutboundIPTestResult,
   IntegrationSyncLog,
   IntegrationSyncStats,
   IntegrationInfo

@@ -187,6 +187,7 @@ export default function KioskIndex() {
   const [searchingNik, setSearchingNik] = useState(false);
   const [foundPatient, setFoundPatient] = useState<Patient | null>(null);
   const [nikChecked, setNikChecked] = useState(false);
+  const [selectedQueueType, setSelectedQueueType] = useState<"general" | "bpjs">("general");
 
   // Room-assigned + scheduled doctors
   const [loadingDoctors, setLoadingDoctors] = useState(false);
@@ -349,6 +350,7 @@ export default function KioskIndex() {
     setNikInput("");
     setFoundPatient(null);
     setNikChecked(false);
+    setSelectedQueueType("general");
     setDoctorOptions([]);
     setSelectedDoctor(null);
     setRoomClosedToday(false);
@@ -476,7 +478,7 @@ export default function KioskIndex() {
     setSearchingNik(true);
     try {
       const res = await api.get<{
-        data?: { id: number; nama_lengkap: string; no_rm: string };
+        data?: { id: number; nama_lengkap: string; no_rm: string; jenis_jaminan?: string; is_bpjs?: boolean };
       }>("/public/check-nik", { params: { nik } });
       const matched = res.data?.data;
       setFoundPatient(
@@ -485,12 +487,15 @@ export default function KioskIndex() {
             id: matched.id,
             nama_lengkap: matched.nama_lengkap,
             no_rm: matched.no_rm,
+            jenis_jaminan: matched.jenis_jaminan,
           } as Patient)
           : null
       );
+      setSelectedQueueType(matched?.is_bpjs ? "bpjs" : "general");
       setNikChecked(true);
     } catch {
       setFoundPatient(null);
+      setSelectedQueueType("general");
       setNikChecked(true);
     } finally {
       setSearchingNik(false);
@@ -504,6 +509,7 @@ export default function KioskIndex() {
       void lookupPatientByNik(digits);
     } else {
       setFoundPatient(null);
+      setSelectedQueueType("general");
       setNikChecked(false);
     }
   };
@@ -626,8 +632,9 @@ export default function KioskIndex() {
     setSubmitting(true);
     try {
       const response = await api.post<{ data: Queue }>("/public/queues", {
-        queue_type: "general",
+        queue_type: selectedQueueType,
         counter_id: targetCounterId,
+        room_id: selectedRoom.id,
         notes: noteParts.join(" | "),
       });
 

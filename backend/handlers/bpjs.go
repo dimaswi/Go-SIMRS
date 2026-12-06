@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -1154,6 +1155,8 @@ func GetBPJSQueueByRegistration(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.Where("registration_id = ?", registrationID).
 		Preload("Patient").
+		Preload("Queue").
+		Preload("Registration").
 		Preload("PoliMapping").
 		Preload("DoctorMapping").
 		Preload("Room").
@@ -1161,6 +1164,8 @@ func GetBPJSQueueByRegistration(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Data BPJS tidak ditemukan untuk pendaftaran ini"})
 		return
 	}
+
+	queue.Source = resolveBPJSQueueSource(&queue)
 
 	c.JSON(http.StatusOK, gin.H{"data": queue})
 }
@@ -1190,6 +1195,7 @@ func GetBPJSQueues(c *gin.Context) {
 	var queues []models.BPJSQueue
 
 	query := database.DB.Preload("Patient").
+		Preload("Queue").
 		Preload("PoliMapping").
 		Preload("DoctorMapping").
 		Preload("Room").
@@ -1197,9 +1203,15 @@ func GetBPJSQueues(c *gin.Context) {
 		Preload("Visit").
 		Preload("RoomQueue")
 
-	// Filter by date
+	// Filter by date using local day boundaries to match timestamptz consistently
 	if date := c.Query("date"); date != "" {
-		query = query.Where("DATE(tanggal_periksa) = ?", date)
+		if parsedDate, err := ParseLocalDate(date); err == nil {
+			dayStart := time.Date(parsedDate.Year(), parsedDate.Month(), parsedDate.Day(), 0, 0, 0, 0, parsedDate.Location())
+			dayEnd := dayStart.Add(24 * time.Hour)
+			query = query.Where("tanggal_periksa >= ? AND tanggal_periksa < ?", dayStart, dayEnd)
+		} else {
+			query = query.Where("DATE(tanggal_periksa) = ?", date)
+		}
 	}
 
 	// Filter by status
@@ -1210,6 +1222,15 @@ func GetBPJSQueues(c *gin.Context) {
 	// Filter by poli
 	if kodePoli := c.Query("kode_poli"); kodePoli != "" {
 		query = query.Where("kode_poli = ?", kodePoli)
+	}
+
+	// Filter by jenis_pasien (JKN / NON-JKN)
+	if jenisPasien := strings.TrimSpace(c.Query("jenis_pasien")); jenisPasien != "" {
+		if strings.EqualFold(jenisPasien, "JKN") {
+			query = query.Where("UPPER(jenis_pasien) = ?", "JKN")
+		} else {
+			query = query.Where("UPPER(jenis_pasien) != ?", "JKN")
+		}
 	}
 
 	// Order by created_at desc
@@ -1229,7 +1250,58 @@ func GetBPJSQueues(c *gin.Context) {
 		return
 	}
 
+	for i := range queues {
+		sanitizeBPJSQueueIdentityForMonitoring(&queues[i])
+		queues[i].Source = resolveBPJSQueueSource(&queues[i])
+	}
+
 	c.JSON(http.StatusOK, gin.H{"data": queues})
+}
+
+func sanitizeBPJSQueueIdentityForMonitoring(q *models.BPJSQueue) {
+	if q == nil {
+		return
+	}
+	isComplete := false
+	if q.Patient != nil {
+		isComplete = q.Patient.IsFinal
+	} else if q.RegistrationID != nil {
+		isComplete = true
+	}
+
+	if !isComplete {
+		q.NamaPasien = "Pasien Baru (Belum Dilengkapi)"
+		q.NoRM = ""
+		q.NIK = ""
+		q.NoKartu = ""
+		q.NoHP = ""
+		if q.Patient != nil {
+			q.Patient.NamaLengkap = "Pasien Baru (Belum Dilengkapi)"
+			q.Patient.NoRM = ""
+			q.Patient.NIK = ""
+			q.Patient.NoHP = ""
+			q.Patient.NoBPJS = ""
+		}
+		return
+	}
+
+	if q.Patient != nil {
+		if q.Patient.NamaLengkap != "" {
+			q.NamaPasien = q.Patient.NamaLengkap
+		}
+		if q.Patient.NoRM != "" {
+			q.NoRM = q.Patient.NoRM
+		}
+		if q.Patient.NIK != "" {
+			q.NIK = q.Patient.NIK
+		}
+		if q.Patient.NoHP != "" {
+			q.NoHP = q.Patient.NoHP
+		}
+		if !bpjs.IsNonBPJSQueue(q.JenisPasien) && q.NoKartu == "" && q.Patient.NoBPJS != "" {
+			q.NoKartu = q.Patient.NoBPJS
+		}
+	}
 }
 
 // ActivateBPJSQueueCheckin activates BPJS queue (check-in by registration staff)
@@ -1246,6 +1318,10 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 	// Validate status
 	if queue.Status != "booking" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Status mobile JKN berubah, tidak dapat diaktifkan"})
+		return
+	}
+	if queue.RegistrationID == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data pasien belum dilengkapi, silakan daftarkan melalui antrean loket terlebih dahulu"})
 		return
 	}
 
@@ -1304,19 +1380,46 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		}
 	}
 
-	// 5. Daftarkan antrean ke BPJS dulu (harus sebelum commit dan update task)
-	// PENTING: Jika AddAntrean gagal (metadata.code != 200), BATALKAN check-in, JANGAN update DB
-	addSuccess, addCode, addMsg := bpjs.AddAntrean(&queue)
+	// 4b. Tandai antrean loket selesai jika masih menunggu
+	if queue.QueueID != nil {
+		var loketQ models.Queue
+		if err := tx.First(&loketQ, *queue.QueueID).Error; err == nil && loketQ.Status != "cancelled" {
+			loketQ.Status = "completed"
+			if loketQ.ServicedAt == nil {
+				loketQ.ServicedAt = &now
+			}
+			loketQ.CompletedAt = &now
+			if err := tx.Save(&loketQ).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update status antrean loket: " + err.Error()})
+				return
+			}
+		}
+	}
 
-	if !addSuccess {
-		// AddAntrean gagal, rollback semua perubahan, TIDAK update database apapun
-		tx.Rollback()
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error":            fmt.Sprintf("Gagal mendaftarkan antrean ke BPJS: [%d] %s", addCode, addMsg),
-			"add_antrean_code": addCode,
-			"add_antrean_msg":  addMsg,
-		})
-		return
+	// 5. Daftarkan antrean ke BPJS hanya untuk pasien JKN (bukan Non-BPJS)
+	// PENTING: Jika AddAntrean gagal (metadata.code != 200), BATALKAN check-in, JANGAN update DB
+	isNonBPJS := bpjs.IsNonBPJSQueue(queue.JenisPasien)
+	var addSuccess bool
+	var addCode int
+	var addMsg string
+
+	if isNonBPJS {
+		queue.SyncStatus = "local_only"
+		addMsg = "Pantauan lokal Non-BPJS"
+	} else {
+		addSuccess, addCode, addMsg = bpjs.AddAntrean(&queue)
+
+		if !addSuccess {
+			// AddAntrean gagal, rollback semua perubahan, TIDAK update database apapun
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":            fmt.Sprintf("Gagal mendaftarkan antrean ke BPJS: [%d] %s", addCode, addMsg),
+				"add_antrean_code": addCode,
+				"add_antrean_msg":  addMsg,
+			})
+			return
+		}
 	}
 
 	// AddAntrean SUKSES (metadata.code = 200), baru save queue dengan data sync
@@ -1332,10 +1435,12 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		return
 	}
 
-	// Kirim Task 3 (tunggu di poli) secara async
-	go func() {
-		bpjsService.UpdateTaskAsync(queue.KodeBooking, 3, now, nil)
-	}()
+	// Kirim Task 3 (tunggu di poli) secara async hanya untuk pasien BPJS
+	if !isNonBPJS {
+		go func() {
+			bpjsService.UpdateTaskAsync(queue.KodeBooking, 3, now, nil)
+		}()
+	}
 
 	// Reload queue untuk dapat data terbaru
 	database.DB.Preload("Patient").
@@ -1347,10 +1452,15 @@ func ActivateBPJSQueueCheckin(c *gin.Context) {
 		Preload("RoomQueue").
 		First(&queue, queueID)
 
+	msg := "Check-in berhasil. Antrian telah diaktifkan dan terdaftar di BPJS."
+	if isNonBPJS {
+		msg = "Check-in lokal berhasil (Non-BPJS)."
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message":             "Check-in berhasil. Antrian telah diaktifkan dan terdaftar di BPJS.",
+		"message":             msg,
 		"data":                queue,
-		"add_antrean_sent":    true,
+		"add_antrean_sent":    !isNonBPJS,
 		"add_antrean_code":    addCode,
 		"add_antrean_msg":     addMsg,
 		"add_antrean_success": addSuccess,
@@ -1386,6 +1496,11 @@ func SendBPJSTaskManual(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.First(&queue, queueID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Antrian BPJS tidak ditemukan"})
+		return
+	}
+
+	if bpjs.IsNonBPJSQueue(queue.JenisPasien) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"})
 		return
 	}
 
@@ -1566,7 +1681,7 @@ func CancelBPJSQueue(c *gin.Context) {
 	var bpjsCancelSuccess bool
 	var bpjsCancelCode int
 	var bpjsCancelMsg string
-	if queue.AddAntreanSent {
+	if queue.AddAntreanSent && !bpjs.IsNonBPJSQueue(queue.JenisPasien) {
 		bpjsCancelSuccess, bpjsCancelCode, bpjsCancelMsg = bpjs.BatalAntrean(queue.KodeBooking, "Dibatalkan oleh petugas pendaftaran")
 	}
 
@@ -1589,6 +1704,11 @@ func RetryAddAntrean(c *gin.Context) {
 	var queue models.BPJSQueue
 	if err := database.DB.Preload("Patient").First(&queue, queueID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Antrian BPJS tidak ditemukan"})
+		return
+	}
+
+	if bpjs.IsNonBPJSQueue(queue.JenisPasien) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"})
 		return
 	}
 
@@ -1732,4 +1852,140 @@ func GetBPJSListTask(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// GetBPJSPendaftaranAktif fetches unserved active antrean list from BPJS
+// GET /bpjs/antrean/pendaftaran/aktif
+func GetBPJSPendaftaranAktif(c *gin.Context) {
+	items, err := bpjsService.GetPendaftaranAktif()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// AntreanAddManual sends direct /antrean/add request to BPJS
+// POST /bpjs/antrean/add
+func AntreanAddManual(c *gin.Context) {
+	var req bpjsService.AddAntreanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload antrean tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.KodeBooking) == "" || strings.TrimSpace(req.KodePoli) == "" || strings.TrimSpace(req.TanggalPeriksa) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kodebooking, kodepoli, dan tanggalperiksa wajib diisi"})
+		return
+	}
+
+	raw, code, err := bpjsService.SendAddAntreanDirect(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Antrean berhasil dikirim ke BPJS",
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// AntreanFarmasiAdd sends /antrean/farmasi/add request to BPJS
+// POST /bpjs/antrean/farmasi/add
+func AntreanFarmasiAdd(c *gin.Context) {
+	var req bpjsService.AddAntreanFarmasiRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload antrean farmasi tidak valid: " + err.Error()})
+		return
+	}
+
+	raw, code, err := bpjsService.SendAddAntreanFarmasi(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Antrean farmasi berhasil dikirim ke BPJS",
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// AntreanUpdateWaktuDirect sends direct /antrean/updatewaktu request to BPJS
+// POST /bpjs/antrean/updatewaktu
+func AntreanUpdateWaktuDirect(c *gin.Context) {
+	var req bpjsService.UpdateWaktuAntreanDirectRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload update waktu tidak valid: " + err.Error()})
+		return
+	}
+
+	raw, code, err := bpjsService.SendUpdateWaktuDirect(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "response_code": code})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       fmt.Sprintf("Task ID %d berhasil dikirim ke BPJS", req.TaskID),
+		"response_code": code,
+		"data":          parseBPJSRawPayload(raw),
+	})
+}
+
+// GetBPJSDashboardTanggal fetches waiting time dashboard by date
+// GET /bpjs/antrean/dashboard/tanggal/:tanggal/:waktu
+func GetBPJSDashboardTanggal(c *gin.Context) {
+	tanggal := c.Param("tanggal")
+	waktu := strings.ToLower(strings.TrimSpace(c.Param("waktu")))
+	if tanggal == "" || (waktu != "rs" && waktu != "server") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Parameter tanggal wajib diisi dan waktu harus 'rs' atau 'server'"})
+		return
+	}
+
+	items, err := bpjsService.GetDashboardWaktuTungguTanggal(tanggal, waktu)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+// GetBPJSDashboardBulan fetches waiting time dashboard by month and year
+// GET /bpjs/antrean/dashboard/bulan/:bulan/tahun/:tahun/:waktu
+func GetBPJSDashboardBulan(c *gin.Context) {
+	bulan := strings.TrimSpace(c.Param("bulan"))
+	tahun := strings.TrimSpace(c.Param("tahun"))
+	waktu := strings.ToLower(strings.TrimSpace(c.Param("waktu")))
+	if bulan == "" || tahun == "" || (waktu != "rs" && waktu != "server") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Parameter bulan, tahun wajib diisi dan waktu harus 'rs' atau 'server'"})
+		return
+	}
+
+	if bInt, err := strconv.Atoi(bulan); err == nil && bInt >= 1 && bInt <= 12 {
+		bulan = fmt.Sprintf("%02d", bInt)
+	}
+
+	items, err := bpjsService.GetDashboardWaktuTungguBulan(bulan, tahun, waktu)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+func parseBPJSRawPayload(raw []byte) interface{} {
+	if len(raw) == 0 {
+		return map[string]interface{}{}
+	}
+	var parsed interface{}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return string(raw)
+	}
+	return parsed
 }

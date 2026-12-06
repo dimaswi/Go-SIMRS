@@ -23,8 +23,7 @@ import { visitProceduresApi } from "@/lib/api/visit-procedures";
 import { procedureOrdersApi } from "@/lib/api/procedure-orders";
 import { useEditMode, EditModeBanner, EditConfirmDialog, PINVerificationDialog } from "./edit-mode-controller";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved, MEDICAL_RECORD_TAB_SAVED_EVENT } from "./tab-indicator";
-import { COPY_FROM_HISTORY_EVENT } from "./copy-from-history-drawer";
-import { saveFormDraft, loadFormDraft, clearFormDraft, loadPendingCopy, clearPendingCopy } from "@/lib/form-persistence";
+import { saveFormDraft, loadFormDraft, clearFormDraft } from "@/lib/form-persistence";
 import { useToast } from "@/hooks/use-toast";
 
 interface AssessmentPlanFormProps {
@@ -231,29 +230,6 @@ export function AssessmentPlanForm({
         } else {
           // Server data loaded successfully — discard any stale draft
           clearFormDraft(`mr-draft-assessment-plan-${visitId}`);
-        }
-        // Check for pending copy from history (takes priority over draft)
-        const pendingCopy = loadPendingCopy<any>("assessment-plan");
-        if (pendingCopy) {
-            addPrognosisOption(pendingCopy.prognosis || "");
-          setSelectedDietItems(extractSelectedItems(pendingCopy.diet_plan, DIET_CHECKLIST_OPTIONS));
-          setSelectedEducationItems(buildEducationSelections(pendingCopy.education_plan, pendingCopy.informed_consent));
-          setSelectedActivityItems(extractSelectedItems(pendingCopy.activity_plan, BASE_ACTIVITY_OPTIONS));
-          setSelectedMonitoringItems(extractSelectedItems(pendingCopy.monitoring_plan, MONITORING_CHECKLIST_OPTIONS));
-          setFormData({
-            clinical_assessment: pendingCopy.clinical_assessment || "",
-            prognosis: pendingCopy.prognosis || "",
-            treatment_plan: pendingCopy.treatment_plan || "",
-            medication_plan: pendingCopy.medication_plan || "",
-            diet_plan: pendingCopy.diet_plan || "",
-            activity_plan: pendingCopy.activity_plan || "",
-            education_plan: pendingCopy.education_plan || "",
-            monitoring_plan: pendingCopy.monitoring_plan || "",
-            procedure_plan: pendingCopy.procedure_plan || "",
-            consultation_plan: pendingCopy.consultation_plan || "",
-            informed_consent: pendingCopy.informed_consent || "",
-          });
-          emitMedicalRecordTabSaved("assessment-plan", false);
         }
       }
     };
@@ -871,37 +847,6 @@ export function AssessmentPlanForm({
     window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
     return () => window.removeEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
   }, [visitId, useExternalData]);
-
-  // Listen for copy-from-history events
-  useEffect(() => {
-    if (useExternalData) return;
-    const handler = (e: Event) => {
-      const ev = e as CustomEvent<{ section: string; data: any }>;
-      if (ev.detail?.section !== "assessment-plan" || !ev.detail.data) return;
-      clearPendingCopy("assessment-plan");
-      const d = ev.detail.data;
-      setSelectedDietItems(extractSelectedItems(d.diet_plan, DIET_CHECKLIST_OPTIONS));
-      setSelectedEducationItems(buildEducationSelections(d.education_plan, d.informed_consent));
-      setSelectedActivityItems(extractSelectedItems(d.activity_plan, BASE_ACTIVITY_OPTIONS));
-      setSelectedMonitoringItems(extractSelectedItems(d.monitoring_plan, MONITORING_CHECKLIST_OPTIONS));
-      setFormData({
-        clinical_assessment: d.clinical_assessment || "",
-        prognosis: d.prognosis || "",
-        treatment_plan: d.treatment_plan || "",
-        medication_plan: d.medication_plan || "",
-        diet_plan: d.diet_plan || "",
-        activity_plan: d.activity_plan || "",
-        education_plan: d.education_plan || "",
-        monitoring_plan: d.monitoring_plan || "",
-        procedure_plan: d.procedure_plan || "",
-        consultation_plan: d.consultation_plan || "",
-        informed_consent: d.informed_consent || "",
-      });
-      emitMedicalRecordTabSaved("assessment-plan", false);
-    };
-    window.addEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-    return () => window.removeEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-  }, [useExternalData]);
 
   if (loading) {
     return (

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"starter/backend/database"
 	"starter/backend/models"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -77,13 +78,16 @@ func PublicCheckNIK(c *gin.Context) {
 	// Mask the name
 	name := patient.NamaLengkap
 	maskedName := maskName(name)
+	isBPJS := strings.EqualFold(string(patient.JenisJaminan), "bpjs") || strings.TrimSpace(patient.NoBPJS) != ""
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "found",
 		"data": map[string]interface{}{
-			"id":           patient.ID,
-			"nama_lengkap": maskedName,
-			"no_rm":        patient.NoRM, // Usually we don't expose NoRM to public but sometimes they need to verify
+			"id":            patient.ID,
+			"nama_lengkap":  maskedName,
+			"no_rm":         patient.NoRM, // Usually we don't expose NoRM to public but sometimes they need to verify
+			"jenis_jaminan": patient.JenisJaminan,
+			"is_bpjs":       isBPJS,
 		},
 	})
 }

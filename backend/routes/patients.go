@@ -13,6 +13,7 @@ func setupPatientRoutes(rg *gin.RouterGroup) {
 	rg.GET("/patients/search", middleware.RequireAnyPermission("patients.view", "visits.view", "registrations.view", "medical_records.view"), handlers.SearchPatients)
 	rg.GET("/patients/stats", middleware.RequirePermission("patients.view"), handlers.GetPatientStats)
 	rg.GET("/patients/by-rm/:no_rm", middleware.RequireAnyPermission("patients.view", "visits.view", "registrations.view", "medical_records.view"), handlers.GetPatientByNoRM)
+	rg.GET("/patients/:id/medical-history", middleware.RequireAnyPermission("patients.view", "visits.view", "registrations.view", "medical_records.view"), handlers.GetPatientMedicalHistory)
 	rg.GET("/patients/:id", middleware.RequireAnyPermission("patients.view", "visits.view", "registrations.view", "medical_records.view"), handlers.GetPatient)
 	rg.POST("/patients", middleware.RequirePermission("patients.create"), handlers.CreatePatient)
 	rg.PUT("/patients/:id", middleware.RequirePermission("patients.update"), handlers.UpdatePatient)

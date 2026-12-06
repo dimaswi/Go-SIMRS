@@ -1,4 +1,4 @@
-import { Route } from 'react-router-dom';
+import { Route, Navigate } from 'react-router-dom';
 import { lazy } from 'react';
 import { ProtectedRoute as PermissionGuard } from '@/components/protected-route';
 
@@ -18,6 +18,8 @@ export function PatientRoutes(ProtectedRoute: React.ComponentType<{ children: Re
           </PermissionGuard>
         </ProtectedRoute>
       } />
+      <Route path="/patiens" element={<Navigate to="/patients" replace />} />
+      <Route path="/patiens/*" element={<Navigate to="/patients" replace />} />
       <Route path="/patients/create" element={
         <ProtectedRoute>
           <PatientsCreate />

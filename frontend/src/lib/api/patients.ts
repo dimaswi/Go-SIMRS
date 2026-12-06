@@ -21,6 +21,7 @@ export interface Patient {
   
   // Identitas Pasien
   nik?: string;
+  satusehat_id?: string;
   nama_lengkap: string;
   nama_panggilan?: string;
   tempat_lahir?: string;

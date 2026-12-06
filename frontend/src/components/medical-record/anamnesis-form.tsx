@@ -21,8 +21,7 @@ import { medicalRecordsApi, patientAllergyApi, ALLERGY_CATEGORY_LABELS, ALLERGY_
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
 import { useEditMode, EditModeBanner, EditConfirmDialog, PINVerificationDialog } from "./edit-mode-controller";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved, MEDICAL_RECORD_TAB_SAVED_EVENT } from "./tab-indicator";
-import { COPY_FROM_HISTORY_EVENT } from "./copy-from-history-drawer";
-import { saveFormDraft, loadFormDraft, clearFormDraft, loadPendingCopy, clearPendingCopy } from "@/lib/form-persistence";
+import { saveFormDraft, loadFormDraft, clearFormDraft } from "@/lib/form-persistence";
 import type { Anamnesis, PatientAllergy, AllergyCategory, AllergyCriticality } from "@/lib/api";
 import type { SnomedMaster } from "@/lib/api/loinc";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -184,23 +183,6 @@ export function AnamnesisForm({
         if (draft) {
           if (!draft.allergies) draft.allergies = "Tidak ada alergi";
           setFormData(draft);
-          emitMedicalRecordTabSaved("anamnesis", false);
-        }
-        // Check for pending copy from history (takes priority over draft)
-        const pendingCopy = loadPendingCopy<any>("anamnesis");
-        if (pendingCopy) {
-          setFormData(prev => ({
-            ...prev,
-            anamnesis_source: pendingCopy.anamnesis_source || "autoanamnesis",
-            functional_status: pendingCopy.functional_status || "",
-            chief_complaint: pendingCopy.chief_complaint || "",
-            history_of_present_illness: pendingCopy.history_of_present_illness || "",
-            past_medical_history: pendingCopy.past_medical_history || "",
-            family_history: pendingCopy.family_history || "",
-            social_history: pendingCopy.social_history || "",
-            allergies: pendingCopy.allergies || "",
-            current_medications: pendingCopy.current_medications || "",
-          }));
           emitMedicalRecordTabSaved("anamnesis", false);
         }
       }
@@ -403,31 +385,6 @@ export function AnamnesisForm({
     window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
     return () => window.removeEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handler as EventListener);
   }, [visitId]);
-
-  // Listen for copy-from-history events
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const ev = e as CustomEvent<{ section: string; data: any }>;
-      if (ev.detail?.section !== "anamnesis" || !ev.detail.data) return;
-      clearPendingCopy("anamnesis");
-      const d = ev.detail.data;
-      setFormData(prev => ({
-        ...prev,
-        anamnesis_source: d.anamnesis_source || "autoanamnesis",
-        functional_status: d.functional_status || "",
-        chief_complaint: d.chief_complaint || "",
-        history_of_present_illness: d.history_of_present_illness || "",
-        past_medical_history: d.past_medical_history || "",
-        family_history: d.family_history || "",
-        social_history: d.social_history || "",
-        allergies: d.allergies || "",
-        current_medications: d.current_medications || "",
-      }));
-      emitMedicalRecordTabSaved("anamnesis", false);
-    };
-    window.addEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-    return () => window.removeEventListener(COPY_FROM_HISTORY_EVENT, handler as EventListener);
-  }, []);
 
   if (loading) {
     return (

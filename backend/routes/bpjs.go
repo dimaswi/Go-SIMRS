@@ -82,22 +82,40 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		antrean.Use(middleware.RequirePermission("integrations.view"))
 		{
 			antrean.GET("/pendaftaran/:tanggal", handlers.GetBPJSPendaftaranAntrean)
+			antrean.GET("/pendaftaran-aktif", handlers.GetBPJSPendaftaranAktif)
 			antrean.GET("/pendaftaran-detail/:kodebooking", handlers.GetBPJSPendaftaranByKodeBooking)
+			antrean.POST("/add", handlers.AntreanAddManual)
+			antrean.POST("/farmasi/add", handlers.AntreanFarmasiAdd)
+			antrean.POST("/updatewaktu", handlers.AntreanUpdateWaktuDirect)
 			antrean.POST("/getlisttask", handlers.GetBPJSListTask)
 			antrean.POST("/batal", middleware.RequirePermission("registrations.delete"), handlers.BatalAntreanOnline)
+			antrean.GET("/dashboard/tanggal/:tanggal/:waktu", handlers.GetBPJSDashboardTanggal)
+			antrean.GET("/dashboard/bulan/:bulan/:tahun/:waktu", handlers.GetBPJSDashboardBulan)
 		}
 
 		// ==================== VCLAIM ====================
+		// Peserta & Rujukan lookup (accessible from patient detail/forms as well as registrations)
+		vclaimPeserta := bpjs.Group("/vclaim/peserta")
+		vclaimPeserta.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		{
+			vclaimPeserta.GET("/nokartu/:noKartu", handlers.VClaimGetPesertaByNoKartu)
+			vclaimPeserta.GET("/nik/:nik", handlers.VClaimGetPesertaByNIK)
+		}
+
+		vclaimRujukanRead := bpjs.Group("/vclaim/rujukan")
+		vclaimRujukanRead.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		{
+			vclaimRujukanRead.GET("/nomor/:noRujukan", handlers.VClaimGetRujukanByNomor)
+			vclaimRujukanRead.GET("/peserta/:noKartu", handlers.VClaimGetRujukanByPeserta)
+			vclaimRujukanRead.GET("/jumlah-sep", handlers.VClaimGetRujukanJumlahSEP)
+			vclaimRujukanRead.GET("/keluar", handlers.VClaimGetListRujukanKeluar)
+			vclaimRujukanRead.GET("/keluar/:noRujukan", handlers.VClaimGetRujukanKeluarByNomor)
+		}
+
 		vclaim := bpjs.Group("/vclaim")
 		vclaim.Use(middleware.RequirePermission("registrations.view"))
 		{
-			// Peserta
-			vclaim.GET("/peserta/nokartu/:noKartu", handlers.VClaimGetPesertaByNoKartu)
-			vclaim.GET("/peserta/nik/:nik", handlers.VClaimGetPesertaByNIK)
-
 			// Rujukan
-			vclaim.GET("/rujukan/nomor/:noRujukan", handlers.VClaimGetRujukanByNomor)
-			vclaim.GET("/rujukan/peserta/:noKartu", handlers.VClaimGetRujukanByPeserta)
 			vclaim.GET("/rujukan/visit/:visitId", handlers.VClaimGetRujukanByVisit)
 			vclaim.POST("/rujukan/v1", middleware.RequirePermission("registrations.create"), handlers.VClaimCreateRujukanV1)
 			vclaim.PUT("/rujukan/v1/:noRujukan", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateRujukanV1)
@@ -223,24 +241,56 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// ==================== APLICARE ====================
 		aplicare := bpjs.Group("/aplicare")
-		aplicare.Use(middleware.RequirePermission("integrations.view"))
+		aplicare.Use(middleware.RequireAnyPermission("integrations.view", "rooms.view", "rooms.update"))
 		{
 			aplicare.GET("/ref-kelas", handlers.AplicareGetRefKelas)
 			aplicare.GET("/bed", handlers.AplicareReadBed)
 			aplicare.GET("/rooms", handlers.AplicareGetRooms)
-			aplicare.POST("/bed/create", middleware.RequirePermission("integrations.manage"), handlers.AplicareCreateRoom)
-			aplicare.POST("/bed/update", middleware.RequirePermission("integrations.manage"), handlers.AplicareUpdateRoom)
-			aplicare.POST("/bed/delete", middleware.RequirePermission("integrations.manage"), handlers.AplicareDeleteRoom)
+			aplicare.POST("/bed/create", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareCreateRoom)
+			aplicare.POST("/bed/update", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareUpdateRoom)
+			aplicare.POST("/bed/delete", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareDeleteRoom)
+			aplicare.POST("/link", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareLinkRoom)
+			aplicare.POST("/unlink", middleware.RequireAnyPermission("integrations.manage", "rooms.update"), handlers.AplicareUnlinkRoom)
 		}
 	}
 }
 
 // SetupBPJSWebhookRoutes configures webhook endpoints that BPJS calls to RS
 // These are PUBLIC endpoints with BPJS token authentication (not SIMRS auth)
+// Exposed on both /bpjs-webhook and /api/bpjs-webhook so requests through frontend reverse proxies work directly.
 func SetupBPJSWebhookRoutes(router *gin.Engine) {
+	registerBPJSWebhookGroup(router, "/bpjs-webhook")
+	registerBPJSWebhookGroup(router, "/api/bpjs-webhook")
+	registerBPJSLegacyWebhookGroup(router, "/webservice/registrasionline/bpjs")
+	registerBPJSLegacyWebhookGroup(router, "/api/webservice/registrasionline/bpjs")
+}
+
+// registerBPJSLegacyWebhookGroup exposes exact URL paths registered/whitelisted in BPJS
+// (e.g. kumuhammadiyahkedungadem.com/webservice/registrasionline/bpjs/* proxied to SIMRS).
+func registerBPJSLegacyWebhookGroup(router *gin.Engine, basePath string) {
+	legacy := router.Group(basePath)
+	{
+		legacy.GET("/getToken", handlers.BPJSWebhookGetToken)
+
+		protected := legacy.Group("")
+		protected.Use(handlers.ValidateBPJSWebhookToken())
+		{
+			protected.POST("/createAntrian", handlers.BPJSWebhookAmbilAntrean)
+			protected.POST("/getStatusAntrian", handlers.BPJSWebhookStatusAntrean)
+			protected.POST("/getSisaAntrian", handlers.BPJSWebhookSisaAntrean)
+			protected.POST("/setBatalAntrian", handlers.BPJSWebhookBatalAntrean)
+			protected.POST("/checkInAntrian", handlers.BPJSWebhookCheckIn)
+			protected.POST("/createPasien", handlers.BPJSWebhookPasienBaru)
+			protected.POST("/ambilAntreanFarmasi", handlers.BPJSWebhookAmbilAntreanFarmasi)
+			protected.POST("/getStatusAntreanFarmasi", handlers.BPJSWebhookStatusAntreanFarmasi)
+		}
+	}
+}
+
+func registerBPJSWebhookGroup(router *gin.Engine, basePath string) {
 	// BPJS Webhook endpoints - these are called BY BPJS to our system
 	// Authentication is via x-username and x-password headers
-	webhook := router.Group("/bpjs-webhook")
+	webhook := router.Group(basePath)
 	{
 		// Token generation (BPJS calls this first to get token)
 		webhook.GET("/token", handlers.BPJSWebhookGetToken)

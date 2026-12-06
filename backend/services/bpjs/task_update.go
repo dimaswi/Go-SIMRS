@@ -23,6 +23,13 @@ type TaskUpdateRequest struct {
 // Returns: success bool, metadata code int, message string
 // waktuMs is the timestamp in milliseconds when the event occurred
 func SendTaskManual(kodeBooking string, taskID int, waktuMs int64) (bool, int, string) {
+	var localQueue models.BPJSQueue
+	if err := database.DB.Select("jenis_pasien").Where("kode_booking = ?", kodeBooking).First(&localQueue).Error; err == nil {
+		if IsNonBPJSQueue(localQueue.JenisPasien) {
+			return false, 400, "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"
+		}
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return false, 0, "Gagal inisialisasi BPJS client: " + err.Error()
@@ -77,6 +84,14 @@ func SendTaskManual(kodeBooking string, taskID int, waktuMs int64) (bool, int, s
 // 6 = Mulai tunggu farmasi
 // 7 = Selesai farmasi (serah obat)
 func UpdateTask(kodeBooking string, taskID int, waktu time.Time, additionalData map[string]interface{}) error {
+	var localQueue models.BPJSQueue
+	if err := database.DB.Where("kode_booking = ?", kodeBooking).First(&localQueue).Error; err == nil {
+		if IsNonBPJSQueue(localQueue.JenisPasien) {
+			logTaskUpdateLocal(&localQueue, taskID, waktu)
+			return nil
+		}
+	}
+
 	client, err := NewClient()
 	if err != nil {
 		return fmt.Errorf("gagal inisialisasi BPJS client: %w", err)
@@ -227,21 +242,7 @@ func ensureSequentialTime(queue *models.BPJSQueue, taskID int, waktu time.Time) 
 	return waktu
 }
 
-// logTaskUpdate logs task update to database
-// HANYA dipanggil jika metadata.code == 200
-func logTaskUpdate(kodeBooking string, taskID int, waktu time.Time, metadataCode int) {
-	// DOUBLE CHECK - hanya proses jika metadata.code == 200
-	if metadataCode != 200 {
-		fmt.Printf("[BPJS Task %d] logTaskUpdate dipanggil dengan code %d (bukan 200) - DIABAIKAN\n", taskID, metadataCode)
-		return
-	}
-
-	var queue models.BPJSQueue
-	if err := database.DB.Where("kode_booking = ?", kodeBooking).First(&queue).Error; err != nil {
-		return
-	}
-
-	// Update task time field
+func applyTaskTimestamp(queue *models.BPJSQueue, taskID int, waktu time.Time) {
 	switch taskID {
 	case 1:
 		queue.Task1At = &waktu
@@ -258,6 +259,43 @@ func logTaskUpdate(kodeBooking string, taskID int, waktu time.Time, metadataCode
 	case 7:
 		queue.Task7At = &waktu
 	}
+}
+
+func logTaskUpdateLocal(queue *models.BPJSQueue, taskID int, waktu time.Time) {
+	if queue == nil {
+		return
+	}
+	applyTaskTimestamp(queue, taskID, waktu)
+	switch taskID {
+	case 4:
+		queue.Status = "dipanggil"
+	case 5:
+		queue.Status = "selesai"
+	}
+	queue.SyncStatus = "local_only"
+	now := time.Now()
+	queue.LastSyncAt = &now
+	database.DB.Save(queue)
+}
+
+// logTaskUpdate logs task update to database
+// HANYA dipanggil jika metadata.code == 200
+func logTaskUpdate(kodeBooking string, taskID int, waktu time.Time, metadataCode int) {
+	// DOUBLE CHECK - hanya proses jika metadata.code == 200
+	if metadataCode != 200 {
+		fmt.Printf("[BPJS Task %d] logTaskUpdate dipanggil dengan code %d (bukan 200) - DIABAIKAN\n", taskID, metadataCode)
+		return
+	}
+
+	var queue models.BPJSQueue
+	if err := database.DB.Where("kode_booking = ?", kodeBooking).First(&queue).Error; err != nil {
+		return
+	}
+	if IsNonBPJSQueue(queue.JenisPasien) {
+		return
+	}
+
+	applyTaskTimestamp(&queue, taskID, waktu)
 
 	// Update sync status
 	queue.SyncStatus = "synced"
@@ -316,6 +354,9 @@ func UpdateBPJSQueueFromRoomQueueStatus(roomQueueID uint, newStatus string, wakt
 func AutoChainFarmasiTasks(kodeBooking string, task5Time time.Time) {
 	var queue models.BPJSQueue
 	if err := database.DB.Where("kode_booking = ?", kodeBooking).First(&queue).Error; err != nil {
+		return
+	}
+	if IsNonBPJSQueue(queue.JenisPasien) {
 		return
 	}
 

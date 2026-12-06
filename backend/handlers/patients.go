@@ -55,6 +55,8 @@ func GetPatients(c *gin.Context) {
 		return
 	}
 
+	enrichPatientsLastVisit(patients)
+
 	c.JSON(http.StatusOK, gin.H{
 		"data": patients,
 		"meta": gin.H{
@@ -66,6 +68,48 @@ func GetPatients(c *gin.Context) {
 	})
 }
 
+func enrichPatientsLastVisit(patients []models.Patient) {
+	if len(patients) == 0 {
+		return
+	}
+
+	patientIDs := make([]uint, 0, len(patients))
+	for _, p := range patients {
+		patientIDs = append(patientIDs, p.ID)
+	}
+
+	type lastVisitRow struct {
+		PatientID   uint
+		LastVisitAt time.Time
+	}
+	var rows []lastVisitRow
+	err := database.DB.Table("registrations r").
+		Select("r.patient_id, MAX(COALESCE(v.check_in_time, r.checked_in_at, r.registration_date)) AS last_visit_at").
+		Joins("LEFT JOIN visits v ON v.registration_id = r.id AND v.deleted_at IS NULL AND v.status NOT IN ?", []string{"cancelled", "scheduled"}).
+		Where("r.patient_id IN ? AND r.deleted_at IS NULL AND r.status NOT IN ?", patientIDs, []string{"cancelled", "scheduled", "no_show"}).
+		Group("r.patient_id").
+		Scan(&rows).Error
+	if err != nil {
+		return
+	}
+
+	lastVisitMap := make(map[uint]time.Time, len(rows))
+	for _, row := range rows {
+		if !row.LastVisitAt.IsZero() {
+			lastVisitMap[row.PatientID] = row.LastVisitAt
+		}
+	}
+
+	for i := range patients {
+		if lv, ok := lastVisitMap[patients[i].ID]; ok {
+			if patients[i].TanggalKunjunganTerakhir == nil || lv.After(*patients[i].TanggalKunjunganTerakhir) {
+				t := lv
+				patients[i].TanggalKunjunganTerakhir = &t
+			}
+		}
+	}
+}
+
 // GetPatient returns a single patient by ID
 func GetPatient(c *gin.Context) {
 	id := c.Param("id")
@@ -75,6 +119,10 @@ func GetPatient(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Patient not found"})
 		return
 	}
+
+	single := []models.Patient{patient}
+	enrichPatientsLastVisit(single)
+	patient = single[0]
 
 	c.JSON(http.StatusOK, gin.H{"data": patient})
 }
@@ -88,6 +136,10 @@ func GetPatientByNoRM(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Patient not found"})
 		return
 	}
+
+	single := []models.Patient{patient}
+	enrichPatientsLastVisit(single)
+	patient = single[0]
 
 	c.JSON(http.StatusOK, gin.H{"data": patient})
 }

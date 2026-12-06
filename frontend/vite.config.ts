@@ -16,5 +16,11 @@ export default defineConfig({
   },
   server: {
     allowedHosts: ['bpjs_dev.dimaswysnu.com', 'localhost','simrs.klinikmuhammadiyahkedungadem.id','simrs.klinikmuhammadiyahkedungadem.id:3000','simrs.klinikmuhammadiyahkedungadem.id:5173', '192.168.12.125:3232'],
+    proxy: {
+      '/bpjs-webhook': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
   },
 })

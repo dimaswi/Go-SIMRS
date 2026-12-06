@@ -13,11 +13,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// RoomQueueResponse extends RoomQueue with MJKN info
+// RoomQueueResponse extends RoomQueue with source & MJKN info
 type RoomQueueResponse struct {
 	models.RoomQueue
-	IsMJKN    bool              `json:"is_mjkn"`
-	BPJSQueue *models.BPJSQueue `json:"bpjs_queue,omitempty"`
+	IsMJKN             bool              `json:"is_mjkn"`
+	RegistrationSource string            `json:"registration_source"`
+	BPJSQueue          *models.BPJSQueue `json:"bpjs_queue,omitempty"`
 }
 
 // GetRoomQueues returns all room queues with filters
@@ -74,16 +75,25 @@ func GetRoomQueues(c *gin.Context) {
 		}
 	}
 
-	// Build response with MJKN info
+	// Build response with registration source & MJKN info
 	response := make([]RoomQueueResponse, len(queues))
 	for i, q := range queues {
+		regSource := "manual"
+		if q.Visit != nil && q.Visit.Registration != nil {
+			regSource = resolveRegistrationSource(q.Visit.Registration, false)
+		}
 		response[i] = RoomQueueResponse{
-			RoomQueue: q,
-			IsMJKN:    false,
+			RoomQueue:          q,
+			IsMJKN:             regSource == "mjkn",
+			RegistrationSource: regSource,
 		}
 		if bq, ok := bpjsQueueMap[q.ID]; ok {
-			response[i].IsMJKN = true
-			response[i].BPJSQueue = bq
+			if !bpjsService.IsNonBPJSQueue(bq.JenisPasien) && !strings.HasPrefix(bq.KodeBooking, "LOC") {
+				response[i].BPJSQueue = bq
+			}
+			if regSource == "mjkn" {
+				response[i].IsMJKN = true
+			}
 		}
 	}
 
@@ -486,24 +496,15 @@ func GetCurrentRoomQueue(c *gin.Context) {
 	c.JSON(http.StatusOK, queue)
 }
 
-// resolvePatientUnifiedQueueNumber returns an existing queue number for the registration
-// or source visit so a single ticket number can flow from registration -> poli -> lab/radiology/pharmacy.
+// resolvePatientUnifiedQueueNumber returns the active room/poli queue number for the source visit
+// or registration so a single room-prefixed ticket number (e.g., D001, A001) flows consistently
+// from poli -> lab/radiology/pharmacy -> cashier.
 func resolvePatientUnifiedQueueNumber(db *gorm.DB, registrationID uint, sourceVisit *models.Visit) string {
 	if registrationID == 0 && sourceVisit != nil {
 		registrationID = sourceVisit.RegistrationID
 	}
 
-	// 1. Prefer the registration counter ticket (kiosk Queue) when present.
-	if registrationID > 0 {
-		var reg models.Registration
-		if err := db.Preload("Queue").Select("id", "queue_id").First(&reg, registrationID).Error; err == nil {
-			if reg.Queue != nil && reg.Queue.QueueNumber != "" {
-				return reg.Queue.QueueNumber
-			}
-		}
-	}
-
-	// 2. Next prefer the source visit's own room queue number (e.g., MJKN or walk-in poli queue).
+	// 1. Prefer the source visit's own room queue number (e.g., Poli Dalam D001 or Poli Anak A001).
 	if sourceVisit != nil {
 		if sourceVisit.RoomQueue != nil && sourceVisit.RoomQueue.QueueNumber != "" {
 			return sourceVisit.RoomQueue.QueueNumber
@@ -516,7 +517,7 @@ func resolvePatientUnifiedQueueNumber(db *gorm.DB, registrationID uint, sourceVi
 		}
 	}
 
-	// 3. Fallback to any active room queue under the same registration (ordered earliest first).
+	// 2. Fallback to earliest active room queue under the same registration (poli prefix carried downstream).
 	if registrationID > 0 {
 		var existingQueue models.RoomQueue
 		err := db.Joins("JOIN visits ON visits.id = room_queues.visit_id").
@@ -552,9 +553,31 @@ func resolveQueueCodePrefix(queueNumber string, defaultCode string) string {
 	return "Q"
 }
 
+func parseQueueSequenceWithPrefix(queueNumber string, prefix string) (int, bool) {
+	trimmed := strings.TrimSpace(queueNumber)
+	if !strings.HasPrefix(trimmed, prefix) {
+		return 0, false
+	}
+	rest := trimmed[len(prefix):]
+	if rest == "" {
+		return 0, false
+	}
+	for i := 0; i < len(rest); i++ {
+		if rest[i] < '0' || rest[i] > '9' {
+			return 0, false
+		}
+	}
+	var seq int
+	if _, err := fmt.Sscanf(rest, "%d", &seq); err != nil || seq <= 0 {
+		return 0, false
+	}
+	return seq, true
+}
+
 // generateRoomQueueNumberByPrefix generates the next <queueCode>%03d number for a room on a date,
-// filtering strictly by the room's own prefix so inherited loket numbers (A/B/E) do not skew parsing.
+// inspecting both room_queues and room-scoped kiosk queues so numbers never collide.
 func generateRoomQueueNumberByPrefix(db *gorm.DB, roomID uint, queueCode string, queueDate time.Time) (string, error) {
+	queueCode = strings.ToUpper(strings.TrimSpace(queueCode))
 	if queueCode == "" {
 		queueCode = "Q"
 	}
@@ -562,18 +585,29 @@ func generateRoomQueueNumberByPrefix(db *gorm.DB, roomID uint, queueCode string,
 	dateOnly := time.Date(queueDate.Year(), queueDate.Month(), queueDate.Day(), 0, 0, 0, 0, queueDate.Location())
 	nextDate := dateOnly.AddDate(0, 0, 1)
 
-	var lastQueue models.RoomQueue
-	queueNum := 1
-	err := db.Where("room_id = ? AND queue_date >= ? AND queue_date < ? AND queue_number LIKE ?", roomID, dateOnly, nextDate, queueCode+"%").
-		Order("queue_number DESC").First(&lastQueue).Error
-	if err == nil {
-		var lastNum int
-		if n, _ := fmt.Sscanf(lastQueue.QueueNumber, queueCode+"%d", &lastNum); n == 1 && lastNum > 0 {
-			queueNum = lastNum + 1
+	maxNum := 0
+
+	var roomNums []string
+	db.Model(&models.RoomQueue{}).
+		Where("room_id = ? AND queue_date >= ? AND queue_date < ? AND queue_number LIKE ?", roomID, dateOnly, nextDate, queueCode+"%").
+		Pluck("queue_number", &roomNums)
+	for _, num := range roomNums {
+		if seq, ok := parseQueueSequenceWithPrefix(num, queueCode); ok && seq > maxNum {
+			maxNum = seq
 		}
 	}
 
-	return fmt.Sprintf("%s%03d", queueCode, queueNum), nil
+	var kioskNums []string
+	db.Model(&models.Queue{}).
+		Where("room_id = ? AND queue_date >= ? AND queue_date < ? AND queue_number LIKE ? AND status != ?", roomID, dateOnly, nextDate, queueCode+"%", "cancelled").
+		Pluck("queue_number", &kioskNums)
+	for _, num := range kioskNums {
+		if seq, ok := parseQueueSequenceWithPrefix(num, queueCode); ok && seq > maxNum {
+			maxNum = seq
+		}
+	}
+
+	return fmt.Sprintf("%s%03d", queueCode, maxNum+1), nil
 }
 
 // computeDailyRoomAngkaAntrean returns a collision-free 1-based sequential number per room & date

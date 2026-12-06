@@ -127,6 +127,77 @@ func VClaimGetRujukanByPeserta(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": rujukan})
 }
 
+// VClaimGetRujukanJumlahSEP mengembalikan jumlah SEP yang terbit dari sebuah nomor rujukan BPJS.
+func VClaimGetRujukanJumlahSEP(c *gin.Context) {
+	noRujukan := strings.TrimSpace(c.Query("no_rujukan"))
+	asalRujukan := c.DefaultQuery("asal_rujukan", "1")
+	if noRujukan == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor rujukan wajib diisi"})
+		return
+	}
+
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	jumlah, err := client.GetRujukanJumlahSEP(asalRujukan, noRujukan)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"jumlah_sep": jumlah}})
+}
+
+// VClaimGetListRujukanKeluar mengembalikan daftar rujukan keluar berdasarkan rentang tanggal.
+func VClaimGetListRujukanKeluar(c *gin.Context) {
+	tglMulai := strings.TrimSpace(c.Query("tgl_mulai"))
+	tglAkhir := strings.TrimSpace(c.Query("tgl_akhir"))
+	if tglMulai == "" || tglAkhir == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tanggal mulai dan tanggal akhir wajib diisi"})
+		return
+	}
+
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	list, err := client.GetListRujukanKeluar(tglMulai, tglAkhir)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": list})
+}
+
+// VClaimGetRujukanKeluarByNomor mengembalikan detail rujukan keluar berdasarkan nomor rujukan.
+func VClaimGetRujukanKeluarByNomor(c *gin.Context) {
+	noRujukan := strings.TrimSpace(c.Param("noRujukan"))
+	if noRujukan == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor rujukan wajib diisi"})
+		return
+	}
+
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	detail, err := client.GetRujukanKeluarByNomor(noRujukan)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": detail})
+}
+
 type VClaimRujukanV1Input struct {
 	NoSEP        string `json:"no_sep" binding:"required"`
 	VisitID      uint   `json:"visit_id"`

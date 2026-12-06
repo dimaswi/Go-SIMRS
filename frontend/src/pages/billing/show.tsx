@@ -409,12 +409,12 @@ export default function BillingShow() {
     }
   };
 
-  const handlePrintBilling = async (mode?: 'per_visit' | 'combined', visitId?: number) => {
+  const handlePrintBilling = async (mode?: 'per_visit' | 'combined' | 'kwitansi', visitId?: number) => {
     if (!billing) return;
     setPrinting(true);
     try {
       const options: { mode?: string; visit_id?: number } = {};
-      if (mode === 'per_visit') options.mode = 'per_visit';
+      if (mode === 'per_visit' || mode === 'kwitansi') options.mode = mode;
       if (visitId) options.visit_id = visitId;
       await printApi.billing(billing.id, Object.keys(options).length > 0 ? options : undefined);
     } catch (error: unknown) {
@@ -590,10 +590,10 @@ export default function BillingShow() {
   const patient = visit?.registration?.patient;
   const reg = visit?.registration;
   const unifiedQueueNumber =
-    reg?.queue?.queue_number ||
     visit?.room_queue?.queue_number ||
-    billing?.registration?.queue?.queue_number ||
     billing?.visit?.room_queue?.queue_number ||
+    reg?.queue?.queue_number ||
+    billing?.registration?.queue?.queue_number ||
     '';
 
   const getPaymentLabel = (method?: string) => {
@@ -833,18 +833,26 @@ export default function BillingShow() {
                     {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 rounded-none">
+                <DropdownMenuContent align="end" className="w-60 rounded-none">
+                  <DropdownMenuItem onClick={() => handlePrintBilling('kwitansi')} disabled={printing}>
+                    <Receipt className="mr-2 h-4 w-4" />
+                    <div>
+                      <p className="text-sm font-medium">Cetak Kwitansi</p>
+                      <p className="text-xs text-muted-foreground">Bukti pembayaran (tanpa rincian item)</p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => handlePrintBilling('combined')} disabled={printing}>
                     <FileText className="mr-2 h-4 w-4" />
                     <div>
-                      <p className="text-sm font-medium">Cetak Gabungan</p>
+                      <p className="text-sm font-medium">Cetak Rincian Gabungan</p>
                       <p className="text-xs text-muted-foreground">Semua item per kategori</p>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handlePrintBilling('per_visit')} disabled={printing}>
                     <Stethoscope className="mr-2 h-4 w-4" />
                     <div>
-                      <p className="text-sm font-medium">Cetak Per Kunjungan</p>
+                      <p className="text-sm font-medium">Cetak Rincian Per Kunjungan</p>
                       <p className="text-xs text-muted-foreground">Item dikelompokkan per visit</p>
                     </div>
                   </DropdownMenuItem>

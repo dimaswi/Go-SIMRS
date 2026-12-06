@@ -212,9 +212,9 @@ export default function BillingPayment() {
         onBack={() => navigate(`/billing/${billing?.visit_id}`)}
         badges={
           <div className="flex flex-wrap items-center gap-1.5">
-            {(billing.registration?.queue?.queue_number || billing.visit?.room_queue?.queue_number) && (
+            {(billing.visit?.room_queue?.queue_number || billing.registration?.queue?.queue_number) && (
               <Badge variant="outline" className="rounded-none font-mono font-bold">
-                Antrian {billing.registration?.queue?.queue_number || billing.visit?.room_queue?.queue_number}
+                Antrian {billing.visit?.room_queue?.queue_number || billing.registration?.queue?.queue_number}
               </Badge>
             )}
             <Badge className="rounded-none bg-yellow-500 text-black">

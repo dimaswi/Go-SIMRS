@@ -60,7 +60,6 @@ import { ProcedureEditOrder } from "@/components/medical-record/procedure-edit-o
 import { SuratForm } from "@/components/medical-record/surat-form";
 import { DocumentPreviewTab } from "@/components/medical-record/document-preview-tab";
 import { VisitHistoryDrawer } from "@/components/medical-record/visit-history-drawer";
-import { CopyFromHistoryDrawer } from "@/components/medical-record/copy-from-history-drawer";
 import { VisitMedicineSummary } from "@/components/medical-record/visit-medicine-summary";
 import { MedicalRecordPrintSelect } from "@/components/medical-record/print-select";
 import { PharmacyQueueCallButton } from "@/components/medical-record/pharmacy-queue-call-button";
@@ -144,7 +143,6 @@ export default function VisitShow() {
   const [tabIndicators, setTabIndicators] = useState<Record<string, string>>({});
   const [tabSavedStates, setTabSavedStates] = useState<Record<string, boolean>>({});
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
-  const [copyHistoryDrawerOpen, setCopyHistoryDrawerOpen] = useState(false);
   const [observationDrawerOpen, setObservationDrawerOpen] = useState(false);
   const [patientId, setPatientId] = useState<number | null>(null);
   const [patientName, setPatientName] = useState<string>("");
@@ -2224,15 +2222,15 @@ export default function VisitShow() {
                       variant="outline"
                       size="icon"
                       className="h-8 w-8 rounded-none"
-                      onClick={() => setCopyHistoryDrawerOpen(true)}
+                      onClick={() => setHistoryDrawerOpen(true)}
                       disabled={!patientId}
-                      title="Riwayat Kunjungan"
-                      aria-label="Riwayat Kunjungan"
+                      title="Riwayat Rekam Medis"
+                      aria-label="Riwayat Rekam Medis"
                     >
                       <History className="h-4 w-4" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Riwayat Kunjungan</TooltipContent>
+                  <TooltipContent>Riwayat Rekam Medis</TooltipContent>
                 </Tooltip>
 
                 <Tooltip>
@@ -2380,17 +2378,6 @@ export default function VisitShow() {
         visitStartAt={visit?.start_time || visit?.check_in_time || visit?.created_at}
         summary={medicalRecordSummary}
       />
-
-      {/* Copy from History Drawer */}
-      {patientId && (
-        <CopyFromHistoryDrawer
-          open={copyHistoryDrawerOpen}
-          onOpenChange={setCopyHistoryDrawerOpen}
-          patientId={patientId}
-          currentVisitId={Number(id)}
-          patientName={patientName}
-        />
-      )}
     </div>
   );
 }
