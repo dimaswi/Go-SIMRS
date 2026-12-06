@@ -301,55 +301,67 @@ func buildBPJSFingerprintLaunchScript(executablePath, username, password, bpjsCa
 	usernameKeys := escapeSendKeys(username)
 	passwordKeys := escapeSendKeys(password)
 	workingDirectory := windowsDirName(executablePath)
-	submitLine := ""
+	submitFallback := ""
 	if autoSubmit {
-		submitLine = "[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')"
+		submitFallback = "[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')"
 	}
+	autoSubmitFlag := "$false"
+	if autoSubmit {
+		autoSubmitFlag = "$true"
+	}
+
 	bpjsCardNumberBlock := ""
 	if autoSubmit && bpjsCardNumber != "" {
 		bpjsCardNumberBlock = fmt.Sprintf(`
-# Wait for post-login verification screen Edit field (up to 15s) instead of blind sleep
-$cardTyped = $false
-$postDeadline = (Get-Date).AddSeconds(15)
-Start-Sleep -Milliseconds 1200
-while ((Get-Date) -lt $postDeadline) {
-  $cardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
-  if ($cardProc) {
-    $cardHwnd = $cardProc.MainWindowHandle
-    $postEdits = @(Get-VisibleEdits $cardHwnd)
-    $hasPasswordField = $false
-    foreach ($pe in $postEdits) {
-      try { if ($pe.Current.IsPassword) { $hasPasswordField = $true; break } } catch {}
-    }
-    if ($postEdits.Count -ge 1 -and -not $hasPasswordField) {
+# Wait for post-login verification screen Edit field (without password style, up to 15s)
+$cardDeadline = (Get-Date).AddSeconds(15)
+$cardDone = $false
+Start-Sleep -Milliseconds 1000
+while ((Get-Date) -lt $cardDeadline) {
+  $pids = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  if ($pids.Count -gt 0) {
+    $matchedEdits = $null
+    $cardHwnd = [BPJSWindowHelper]::FindProcessWindowWithEdits($pids, 1, $true, [ref]$matchedEdits)
+    if ($cardHwnd -ne [IntPtr]::Zero -and $matchedEdits -and $matchedEdits.Count -ge 1) {
       [BPJSWindowHelper]::ForceForeground($cardHwnd)
-      Start-Sleep -Milliseconds 200
-      $cardTyped = Set-EditInput $postEdits[0] %s
+      Start-Sleep -Milliseconds 180
+      [BPJSWindowHelper]::TypeToEdit($cardHwnd, $matchedEdits[0], %s)
+      $cardDone = $true
       break
     }
   }
-  Start-Sleep -Milliseconds 300
+  Start-Sleep -Milliseconds 250
 }
-if (-not $cardTyped) {
+if (-not $cardDone) {
   $cardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
   if ($cardProc) {
     [BPJSWindowHelper]::ForceForeground($cardProc.MainWindowHandle)
     Start-Sleep -Milliseconds 200
   }
   [System.Windows.Forms.SendKeys]::SendWait(%s)
-}`, quotePowerShellString(escapeSendKeys(bpjsCardNumber)), quotePowerShellString(escapeSendKeys(bpjsCardNumber)))
+}`, quotePowerShellString(bpjsCardNumber), quotePowerShellString(escapeSendKeys(bpjsCardNumber)))
 	}
 
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 public static class BPJSWindowHelper {
+  public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -357,8 +369,9 @@ public static class BPJSWindowHelper {
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+  [DllImport("user32.dll")] public static extern IntPtr SetFocus(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
   public static void ForceForeground(IntPtr hWnd) {
     if (hWnd == IntPtr.Zero) return;
@@ -383,122 +396,174 @@ public static class BPJSWindowHelper {
     if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, false);
   }
 
-  public static void ClickAt(int x, int y) {
-    SetCursorPos(x, y);
-    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
-    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  public static void FocusChild(IntPtr topWnd, IntPtr childWnd) {
+    if (topWnd == IntPtr.Zero) return;
+    uint pid;
+    uint fgWndThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    uint targetThread = GetWindowThreadProcessId(topWnd, out pid);
+    uint curThread = GetCurrentThreadId();
+    if (fgWndThread != 0 && fgWndThread != curThread) AttachThreadInput(curThread, fgWndThread, true);
+    if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, true);
+
+    SetForegroundWindow(topWnd);
+    if (childWnd != IntPtr.Zero) SetFocus(childWnd);
+
+    if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, false);
+    if (fgWndThread != 0 && fgWndThread != curThread) AttachThreadInput(curThread, fgWndThread, false);
+  }
+
+  public static bool IsPasswordEdit(IntPtr hWnd) {
+    int style = GetWindowLong(hWnd, -16);
+    if ((style & 0x0020) != 0) return true;
+    IntPtr pwChar = SendMessage(hWnd, 0x00D2, IntPtr.Zero, IntPtr.Zero);
+    return pwChar != IntPtr.Zero;
+  }
+
+  public static List<IntPtr> FindEdits(IntPtr parent) {
+    var items = new List<Tuple<int, int, IntPtr>>();
+    EnumChildWindows(parent, (h, lp) => {
+      if (IsWindowVisible(h) && IsWindowEnabled(h)) {
+        var sb = new StringBuilder(128);
+        GetClassName(h, sb, sb.Capacity);
+        if (sb.ToString().IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0) {
+          int style = GetWindowLong(h, -16);
+          if ((style & 0x0800) == 0) {
+            RECT r;
+            if (GetWindowRect(h, out r) && (r.Right - r.Left) > 10 && (r.Bottom - r.Top) > 5) {
+              items.Add(Tuple.Create(r.Top, r.Left, h));
+            }
+          }
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+    items.Sort((a, b) => a.Item1 != b.Item1 ? a.Item1.CompareTo(b.Item1) : a.Item2.CompareTo(b.Item2));
+    var res = new List<IntPtr>();
+    foreach (var it in items) res.Add(it.Item3);
+    return res;
+  }
+
+  public static IntPtr FindProcessWindowWithEdits(int[] pids, int minEdits, bool requireNoPassword, out List<IntPtr> outEdits) {
+    IntPtr foundWin = IntPtr.Zero;
+    List<IntPtr> foundEdits = new List<IntPtr>();
+    var pidSet = new HashSet<int>(pids);
+    EnumWindows((w, lp) => {
+      if (!IsWindowVisible(w) || !IsWindowEnabled(w)) return true;
+      uint pid;
+      GetWindowThreadProcessId(w, out pid);
+      if (!pidSet.Contains((int)pid)) return true;
+      var edits = FindEdits(w);
+      if (edits.Count < minEdits) return true;
+      if (requireNoPassword) {
+        foreach (var e in edits) {
+          if (IsPasswordEdit(e)) return true;
+        }
+      }
+      foundWin = w;
+      foundEdits = edits;
+      return false;
+    }, IntPtr.Zero);
+    outEdits = foundEdits;
+    return foundWin;
+  }
+
+  public static IntPtr FindLoginButton(IntPtr parent) {
+    IntPtr fallback = IntPtr.Zero;
+    IntPtr preferred = IntPtr.Zero;
+    EnumChildWindows(parent, (h, lp) => {
+      if (IsWindowVisible(h) && IsWindowEnabled(h)) {
+        var cls = new StringBuilder(128);
+        GetClassName(h, cls, cls.Capacity);
+        if (cls.ToString().IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0) {
+          var txt = new StringBuilder(128);
+          GetWindowText(h, txt, txt.Capacity);
+          string label = txt.ToString().Trim();
+          if (label.IndexOf("Login", StringComparison.OrdinalIgnoreCase) >= 0 ||
+              label.IndexOf("Masuk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+              label.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0) {
+            preferred = h;
+            return false;
+          }
+          if (fallback == IntPtr.Zero) fallback = h;
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return preferred != IntPtr.Zero ? preferred : fallback;
+  }
+
+  public static void TypeToEdit(IntPtr topWnd, IntPtr editHwnd, string text) {
+    FocusChild(topWnd, editHwnd);
+    SendMessage(editHwnd, 0x00B1, IntPtr.Zero, new IntPtr(-1));
+    SendMessage(editHwnd, 0x0303, IntPtr.Zero, IntPtr.Zero);
+    foreach (char ch in text) {
+      SendMessage(editHwnd, 0x0102, (IntPtr)(int)ch, IntPtr.Zero);
+    }
+  }
+
+  public static void ClickButton(IntPtr btnHwnd) {
+    if (btnHwnd != IntPtr.Zero) PostMessage(btnHwnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
   }
 }
 "@
 
-function Get-VisibleEdits([IntPtr]$hwnd) {
-  if ($hwnd -eq [IntPtr]::Zero) { return @() }
-  try {
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
-    $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
-    $list = @()
-    foreach ($el in $items) {
-      $cur = $el.Current
-      if ($cur.IsOffscreen -or -not $cur.IsEnabled) { continue }
-      if ($cur.BoundingRectangle.Width -le 10 -or $cur.BoundingRectangle.Height -le 5) { continue }
-      $vp = $null
-      if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
-        if ($vp.Current.IsReadOnly) { continue }
-      }
-      $list += $el
-    }
-    return @($list | Sort-Object { $_.Current.BoundingRectangle.Top }, { $_.Current.BoundingRectangle.Left })
-  } catch {
-    return @()
-  }
-}
-
-function Set-EditInput($editEl, [string]$sendKeysValue) {
-  if (-not $editEl) { return $false }
-  try {
-    $rect = $editEl.Current.BoundingRectangle
-    if ($rect.Width -gt 0 -and $rect.Height -gt 0) {
-      $cx = [int]($rect.Left + ($rect.Width / 2))
-      $cy = [int]($rect.Top + ($rect.Height / 2))
-      [BPJSWindowHelper]::ClickAt($cx, $cy)
-      Start-Sleep -Milliseconds 120
-    }
-    try { $editEl.SetFocus() } catch {}
-    Start-Sleep -Milliseconds 100
-    [System.Windows.Forms.SendKeys]::SendWait('^a')
-    Start-Sleep -Milliseconds 80
-    [System.Windows.Forms.SendKeys]::SendWait('{BACKSPACE}')
-    Start-Sleep -Milliseconds 80
-    [System.Windows.Forms.SendKeys]::SendWait($sendKeysValue)
-    return $true
-  } catch {
-    return $false
-  }
-}
-
-$wshell = New-Object -ComObject WScript.Shell
-$launchStartedAt = Get-Date
 $processName = [System.IO.Path]::GetFileNameWithoutExtension(%s)
 $process = Start-Process -FilePath %s -WorkingDirectory %s -WindowStyle Normal -PassThru
-$targetProcess = $null
-for ($i = 0; $i -lt 50; $i++) {
+
+$loginWin = [IntPtr]::Zero
+$loginEdits = $null
+$deadline = (Get-Date).AddSeconds(20)
+while ((Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 250
-  try { $process.Refresh() } catch {}
-  $candidates = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object {
-    $_.MainWindowHandle -ne 0
-  } | Sort-Object StartTime -Descending)
-  $recent = @($candidates | Where-Object {
-    try { $_.StartTime -ge $launchStartedAt.AddSeconds(-3) } catch { $false }
-  })
-  if ($recent.Count -gt 0) {
-    $targetProcess = $recent[0]
-    break
-  }
-  if (-not $process.HasExited -and $process.MainWindowHandle -ne 0) {
-    $targetProcess = $process
-    break
-  }
-  if ($process.HasExited -and $candidates.Count -gt 0) {
-    $targetProcess = $candidates[0]
+  $pids = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  if ($pids.Count -gt 0) {
+    $editsTmp = $null
+    $winTmp = [BPJSWindowHelper]::FindProcessWindowWithEdits($pids, 2, $false, [ref]$editsTmp)
+    if ($winTmp -ne [IntPtr]::Zero -and $editsTmp -and $editsTmp.Count -ge 2) {
+      $loginWin = $winTmp
+      $loginEdits = $editsTmp
+      break
+    }
+    $anyProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+    if ($anyProc) {
+      [BPJSWindowHelper]::ForceForeground($anyProc.MainWindowHandle)
+    }
+  } elseif ($process.HasExited) {
     break
   }
 }
-if (-not $targetProcess -or $targetProcess.MainWindowHandle -eq 0) {
-  throw 'Jendela aplikasi sidik jari tidak ditemukan. Pastikan After.exe terpasang di PC Windows ini.'
-}
 
-[BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
-
-# Poll up to 20s until login Edit controls (Username & Password) are visible and enabled (handles modal dialogs/splash)
-$loginEdits = @()
-$loginDeadline = (Get-Date).AddSeconds(20)
-while ((Get-Date) -lt $loginDeadline) {
-  $liveProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
-  if ($liveProc) { $targetProcess = $liveProc }
-  $loginEdits = @(Get-VisibleEdits $targetProcess.MainWindowHandle)
-  if ($loginEdits.Count -ge 2) { break }
-  Start-Sleep -Milliseconds 300
-}
-
-[BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
-Start-Sleep -Milliseconds 200
-
-if ($loginEdits.Count -ge 2) {
-  [void](Set-EditInput $loginEdits[0] %s)
+if ($loginWin -ne [IntPtr]::Zero -and $loginEdits -and $loginEdits.Count -ge 2) {
+  [BPJSWindowHelper]::ForceForeground($loginWin)
   Start-Sleep -Milliseconds 200
-  [void](Set-EditInput $loginEdits[1] %s)
-  Start-Sleep -Milliseconds 200
-  %s
+  [BPJSWindowHelper]::TypeToEdit($loginWin, $loginEdits[0], %s)
+  Start-Sleep -Milliseconds 150
+  [BPJSWindowHelper]::TypeToEdit($loginWin, $loginEdits[1], %s)
+  Start-Sleep -Milliseconds 150
+  if (%s) {
+    $loginBtn = [BPJSWindowHelper]::FindLoginButton($loginWin)
+    if ($loginBtn -ne [IntPtr]::Zero) {
+      [BPJSWindowHelper]::ClickButton($loginBtn)
+    } else {
+      [BPJSWindowHelper]::FocusChild($loginWin, $loginEdits[1])
+      [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    }
+  }
 } else {
+  $fallbackProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+  if (-not $fallbackProc) {
+    throw 'Jendela aplikasi sidik jari tidak ditemukan. Pastikan After.exe terpasang di PC Windows ini.'
+  }
+  [BPJSWindowHelper]::ForceForeground($fallbackProc.MainWindowHandle)
+  Start-Sleep -Milliseconds 400
   [System.Windows.Forms.SendKeys]::SendWait(%s)
   [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-  Start-Sleep -Milliseconds 400
+  Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait(%s)
   %s
 }
 %s
-`, quotePowerShellString(executablePath), quotePowerShellString(executablePath), quotePowerShellString(workingDirectory), quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitLine, quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitLine, bpjsCardNumberBlock)
+`, quotePowerShellString(executablePath), quotePowerShellString(executablePath), quotePowerShellString(workingDirectory), quotePowerShellString(username), quotePowerShellString(password), autoSubmitFlag, quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitFallback, bpjsCardNumberBlock)
 }
 
 func quotePowerShellString(value string) string {
