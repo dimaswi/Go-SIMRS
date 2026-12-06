@@ -12,6 +12,9 @@ const (
 	OverlayEndMarker          = "__SIMRS_FP_CFG_END__"
 )
 
+// Logf is an optional diagnostic logger hook (set by the Tray App to write tray.log).
+var Logf = func(format string, args ...any) {}
+
 type LaunchRequest struct {
 	ExecutablePath string `json:"executable_path"`
 	Username       string `json:"username"`

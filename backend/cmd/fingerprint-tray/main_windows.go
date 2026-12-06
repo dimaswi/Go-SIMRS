@@ -316,7 +316,9 @@ func handleLaunchPayload(req fpbridge.LaunchRequest) {
 	if strings.TrimSpace(req.BPJSCardNumber) != "" {
 		_ = fpbridge.CopyToClipboard(strings.TrimSpace(req.BPJSCardNumber))
 	}
-	_ = fpbridge.LaunchAndFill(req)
+	if err := fpbridge.LaunchAndFill(req); err != nil {
+		writeLog("LaunchAndFill gagal: %v", err)
+	}
 }
 
 func startOutboundRelay(cfg *fpbridge.TrayEmbeddedConfig) {
@@ -503,6 +505,7 @@ func stopPreviousTrayInstance() {
 
 func main() {
 	runtime.LockOSThread()
+	fpbridge.Logf = writeLog
 	cleanupLegacyScripts()
 
 	cfg := loadOrSyncRelayConfig()

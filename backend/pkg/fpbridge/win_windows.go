@@ -46,6 +46,17 @@ var (
 	procCreateToolhelp32    = kernel32.NewProc("CreateToolhelp32Snapshot")
 	procProcess32FirstW     = kernel32.NewProc("Process32FirstW")
 	procProcess32NextW      = kernel32.NewProc("Process32NextW")
+
+	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
+	procAllowSetForegroundWindow = user32.NewProc("AllowSetForegroundWindow")
+	procSetCursorPos             = user32.NewProc("SetCursorPos")
+	procGetCursorPos             = user32.NewProc("GetCursorPos")
+	procOpenProcess              = kernel32.NewProc("OpenProcess")
+	procCloseHandle              = kernel32.NewProc("CloseHandle")
+	procGetCurrentProcess        = kernel32.NewProc("GetCurrentProcess")
+	advapi32                     = syscall.NewLazyDLL("advapi32.dll")
+	procOpenProcessToken         = advapi32.NewProc("OpenProcessToken")
+	procGetTokenInformation      = advapi32.NewProc("GetTokenInformation")
 )
 
 const (
@@ -70,8 +81,38 @@ const (
 	keyEventUnicode  = 0x0004
 	vkTab            = 0x09
 	vkReturn         = 0x0D
+	vkControl        = 0x11
+	vkMenu           = 0x12
+	vkA              = 0x41
+	keyEventExtended = 0x0001
+	inputMouse       = 0
+	mouseLeftDown    = 0x0002
+	mouseLeftUp      = 0x0004
 	th32csSnapProc   = 0x00000002
+	procQueryLimited = 0x1000
+	tokenQuery       = 0x0008
+	tokenElevation   = 20
 )
+
+type mouseInput struct {
+	Dx          int32
+	Dy          int32
+	MouseData   uint32
+	DwFlags     uint32
+	Time        uint32
+	_           uint32
+	DwExtraInfo uintptr
+}
+
+type mouseInputStruct struct {
+	Type uint32
+	_    uint32
+	Mi   mouseInput
+}
+
+type winPoint struct {
+	X, Y int32
+}
 
 type winRect struct {
 	Left, Top, Right, Bottom int32
@@ -185,13 +226,22 @@ func LaunchAndFill(req LaunchRequest) error {
 	if targetWin == 0 {
 		return errors.New("jendela aplikasi sidik jari tidak ditemukan")
 	}
-	bringToFront(targetWin)
+	focused := forceForeground(targetWin)
 	time.Sleep(250 * time.Millisecond)
 
 	username := strings.TrimSpace(req.Username)
 	password := strings.TrimSpace(req.Password)
+	Logf("After.exe hwnd=%d focused=%v username_set=%v password_set=%v target_elevated=%v self_elevated=%v",
+		targetWin, focused, username != "", password != "", isWindowProcessElevated(targetWin), isProcessElevated(currentProcessHandle()))
+	if isWindowProcessElevated(targetWin) && !isProcessElevated(currentProcessHandle()) {
+		Logf("PERINGATAN: After.exe berjalan sebagai Administrator, Tray App tidak; Windows (UIPI) memblokir ketikan. Jalankan Tray App sebagai Administrator.")
+	}
+	if username == "" && password == "" {
+		Logf("Username/password sidik jari kosong; isi di Setting BPJS VClaim (fingerprint_username/fingerprint_password)")
+	}
 	if username != "" || password != "" {
 		edits := findEdits(targetWin)
+		Logf("Jumlah kolom EDIT native ditemukan: %d", len(edits))
 		if len(edits) >= 2 {
 			if username != "" {
 				typeToEdit(edits[0], username)
@@ -209,19 +259,27 @@ func LaunchAndFill(req LaunchRequest) error {
 				}
 			}
 		} else {
+			// Non-native UI (Java/WPF): click real username field so window gets genuine keyboard focus.
+			clickRelative(targetWin, 0.551, 0.429)
+			time.Sleep(200 * time.Millisecond)
+			fg, _, _ := procGetForegroundWindow.Call()
+			Logf("Setelah klik kolom username: foreground=%d target=%d sama=%v", fg, targetWin, sameProcessWindow(fg, targetWin))
 			if username != "" {
+				selectAll()
 				sendText(username)
-				time.Sleep(100 * time.Millisecond)
+				time.Sleep(120 * time.Millisecond)
 			}
-			sendVK(vkTab)
+			clickRelative(targetWin, 0.551, 0.531)
 			time.Sleep(180 * time.Millisecond)
 			if password != "" {
+				selectAll()
 				sendText(password)
-				time.Sleep(100 * time.Millisecond)
+				time.Sleep(120 * time.Millisecond)
 			}
 			if req.AutoSubmit {
 				sendVK(vkReturn)
 			}
+			Logf("Username/password dikirim via keyboard (SendInput)")
 		}
 	}
 
@@ -230,7 +288,7 @@ func LaunchAndFill(req LaunchRequest) error {
 		time.Sleep(3500 * time.Millisecond)
 		cardWin := findProcessWindow(procName)
 		if cardWin != 0 {
-			bringToFront(cardWin)
+			forceForeground(cardWin)
 			time.Sleep(250 * time.Millisecond)
 			postEdits := findEdits(cardWin)
 			var nonPasswordHwnd uintptr
@@ -282,14 +340,123 @@ func bringToFront(hwnd uintptr) {
 	} else {
 		procShowWindow.Call(hwnd, swShow)
 	}
-	topmost := uintptr(^uintptr(0))     // -1 HWND_TOPMOST
-	noTopmost := uintptr(^uintptr(1))   // -2 HWND_NOTOPMOST
+	topmost := uintptr(^uintptr(0))   // -1 HWND_TOPMOST
+	noTopmost := uintptr(^uintptr(1)) // -2 HWND_NOTOPMOST
 	flags := uintptr(swpNoSize | swpNoMove | swpShowWindow)
 	procSetWindowPos.Call(hwnd, topmost, 0, 0, 0, 0, flags)
 	procSetWindowPos.Call(hwnd, noTopmost, 0, 0, 0, 0, flags)
 	procBringWindowToTop.Call(hwnd)
 	procSwitchToThisWindow.Call(hwnd, 1)
 	procSetForegroundWindow.Call(hwnd)
+}
+
+// forceForeground raises the window and acquires real keyboard focus by holding ALT
+// during SetForegroundWindow (releases Windows foreground lock; no AttachThreadInput).
+func forceForeground(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	procAllowSetForegroundWindow.Call(uintptr(0xFFFFFFFF))
+	for i := 0; i < 5; i++ {
+		sendKey(vkMenu, keyEventExtended)
+		bringToFront(hwnd)
+		sendKey(vkMenu, keyEventExtended|keyEventKeyUp)
+		time.Sleep(150 * time.Millisecond)
+		fg, _, _ := procGetForegroundWindow.Call()
+		if sameProcessWindow(fg, hwnd) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameProcessWindow(a, b uintptr) bool {
+	if a == 0 || b == 0 {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	var pa, pb uint32
+	procGetWindowThreadPID.Call(a, uintptr(unsafe.Pointer(&pa)))
+	procGetWindowThreadPID.Call(b, uintptr(unsafe.Pointer(&pb)))
+	return pa != 0 && pa == pb
+}
+
+func sendKey(vk uint16, flags uint32) {
+	var in inputStruct
+	in.Type = inputKeyboard
+	in.Ki.WVk = vk
+	in.Ki.DwFlags = flags
+	procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
+}
+
+func selectAll() {
+	sendKey(vkControl, 0)
+	sendKey(vkA, 0)
+	sendKey(vkA, keyEventKeyUp)
+	sendKey(vkControl, keyEventKeyUp)
+	time.Sleep(60 * time.Millisecond)
+}
+
+// clickRelative performs one real left click at a relative position inside the window,
+// then restores the user's cursor position.
+func clickRelative(hwnd uintptr, rx, ry float64) {
+	var r winRect
+	ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+	if ok == 0 || r.Right <= r.Left || r.Bottom <= r.Top {
+		return
+	}
+	x := r.Left + int32(float64(r.Right-r.Left)*rx)
+	y := r.Top + int32(float64(r.Bottom-r.Top)*ry)
+
+	var old winPoint
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&old)))
+	procSetCursorPos.Call(uintptr(x), uintptr(y))
+	time.Sleep(40 * time.Millisecond)
+
+	var ins [2]mouseInputStruct
+	ins[0].Type = inputMouse
+	ins[0].Mi.DwFlags = mouseLeftDown
+	ins[1].Type = inputMouse
+	ins[1].Mi.DwFlags = mouseLeftUp
+	procSendInput.Call(2, uintptr(unsafe.Pointer(&ins[0])), unsafe.Sizeof(ins[0]))
+	time.Sleep(60 * time.Millisecond)
+	procSetCursorPos.Call(uintptr(old.X), uintptr(old.Y))
+}
+
+func currentProcessHandle() uintptr {
+	h, _, _ := procGetCurrentProcess.Call()
+	return h
+}
+
+func isProcessElevated(hProc uintptr) bool {
+	if hProc == 0 {
+		return false
+	}
+	var token uintptr
+	r, _, _ := procOpenProcessToken.Call(hProc, tokenQuery, uintptr(unsafe.Pointer(&token)))
+	if r == 0 {
+		return false
+	}
+	defer procCloseHandle.Call(token)
+	var elevated, retLen uint32
+	r, _, _ = procGetTokenInformation.Call(token, tokenElevation, uintptr(unsafe.Pointer(&elevated)), 4, uintptr(unsafe.Pointer(&retLen)))
+	return r != 0 && elevated != 0
+}
+
+func isWindowProcessElevated(hwnd uintptr) bool {
+	var pid uint32
+	procGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid == 0 {
+		return false
+	}
+	h, _, _ := procOpenProcess.Call(procQueryLimited, 0, uintptr(pid))
+	if h == 0 {
+		return false
+	}
+	defer procCloseHandle.Call(h)
+	return isProcessElevated(h)
 }
 
 func findPIDsByName(procName string) map[uint32]bool {
