@@ -12,7 +12,6 @@ import {
   Check,
   Copy,
   Download,
-  ExternalLink,
   Fingerprint,
   Loader2,
   Play,
@@ -94,26 +93,6 @@ export async function launchBPJSFingerprintWithBridge(
     message: res.data.message,
     payload,
   };
-}
-
-function encodeBase64Url(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-export function buildProtocolUri(payload: FingerprintBridgePayload): string {
-  const compact = JSON.stringify({
-    executable_path: payload.executable_path,
-    username: payload.username || "",
-    password: payload.password || "",
-    auto_submit: Boolean(payload.auto_submit),
-    bpjs_card_number: payload.bpjs_card_number || "",
-  });
-  return `simrs-bpjs-fp://launch?d=${encodeBase64Url(compact)}`;
 }
 
 function triggerBlobDownload(data: BlobPart, filename: string) {
@@ -212,14 +191,6 @@ export function FingerprintBridgeDialog({
     } finally {
       setRetrying(false);
     }
-  };
-
-  const handleLaunchProtocol = () => {
-    window.location.href = buildProtocolUri(payload);
-    toast({
-      title: "Memanggil Protocol Windows",
-      description: "Izinkan browser membuka SIMRS BPJS Fingerprint Protocol jika diminta.",
-    });
   };
 
   const handleCopyCard = async () => {
@@ -324,16 +295,6 @@ export function FingerprintBridgeDialog({
               >
                 {downloadingInstaller ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
                 Unduh Bridge 1x (.bat)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-none text-xs shadow-none"
-                onClick={handleLaunchProtocol}
-              >
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Protocol Windows
               </Button>
               <Button
                 type="button"

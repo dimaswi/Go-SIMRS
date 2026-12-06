@@ -238,74 +238,7 @@ while ($listener.IsListening) {
 }
 `
 
-	protocolPS := `$ErrorActionPreference = 'Stop'
-param([string]$Uri)
-Add-Type -AssemblyName System.Windows.Forms
-if ([string]::IsNullOrWhiteSpace($Uri)) { exit 0 }
-if ($Uri -match 'd=([^&]+)') {
-  $raw = $Matches[1]
-  $raw = $raw.Replace('-', '+').Replace('_', '/')
-  while ($raw.Length % 4 -ne 0) { $raw += '=' }
-  $jsonText = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw))
-  $payload = $jsonText | ConvertFrom-Json
-  $exe = [string]$payload.executable_path
-  if ([string]::IsNullOrWhiteSpace($exe)) { $exe = 'C:\Program Files (x86)\BPJS Kesehatan\Aplikasi Sidik Jari BPJS Kesehatan\After.exe' }
-  $workDir = Split-Path -Path $exe -Parent
-  function Escape-SK([string]$v) {
-    if ($null -eq $v) { return '' }
-    return ($v -replace '\{','{{}' -replace '\}','{}}' -replace '\+','{+}' -replace '\^','{^}' -replace '%','{%}' -replace '~','{~}' -replace '\(','{(}' -replace '\)','{)}' -replace '\[','{[}' -replace '\]','{]}' -replace '[\r\n\t]+',' ')
-  }
-  Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public static class BPJSWindowHelper {
-  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-}
-"@
-  $wshell = New-Object -ComObject WScript.Shell
-  $launchStartedAt = Get-Date
-  $processName = [System.IO.Path]::GetFileNameWithoutExtension($exe)
-  $process = Start-Process -FilePath $exe -WorkingDirectory $workDir -WindowStyle Normal -PassThru
-  $targetProcess = $null
-  $activated = $false
-  for ($i = 0; $i -lt 40; $i++) {
-    Start-Sleep -Milliseconds 250
-    try { $process.Refresh() } catch {}
-    $candidates = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { try { $_.StartTime -ge $launchStartedAt.AddSeconds(-3) } catch { $false } } | Sort-Object StartTime)
-    foreach ($candidate in $candidates) {
-      try { if ($candidate.MainWindowHandle -ne 0) { $targetProcess = $candidate; break } } catch {}
-    }
-    if (-not $targetProcess -and -not $process.HasExited -and $process.MainWindowHandle -ne 0) { $targetProcess = $process }
-    if ($targetProcess -and $targetProcess.MainWindowHandle -ne 0) {
-      [BPJSWindowHelper]::ShowWindowAsync($targetProcess.MainWindowHandle, 9) | Out-Null
-      Start-Sleep -Milliseconds 200
-      [BPJSWindowHelper]::SetForegroundWindow($targetProcess.MainWindowHandle) | Out-Null
-      if ($wshell.AppActivate($targetProcess.Id)) { $activated = $true; break }
-    }
-    if ($process.HasExited -and -not $targetProcess) { exit 1 }
-  }
-  if (-not $activated) { exit 1 }
-  Start-Sleep -Milliseconds 3000
-  [BPJSWindowHelper]::ShowWindowAsync($targetProcess.MainWindowHandle, 9) | Out-Null
-  Start-Sleep -Milliseconds 200
-  [BPJSWindowHelper]::SetForegroundWindow($targetProcess.MainWindowHandle) | Out-Null
-  [System.Windows.Forms.SendKeys]::SendWait((Escape-SK ([string]$payload.username)))
-  [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-  Start-Sleep -Milliseconds 500
-  [System.Windows.Forms.SendKeys]::SendWait((Escape-SK ([string]$payload.password)))
-  if ($payload.auto_submit) {
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    if (-not [string]::IsNullOrWhiteSpace([string]$payload.bpjs_card_number)) {
-      Start-Sleep -Milliseconds 5000
-      [System.Windows.Forms.SendKeys]::SendWait((Escape-SK ([string]$payload.bpjs_card_number)))
-    }
-  }
-}
-`
-
 	agentB64 := base64.StdEncoding.EncodeToString([]byte(agentPS))
-	protocolB64 := base64.StdEncoding.EncodeToString([]byte(protocolPS))
 
 	batLines := []string{
 		"@echo off",
@@ -313,21 +246,16 @@ public static class BPJSWindowHelper {
 		`set "APPDIR=%LOCALAPPDATA%\SIMRS-BPJS-Fingerprint"`,
 		`set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"`,
 		`if not exist "%APPDIR%" mkdir "%APPDIR%"`,
-		fmt.Sprintf(`powershell -NoProfile -ExecutionPolicy Bypass -Command "[System.IO.File]::WriteAllBytes('%APPDIR%\agent.ps1', [System.Convert]::FromBase64String('%s'))"`, agentB64),
-		fmt.Sprintf(`powershell -NoProfile -ExecutionPolicy Bypass -Command "[System.IO.File]::WriteAllBytes('%APPDIR%\protocol.ps1', [System.Convert]::FromBase64String('%s'))"`, protocolB64),
+		strings.ReplaceAll(`powershell -NoProfile -ExecutionPolicy Bypass -Command "[System.IO.File]::WriteAllBytes('%APPDIR%\agent.ps1', [System.Convert]::FromBase64String('__B64__'))"`, "__B64__", agentB64),
 		`> "%APPDIR%\start-agent.vbs" echo Set sh = CreateObject("WScript.Shell")`,
 		`>> "%APPDIR%\start-agent.vbs" echo sh.Run "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File ""%APPDIR%\agent.ps1""", 0, False`,
 		`copy /Y "%APPDIR%\start-agent.vbs" "%STARTUP%\SIMRS-BPJS-Fingerprint.vbs" >nul`,
-		`reg add "HKCU\Software\Classes\simrs-bpjs-fp" /ve /d "URL:SIMRS BPJS Fingerprint Protocol" /f >nul`,
-		`reg add "HKCU\Software\Classes\simrs-bpjs-fp" /v "URL Protocol" /d "" /f >nul`,
-		`reg add "HKCU\Software\Classes\simrs-bpjs-fp\shell\open\command" /ve /d "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%APPDIR%\protocol.ps1\" -Uri \"%%1\"" /f >nul`,
-		`powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*SIMRS-BPJS-Fingerprint\\agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1`,
+		`powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*SIMRS-BPJS-Fingerprint\agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1`,
 		`start "" wscript.exe //B "%APPDIR%\start-agent.vbs"`,
 		"echo.",
 		"echo [OK] SIMRS BPJS Fingerprint Client Bridge berhasil dipasang!",
-		"echo      - Agent lokal aktif di http://127.0.0.1:47291",
+		"echo      - Bridge lokal aktif di http://127.0.0.1:47291",
 		"echo      - Auto-start saat login Windows aktif",
-		"echo      - Protocol simrs-bpjs-fp:// terdaftar",
 		"echo.",
 		"pause",
 	}
