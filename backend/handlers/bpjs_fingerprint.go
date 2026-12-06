@@ -309,6 +309,16 @@ func buildBPJSFingerprintLaunchScript(executablePath, username, password, bpjsCa
 	if autoSubmit && bpjsCardNumber != "" {
 		bpjsCardNumberBlock = fmt.Sprintf(`
 Start-Sleep -Milliseconds 5000
+$activeCardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+if ($activeCardProc) {
+  [BPJSWindowHelper]::ForceForeground($activeCardProc.MainWindowHandle)
+  $wshell.AppActivate($activeCardProc.Id) | Out-Null
+  Start-Sleep -Milliseconds 250
+} elseif ($targetProcess -and $targetProcess.MainWindowHandle -ne 0) {
+  [BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
+  $wshell.AppActivate($targetProcess.Id) | Out-Null
+  Start-Sleep -Milliseconds 250
+}
 [System.Windows.Forms.SendKeys]::SendWait(%s)`, quotePowerShellString(escapeSendKeys(bpjsCardNumber)))
 	}
 
@@ -318,10 +328,40 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class BPJSWindowHelper {
-  [DllImport("user32.dll")]
-  public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")]
-  public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+  public static void ForceForeground(IntPtr hWnd) {
+    if (hWnd == IntPtr.Zero) return;
+    IntPtr fgWnd = GetForegroundWindow();
+    uint pid;
+    uint fgThread = fgWnd != IntPtr.Zero ? GetWindowThreadProcessId(fgWnd, out pid) : 0;
+    uint curThread = GetCurrentThreadId();
+    uint targetThread = GetWindowThreadProcessId(hWnd, out pid);
+
+    keybd_event(0x12, 0x45, 0x0001, UIntPtr.Zero);
+    keybd_event(0x12, 0x45, 0x0003, UIntPtr.Zero);
+
+    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, true);
+    if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, true);
+
+    ShowWindow(hWnd, 9);
+    SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0003);
+    SetWindowPos(hWnd, new IntPtr(-2), 0, 0, 0, 0, 0x0003);
+    BringWindowToTop(hWnd);
+    SetForegroundWindow(hWnd);
+
+    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, false);
+    if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, false);
+  }
 }
 "@
 $wshell = New-Object -ComObject WScript.Shell
@@ -356,13 +396,11 @@ for ($i = 0; $i -lt 40; $i++) {
     $targetProcess = $process
   }
   if ($targetProcess -and $targetProcess.MainWindowHandle -ne 0) {
-    [BPJSWindowHelper]::ShowWindowAsync($targetProcess.MainWindowHandle, 9) | Out-Null
-    Start-Sleep -Milliseconds 200
-    [BPJSWindowHelper]::SetForegroundWindow($targetProcess.MainWindowHandle) | Out-Null
-    if ($wshell.AppActivate($targetProcess.Id)) {
-      $activated = $true
-      break
-    }
+    [BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
+    Start-Sleep -Milliseconds 150
+    $wshell.AppActivate($targetProcess.Id) | Out-Null
+    $activated = $true
+    break
   }
   if ($process.HasExited -and -not $targetProcess) {
     throw 'Aplikasi sidik jari tertutup sebelum jendela siap digunakan.'
@@ -372,9 +410,10 @@ if (-not $activated) {
   throw 'Jendela aplikasi sidik jari tidak ditemukan. Pastikan backend berjalan pada desktop Windows yang sama dengan pengguna.'
 }
 Start-Sleep -Milliseconds 3000
-[BPJSWindowHelper]::ShowWindowAsync($targetProcess.MainWindowHandle, 9) | Out-Null
+[BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
 Start-Sleep -Milliseconds 200
-[BPJSWindowHelper]::SetForegroundWindow($targetProcess.MainWindowHandle) | Out-Null
+$wshell.AppActivate($targetProcess.Id) | Out-Null
+Start-Sleep -Milliseconds 150
 [System.Windows.Forms.SendKeys]::SendWait(%s)
 [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
 Start-Sleep -Milliseconds 500
