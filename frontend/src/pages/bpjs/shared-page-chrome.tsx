@@ -133,22 +133,22 @@ export function EmptyResult({
   message: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed bg-muted/10 px-5 py-10 text-center">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{message}</p>
+    <div className="w-full rounded-md border border-dashed border-neutral-200 dark:border-neutral-800 bg-muted/10 px-4 py-6 text-center">
+      <p className="text-xs font-medium text-foreground">{title}</p>
+      <p className="mt-0.5 text-[11px] text-muted-foreground">{message}</p>
     </div>
   );
 }
 
 export function ResultCards({ entries }: { entries: Array<[string, unknown]> }) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {entries.map(([key, value]) => (
-        <div key={key} className="rounded-2xl border bg-background px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <div key={key} className="rounded-lg border bg-background px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             {toHumanLabel(key)}
           </p>
-          <p className="mt-2 break-words text-sm font-medium text-foreground">
+          <p className="mt-1 break-words text-xs font-medium text-foreground">
             {toHumanValue(value)}
           </p>
         </div>
@@ -191,7 +191,7 @@ export function ResultTable({ rows }: { rows: unknown[] }) {
       data={normalizedRows}
       showSearch={true}
       showPagination={true}
-      pageSize={15}
+      pageSize={8}
     />
   );
 }
@@ -250,58 +250,31 @@ export function FriendlyResult({ data }: { data: unknown }) {
 }
 
 export function ToolWorkspace({
-  eyebrow,
-  title,
-  description,
-  formTitle,
-  formDescription,
   form,
-  resultTitle,
-  resultDescription,
   result,
   resultMeta,
 }: {
-  eyebrow: string;
-  title: string;
-  description: string;
-  formTitle: string;
-  formDescription: string;
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+  formTitle?: string;
+  formDescription?: string;
   form: ReactNode;
-  resultTitle: string;
-  resultDescription: string;
+  resultTitle?: string;
+  resultDescription?: string;
   result: ReactNode;
   resultMeta?: ReactNode;
 }) {
   return (
-    <section className="space-y-5">
-      <div className="space-y-1 pb-3 border-b border-neutral-200 dark:border-neutral-800">
-        <p className="text-[10px] font-mono font-semibold uppercase tracking-wider text-neutral-500">
-          {eyebrow}
-        </p>
-        <h2 className="text-base font-bold uppercase tracking-tight text-foreground">{title}</h2>
-        <p className="max-w-3xl text-xs text-muted-foreground">{description}</p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:divide-x xl:divide-neutral-200 dark:xl:divide-neutral-800 items-start">
-        <div className="space-y-3">
-          <div className="space-y-0.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{formTitle}</h3>
-            <p className="text-xs text-muted-foreground">{formDescription}</p>
-          </div>
-          <div className="space-y-3">{form}</div>
-        </div>
-
-        <div className="space-y-3 min-h-[360px] xl:pl-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{resultTitle}</h3>
-              <p className="text-xs text-muted-foreground">{resultDescription}</p>
-            </div>
-            {resultMeta}
-          </div>
-          <div>{result}</div>
+    <section className="w-full max-w-full min-w-0 space-y-3">
+      <div className="w-full max-w-full rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 p-2.5 sm:p-3">
+        <div className="flex flex-wrap items-end justify-between gap-2.5 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
+          <div className="min-w-0 flex-1">{form}</div>
+          {resultMeta && <div className="flex shrink-0 items-center gap-2">{resultMeta}</div>}
         </div>
       </div>
+
+      <div className="w-full max-w-full min-w-0">{result}</div>
     </section>
   );
 }

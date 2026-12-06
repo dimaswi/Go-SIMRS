@@ -413,10 +413,15 @@ type RujukanDetail struct {
 		Kode string `json:"kode"`
 		Nama string `json:"nama"`
 	} `json:"diagnosa"`
-	Poli struct {
+	Keluhan   string `json:"keluhan"`
+	Poli      struct {
 		Kode string `json:"kode"`
 		Nama string `json:"nama"`
 	} `json:"poliRujukan"`
+	Pelayanan struct {
+		Kode string `json:"kode"`
+		Nama string `json:"nama"`
+	} `json:"pelayanan"`
 	Peserta struct {
 		Cob struct {
 			NmAsuransi string `json:"nmAsuransi"`
@@ -425,19 +430,35 @@ type RujukanDetail struct {
 			TglTMT     string `json:"tglTMT"`
 		} `json:"cob"`
 		HakKelas struct {
-			Kode string `json:"kode"`
-			Nama string `json:"nama"`
+			Kode       string `json:"kode"`
+			Nama       string `json:"nama"`
+			Keterangan string `json:"keterangan"`
 		} `json:"hakKelas"`
 		JenisPeserta struct {
-			Kode string `json:"kode"`
-			Nama string `json:"nama"`
+			Kode       string `json:"kode"`
+			Nama       string `json:"nama"`
+			Keterangan string `json:"keterangan"`
 		} `json:"jenisPeserta"`
+		StatusPeserta struct {
+			Kode       string `json:"kode"`
+			Keterangan string `json:"keterangan"`
+		} `json:"statusPeserta"`
 		Nik      string `json:"nik"`
 		NoKartu  string `json:"noKartu"`
 		NoMr     string `json:"noMr"`
 		Nama     string `json:"nama"`
 		Sex      string `json:"sex"`
 		TglLahir string `json:"tglLahir"`
+		Mr       struct {
+			NoMR      string `json:"noMR"`
+			NoTelepon string `json:"noTelepon"`
+		} `json:"mr"`
+		Umur struct {
+			UmurSekarang      string `json:"umurSekarang"`
+			UmurSaatPelayanan string `json:"umurSaatPelayanan"`
+		} `json:"umur"`
+		TglTAT string `json:"tglTAT"`
+		TglTMT string `json:"tglTMT"`
 	} `json:"peserta"`
 	TglRujukanBerakhir string `json:"tglRujukanBerakhir"`
 }
@@ -452,7 +473,7 @@ func (c *VClaimClient) GetRujukanByNomor(noRujukan string, asalFaskes string) (*
 	var endpoint string
 	if asalFaskes == "2" {
 		// Rujukan dari RS (Faskes 2)
-		endpoint = fmt.Sprintf("/Rujukan/RS/Nomor/%s", noRujukan)
+		endpoint = fmt.Sprintf("/Rujukan/RS/%s", noRujukan)
 	} else {
 		// Rujukan dari Faskes 1 (Puskesmas/Klinik)
 		endpoint = fmt.Sprintf("/Rujukan/%s", noRujukan)
@@ -500,6 +521,102 @@ func (c *VClaimClient) GetRujukanByPeserta(noKartu string, asalFaskes string) ([
 	}
 
 	return result.Rujukan, nil
+}
+
+// RujukanKeluarListItem merepresentasikan item daftar rujukan keluar RS di BPJS VClaim.
+type RujukanKeluarListItem struct {
+	NoRujukan     string `json:"noRujukan"`
+	TglRujukan    string `json:"tglRujukan"`
+	JnsPelayanan  string `json:"jnsPelayanan"`
+	NoSep         string `json:"noSep"`
+	NoKartu       string `json:"noKartu"`
+	Nama          string `json:"nama"`
+	PPKDirujuk    string `json:"ppkDirujuk"`
+	NamaPPKDirujuk string `json:"namaPpkDirujuk"`
+}
+
+// RujukanKeluarDetail merepresentasikan detail rujukan keluar RS di BPJS VClaim.
+type RujukanKeluarDetail struct {
+	NoRujukan           string `json:"noRujukan"`
+	NoSep               string `json:"noSep"`
+	NoKartu             string `json:"noKartu"`
+	Nama                string `json:"nama"`
+	KelasRawat          string `json:"kelasRawat"`
+	Kelamin             string `json:"kelamin"`
+	TglLahir            string `json:"tglLahir"`
+	TglSep              string `json:"tglSep"`
+	TglRujukan          string `json:"tglRujukan"`
+	TglRencanaKunjungan string `json:"tglRencanaKunjungan"`
+	PPKDirujuk          string `json:"ppkDirujuk"`
+	NamaPPKDirujuk      string `json:"namaPpkDirujuk"`
+	JnsPelayanan        string `json:"jnsPelayanan"`
+	Catatan             string `json:"catatan"`
+	DiagRujukan         string `json:"diagRujukan"`
+	NamaDiagRujukan     string `json:"namaDiagRujukan"`
+	TipeRujukan         string `json:"tipeRujukan"`
+	NamaTipeRujukan     string `json:"namaTipeRujukan"`
+	PoliRujukan         string `json:"poliRujukan"`
+	NamaPoliRujukan     string `json:"namaPoliRujukan"`
+}
+
+// GetRujukanJumlahSEP mengambil jumlah SEP yang sudah diterbitkan untuk nomor rujukan tertentu.
+func (c *VClaimClient) GetRujukanJumlahSEP(asalRujukan string, noRujukan string) (string, error) {
+	if asalRujukan != "2" {
+		asalRujukan = "1"
+	}
+	endpoint := fmt.Sprintf("/Rujukan/JumlahSEP/%s/%s", asalRujukan, noRujukan)
+	respBody, code, err := c.Request("GET", endpoint, nil)
+	if err != nil {
+		return "", err
+	}
+	if code != 200 {
+		return "", fmt.Errorf("VClaim response code: %d", code)
+	}
+	var result struct {
+		JumlahSEP string `json:"jumlahSEP"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return "", fmt.Errorf("parse jumlah sep rujukan response: %w", err)
+	}
+	return result.JumlahSEP, nil
+}
+
+// GetListRujukanKeluar mengambil daftar rujukan keluar dalam rentang tanggal tertentu.
+func (c *VClaimClient) GetListRujukanKeluar(tglMulai string, tglAkhir string) ([]RujukanKeluarListItem, error) {
+	endpoint := fmt.Sprintf("/Rujukan/Keluar/List/tglMulai/%s/tglAkhir/%s", tglMulai, tglAkhir)
+	respBody, code, err := c.Request("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("VClaim response code: %d", code)
+	}
+	var result struct {
+		List []RujukanKeluarListItem `json:"list"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("parse list rujukan keluar response: %w", err)
+	}
+	return result.List, nil
+}
+
+// GetRujukanKeluarByNomor mengambil detail rujukan keluar berdasarkan nomor rujukan.
+func (c *VClaimClient) GetRujukanKeluarByNomor(noRujukan string) (*RujukanKeluarDetail, error) {
+	endpoint := fmt.Sprintf("/Rujukan/Keluar/%s", noRujukan)
+	respBody, code, err := c.Request("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("VClaim response code: %d", code)
+	}
+	var result struct {
+		Rujukan RujukanKeluarDetail `json:"rujukan"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("parse detail rujukan keluar response: %w", err)
+	}
+	return &result.Rujukan, nil
 }
 
 // RujukanCreateRequest is a common input for VClaim referral insert (v1/v2).

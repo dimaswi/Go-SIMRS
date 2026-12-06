@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -164,23 +163,17 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-ref-poli") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Referensi Poli"
-        description="Ambil seluruh data poli dan subspesialis dari BPJS Antrian Online (GET /ref/poli)."
-        formTitle="Aksi"
-        formDescription="Klik tombol untuk mengambil daftar poli terbaru dari BPJS."
         form={
           <Button
+            size="sm"
             onClick={() => runAntrolAction("antrol-ref-poli", () => bpjsApi.getReferensiPoli(), "Data referensi poli berhasil dimuat")}
-            className="w-full"
+            className="h-8 text-xs"
             disabled={loadingKey === "antrol-ref-poli"}
           >
-            {loadingKey === "antrol-ref-poli" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+            {loadingKey === "antrol-ref-poli" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
             Ambil Referensi Poli
           </Button>
         }
-        resultTitle="Daftar Referensi Poli"
-        resultDescription="Seluruh kode poli & subspesialis BPJS."
         resultMeta={countBadge("antrol-ref-poli")}
         result={<FriendlyResult data={results["antrol-ref-poli"]} />}
       />
@@ -190,23 +183,17 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-ref-dokter") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Referensi Dokter"
-        description="Ambil seluruh data dokter yang terdaftar di BPJS Antrian Online (GET /ref/dokter)."
-        formTitle="Aksi"
-        formDescription="Klik tombol untuk mengambil daftar dokter dari BPJS."
         form={
           <Button
+            size="sm"
             onClick={() => runAntrolAction("antrol-ref-dokter", () => bpjsApi.getReferensiDokter(), "Data referensi dokter berhasil dimuat")}
-            className="w-full"
+            className="h-8 text-xs"
             disabled={loadingKey === "antrol-ref-dokter"}
           >
-            {loadingKey === "antrol-ref-dokter" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+            {loadingKey === "antrol-ref-dokter" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
             Ambil Referensi Dokter
           </Button>
         }
-        resultTitle="Daftar Referensi Dokter"
-        resultDescription="Kode dokter dan nama dokter dari BPJS."
         resultMeta={countBadge("antrol-ref-dokter")}
         result={<FriendlyResult data={results["antrol-ref-dokter"]} />}
       />
@@ -216,22 +203,18 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-jadwal-dokter") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Referensi Jadwal Dokter"
-        description="Ambil jadwal dokter per poli dan tanggal (GET /jadwaldokter/kodepoli/{kodepoli}/tanggal/{tanggal})."
-        formTitle="Parameter"
-        formDescription="Masukkan kode poli BPJS dan tanggal layanan."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-40">
               <Label>Kode Poli BPJS</Label>
               <Input value={jadwalKodePoli} onChange={(e) => setJadwalKodePoli(e.target.value)} placeholder="Contoh: ANA" />
             </div>
-            <div>
+            <div className="w-40">
               <Label>Tanggal</Label>
               <Input type="date" value={jadwalTanggal} onChange={(e) => setJadwalTanggal(e.target.value)} />
             </div>
             <Button
+              size="sm"
               onClick={() => {
                 if (!jadwalKodePoli.trim()) {
                   toast({ variant: "destructive", title: "Kode poli wajib diisi" });
@@ -239,16 +222,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 }
                 runAntrolAction("antrol-jadwal-dokter", () => bpjsApi.getJadwalDokter(jadwalKodePoli.trim(), jadwalTanggal));
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-jadwal-dokter"}
             >
-              {loadingKey === "antrol-jadwal-dokter" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-jadwal-dokter" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cek Jadwal Dokter
             </Button>
           </div>
         }
-        resultTitle="Jadwal Dokter"
-        resultDescription="Daftar jadwal praktik dokter dari BPJS."
         resultMeta={countBadge("antrol-jadwal-dokter")}
         result={<FriendlyResult data={results["antrol-jadwal-dokter"]} />}
       />
@@ -258,117 +239,102 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-update-jadwal") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Update Jadwal Dokter"
-        description="Kirim perubahan jadwal praktik dokter ke BPJS (POST /jadwaldokter/updatejadwaldokter)."
-        formTitle="Payload Jadwal"
-        formDescription="Isi kode poli, subspesialis, kode dokter, dan daftar jam praktik."
         form={
-          <div className="space-y-3">
-            <div>
-              <Label>Kode Poli</Label>
-              <Input value={updKodePoli} onChange={(e) => setUpdKodePoli(e.target.value)} placeholder="Contoh: ANA" />
-            </div>
-            <div>
-              <Label>Kode Subspesialis</Label>
-              <Input value={updKodeSubspesialis} onChange={(e) => setUpdKodeSubspesialis(e.target.value)} placeholder="Contoh: ANA" />
-            </div>
-            <div>
-              <Label>Kode Dokter</Label>
-              <Input type="number" value={updKodeDokter} onChange={(e) => setUpdKodeDokter(e.target.value)} placeholder="Contoh: 33690" />
-            </div>
-            <div className="space-y-2 border-t pt-2">
-              <div className="flex items-center justify-between">
-                <Label>Jadwal ({updJadwalItems.length})</Label>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+              <div>
+                <Label>Kode Poli</Label>
+                <Input value={updKodePoli} onChange={(e) => setUpdKodePoli(e.target.value)} placeholder="Contoh: ANA" />
+              </div>
+              <div>
+                <Label>Kode Subspesialis</Label>
+                <Input value={updKodeSubspesialis} onChange={(e) => setUpdKodeSubspesialis(e.target.value)} placeholder="Contoh: ANA" />
+              </div>
+              <div>
+                <Label>Kode Dokter</Label>
+                <Input type="number" value={updKodeDokter} onChange={(e) => setUpdKodeDokter(e.target.value)} placeholder="Contoh: 33690" />
+              </div>
+              <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 text-xs"
+                  className="h-8 text-xs"
                   onClick={() => setUpdJadwalItems((prev) => [...prev, { hari: "1", buka: "08:00", tutup: "12:00" }])}
                 >
                   <Plus className="mr-1 h-3 w-3" />
-                  Tambah
+                  Jadwal
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const kodeDok = parseInt(updKodeDokter, 10);
+                    if (!updKodePoli.trim() || !updKodeSubspesialis.trim() || isNaN(kodeDok) || kodeDok <= 0) {
+                      toast({ variant: "destructive", title: "Kode poli, subspesialis, dan kode dokter wajib diisi" });
+                      return;
+                    }
+                    runAntrolAction(
+                      "antrol-update-jadwal",
+                      () =>
+                        bpjsApi.updateJadwalDokter({
+                          kodepoli: updKodePoli.trim(),
+                          kodesubspesialis: updKodeSubspesialis.trim(),
+                          kodedokter: kodeDok,
+                          jadwal: updJadwalItems,
+                        }),
+                      "Jadwal dokter berhasil diupdate ke BPJS",
+                    );
+                  }}
+                  className="h-8 text-xs flex-1"
+                  disabled={loadingKey === "antrol-update-jadwal"}
+                >
+                  {loadingKey === "antrol-update-jadwal" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
+                  Update
                 </Button>
               </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {updJadwalItems.map((item, idx) => (
-                <div key={idx} className="space-y-2 rounded-md border p-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <Select
-                      value={item.hari}
-                      onValueChange={(v) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, hari: v } : it)))}
+                <div key={idx} className="flex items-center gap-1.5 rounded-md border bg-background p-1.5">
+                  <Select
+                    value={item.hari}
+                    onValueChange={(v) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, hari: v } : it)))}
+                  >
+                    <SelectTrigger className="h-7 text-xs w-28"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {HARI_OPTIONS.map((h) => (
+                        <SelectItem key={h.value} value={h.value}>{h.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={item.buka}
+                    onChange={(e) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, buka: e.target.value } : it)))}
+                    placeholder="08:00"
+                    className="h-7 text-xs w-16"
+                  />
+                  <Input
+                    value={item.tutup}
+                    onChange={(e) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tutup: e.target.value } : it)))}
+                    placeholder="12:00"
+                    className="h-7 text-xs w-16"
+                  />
+                  {updJadwalItems.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive shrink-0"
+                      onClick={() => setUpdJadwalItems((prev) => prev.filter((_, i) => i !== idx))}
                     >
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {HARI_OPTIONS.map((h) => (
-                          <SelectItem key={h.value} value={h.value}>{h.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {updJadwalItems.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive"
-                        onClick={() => setUpdJadwalItems((prev) => prev.filter((_, i) => i !== idx))}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <Label className="text-[11px]">Buka</Label>
-                      <Input
-                        value={item.buka}
-                        onChange={(e) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, buka: e.target.value } : it)))}
-                        placeholder="08:00"
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[11px]">Tutup</Label>
-                      <Input
-                        value={item.tutup}
-                        onChange={(e) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tutup: e.target.value } : it)))}
-                        placeholder="12:00"
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                  </div>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
-            <Button
-              onClick={() => {
-                const kodeDok = parseInt(updKodeDokter, 10);
-                if (!updKodePoli.trim() || !updKodeSubspesialis.trim() || isNaN(kodeDok) || kodeDok <= 0) {
-                  toast({ variant: "destructive", title: "Kode poli, subspesialis, dan kode dokter wajib diisi" });
-                  return;
-                }
-                runAntrolAction(
-                  "antrol-update-jadwal",
-                  () =>
-                    bpjsApi.updateJadwalDokter({
-                      kodepoli: updKodePoli.trim(),
-                      kodesubspesialis: updKodeSubspesialis.trim(),
-                      kodedokter: kodeDok,
-                      jadwal: updJadwalItems,
-                    }),
-                  "Jadwal dokter berhasil diupdate ke BPJS",
-                );
-              }}
-              className="w-full"
-              disabled={loadingKey === "antrol-update-jadwal"}
-            >
-              {loadingKey === "antrol-update-jadwal" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Update Jadwal Dokter
-            </Button>
           </div>
         }
-        resultTitle="Hasil Update Jadwal"
-        resultDescription="Status respons dari server BPJS Antrol."
         result={<FriendlyResult data={results["antrol-update-jadwal"]} />}
       />
     );
@@ -377,18 +343,13 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-add") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Tambah Antrean"
-        description="Kirim registrasi antrean manual langsung ke BPJS (POST /antrean/add)."
-        formTitle="Payload Antrean"
-        formDescription="Lengkapi seluruh parameter antrean sesuai spesifikasi BPJS."
         form={
-          <div className="space-y-2.5 max-h-[65vh] overflow-y-auto pr-1">
-            <div>
-              <Label>Kode Booking *</Label>
-              <Input value={addForm.kodebooking} onChange={(e) => updateAddField("kodebooking", e.target.value)} placeholder="16032021A001" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 items-end">
+              <div>
+                <Label>Kode Booking *</Label>
+                <Input value={addForm.kodebooking} onChange={(e) => updateAddField("kodebooking", e.target.value)} placeholder="16032021A001" />
+              </div>
               <div>
                 <Label>Jenis Pasien</Label>
                 <Select value={addForm.jenispasien} onValueChange={(v) => updateAddField("jenispasien", v)}>
@@ -404,17 +365,15 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Select value={String(addForm.pasienbaru)} onValueChange={(v) => updateAddField("pasienbaru", Number(v))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">0 - Tidak (Lama)</SelectItem>
-                    <SelectItem value="1">1 - Ya (Baru)</SelectItem>
+                    <SelectItem value="0">0 - Lama</SelectItem>
+                    <SelectItem value="1">1 - Baru</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div>
-              <Label>No. Kartu BPJS</Label>
-              <Input value={addForm.nomorkartu} onChange={(e) => updateAddField("nomorkartu", e.target.value)} placeholder="Kosongkan jika NON JKN" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>No. Kartu BPJS</Label>
+                <Input value={addForm.nomorkartu} onChange={(e) => updateAddField("nomorkartu", e.target.value)} placeholder="Opsional NON JKN" />
+              </div>
               <div>
                 <Label>NIK</Label>
                 <Input value={addForm.nik} onChange={(e) => updateAddField("nik", e.target.value)} />
@@ -423,8 +382,6 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>No. HP</Label>
                 <Input value={addForm.nohp} onChange={(e) => updateAddField("nohp", e.target.value)} />
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>No. RM</Label>
                 <Input value={addForm.norm} onChange={(e) => updateAddField("norm", e.target.value)} />
@@ -433,8 +390,6 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>Tgl Periksa *</Label>
                 <Input type="date" value={addForm.tanggalperiksa} onChange={(e) => updateAddField("tanggalperiksa", e.target.value)} />
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Kode Poli *</Label>
                 <Input value={addForm.kodepoli} onChange={(e) => updateAddField("kodepoli", e.target.value)} placeholder="ANA" />
@@ -443,8 +398,6 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>Nama Poli</Label>
                 <Input value={addForm.namapoli} onChange={(e) => updateAddField("namapoli", e.target.value)} placeholder="Anak" />
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Kode Dokter</Label>
                 <Input type="number" value={addForm.kodedokter || ""} onChange={(e) => updateAddField("kodedokter", Number(e.target.value) || 0)} />
@@ -453,8 +406,6 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>Nama Dokter</Label>
                 <Input value={addForm.namadokter} onChange={(e) => updateAddField("namadokter", e.target.value)} />
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Jam Praktek</Label>
                 <Input value={addForm.jampraktek} onChange={(e) => updateAddField("jampraktek", e.target.value)} placeholder="08:00-12:00" />
@@ -471,31 +422,27 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div>
-              <Label>No. Referensi (Rujukan / SK)</Label>
-              <Input value={addForm.nomorreferensi} onChange={(e) => updateAddField("nomorreferensi", e.target.value)} placeholder="Kosongkan jika NON JKN" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label>Nomor Antrean</Label>
+                <Label>No. Referensi</Label>
+                <Input value={addForm.nomorreferensi} onChange={(e) => updateAddField("nomorreferensi", e.target.value)} placeholder="Rujukan / SK" />
+              </div>
+              <div>
+                <Label>No. Antrean</Label>
                 <Input value={addForm.nomorantrean} onChange={(e) => updateAddField("nomorantrean", e.target.value)} placeholder="A-1" />
               </div>
               <div>
                 <Label>Angka Antrean</Label>
                 <Input type="number" value={addForm.angkaantrean} onChange={(e) => updateAddField("angkaantrean", Number(e.target.value) || 0)} />
               </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <Label>Estimasi Dilayani (ms)</Label>
-                <Button type="button" variant="link" className="h-auto p-0 text-[11px]" onClick={() => updateAddField("estimasidilayani", Date.now())}>
-                  Waktu Sekarang
-                </Button>
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label>Estimasi (ms)</Label>
+                  <button type="button" className="text-[10px] underline text-muted-foreground" onClick={() => updateAddField("estimasidilayani", Date.now())}>
+                    Sekarang
+                  </button>
+                </div>
+                <Input type="number" value={addForm.estimasidilayani} onChange={(e) => updateAddField("estimasidilayani", Number(e.target.value) || 0)} />
               </div>
-              <Input type="number" value={addForm.estimasidilayani} onChange={(e) => updateAddField("estimasidilayani", Number(e.target.value) || 0)} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Sisa Kuota JKN</Label>
                 <Input type="number" value={addForm.sisakuotajkn} onChange={(e) => updateAddField("sisakuotajkn", Number(e.target.value) || 0)} />
@@ -505,36 +452,37 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 <Input type="number" value={addForm.kuotajkn} onChange={(e) => updateAddField("kuotajkn", Number(e.target.value) || 0)} />
               </div>
               <div>
-                <Label>Sisa Kuota Non JKN</Label>
+                <Label>Sisa Non JKN</Label>
                 <Input type="number" value={addForm.sisakuotanonjkn} onChange={(e) => updateAddField("sisakuotanonjkn", Number(e.target.value) || 0)} />
               </div>
               <div>
                 <Label>Kuota Non JKN</Label>
                 <Input type="number" value={addForm.kuotanonjkn} onChange={(e) => updateAddField("kuotanonjkn", Number(e.target.value) || 0)} />
               </div>
+              <div className="col-span-2">
+                <Label>Keterangan</Label>
+                <Input value={addForm.keterangan} onChange={(e) => updateAddField("keterangan", e.target.value)} />
+              </div>
             </div>
-            <div>
-              <Label>Keterangan</Label>
-              <Textarea rows={2} value={addForm.keterangan} onChange={(e) => updateAddField("keterangan", e.target.value)} />
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (!addForm.kodebooking.trim() || !addForm.kodepoli.trim() || !addForm.tanggalperiksa) {
+                    toast({ variant: "destructive", title: "kodebooking, kodepoli, dan tanggalperiksa wajib diisi" });
+                    return;
+                  }
+                  runAntrolAction("antrol-add", () => bpjsApi.addAntreanManual(addForm));
+                }}
+                className="h-8 text-xs"
+                disabled={loadingKey === "antrol-add"}
+              >
+                {loadingKey === "antrol-add" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
+                Kirim Antrean
+              </Button>
             </div>
-            <Button
-              onClick={() => {
-                if (!addForm.kodebooking.trim() || !addForm.kodepoli.trim() || !addForm.tanggalperiksa) {
-                  toast({ variant: "destructive", title: "kodebooking, kodepoli, dan tanggalperiksa wajib diisi" });
-                  return;
-                }
-                runAntrolAction("antrol-add", () => bpjsApi.addAntreanManual(addForm));
-              }}
-              className="w-full"
-              disabled={loadingKey === "antrol-add"}
-            >
-              {loadingKey === "antrol-add" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Kirim Antrean
-            </Button>
           </div>
         }
-        resultTitle="Hasil Tambah Antrean"
-        resultDescription="Respons dari endpoint POST /antrean/add."
         result={<FriendlyResult data={results["antrol-add"]} />}
       />
     );
@@ -543,18 +491,13 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-farmasi-add") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Tambah Antrean Farmasi"
-        description="Kirim antrean farmasi ke BPJS berdasarkan kode booking (POST /antrean/farmasi/add)."
-        formTitle="Parameter"
-        formDescription="Masukkan kode booking, jenis resep, dan nomor antrean farmasi."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-40">
               <Label>Kode Booking *</Label>
               <Input value={farmasiKodeBooking} onChange={(e) => setFarmasiKodeBooking(e.target.value)} placeholder="16032021A001" />
             </div>
-            <div>
+            <div className="w-36">
               <Label>Jenis Resep</Label>
               <Select value={farmasiJenisResep} onValueChange={setFarmasiJenisResep}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -564,15 +507,16 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label>Nomor Antrean</Label>
+            <div className="w-28">
+              <Label>No. Antrean</Label>
               <Input type="number" value={farmasiNomorAntrean} onChange={(e) => setFarmasiNomorAntrean(e.target.value)} />
             </div>
-            <div>
+            <div className="flex-1 min-w-[180px]">
               <Label>Keterangan</Label>
-              <Textarea rows={2} value={farmasiKeterangan} onChange={(e) => setFarmasiKeterangan(e.target.value)} placeholder="Opsional" />
+              <Input value={farmasiKeterangan} onChange={(e) => setFarmasiKeterangan(e.target.value)} placeholder="Opsional" />
             </div>
             <Button
+              size="sm"
               onClick={() => {
                 if (!farmasiKodeBooking.trim()) {
                   toast({ variant: "destructive", title: "Kode booking wajib diisi" });
@@ -587,16 +531,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                   }),
                 );
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-farmasi-add"}
             >
-              {loadingKey === "antrol-farmasi-add" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-farmasi-add" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
               Kirim Antrean Farmasi
             </Button>
           </div>
         }
-        resultTitle="Hasil Tambah Antrean Farmasi"
-        resultDescription="Respons dari endpoint POST /antrean/farmasi/add."
         result={<FriendlyResult data={results["antrol-farmasi-add"]} />}
       />
     );
@@ -605,18 +547,13 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-update-waktu") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Update Waktu Antrean / Task ID"
-        description="Kirim pembaruan Task ID antrean ke BPJS (POST /antrean/updatewaktu)."
-        formTitle="Parameter"
-        formDescription="Task ID pasien baru: 1-2-3-4-5-(6-7). Pasien lama: 3-4-5-(6-7)."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-40">
               <Label>Kode Booking *</Label>
               <Input value={taskKodeBooking} onChange={(e) => setTaskKodeBooking(e.target.value)} placeholder="16032021A001" />
             </div>
-            <div>
+            <div className="w-56">
               <Label>Task ID</Label>
               <Select value={taskId} onValueChange={setTaskId}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -627,24 +564,21 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            <div className="w-44">
               <div className="flex items-center justify-between">
-                <Label>Waktu (Epoch Milliseconds) *</Label>
-                <Button type="button" variant="link" className="h-auto p-0 text-[11px]" onClick={() => setTaskWaktuMs(String(Date.now()))}>
+                <Label>Waktu (ms) *</Label>
+                <button type="button" className="text-[10px] underline text-muted-foreground" onClick={() => setTaskWaktuMs(String(Date.now()))}>
                   Sekarang
-                </Button>
+                </button>
               </div>
               <Input type="number" value={taskWaktuMs} onChange={(e) => setTaskWaktuMs(e.target.value)} />
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {Number(taskWaktuMs) > 0 ? new Date(Number(taskWaktuMs)).toLocaleString("id-ID") : "-"}
-              </p>
             </div>
-            <div>
-              <Label>Jenis Resep (Khusus Antrean Farmasi)</Label>
+            <div className="w-44">
+              <Label>Jenis Resep (Farmasi)</Label>
               <Select value={taskJenisResep || "__omit__"} onValueChange={(v) => setTaskJenisResep(v === "__omit__" ? "" : v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__omit__">(Jangan kirim kolom jenisresep)</SelectItem>
+                  <SelectItem value="__omit__">(Tidak dikirim)</SelectItem>
                   <SelectItem value="Tidak ada">Tidak ada</SelectItem>
                   <SelectItem value="Racikan">Racikan</SelectItem>
                   <SelectItem value="Non racikan">Non racikan</SelectItem>
@@ -652,6 +586,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               </Select>
             </div>
             <Button
+              size="sm"
               onClick={() => {
                 const parsedTime = Number(taskWaktuMs);
                 if (!taskKodeBooking.trim() || !parsedTime) {
@@ -667,16 +602,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                   }),
                 );
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-update-waktu"}
             >
-              {loadingKey === "antrol-update-waktu" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Clock className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-update-waktu" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Clock className="mr-1.5 h-3.5 w-3.5" />}
               Update Waktu Task
             </Button>
           </div>
         }
-        resultTitle="Hasil Update Waktu"
-        resultDescription="Respons dari endpoint POST /antrean/updatewaktu."
         result={<FriendlyResult data={results["antrol-update-waktu"]} />}
       />
     );
@@ -685,18 +618,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-get-list-task") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Ambil List Waktu / Task ID"
-        description="Cek riwayat waktu task berdasarkan kode booking (POST /antrean/getlisttask)."
-        formTitle="Parameter"
-        formDescription="Masukkan kode booking antrean."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-56">
               <Label>Kode Booking *</Label>
               <Input value={listTaskKodeBooking} onChange={(e) => setListTaskKodeBooking(e.target.value)} placeholder="Y03-20#1617068533" />
             </div>
             <Button
+              size="sm"
               onClick={() => {
                 if (!listTaskKodeBooking.trim()) {
                   toast({ variant: "destructive", title: "Kode booking wajib diisi" });
@@ -704,16 +633,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 }
                 runAntrolAction("antrol-get-list-task", () => bpjsApi.getListTask(listTaskKodeBooking.trim()));
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-get-list-task"}
             >
-              {loadingKey === "antrol-get-list-task" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-get-list-task" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cek List Task
             </Button>
           </div>
         }
-        resultTitle="Daftar Task ID"
-        resultDescription="Riwayat waktu RS dan waktu server BPJS untuk kode booking."
         resultMeta={countBadge("antrol-get-list-task")}
         result={<FriendlyResult data={results["antrol-get-list-task"]} />}
       />
@@ -723,22 +650,18 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-batal") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Batal Antrean"
-        description="Batalkan antrean pasien di BPJS berdasarkan kode booking (POST /antrean/batal)."
-        formTitle="Parameter"
-        formDescription="Masukkan kode booking dan alasan pembatalan."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-44">
               <Label>Kode Booking *</Label>
               <Input value={batalKodeBooking} onChange={(e) => setBatalKodeBooking(e.target.value)} placeholder="16032021A001" />
             </div>
-            <div>
+            <div className="flex-1 min-w-[220px]">
               <Label>Keterangan Pembatalan *</Label>
-              <Textarea rows={3} value={batalKeterangan} onChange={(e) => setBatalKeterangan(e.target.value)} placeholder="Terjadi perubahan jadwal dokter, silahkan daftar kembali" />
+              <Input value={batalKeterangan} onChange={(e) => setBatalKeterangan(e.target.value)} placeholder="Alasan pembatalan antrean" />
             </div>
             <Button
+              size="sm"
               variant="destructive"
               onClick={() => {
                 if (!batalKodeBooking.trim() || !batalKeterangan.trim()) {
@@ -747,16 +670,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 }
                 runAntrolAction("antrol-batal", () => bpjsApi.batalAntrean(batalKodeBooking.trim(), batalKeterangan.trim()));
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-batal"}
             >
-              {loadingKey === "antrol-batal" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <X className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-batal" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <X className="mr-1.5 h-3.5 w-3.5" />}
               Batalkan Antrean
             </Button>
           </div>
         }
-        resultTitle="Hasil Pembatalan"
-        resultDescription="Respons dari endpoint POST /antrean/batal."
         result={<FriendlyResult data={results["antrol-batal"]} />}
       />
     );
@@ -765,39 +686,33 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-dashboard-tanggal") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Dashboard Per Tanggal"
-        description="Ambil metrik waktu tunggu layanan per poli berdasarkan tanggal (GET /dashboard/waktutunggu/tanggal/{tanggal}/waktu/{rs|server})."
-        formTitle="Parameter"
-        formDescription="Pilih tanggal dan sumber waktu (rs atau server)."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-40">
               <Label>Tanggal</Label>
               <Input type="date" value={dashTgl} onChange={(e) => setDashTgl(e.target.value)} />
             </div>
-            <div>
+            <div className="w-44">
               <Label>Sumber Waktu</Label>
               <Select value={dashTglWaktu} onValueChange={(v) => setDashTglWaktu(v as "rs" | "server")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="rs">rs (Waktu dikirim RS)</SelectItem>
-                  <SelectItem value="server">server (Waktu server BPJS)</SelectItem>
+                  <SelectItem value="rs">rs (Waktu RS)</SelectItem>
+                  <SelectItem value="server">server (Waktu BPJS)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Button
+              size="sm"
               onClick={() => runAntrolAction("antrol-dashboard-tanggal", () => bpjsApi.getDashboardTanggal(dashTgl, dashTglWaktu))}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-dashboard-tanggal"}
             >
-              {loadingKey === "antrol-dashboard-tanggal" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Ambil Dashboard Tanggal
+              {loadingKey === "antrol-dashboard-tanggal" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+              Ambil Dashboard
             </Button>
           </div>
         }
-        resultTitle="Dashboard Waktu Tunggu Harian"
-        resultDescription="Rekap waktu task 1-6 dan rata-ratanya dalam detik per poli."
         resultMeta={countBadge("antrol-dashboard-tanggal")}
         result={<FriendlyResult data={results["antrol-dashboard-tanggal"]} />}
       />
@@ -807,53 +722,45 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-dashboard-bulan") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Dashboard Per Bulan"
-        description="Ambil metrik waktu tunggu layanan bulanan (GET /dashboard/waktutunggu/bulan/{bulan}/tahun/{tahun}/waktu/{rs|server})."
-        formTitle="Parameter"
-        formDescription="Pilih bulan (01-12), tahun, dan sumber waktu."
         form={
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label>Bulan</Label>
-                <Select value={dashBulan} onValueChange={setDashBulan}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 12 }).map((_, i) => {
-                      const val = String(i + 1).padStart(2, "0");
-                      return <SelectItem key={val} value={val}>{val}</SelectItem>;
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Tahun</Label>
-                <Input type="number" value={dashTahun} onChange={(e) => setDashTahun(e.target.value)} />
-              </div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-24">
+              <Label>Bulan</Label>
+              <Select value={dashBulan} onValueChange={setDashBulan}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }).map((_, i) => {
+                    const val = String(i + 1).padStart(2, "0");
+                    return <SelectItem key={val} value={val}>{val}</SelectItem>;
+                  })}
+                </SelectContent>
+              </Select>
             </div>
-            <div>
+            <div className="w-24">
+              <Label>Tahun</Label>
+              <Input type="number" value={dashTahun} onChange={(e) => setDashTahun(e.target.value)} />
+            </div>
+            <div className="w-44">
               <Label>Sumber Waktu</Label>
               <Select value={dashBulanWaktu} onValueChange={(v) => setDashBulanWaktu(v as "rs" | "server")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="rs">rs (Waktu dikirim RS)</SelectItem>
-                  <SelectItem value="server">server (Waktu server BPJS)</SelectItem>
+                  <SelectItem value="rs">rs (Waktu RS)</SelectItem>
+                  <SelectItem value="server">server (Waktu BPJS)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Button
+              size="sm"
               onClick={() => runAntrolAction("antrol-dashboard-bulan", () => bpjsApi.getDashboardBulan(dashBulan, dashTahun, dashBulanWaktu))}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-dashboard-bulan"}
             >
-              {loadingKey === "antrol-dashboard-bulan" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Ambil Dashboard Bulanan
+              {loadingKey === "antrol-dashboard-bulan" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+              Ambil Dashboard
             </Button>
           </div>
         }
-        resultTitle="Dashboard Waktu Tunggu Bulanan"
-        resultDescription="Rekap waktu task 1-6 per poli dalam satu bulan."
         resultMeta={countBadge("antrol-dashboard-bulan")}
         result={<FriendlyResult data={results["antrol-dashboard-bulan"]} />}
       />
@@ -863,18 +770,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-kodebooking") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Antrean Per Kode Booking"
-        description="Cari pendaftaran antrean spesifik berdasarkan kode booking (GET /antrean/pendaftaran/kodebooking/{kodebooking})."
-        formTitle="Parameter"
-        formDescription="Masukkan kode booking antrean."
         form={
-          <div className="space-y-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-56">
               <Label>Kode Booking *</Label>
               <Input value={lookupKodeBooking} onChange={(e) => setLookupKodeBooking(e.target.value)} placeholder="ABC0000001" />
             </div>
             <Button
+              size="sm"
               onClick={() => {
                 if (!lookupKodeBooking.trim()) {
                   toast({ variant: "destructive", title: "Kode booking wajib diisi" });
@@ -882,16 +785,14 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                 }
                 runAntrolAction("antrol-kodebooking", () => bpjsApi.getPendaftaranByKodeBooking(lookupKodeBooking.trim()));
               }}
-              className="w-full"
+              className="h-8 text-xs"
               disabled={loadingKey === "antrol-kodebooking"}
             >
-              {loadingKey === "antrol-kodebooking" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+              {loadingKey === "antrol-kodebooking" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cari Kode Booking
             </Button>
           </div>
         }
-        resultTitle="Detail Pendaftaran Antrean"
-        resultDescription="Data pendaftaran antrean dari BPJS Antrol."
         resultMeta={countBadge("antrol-kodebooking")}
         result={<FriendlyResult data={results["antrol-kodebooking"]} />}
       />
@@ -901,23 +802,17 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
   if (activeTab === "antrol-belum-dilayani") {
     return (
       <ToolWorkspace
-        eyebrow="Antrol"
-        title="Antrean Belum Dilayani"
-        description="Ambil daftar antrean aktif yang belum selesai dilayani dari BPJS (GET /antrean/pendaftaran/aktif)."
-        formTitle="Aksi"
-        formDescription="Klik tombol di bawah untuk mengambil daftar antrean aktif."
         form={
           <Button
+            size="sm"
             onClick={() => runAntrolAction("antrol-belum-dilayani", () => bpjsApi.getPendaftaranAktif(), "Antrean aktif berhasil dimuat")}
-            className="w-full"
+            className="h-8 text-xs"
             disabled={loadingKey === "antrol-belum-dilayani"}
           >
-            {loadingKey === "antrol-belum-dilayani" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+            {loadingKey === "antrol-belum-dilayani" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
             Ambil Antrean Belum Dilayani
           </Button>
         }
-        resultTitle="Daftar Antrean Aktif"
-        resultDescription="Antrean yang statusnya masih aktif / belum selesai dilayani."
         resultMeta={countBadge("antrol-belum-dilayani")}
         result={<FriendlyResult data={results["antrol-belum-dilayani"]} />}
       />

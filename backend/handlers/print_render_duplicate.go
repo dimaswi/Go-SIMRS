@@ -428,6 +428,14 @@ func printBillingImpl(c *gin.Context) {
 		}
 		billing.TotalAmount = filteredTotal
 		billing.FinalAmount = filteredTotal - billing.DiscountAmount + billing.AdjustAmount
+		if billing.FinalAmount < 0 {
+			billing.FinalAmount = 0
+		}
+		remaining := billing.FinalAmount - billing.PaidAmount
+		if remaining < 0 {
+			remaining = 0
+		}
+		billing.RemainingAmount = remaining
 	}
 
 	// Get patient data
@@ -460,6 +468,21 @@ func printBillingImpl(c *gin.Context) {
 	if visitFilter != "" {
 		headerSubtitle += " (Per Kunjungan)"
 	}
+	// Add standalone Kwitansi mode (receipt without itemized rincian)
+	if printMode == "kwitansi" {
+		renderStandaloneKwitansiPDF(pdf, billing, patient, hospitalInfo, queueNumber)
+		var buf bytes.Buffer
+		if err := pdf.Output(&buf); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate PDF"})
+			return
+		}
+		filename := fmt.Sprintf("Kwitansi_Pembayaran_%s.pdf", billing.BillingNumber)
+		c.Header("Content-Type", "application/pdf")
+		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+		c.Data(http.StatusOK, "application/pdf", buf.Bytes())
+		return
+	}
+
 	addHeader(pdf, hospitalInfo, "KWITANSI / INVOICE", headerSubtitle)
 
 	// Patient Info Section
@@ -703,101 +726,19 @@ func printBillingImpl(c *gin.Context) {
 		}
 	}
 
-	// Summary
-	pdf.Ln(2)
-	summaryX := 100.0
-	labelWidth := 40.0
-	valueWidth := 40.0
-
-	// Total
-	pdf.SetX(summaryX)
-	pdf.SetFont("Arial", "", 10)
-	pdf.CellFormat(labelWidth, 6, "Total", "0", 0, "R", false, 0, "")
-	pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-	pdf.CellFormat(valueWidth, 6, formatCurrency(billing.TotalAmount), "0", 1, "R", false, 0, "")
-
-	// Discount (if any)
-	if billing.DiscountAmount > 0 {
-		pdf.SetX(summaryX)
-		pdf.CellFormat(labelWidth, 6, "Diskon", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-		pdf.SetTextColor(255, 0, 0)
-		pdf.CellFormat(valueWidth, 6, "- "+formatCurrency(billing.DiscountAmount), "0", 1, "R", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-	}
-
-	// Adjustment (if any)
-	if billing.AdjustAmount != 0 {
-		pdf.SetX(summaryX)
-		pdf.CellFormat(labelWidth, 6, "Penyesuaian", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-		if billing.AdjustAmount < 0 {
-			pdf.SetTextColor(255, 0, 0)
-			pdf.CellFormat(valueWidth, 6, formatCurrency(billing.AdjustAmount), "0", 1, "R", false, 0, "")
-		} else {
-			pdf.CellFormat(valueWidth, 6, "+ "+formatCurrency(billing.AdjustAmount), "0", 1, "R", false, 0, "")
-		}
-		pdf.SetTextColor(0, 0, 0)
-	}
-
-	// Grand Total
-	pdf.SetX(summaryX)
-	pdf.SetFont("Arial", "B", 11)
-	pdf.CellFormat(labelWidth, 8, "GRAND TOTAL", "T", 0, "R", false, 0, "")
-	pdf.CellFormat(5, 8, ":", "T", 0, "C", false, 0, "")
-	pdf.CellFormat(valueWidth, 8, formatCurrency(billing.FinalAmount), "T", 1, "R", false, 0, "")
-
-	// Paid Amount
-	if billing.PaidAmount > 0 {
-		pdf.SetX(summaryX)
-		pdf.SetFont("Arial", "", 10)
-		pdf.CellFormat(labelWidth, 6, "Sudah Dibayar", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-		pdf.CellFormat(valueWidth, 6, formatCurrency(billing.PaidAmount), "0", 1, "R", false, 0, "")
-	}
-
-	// Remaining
-	if billing.RemainingAmount > 0 {
-		pdf.SetX(summaryX)
-		pdf.SetFont("Arial", "B", 10)
-		pdf.CellFormat(labelWidth, 6, "Sisa Tagihan", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-		pdf.SetTextColor(255, 0, 0)
-		pdf.CellFormat(valueWidth, 6, formatCurrency(billing.RemainingAmount), "0", 1, "R", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-	}
-
-	// Status badge
-	pdf.Ln(3)
-	pdf.SetX(summaryX)
-	statusLabel := billing.Status
-	switch billing.Status {
-	case "draft":
-		statusLabel = "DRAFT"
-	case "pending":
-		statusLabel = "MENUNGGU PEMBAYARAN"
-	case "partial":
-		statusLabel = "PEMBAYARAN SEBAGIAN"
-	case "paid":
-		statusLabel = "LUNAS"
-	case "cancelled":
-		statusLabel = "DIBATALKAN"
-	}
-	pdf.SetFont("Arial", "B", 10)
-	if billing.Status == "paid" {
-		pdf.SetTextColor(0, 128, 0)
-	} else if billing.Status == "cancelled" {
-		pdf.SetTextColor(255, 0, 0)
-	}
-	pdf.CellFormat(labelWidth+5+valueWidth, 6, "Status: "+statusLabel, "", 1, "R", false, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-
-	// Notes
-	if billing.Notes != "" {
-		pdf.Ln(3)
-		pdf.SetFont("Arial", "I", 9)
-		pdf.MultiCell(0, 5, "Catatan: "+billing.Notes, "", "", false)
-	}
+	// Summary & Terbilang
+	renderBillingSummaryAndTerbilangPDF(pdf, billingSummaryData{
+		TotalAmount:     billing.TotalAmount,
+		DiscountAmount:  billing.DiscountAmount,
+		AdjustAmount:    billing.AdjustAmount,
+		FinalAmount:     billing.FinalAmount,
+		PaidAmount:      billing.PaidAmount,
+		RemainingAmount: billing.RemainingAmount,
+		Status:          billing.Status,
+		DiscountReason:  billing.DiscountReason,
+		AdjustReason:    billing.AdjustReason,
+		Notes:           billing.Notes,
+	}, true)
 
 	// Signature section
 	pdf.Ln(10)
@@ -1569,48 +1510,13 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 			}
 		}
 
-		pdf.Ln(2)
-		summaryX := 100.0
-		labelW := 40.0
-		valueW := 40.0
-
-		pdf.SetX(summaryX)
-		pdf.SetFont("Arial", "", 10)
-		pdf.CellFormat(labelW, 6, "Total", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-		pdf.CellFormat(valueW, 6, formatCurrency(billing.TotalAmount), "0", 1, "R", false, 0, "")
-
-		if billing.DiscountAmount > 0 {
-			pdf.SetX(summaryX)
-			pdf.CellFormat(labelW, 6, "Diskon", "0", 0, "R", false, 0, "")
-			pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-			pdf.SetTextColor(255, 0, 0)
-			pdf.CellFormat(valueW, 6, "- "+formatCurrency(billing.DiscountAmount), "0", 1, "R", false, 0, "")
-			pdf.SetTextColor(0, 0, 0)
-		}
-
-		if billing.AdjustAmount != 0 {
-			pdf.SetX(summaryX)
-			pdf.CellFormat(labelW, 6, "Penyesuaian", "0", 0, "R", false, 0, "")
-			pdf.CellFormat(5, 6, ":", "0", 0, "C", false, 0, "")
-			if billing.AdjustAmount < 0 {
-				pdf.SetTextColor(255, 0, 0)
-			}
-			pdf.CellFormat(valueW, 6, formatCurrency(billing.AdjustAmount), "0", 1, "R", false, 0, "")
-			pdf.SetTextColor(0, 0, 0)
-		}
-
-		pdf.SetX(summaryX)
-		pdf.SetFont("Arial", "B", 11)
-		pdf.CellFormat(labelW, 8, "GRAND TOTAL", "T", 0, "R", false, 0, "")
-		pdf.CellFormat(5, 8, ":", "T", 0, "C", false, 0, "")
-		pdf.CellFormat(valueW, 8, formatCurrency(billing.FinalAmount), "T", 1, "R", false, 0, "")
-
-		if billing.Notes != "" {
-			pdf.Ln(3)
-			pdf.SetFont("Arial", "I", 9)
-			pdf.MultiCell(0, 5, "Catatan: "+billing.Notes, "", "", false)
-		}
+		renderBillingSummaryAndTerbilangPDF(pdf, billingSummaryData{
+			TotalAmount:    billing.TotalAmount,
+			DiscountAmount: billing.DiscountAmount,
+			AdjustAmount:   billing.AdjustAmount,
+			FinalAmount:    billing.FinalAmount,
+			Notes:          billing.Notes,
+		}, false)
 
 		pdf.Ln(10)
 		addDualSignature(pdf, info.City, doctorName, models.DocTypeRMDupBilling, rmDup.ID)
@@ -1627,4 +1533,376 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		filename := fmt.Sprintf("Rincian_Biaya_RM_%d.pdf", billing.ID)
 		return buf.Bytes(), filename, nil
 	})
+}
+
+type billingSummaryData struct {
+	TotalAmount     float64
+	DiscountAmount  float64
+	AdjustAmount    float64
+	FinalAmount     float64
+	PaidAmount      float64
+	RemainingAmount float64
+	Status          string
+	DiscountReason  string
+	AdjustReason    string
+	Notes           string
+}
+
+// renderBillingSummaryAndTerbilangPDF renders the summary rows directly attached to the 180mm table above
+// (Total Biaya, Diskon, Penyesuaian, GRAND TOTAL, optional payment rows, Status) and the attached Terbilang row.
+func renderBillingSummaryAndTerbilangPDF(pdf *gofpdf.Fpdf, billing billingSummaryData, includePaymentSummary bool) {
+	if pdf.GetY() > 225 {
+		pdf.AddPage()
+	}
+
+	// Align directly with the 180mm items table above (10 + 80 + 15 + 35 = 140mm label col, 40mm value col)
+	labelW := 140.0
+	valueW := 40.0
+
+	// Total Biaya
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(labelW, 6, "Total Biaya", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(valueW, 6, formatCurrency(billing.TotalAmount), "1", 1, "R", false, 0, "")
+
+	// Diskon
+	diskonLabel := "Diskon"
+	if billing.DiscountAmount > 0 && strings.TrimSpace(billing.DiscountReason) != "" {
+		diskonLabel += " (" + truncateText(strings.TrimSpace(billing.DiscountReason), 45) + ")"
+	}
+	pdf.CellFormat(labelW, 6, diskonLabel, "1", 0, "R", false, 0, "")
+	if billing.DiscountAmount > 0 {
+		pdf.SetTextColor(220, 38, 38)
+		pdf.CellFormat(valueW, 6, "- "+formatCurrency(billing.DiscountAmount), "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+	} else {
+		pdf.CellFormat(valueW, 6, formatCurrency(0), "1", 1, "R", false, 0, "")
+	}
+
+	// Penyesuaian
+	adjLabel := "Penyesuaian"
+	if billing.AdjustAmount != 0 && strings.TrimSpace(billing.AdjustReason) != "" {
+		adjLabel += " (" + truncateText(strings.TrimSpace(billing.AdjustReason), 45) + ")"
+	}
+	pdf.CellFormat(labelW, 6, adjLabel, "1", 0, "R", false, 0, "")
+	if billing.AdjustAmount < 0 {
+		pdf.SetTextColor(220, 38, 38)
+		pdf.CellFormat(valueW, 6, formatCurrency(billing.AdjustAmount), "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+	} else if billing.AdjustAmount > 0 {
+		pdf.CellFormat(valueW, 6, "+ "+formatCurrency(billing.AdjustAmount), "1", 1, "R", false, 0, "")
+	} else {
+		pdf.CellFormat(valueW, 6, formatCurrency(0), "1", 1, "R", false, 0, "")
+	}
+
+	// GRAND TOTAL
+	pdf.SetFont("Arial", "B", 10.5)
+	pdf.SetFillColor(240, 240, 240)
+	pdf.CellFormat(labelW, 7.5, "GRAND TOTAL", "1", 0, "R", true, 0, "")
+	pdf.CellFormat(valueW, 7.5, formatCurrency(billing.FinalAmount), "1", 1, "R", true, 0, "")
+
+	if includePaymentSummary {
+		// Sudah Dibayar
+		pdf.SetFont("Arial", "", 9.5)
+		pdf.CellFormat(labelW, 6, "Sudah Dibayar", "1", 0, "R", false, 0, "")
+		pdf.CellFormat(valueW, 6, formatCurrency(billing.PaidAmount), "1", 1, "R", false, 0, "")
+
+		// Sisa Tagihan
+		pdf.SetFont("Arial", "B", 9.5)
+		pdf.CellFormat(labelW, 6, "Sisa Tagihan", "1", 0, "R", false, 0, "")
+		if billing.RemainingAmount > 0 {
+			pdf.SetTextColor(220, 38, 38)
+		} else {
+			pdf.SetTextColor(0, 128, 0)
+		}
+		pdf.CellFormat(valueW, 6, formatCurrency(billing.RemainingAmount), "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+
+		// Status Pembayaran
+		statusLabel := formatBillingStatusLabel(billing.Status)
+		pdf.SetFont("Arial", "", 9.5)
+		pdf.CellFormat(labelW, 6, "Status Pembayaran", "1", 0, "R", false, 0, "")
+		pdf.SetFont("Arial", "B", 9.5)
+		if billing.Status == "paid" {
+			pdf.SetTextColor(0, 128, 0)
+		} else if billing.Status == "cancelled" {
+			pdf.SetTextColor(220, 38, 38)
+		}
+		pdf.CellFormat(valueW, 6, statusLabel, "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+	}
+
+	// Terbilang row directly joined at the bottom of the same 180mm table
+	terbilangText := "# " + formatTerbilangRupiah(billing.FinalAmount) + " #"
+	pdf.SetFillColor(248, 248, 248)
+	pdf.SetFont("Arial", "BI", 9.5)
+	pdf.MultiCell(180, 6.5, "Terbilang : "+terbilangText, "1", "L", true)
+
+	if strings.TrimSpace(billing.Notes) != "" {
+		pdf.Ln(2)
+		pdf.SetFont("Arial", "I", 9)
+		pdf.MultiCell(180, 5, "Catatan: "+strings.TrimSpace(billing.Notes), "", "L", false)
+	}
+}
+
+func formatBillingStatusLabel(status string) string {
+	switch status {
+	case "draft":
+		return "DRAFT"
+	case "pending":
+		return "MENUNGGU PEMBAYARAN"
+	case "partial":
+		return "PEMBAYARAN SEBAGIAN"
+	case "paid":
+		return "LUNAS"
+	case "cancelled":
+		return "DIBATALKAN"
+	default:
+		return strings.ToUpper(status)
+	}
+}
+
+// renderStandaloneKwitansiPDF renders a standalone payment receipt (Kwitansi) without itemized rincian.
+func renderStandaloneKwitansiPDF(pdf *gofpdf.Fpdf, billing models.Billing, patient *models.Patient, hospitalInfo HospitalInfo, queueNumber string) {
+	headerSubtitle := "No. Kwitansi: " + billing.BillingNumber
+	if queueNumber != "" {
+		headerSubtitle += " | Antrian: " + queueNumber
+	}
+	addHeader(pdf, hospitalInfo, "KWITANSI PEMBAYARAN", headerSubtitle)
+
+	pdf.SetY(pdf.GetY() + 8)
+
+	// Receipt metadata grid
+	regNumber := "-"
+	if billing.Registration != nil && billing.Registration.RegistrationNumber != "" {
+		regNumber = billing.Registration.RegistrationNumber
+	}
+	patientClass := billing.PatientClass
+	switch patientClass {
+	case "vip":
+		patientClass = "VIP"
+	case "kelas_1":
+		patientClass = "Kelas 1"
+	case "kelas_2":
+		patientClass = "Kelas 2"
+	case "kelas_3":
+		patientClass = "Kelas 3"
+	case "non_kelas":
+		patientClass = "Non Kelas"
+	case "":
+		patientClass = "-"
+	}
+	paymentMethod := billing.PaymentMethod
+	switch paymentMethod {
+	case "", "umum":
+		paymentMethod = "Umum"
+	case "bpjs":
+		paymentMethod = "BPJS"
+	case "insurance":
+		paymentMethod = "Asuransi"
+	case "cash":
+		paymentMethod = "Tunai"
+	}
+
+	kwitansiDate := formatDateIndonesian(time.Now())
+	if billing.PaidAt != nil {
+		kwitansiDate = formatDateIndonesian(*billing.PaidAt)
+	} else if billing.FinalizedAt != nil {
+		kwitansiDate = formatDateIndonesian(*billing.FinalizedAt)
+	}
+
+	pdf.SetFillColor(245, 245, 245)
+	pdf.SetFont("Arial", "B", 9.5)
+	pdf.CellFormat(180, 7, "INFORMASI KWITANSI", "1", 1, "L", true, 0, "")
+
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(35, 6, "No. Kwitansi", "1", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 9.5)
+	pdf.CellFormat(55, 6, billing.BillingNumber, "1", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(35, 6, "Tanggal", "1", 0, "L", false, 0, "")
+	pdf.CellFormat(55, 6, kwitansiDate, "1", 1, "L", false, 0, "")
+
+	pdf.CellFormat(35, 6, "No. RM / Reg", "1", 0, "L", false, 0, "")
+	pdf.CellFormat(55, 6, fmt.Sprintf("%s / %s", patient.NoRM, regNumber), "1", 0, "L", false, 0, "")
+	pdf.CellFormat(35, 6, "Cara Bayar / Kelas", "1", 0, "L", false, 0, "")
+	pdf.CellFormat(55, 6, fmt.Sprintf("%s / %s", paymentMethod, patientClass), "1", 1, "L", false, 0, "")
+
+	// Nominal for Kwitansi receipt (uses paid amount once paid, or grand total when unpaid/draft)
+	nominalKwitansi := billing.FinalAmount
+	nominalLabel := "TOTAL TAGIHAN"
+	if billing.PaidAmount > 0 {
+		nominalKwitansi = billing.PaidAmount
+		nominalLabel = "JUMLAH DITERIMA"
+	}
+
+	pdf.Ln(4)
+
+	// Main Kwitansi body table (No itemized rows)
+	labelW := 42.0
+	valW := 138.0
+
+	pdf.SetFont("Arial", "", 10)
+	pdf.CellFormat(labelW, 7, "Sudah Terima Dari", "1", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 10)
+	pdf.CellFormat(valW, 7, fmt.Sprintf("%s (No. RM: %s)", patient.NamaLengkap, patient.NoRM), "1", 1, "L", false, 0, "")
+
+	// Highlighted Terbilang row
+	pdf.SetFillColor(242, 246, 252)
+	yBefore := pdf.GetY()
+	pdf.SetXY(15+labelW, yBefore)
+	pdf.SetFont("Arial", "BI", 10)
+	pdf.MultiCell(valW, 7, "# "+formatTerbilangRupiah(nominalKwitansi)+" #", "1", "L", true)
+	yAfter := pdf.GetY()
+	pdf.SetXY(15, yBefore)
+	pdf.SetFont("Arial", "", 10)
+	pdf.CellFormat(labelW, yAfter-yBefore, "Banyaknya Uang", "1", 0, "L", true, 0, "")
+	pdf.SetY(yAfter)
+
+	// Visit summary description (without line-by-line items)
+	visitSummary := ""
+	if billing.Visit != nil && billing.Visit.Room != nil {
+		visitSummary = billing.Visit.Room.Name
+	}
+	purposeText := fmt.Sprintf("Pembayaran biaya pelayanan kesehatan pasien a.n. %s", patient.NamaLengkap)
+	if visitSummary != "" {
+		purposeText += fmt.Sprintf(" (%s)", visitSummary)
+	}
+	yBefore = pdf.GetY()
+	pdf.SetXY(15+labelW, yBefore)
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.MultiCell(valW, 6.5, purposeText, "1", "L", false)
+	yAfter = pdf.GetY()
+	pdf.SetXY(15, yBefore)
+	pdf.SetFont("Arial", "", 10)
+	pdf.CellFormat(labelW, yAfter-yBefore, "Untuk Pembayaran", "1", 0, "L", false, 0, "")
+	pdf.SetY(yAfter)
+
+	// Compact Financial Summary attached right below (Total, Diskon, Penyesuaian, Grand Total, Dibayar, Sisa, Status)
+	summaryLabelW := 140.0
+	summaryValueW := 40.0
+
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(summaryLabelW, 6, "Total Biaya", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(summaryValueW, 6, formatCurrency(billing.TotalAmount), "1", 1, "R", false, 0, "")
+
+	diskonLabel := "Diskon"
+	if billing.DiscountAmount > 0 && strings.TrimSpace(billing.DiscountReason) != "" {
+		diskonLabel += " (" + truncateText(strings.TrimSpace(billing.DiscountReason), 45) + ")"
+	}
+	pdf.CellFormat(summaryLabelW, 6, diskonLabel, "1", 0, "R", false, 0, "")
+	if billing.DiscountAmount > 0 {
+		pdf.SetTextColor(220, 38, 38)
+		pdf.CellFormat(summaryValueW, 6, "- "+formatCurrency(billing.DiscountAmount), "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+	} else {
+		pdf.CellFormat(summaryValueW, 6, formatCurrency(0), "1", 1, "R", false, 0, "")
+	}
+
+	adjLabel := "Penyesuaian"
+	if billing.AdjustAmount != 0 && strings.TrimSpace(billing.AdjustReason) != "" {
+		adjLabel += " (" + truncateText(strings.TrimSpace(billing.AdjustReason), 45) + ")"
+	}
+	pdf.CellFormat(summaryLabelW, 6, adjLabel, "1", 0, "R", false, 0, "")
+	if billing.AdjustAmount < 0 {
+		pdf.SetTextColor(220, 38, 38)
+		pdf.CellFormat(summaryValueW, 6, formatCurrency(billing.AdjustAmount), "1", 1, "R", false, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+	} else if billing.AdjustAmount > 0 {
+		pdf.CellFormat(summaryValueW, 6, "+ "+formatCurrency(billing.AdjustAmount), "1", 1, "R", false, 0, "")
+	} else {
+		pdf.CellFormat(summaryValueW, 6, formatCurrency(0), "1", 1, "R", false, 0, "")
+	}
+
+	pdf.SetFont("Arial", "B", 10)
+	pdf.SetFillColor(240, 240, 240)
+	pdf.CellFormat(summaryLabelW, 7, "GRAND TOTAL", "1", 0, "R", true, 0, "")
+	pdf.CellFormat(summaryValueW, 7, formatCurrency(billing.FinalAmount), "1", 1, "R", true, 0, "")
+
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(summaryLabelW, 6, "Sudah Dibayar", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(summaryValueW, 6, formatCurrency(billing.PaidAmount), "1", 1, "R", false, 0, "")
+
+	pdf.SetFont("Arial", "B", 9.5)
+	pdf.CellFormat(summaryLabelW, 6, "Sisa Tagihan", "1", 0, "R", false, 0, "")
+	if billing.RemainingAmount > 0 {
+		pdf.SetTextColor(220, 38, 38)
+	} else {
+		pdf.SetTextColor(0, 128, 0)
+	}
+	pdf.CellFormat(summaryValueW, 6, formatCurrency(billing.RemainingAmount), "1", 1, "R", false, 0, "")
+	pdf.SetTextColor(0, 0, 0)
+
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.CellFormat(summaryLabelW, 6, "Status Pembayaran", "1", 0, "R", false, 0, "")
+	pdf.SetFont("Arial", "B", 9.5)
+	if billing.Status == "paid" {
+		pdf.SetTextColor(0, 128, 0)
+	} else if billing.Status == "cancelled" {
+		pdf.SetTextColor(220, 38, 38)
+	}
+	pdf.CellFormat(summaryValueW, 6, formatBillingStatusLabel(billing.Status), "1", 1, "R", false, 0, "")
+	pdf.SetTextColor(0, 0, 0)
+
+	// Optional payment history (only non-voided payments summary)
+	if len(billing.Payments) > 0 {
+		pdf.Ln(4)
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetFillColor(245, 245, 245)
+		pdf.CellFormat(180, 6, "RIWAYAT PEMBAYARAN", "1", 1, "L", true, 0, "")
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(40, 6, "Tanggal", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(35, 6, "Metode", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(65, 6, "No. Referensi / Keterangan", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(40, 6, "Nominal", "1", 1, "C", true, 0, "")
+		pdf.SetFont("Arial", "", 8.5)
+		for _, p := range billing.Payments {
+			if p.Status == "voided" || p.Status == "void" || p.Status == "refunded" {
+				continue
+			}
+			refText := p.ReferenceNumber
+			if refText == "" {
+				refText = p.PaymentNumber
+			}
+			pdf.CellFormat(40, 5.5, formatDateTimeIndonesian(p.PaymentDate), "1", 0, "L", false, 0, "")
+			pdf.CellFormat(35, 5.5, strings.ToUpper(p.PaymentMethod), "1", 0, "C", false, 0, "")
+			pdf.CellFormat(65, 5.5, truncateText(refText, 36), "1", 0, "L", false, 0, "")
+			pdf.CellFormat(40, 5.5, formatCurrency(p.Amount), "1", 1, "R", false, 0, "")
+		}
+	}
+
+	if strings.TrimSpace(billing.Notes) != "" {
+		pdf.Ln(3)
+		pdf.SetFont("Arial", "I", 9)
+		pdf.MultiCell(180, 5, "Catatan: "+strings.TrimSpace(billing.Notes), "", "L", false)
+	}
+
+	// Bottom row: Left Amount Box + Right Cashier Signature
+	pdf.Ln(8)
+	bottomY := pdf.GetY()
+
+	pdf.SetXY(15, bottomY+4)
+	pdf.SetFillColor(245, 245, 245)
+	pdf.SetFont("Arial", "B", 9)
+	pdf.CellFormat(85, 6, nominalLabel, "LTR", 2, "L", true, 0, "")
+	pdf.SetFont("Arial", "B", 13)
+	pdf.CellFormat(85, 10, formatCurrency(nominalKwitansi), "LBR", 0, "L", true, 0, "")
+
+	pdf.SetXY(130, bottomY)
+	pdf.SetFont("Arial", "", 10)
+	pdf.CellFormat(65, 5, hospitalInfo.City+", "+kwitansiDate, "", 2, "C", false, 0, "")
+	pdf.CellFormat(65, 5, "Petugas Kasir,", "", 2, "C", false, 0, "")
+	pdf.Ln(14)
+	pdf.SetX(130)
+	pdf.SetFont("Arial", "B", 10)
+	signCashierName := ""
+	if billing.FinalizedBy != nil {
+		signCashierName = billing.FinalizedBy.FullName
+	} else if billing.GeneratedBy != nil {
+		signCashierName = billing.GeneratedBy.FullName
+	}
+	pdf.CellFormat(65, 5, signCashierName, "", 1, "C", false, 0, "")
+
+	pdf.Ln(6)
+	pdf.SetFont("Arial", "I", 8)
+	pdf.CellFormat(0, 4, "Dokumen ini dicetak secara otomatis oleh sistem SIMRS.", "", 1, "C", false, 0, "")
 }

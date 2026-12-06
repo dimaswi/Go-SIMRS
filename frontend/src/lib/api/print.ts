@@ -456,7 +456,7 @@ export const printApi = {
   /**
    * Print billing invoice (Faktur/Kuitansi Pembayaran)
    * @param billingId - Billing ID
-   * @param options - Optional: mode ('per_visit') or visit_id filter
+   * @param options - Optional: mode ('per_visit' | 'kwitansi') or visit_id filter
    */
   billing: async (billingId: number, options?: { mode?: string; visit_id?: number }) => {
     let url = `${BASE_URL}/billing/${billingId}`;

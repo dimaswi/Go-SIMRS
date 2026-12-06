@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"strconv"
 	"starter/backend/database"
@@ -25,6 +26,50 @@ func numberToWords(n int) string {
 
 func formatCurrency(amount float64) string {
 	return fmt.Sprintf("Rp %s", formatNumber(amount))
+}
+
+func terbilangInt(n int64) string {
+	satuan := []string{"", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"}
+	if n < 0 {
+		return "Minus " + terbilangInt(-n)
+	}
+	if n < 12 {
+		return satuan[n]
+	}
+	if n < 20 {
+		return terbilangInt(n-10) + " Belas"
+	}
+	if n < 100 {
+		return strings.TrimSpace(terbilangInt(n/10) + " Puluh " + terbilangInt(n%10))
+	}
+	if n < 200 {
+		return strings.TrimSpace("Seratus " + terbilangInt(n-100))
+	}
+	if n < 1000 {
+		return strings.TrimSpace(terbilangInt(n/100) + " Ratus " + terbilangInt(n%100))
+	}
+	if n < 2000 {
+		return strings.TrimSpace("Seribu " + terbilangInt(n-1000))
+	}
+	if n < 1000000 {
+		return strings.TrimSpace(terbilangInt(n/1000) + " Ribu " + terbilangInt(n%1000))
+	}
+	if n < 1000000000 {
+		return strings.TrimSpace(terbilangInt(n/1000000) + " Juta " + terbilangInt(n%1000000))
+	}
+	if n < 1000000000000 {
+		return strings.TrimSpace(terbilangInt(n/1000000000) + " Miliar " + terbilangInt(n%1000000000))
+	}
+	return strings.TrimSpace(terbilangInt(n/1000000000000) + " Triliun " + terbilangInt(n%1000000000000))
+}
+
+// formatTerbilangRupiah converts a monetary amount to Indonesian words ending with "Rupiah".
+func formatTerbilangRupiah(amount float64) string {
+	rounded := int64(math.Round(amount))
+	if rounded == 0 {
+		return "Nol Rupiah"
+	}
+	return strings.Join(strings.Fields(terbilangInt(rounded)), " ") + " Rupiah"
 }
 
 func formatNumber(num float64) string {
