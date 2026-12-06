@@ -14,9 +14,14 @@ type Visit struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 
-	VisitNumber    string        `gorm:"size:50;not null;uniqueIndex" json:"visit_number"` // Nomor unik visit (VIS20241206001)
+	VisitNumber    string        `gorm:"size:50;not null;index" json:"visit_number"` // Nomor unik visit (VIS20241206001) - partial unique index for non-casemix visits
 	RegistrationID uint          `gorm:"not null;index" json:"registration_id"`
 	Registration   *Registration `gorm:"foreignKey:RegistrationID" json:"registration,omitempty"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+	SourceVisitID   *uint `gorm:"index" json:"source_visit_id,omitempty"`
 
 	RoomID uint  `gorm:"not null;index" json:"room_id"`
 	Room   *Room `gorm:"foreignKey:RoomID" json:"room,omitempty"`

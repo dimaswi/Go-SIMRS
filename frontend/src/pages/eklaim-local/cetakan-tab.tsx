@@ -52,6 +52,10 @@ import {
   Droplets,
   Scissors,
   PenLine,
+  GripVertical,
+  CheckSquare,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 
 // ===== Types =====
@@ -485,13 +489,24 @@ function CategoryNode({
   const someSelected = availableNodes.some((n) => selectedIds.has(n.id));
 
   return (
-    <div className="border rounded-lg overflow-hidden">
-      <button
-        type="button"
+    <div className="border border-border/80 rounded-md overflow-hidden bg-card shadow-xs">
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 w-full text-left px-3 py-2 bg-muted/30 hover:bg-muted/50 transition-colors"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen(!open);
+          }
+        }}
+        className="flex items-center gap-2.5 w-full text-left px-3.5 py-2.5 bg-muted/40 hover:bg-muted/60 transition-colors cursor-pointer select-none"
       >
-        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+        {open ? (
+          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+        ) : (
+          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+        )}
         <Checkbox
           checked={allSelected ? true : someSelected ? 'indeterminate' : false}
           onCheckedChange={(checked) => {
@@ -501,13 +516,18 @@ function CategoryNode({
           onClick={(e) => e.stopPropagation()}
           className="shrink-0"
         />
-        <span className="text-sm font-medium flex-1">{category}</span>
-        <Badge variant="outline" className="text-[10px]">
+        <span className="text-xs font-semibold uppercase tracking-wide text-foreground flex-1">
+          {category}
+        </span>
+        <Badge
+          variant={allSelected ? 'default' : 'outline'}
+          className="text-[10px] h-5 px-1.5 font-mono"
+        >
           {availableNodes.filter((n) => selectedIds.has(n.id)).length}/{availableNodes.length}
         </Badge>
-      </button>
+      </div>
       {open && (
-        <div className="divide-y">
+        <div className="divide-y divide-border/60">
           {nodes.map((node) => {
             const sigKey = `${node.documentType}:${node.documentId}`;
             const sigStatus = signatureStatuses.get(sigKey);
@@ -518,86 +538,51 @@ function CategoryNode({
 
             const isLoading = nodePreviewLoading === node.id;
             const isDownloading = nodeDownloadLoading === node.id;
+            const isSelected = selectedIds.has(node.id);
 
             return (
               <div
                 key={node.id}
+                onClick={() => {
+                  if (node.available) onToggle(node.id);
+                }}
                 className={cn(
-                  'flex items-center gap-2 px-3 py-2 pl-10 text-sm transition-colors',
-                  node.available ? 'hover:bg-muted/30' : 'opacity-40',
-                  selectedIds.has(node.id) && 'bg-primary/5',
+                  'flex flex-wrap sm:flex-nowrap items-center gap-2.5 px-3.5 py-2.5 pl-9 text-sm transition-colors',
+                  node.available ? 'hover:bg-muted/25 cursor-pointer' : 'opacity-40 cursor-not-allowed',
+                  isSelected && 'bg-primary/[0.04]',
                 )}
               >
                 <Checkbox
-                  checked={selectedIds.has(node.id)}
+                  checked={isSelected}
                   onCheckedChange={() => onToggle(node.id)}
+                  onClick={(e) => e.stopPropagation()}
                   disabled={!node.available}
                   className="shrink-0"
                 />
-                <span className="text-muted-foreground shrink-0">{node.icon}</span>
-                <span className="flex-1 truncate">{node.label}</span>
-                {/* Preview button */}
+                <span className={cn('shrink-0', isSelected ? 'text-primary' : 'text-muted-foreground')}>
+                  {node.icon}
+                </span>
+                <span className={cn('flex-1 min-w-[160px] truncate text-xs sm:text-sm', isSelected && 'font-medium')}>
+                  {node.label}
+                </span>
+
+                {/* Signature & Action controls */}
                 {node.available && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 shrink-0"
-                        disabled={isDownloading}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDownload(node);
-                        }}
-                      >
-                        {isDownloading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Download className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Download dokumen</TooltipContent>
-                  </Tooltip>
-                )}
-                {node.available && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 shrink-0"
-                        disabled={isLoading}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPreview(node);
-                        }}
-                      >
-                        {isLoading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Eye className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Preview dokumen</TooltipContent>
-                  </Tooltip>
-                )}
-                {/* Signature status + button */}
-                {node.available && (
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div
+                    className="flex items-center gap-1.5 shrink-0 ml-auto"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {rightSigned ? (
                       <Badge
                         variant="default"
-                        className="cursor-pointer bg-green-600 text-[10px] hover:bg-green-700"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        className="cursor-pointer bg-emerald-600 text-[10px] h-6 px-2 hover:bg-emerald-700"
+                        onClick={() =>
                           onSign(node, {
                             signerHint: 'Ganti penandatangan TTD kanan (kolom 1)',
                             signatureSlot: 'right',
                             requiredSignatures: Math.max(1, signedCount || required),
-                          });
-                        }}
+                          })
+                        }
                       >
                         Kanan OK
                       </Badge>
@@ -605,32 +590,31 @@ function CategoryNode({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-6 px-2 text-[10px] gap-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        className="h-6 px-2 text-[10px] gap-1 text-muted-foreground hover:text-foreground"
+                        onClick={() =>
                           onSign(node, {
                             signerHint: 'Pilih penandatangan untuk TTD kanan (kolom 1)',
                             signatureSlot: 'right',
                             requiredSignatures: 1,
-                          });
-                        }}
+                          })
+                        }
                       >
                         <PenLine className="h-3 w-3" />
-                        TTD kanan (1)
+                        TTD Kanan (1)
                       </Button>
                     )}
+
                     {leftSigned ? (
                       <Badge
                         variant="default"
-                        className="cursor-pointer bg-green-600 text-[10px] hover:bg-green-700"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        className="cursor-pointer bg-emerald-600 text-[10px] h-6 px-2 hover:bg-emerald-700"
+                        onClick={() =>
                           onSign(node, {
                             signerHint: 'Ganti penandatangan TTD kiri (kolom 2)',
                             signatureSlot: 'left',
                             requiredSignatures: Math.max(1, signedCount || required),
-                          });
-                        }}
+                          })
+                        }
                       >
                         Kiri OK
                       </Badge>
@@ -638,24 +622,65 @@ function CategoryNode({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-6 px-2 text-[10px] gap-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        className="h-6 px-2 text-[10px] gap-1 text-muted-foreground hover:text-foreground"
+                        onClick={() =>
                           onSign(node, {
                             signerHint: 'Pilih penandatangan untuk TTD kiri (kolom 2)',
                             signatureSlot: 'left',
                             requiredSignatures: 1,
-                          });
-                        }}
+                          })
+                        }
                       >
                         <PenLine className="h-3 w-3" />
-                        TTD kiri (2)
+                        TTD Kiri (2)
                       </Button>
                     )}
+
+                    <div className="h-4 w-px bg-border mx-0.5" />
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                          disabled={isLoading}
+                          onClick={() => onPreview(node)}
+                        >
+                          {isLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Preview dokumen</TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                          disabled={isDownloading}
+                          onClick={() => onDownload(node)}
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Download dokumen</TooltipContent>
+                    </Tooltip>
                   </div>
                 )}
                 {!node.available && (
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">Tidak tersedia</Badge>
+                  <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                    Tidak tersedia
+                  </Badge>
                 )}
               </div>
             );
@@ -864,9 +889,34 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
     });
   }, []);
 
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const handleSelectAllAvailable = useCallback(() => {
+    const allIds = effectiveNodes.filter((n) => n.available).map((n) => n.id);
+    setSelectedIds(new Set(allIds));
+    setOrderedIds((prev) => {
+      const existing = new Set(prev.filter((id) => allIds.includes(id)));
+      return [...prev.filter((id) => allIds.includes(id)), ...allIds.filter((id) => !existing.has(id))];
+    });
+  }, [effectiveNodes]);
+
   const handleDeselectAll = useCallback(() => {
     setSelectedIds(new Set());
     setOrderedIds([]);
+  }, []);
+
+  const handleReorderDrop = useCallback((sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    setOrderedIds((prev) => {
+      const fromIndex = prev.indexOf(sourceId);
+      const toIndex = prev.indexOf(targetId);
+      if (fromIndex < 0 || toIndex < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
   }, []);
 
   const handleMoveUp = useCallback((id: string) => {
@@ -1009,22 +1059,53 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
   }, [previewBlob, detail, toast]);
 
   const selectedCount = selectedIds.size;
+  const totalAvailableCount = useMemo(
+    () => effectiveNodes.filter((n) => n.available).length,
+    [effectiveNodes],
+  );
+  const allAvailableSelected = totalAvailableCount > 0 && selectedCount === totalAvailableCount;
 
   return (
-    <div className="space-y-4">
-      {/* Header actions */}
-      <div className="flex items-center justify-between">
-        {!hideTitle && (
-          <div>
-            <h3 className="text-sm font-medium">Cetakan Rekam Medis (PDF)</h3>
-            <p className="text-xs text-muted-foreground">
-              Pilih cetakan, atur urutan, lalu merge/download menjadi 1 file PDF.
-            </p>
-          </div>
-        )}
-        <div className="flex items-center gap-2">
+    <div className="space-y-3">
+      {/* Compact Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/80 bg-muted/25 px-3.5 py-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {!hideTitle ? (
+            <div>
+              <h3 className="text-sm font-semibold">Cetakan Rekam Medis (PDF)</h3>
+              <p className="text-xs text-muted-foreground">
+                Pilih dokumen, atur TTD, dan urutkan dengan drag &amp; drop untuk digabung menjadi 1 PDF.
+              </p>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+              <span>
+                Tersedia <strong className="text-foreground">{totalAvailableCount}</strong> dokumen siap cetak
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {totalAvailableCount > 0 && !allAvailableSelected && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 px-2.5 text-xs gap-1.5"
+              onClick={handleSelectAllAvailable}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              Pilih Semua ({totalAvailableCount})
+            </Button>
+          )}
           {selectedCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={handleDeselectAll}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+              onClick={handleDeselectAll}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
               Batal Pilih
             </Button>
           )}
@@ -1033,7 +1114,7 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
 
       {/* Progress bar */}
       {mergeProgress && (
-        <div className="space-y-1">
+        <div className="space-y-1 rounded-md border bg-muted/20 px-3 py-2">
           <p className="text-xs text-muted-foreground">
             Memproses {mergeProgress.current}/{mergeProgress.total} dokumen...
           </p>
@@ -1041,15 +1122,15 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left: Tree selection */}
-        <div className="lg:col-span-2 space-y-2">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-2.5">
           {isListDisabled ? (
-            <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+            <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
               Cetakan dinonaktifkan karena data rekam medis duplicate (casemix) belum tersedia.
             </div>
           ) : categories.length === 0 ? (
-            <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+            <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
               Belum ada dokumen cetakan yang tersedia dari data rekam medis duplicate.
             </div>
           ) : (
@@ -1072,94 +1153,148 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
           )}
         </div>
 
-        {/* Right: Selected order & actions */}
-        <div className="lg:sticky lg:top-4 lg:self-start space-y-3 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-          <div className="border rounded-lg p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium">Urutan Cetakan</h4>
-              <Badge variant="secondary" className="text-xs">{selectedCount} dipilih</Badge>
+        {/* Right: Selected order (Drag & Drop) & actions */}
+        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-2 space-y-3">
+          <div className="border border-border/80 rounded-md bg-card shadow-xs overflow-hidden">
+            <div className="flex items-center justify-between border-b bg-muted/40 px-3.5 py-2.5">
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wide">Urutan Cetakan</h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Tarik (drag &amp; drop) untuk mengatur urutan halaman
+                </p>
+              </div>
+              <Badge variant={selectedCount > 0 ? 'default' : 'secondary'} className="text-[11px] shrink-0">
+                {selectedCount} dipilih
+              </Badge>
             </div>
 
-            {orderedIds.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">
-                Belum ada cetakan yang dipilih.<br />Centang cetakan di sebelah kiri.
-              </p>
-            ) : (
-              <div className="space-y-1 max-h-[400px] overflow-y-auto">
-                {orderedIds.map((id, idx) => {
-                  const node = nodeMap.get(id);
-                  if (!node) return null;
-                  return (
-                    <div
-                      key={id}
-                      className="flex items-center gap-1.5 p-1.5 rounded border bg-background text-xs group"
-                    >
-                      <span className="shrink-0 text-muted-foreground w-5 text-center font-mono text-[10px]">
-                        {idx + 1}
-                      </span>
-                      <span className="text-muted-foreground shrink-0">{node.icon}</span>
-                      <span className="flex-1 truncate">{node.label}</span>
-                      <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-5 w-5"
-                          onClick={() => handlePreview(node)}
-                          title="Preview"
-                        >
-                          <Eye className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-5 w-5"
-                          onClick={() => handleMoveUp(id)}
-                          disabled={idx === 0}
-                          title="Naik"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-5 w-5"
-                          onClick={() => handleMoveDown(id)}
-                          disabled={idx === orderedIds.length - 1}
-                          title="Turun"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-5 w-5 text-destructive hover:text-destructive"
-                          onClick={() => handleRemove(id)}
-                          title="Hapus"
-                        >
-                          ×
-                        </Button>
+            <div className="p-3 space-y-3">
+              {orderedIds.length === 0 ? (
+                <div className="rounded-md border border-dashed py-8 px-4 text-center">
+                  <FileText className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1.5" />
+                  <p className="text-xs text-muted-foreground">
+                    Belum ada dokumen yang dipilih.
+                    <br />
+                    Centang dokumen di sebelah kiri untuk mulai menyusun urutan PDF.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-0.5">
+                  {orderedIds.map((id, idx) => {
+                    const node = nodeMap.get(id);
+                    if (!node) return null;
+                    const isDragging = draggedId === id;
+                    const isDragOver = dragOverId === id && draggedId !== id;
+
+                    return (
+                      <div
+                        key={id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedId(id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', id);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverId !== id) setDragOverId(id);
+                        }}
+                        onDragEnter={(e) => {
+                          e.preventDefault();
+                          if (dragOverId !== id) setDragOverId(id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverId === id) setDragOverId(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const sourceId = draggedId || e.dataTransfer.getData('text/plain');
+                          handleReorderDrop(sourceId, id);
+                          setDraggedId(null);
+                          setDragOverId(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedId(null);
+                          setDragOverId(null);
+                        }}
+                        className={cn(
+                          'flex items-center gap-2 px-2.5 py-2 rounded-md border bg-background text-xs transition-all select-none group',
+                          'cursor-grab active:cursor-grabbing hover:border-primary/40 hover:bg-muted/20',
+                          isDragging && 'opacity-45 border-dashed border-primary',
+                          isDragOver && 'border-primary ring-2 ring-primary/20 bg-primary/5',
+                        )}
+                      >
+                        <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0" />
+                        <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded bg-muted font-mono text-[10px] font-semibold text-foreground">
+                          {idx + 1}
+                        </span>
+                        <span className="text-muted-foreground shrink-0">{node.icon}</span>
+                        <span className="flex-1 truncate font-medium" title={node.label}>
+                          {node.label}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            onClick={() => handlePreview(node)}
+                            title="Preview dokumen"
+                          >
+                            <Eye className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleMoveUp(id)}
+                            disabled={idx === 0}
+                            title="Geser naik"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleMoveDown(id)}
+                            disabled={idx === orderedIds.length - 1}
+                            title="Geser turun"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            onClick={() => handleRemove(id)}
+                            title="Hapus dari daftar"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+
+              <Separator />
+
+              <div className="flex flex-col gap-2">
+                <Button
+                  onClick={handleMerge}
+                  disabled={isListDisabled || selectedCount === 0 || merging}
+                  className="w-full"
+                >
+                  {merging ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Eye className="mr-2 h-4 w-4" />
+                  )}
+                  Preview {selectedCount > 1 ? `& Merge (${selectedCount})` : `(${selectedCount})`}
+                </Button>
               </div>
-            )}
-
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <Button
-                onClick={handleMerge}
-                disabled={isListDisabled || selectedCount === 0 || merging}
-                className="w-full"
-              >
-                {merging ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Eye className="mr-2 h-4 w-4" />
-                )}
-                Preview {selectedCount > 1 ? `& Merge (${selectedCount})` : `(${selectedCount})`}
-              </Button>
             </div>
           </div>
 
@@ -1167,7 +1302,7 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
           <Dialog open={!!(previewUrl || loadingPreview)} onOpenChange={(open) => { if (!open) closePreview(); }}>
             <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-0 gap-0">
               <DialogHeader className="px-4 py-3 border-b shrink-0">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between pr-8">
                   <DialogTitle className="text-sm font-medium truncate pr-4">
                     {previewLabel || 'Preview PDF'}
                   </DialogTitle>

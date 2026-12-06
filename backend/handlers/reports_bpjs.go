@@ -270,23 +270,23 @@ func ReportEKlaim(c *gin.Context) {
 	var rows []EKlaimReportRow
 	db.Raw(`
 		SELECT ek.no_sep,
-			COALESCE(p.nama_lengkap, '-') AS nama_pasien,
-			TO_CHAR(ek.tgl_masuk, 'YYYY-MM-DD') AS tgl_masuk,
-			TO_CHAR(ek.tgl_pulang, 'YYYY-MM-DD') AS tgl_pulang,
-			CASE WHEN ek.jenis_rawat = '1' THEN 'Rawat Jalan'
-			     WHEN ek.jenis_rawat = '2' THEN 'Rawat Inap'
-			     WHEN ek.jenis_rawat = '3' THEN 'IGD' ELSE ek.jenis_rawat END AS jenis_rawat,
-			ek.state::text AS state,
-			ek.total_tarif_rs,
-			COALESCE(ek.inacbg_code, '-') AS inacbg_code,
-			ek.inacbg_tariff,
-			(ek.inacbg_tariff - ek.total_tarif_rs) AS selisih
-		FROM e_klaims ek
+			COALESCE(NULLIF(ek.nama_pasien, ''), p.nama_lengkap, '-') AS nama_pasien,
+			COALESCE(SUBSTRING(ek.tgl_masuk FROM 1 FOR 10), TO_CHAR(ek.created_at, 'YYYY-MM-DD')) AS tgl_masuk,
+			COALESCE(SUBSTRING(ek.tgl_pulang FROM 1 FOR 10), '-') AS tgl_pulang,
+			CASE WHEN ek.jenis_rawat = '1' THEN 'Rawat Inap'
+			     WHEN ek.jenis_rawat = '2' THEN 'Rawat Jalan'
+			     WHEN ek.jenis_rawat = '3' THEN 'IGD' ELSE COALESCE(ek.jenis_rawat, '-') END AS jenis_rawat,
+			ek.status::text AS state,
+			COALESCE(ek.tarif_rs, 0) AS total_tarif_rs,
+			COALESCE(NULLIF(ek.inacbg_cbg_code, ''), NULLIF(ek.cbg_code, ''), '-') AS inacbg_code,
+			COALESCE(ek.cbg_tariff, 0) AS inacbg_tariff,
+			(COALESCE(ek.cbg_tariff, 0) - COALESCE(ek.tarif_rs, 0)) AS selisih
+		FROM eklaim_locals ek
 		LEFT JOIN visits v ON v.id = ek.visit_id
 		LEFT JOIN registrations r ON r.id = v.registration_id
 		LEFT JOIN patients p ON p.id = r.patient_id
-		WHERE ek.deleted_at IS NULL AND ek.tgl_masuk BETWEEN ? AND ?
-		ORDER BY ek.tgl_masuk DESC
+		WHERE ek.deleted_at IS NULL AND ek.created_at::date BETWEEN ?::date AND ?::date
+		ORDER BY ek.created_at DESC
 	`, dr.StartDate, dr.EndDate).Scan(&rows)
 
 	// Summary
@@ -298,10 +298,10 @@ func ReportEKlaim(c *gin.Context) {
 	}
 	db.Raw(`
 		SELECT COUNT(*) AS total_kasus,
-			COALESCE(SUM(total_tarif_rs), 0) AS total_tarif_rs,
-			COALESCE(SUM(inacbg_tariff), 0) AS total_inacbg,
-			COALESCE(SUM(inacbg_tariff - total_tarif_rs), 0) AS total_selisih
-		FROM e_klaims WHERE deleted_at IS NULL AND tgl_masuk BETWEEN ? AND ?
+			COALESCE(SUM(tarif_rs), 0) AS total_tarif_rs,
+			COALESCE(SUM(cbg_tariff), 0) AS total_inacbg,
+			COALESCE(SUM(COALESCE(cbg_tariff, 0) - COALESCE(tarif_rs, 0)), 0) AS total_selisih
+		FROM eklaim_locals WHERE deleted_at IS NULL AND created_at::date BETWEEN ?::date AND ?::date
 	`, dr.StartDate, dr.EndDate).Scan(&summary)
 
 	if IsExcelExport(c) {

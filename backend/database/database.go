@@ -17,9 +17,8 @@ import (
 var DB *gorm.DB
 var CasemixDB *gorm.DB
 
-func Connect(dsn string, casemixDsn string) error {
+func Connect(dsn string) error {
 	var err error
-	casemixDsn = strings.TrimSpace(casemixDsn)
 
 	// Configure GORM with performance optimizations
 	gormConfig := &gorm.Config{
@@ -29,7 +28,7 @@ func Connect(dsn string, casemixDsn string) error {
 		DisableForeignKeyConstraintWhenMigrating: true,
 	}
 
-	// Main DB
+	// Main DB (single database for both clinical and casemix records)
 	DB, err = gorm.Open(postgres.Open(dsn), gormConfig)
 	if err != nil {
 		return fmt.Errorf("failed to connect to main database: %w", err)
@@ -37,22 +36,8 @@ func Connect(dsn string, casemixDsn string) error {
 	configurePool(DB)
 	sanitizeInventoryNullDefaults(DB)
 
-	if casemixDsn == "" || casemixDsn == dsn {
-		CasemixDB = DB
-		log.Println("Single database mode enabled: CasemixDB uses main database connection")
-		return nil
-	}
-
-	// Casemix DB
-	CasemixDB, err = gorm.Open(postgres.Open(casemixDsn), gormConfig)
-	if err != nil {
-		return fmt.Errorf("failed to connect to casemix database: %w", err)
-	}
-
-	// Configure connection pools
-	configurePool(CasemixDB)
-
-	log.Println("Databases connected successfully with connection pooling")
+	CasemixDB = DB
+	log.Println("Database connected successfully (single database mode)")
 	return nil
 }
 
@@ -107,17 +92,11 @@ func Migrate() error {
 
 	// Heal legacy NULL values before any migration touches NOT NULL constraints.
 	sanitizeInventoryNullDefaults(DB)
-	if CasemixDB != nil && CasemixDB != DB {
-		sanitizeInventoryNullDefaults(CasemixDB)
-	}
 
 	// ==========================================
 	// STEP 1: Drop ALL existing foreign key constraints
 	// ==========================================
 	dropAllForeignKeys(DB)
-	if CasemixDB != nil && CasemixDB != DB {
-		dropAllForeignKeys(CasemixDB)
-	}
 
 	// ==========================================
 	// STEP 2: Handle legacy schema migrations
@@ -315,6 +294,8 @@ func Migrate() error {
 		&models.NursingCare{}, &models.BedTransfer{},
 		&models.MedicineAdministrationTimesheetItem{}, &models.MedicineAdministrationTimesheetEntry{},
 		&models.VisitProcedure{}, &models.VisitProcedureResult{},
+		&models.SickLetter{}, &models.DeathCertificate{}, &models.HealthCertificate{},
+		&models.BirthCertificate{}, &models.LeaveCertificate{}, &models.MCUCertificate{},
 		&models.MedicalRecordEditLog{},
 		&models.FallRiskAssessment{}, // Resiko Jatuh
 		&models.BersalinRecord{},     // Bersalin / Partus
@@ -341,64 +322,6 @@ func Migrate() error {
 
 	if err != nil {
 		return err
-	}
-
-	// ==========================================
-	// STEP 4: Auto-migrate Casemix database (Mirrored RM tables)
-	// ==========================================
-	if CasemixDB == nil {
-		return fmt.Errorf("casemix database connection is not initialized")
-	}
-
-	if CasemixDB == DB {
-		log.Println("Skipping separate Casemix migration: using main database connection")
-	} else {
-		log.Println("Migrating Casemix database...")
-		err = CasemixDB.AutoMigrate(
-			&models.Triage{},               // Triage (UGD/IGD only)
-			&models.Anamnesis{},            // Anamnesis
-			&models.PhysicalExamination{},  // Physical Examination
-			&models.Diagnosis{},            // Diagnoses
-			&models.DiagnosisSummary{},     // Diagnosis Summary
-			&models.AssessmentPlan{},       // Assessment & Plan
-			&models.Disposition{},          // Disposition/Discharge
-			&models.DischargePlanning{},    // Discharge Planning checklist
-			&models.BodyMarker{},           // Body marker images and points
-			&models.VitalSign{},            // Vital Signs History
-			&models.MedicineOrder{},        // Medicine Orders
-			&models.MedicineOrderItem{},    // Medicine Order Items
-			&models.PrescriptionReview{},   // Telaah Resep
-			&models.MedicineReturn{},       // Return Obat
-			&models.ProcedureOrder{},       // Procedure Orders
-			&models.ProcedureOrderItem{},   // Procedure Order Items
-			&models.ProcedureOrderResult{}, // Procedure Order Results
-			&models.VisitProcedure{},       // Visit Procedures
-			&models.VisitProcedureResult{}, // Visit Procedure Results
-			&models.CPPT{},                 // CPPT
-			&models.FluidBalance{},         // Fluid Balance
-			&models.NursingCare{},          // Nursing Care
-			&models.FallRiskAssessment{},   // Fall Risk
-			&models.BersalinRecord{},       // Bersalin
-			&models.VisitBHPUsage{},        // Penggunaan BHP
-			&models.BedTransfer{},          // Bed Transfer/Mutation
-			// Digital Signatures & Audit Trail
-			&models.SignatureLog{},            // Signature Activity Logs
-			&models.DocumentSignature{},       // Document Signature Status
-			&models.DocumentSignatureSigner{}, // Signer-level status for multi-signature
-			&models.DocumentPDFCache{},        // Cached PDF blobs for cetakan
-			// Nutrition/Gizi Management
-			&models.NutritionIngredient{},     // Master Bahan Gizi
-			&models.NutritionMenu{},           // Master Menu Makanan
-			&models.NutritionMenuIngredient{}, // Komposisi bahan per menu
-			&models.NutritionPackage{},        // Master Paket Makanan
-			&models.NutritionPackageItem{},    // Item Paket Makanan
-			&models.NutritionOrder{},          // Order Gizi Pasien
-			&models.NutritionOrderItem{},      // Item Order Gizi
-		)
-
-		if err != nil {
-			return err
-		}
 	}
 
 	// Drop old unique index on nutrition_package_items if exists (replaced with regular composite index)
@@ -678,6 +601,15 @@ func createMedicalRecordCasemixIndexes() {
 		DB.Exec(fmt.Sprintf("CREATE UNIQUE INDEX IF NOT EXISTS idx_%s_original_visit_unique ON %s(visit_id) WHERE deleted_at IS NULL AND is_casemix = false", table, table))
 		DB.Exec(fmt.Sprintf("CREATE UNIQUE INDEX IF NOT EXISTS idx_%s_casemix_visit_unique ON %s(visit_id, casemix_eklaim_id) WHERE deleted_at IS NULL AND is_casemix = true", table, table))
 	}
+
+	// Visits table: allow Casemix duplicate visits to share visit_number with original visit
+	DB.Exec("ALTER TABLE visits DROP CONSTRAINT IF EXISTS idx_visits_visit_number")
+	DB.Exec("ALTER TABLE visits DROP CONSTRAINT IF EXISTS uni_visits_visit_number")
+	DB.Exec("DROP INDEX IF EXISTS idx_visits_visit_number")
+	DB.Exec("DROP INDEX IF EXISTS uni_visits_visit_number")
+	DB.Exec("CREATE INDEX IF NOT EXISTS idx_visits_visit_number ON visits(visit_number)")
+	DB.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_visit_number_unique ON visits(visit_number) WHERE deleted_at IS NULL AND (is_casemix = false OR is_casemix IS NULL)")
+	DB.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_casemix_visit_unique ON visits(source_visit_id, casemix_eklaim_id) WHERE deleted_at IS NULL AND is_casemix = true")
 
 	log.Println("Medical record casemix indexes normalized")
 }

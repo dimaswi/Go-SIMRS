@@ -42,6 +42,7 @@ func GetCPPTs(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	if visit.Room == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tidak ditemukan"})
@@ -144,6 +145,7 @@ func CreateCPPT(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	if visit.Room == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tidak ditemukan"})
@@ -354,6 +356,7 @@ func GetFluidBalances(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	if visit.Room == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tidak ditemukan"})
@@ -479,6 +482,7 @@ func CreateFluidBalance(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	if visit.Room == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tidak ditemukan"})
@@ -692,6 +696,7 @@ func GetNursingCares(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	// Nursing care only for inpatient visits
 	if visit.Room == nil {
@@ -811,6 +816,7 @@ func CreateNursingCare(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	if visit.Room == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Ruangan tidak ditemukan"})

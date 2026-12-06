@@ -558,6 +558,10 @@ type SickLetter struct {
 	VisitID uint   `gorm:"not null;index" json:"visit_id"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+
 	// Letter Details
 	LetterNumber string    `gorm:"size:50" json:"letter_number,omitempty"` // Nomor surat
 	StartDate    time.Time `json:"start_date"`                             // Tanggal mulai sakit
@@ -587,6 +591,10 @@ type DeathCertificate struct {
 	ID      uint  `gorm:"primaryKey" json:"id"`
 	VisitID uint  `gorm:"not null;index" json:"visit_id"`
 	Visit   Visit `gorm:"foreignKey:VisitID" json:"-"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
 
 	// Certificate number (auto-generated)
 	CertificateNumber string `gorm:"size:50;uniqueIndex" json:"certificate_number"`
@@ -664,6 +672,10 @@ type HealthCertificate struct {
 	VisitID uint   `gorm:"not null;index" json:"visit_id"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+
 	LetterNumber string    `gorm:"size:50" json:"letter_number,omitempty"`
 	ExamDate     time.Time `json:"exam_date"`
 	Purpose      string    `gorm:"size:200" json:"purpose,omitempty"`
@@ -694,6 +706,10 @@ type BirthCertificate struct {
 
 	VisitID uint   `gorm:"not null;index" json:"visit_id"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
 
 	LetterNumber string    `gorm:"size:50" json:"letter_number,omitempty"`
 	BirthDate    time.Time `json:"birth_date"`
@@ -735,6 +751,10 @@ type LeaveCertificate struct {
 	VisitID uint   `gorm:"not null;index" json:"visit_id"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+
 	LetterNumber string    `gorm:"size:50" json:"letter_number,omitempty"`
 	LeaveType    string    `gorm:"size:50" json:"leave_type"` // sakit, hamil, melahirkan, lainnya
 	StartDate    time.Time `json:"start_date"`
@@ -768,6 +788,10 @@ type MCUCertificate struct {
 
 	VisitID uint   `gorm:"not null;index" json:"visit_id"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
 
 	LetterNumber   string    `gorm:"size:50" json:"letter_number,omitempty"`
 	ExamDate       time.Time `json:"exam_date"`

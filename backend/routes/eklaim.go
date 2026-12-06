@@ -9,42 +9,6 @@ import (
 
 // RegisterEKlaimRoutes registers all E-Klaim related routes
 func RegisterEKlaimRoutes(r *gin.RouterGroup) {
-	eklaim := r.Group("/eklaim")
-	eklaim.Use(middleware.AuthMiddleware())
-	{
-		// CRUD Operations
-		eklaim.GET("", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaims)
-		eklaim.GET("/:id", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaim)
-		eklaim.POST("", middleware.RequirePermission("eklaim.create"), handlers.CreateEKlaim)
-		eklaim.PUT("/:id", middleware.RequirePermission("eklaim.edit"), handlers.UpdateEKlaim)
-
-		// Diagnosis Management
-		eklaim.POST("/:id/diagnosis", middleware.RequirePermission("eklaim.edit"), handlers.AddEKlaimDiagnosis)
-		eklaim.DELETE("/:id/diagnosis/:diagnosisId", middleware.RequirePermission("eklaim.edit"), handlers.RemoveEKlaimDiagnosis)
-
-		// Procedure Management
-		eklaim.POST("/:id/procedure", middleware.RequirePermission("eklaim.edit"), handlers.AddEKlaimProcedure)
-		eklaim.DELETE("/:id/procedure/:procedureId", middleware.RequirePermission("eklaim.edit"), handlers.RemoveEKlaimProcedure)
-
-		// iDRG Flow (Sesuai 25 Kriteria KEMENKES)
-		eklaim.POST("/:id/grouping-idrg", middleware.RequirePermission("eklaim.grouping"), handlers.GroupingIDRG)
-		eklaim.POST("/:id/final-idrg", middleware.RequirePermission("eklaim.final"), handlers.FinalIDRG)
-		eklaim.POST("/:id/edit-idrg", middleware.RequirePermission("eklaim.edit"), handlers.EditIDRG)
-
-		// INACBG Flow
-		eklaim.POST("/:id/import-inacbg", middleware.RequirePermission("eklaim.edit"), handlers.ImportToINACBG)
-		eklaim.POST("/:id/grouping-inacbg", middleware.RequirePermission("eklaim.grouping"), handlers.GroupingINACBG)
-		eklaim.POST("/:id/final-inacbg", middleware.RequirePermission("eklaim.final"), handlers.FinalINACBG)
-		eklaim.POST("/:id/edit-inacbg", middleware.RequirePermission("eklaim.edit"), handlers.EditINACBG)
-
-		// Final Claim & Send
-		eklaim.POST("/:id/final-claim", middleware.RequirePermission("eklaim.final"), handlers.FinalClaim)
-		eklaim.POST("/:id/send-claim", middleware.RequirePermission("eklaim.send"), handlers.SendClaim)
-
-		// Logs
-		eklaim.GET("/:id/logs", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimLogs)
-	}
-
 	// ==================== E-KLAIM LOCAL SERVER ====================
 	// Fitur integrasi dengan E-Klaim local server (BPJS desktop app)
 	// Navigasi: List SEP → Eklaim → Report → Log
@@ -136,19 +100,5 @@ func RegisterEKlaimRoutes(r *gin.RouterGroup) {
 		// === Claim Send & Re-edit ===
 		eklaimLocal.POST("/:id/send-claim", middleware.RequirePermission("eklaim.send"), handlers.SendClaimSend)
 		eklaimLocal.POST("/:id/reedit-claim", middleware.RequirePermission("eklaim.edit"), handlers.SendClaimReeditLocal)
-
-		// === Casemix RM (Standalone Database) ===
-		eklaimLocal.GET("/casemix-rm/:visitId", middleware.RequirePermission("eklaim.view"), handlers.GetCasemixRM)
-		eklaimLocal.PUT("/casemix-rm/:visitId/anamnesis", middleware.RequirePermission("eklaim.edit"), handlers.UpdateCasemixAnamnesis)
-		eklaimLocal.PUT("/casemix-rm/:visitId/triage", middleware.RequirePermission("eklaim.edit"), handlers.UpdateCasemixTriage)
-		eklaimLocal.PUT("/casemix-rm/:visitId/physical-exam", middleware.RequirePermission("eklaim.edit"), handlers.UpdateCasemixPhysicalExam)
-		eklaimLocal.PUT("/casemix-rm/:visitId/assessment-plan", middleware.RequirePermission("eklaim.edit"), handlers.UpdateCasemixAssessmentPlan)
-		eklaimLocal.PUT("/casemix-rm/:visitId/disposition", middleware.RequirePermission("eklaim.edit"), handlers.UpdateCasemixDisposition)
-		eklaimLocal.POST("/casemix-rm/:visitId/diagnoses", handlers.AddCasemixDiagnosis)
-		eklaimLocal.PUT("/casemix-rm/:visitId/diagnoses", handlers.UpdateCasemixDiagnoses)
-		eklaimLocal.DELETE("/casemix-rm/:visitId/diagnoses/:diagId", handlers.RemoveCasemixDiagnosis)
-		eklaimLocal.POST("/casemix-rm/:visitId/procedures", handlers.AddCasemixProcedure)
-		eklaimLocal.PUT("/casemix-rm/:visitId/procedures", handlers.UpdateCasemixProcedures)
-		eklaimLocal.DELETE("/casemix-rm/:visitId/procedures/:procId", handlers.RemoveCasemixProcedure)
 	}
 }

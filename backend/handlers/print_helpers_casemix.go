@@ -77,25 +77,9 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 	casemixEklaimID := rmDup.EKlaimLocalID
 	cmx := database.CasemixDB
 
-	// Anamnesis
-	anamnesisUpdates := map[string]interface{}{
-		"is_casemix":                 true,
-		"casemix_eklaim_id":          casemixEklaimID,
-		"anamnesis_source":           rmDup.AnamnesisSource,
-		"functional_status":          rmDup.FunctionalStatus,
-		"chief_complaint":            rmDup.ChiefComplaint,
-		"history_of_present_illness": rmDup.HistoryOfPresentIllness,
-		"past_medical_history":       rmDup.PastMedicalHistory,
-		"family_history":             rmDup.FamilyHistory,
-		"social_history":             rmDup.SocialHistory,
-		"allergies":                  rmDup.Allergies,
-		"current_medications":        rmDup.CurrentMedications,
-		"review_of_systems":          rmDup.ReviewOfSystems,
-	}
+	// Anamnesis — seed only if missing so edits in rm-casemix-page are preserved
 	var anamnesis models.Anamnesis
-	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&anamnesis).Error; err == nil {
-		cmx.Model(&anamnesis).Updates(anamnesisUpdates)
-	} else {
+	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&anamnesis).Error; err != nil {
 		anamnesis = models.Anamnesis{
 			VisitID:                 rmDup.VisitID,
 			IsCasemix:               true,
@@ -114,56 +98,9 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		cmx.Create(&anamnesis)
 	}
 
-	// Physical Examination
-	physicalUpdates := map[string]interface{}{
-		"is_casemix":         true,
-		"casemix_eklaim_id":  casemixEklaimID,
-		"general_condition":  rmDup.GeneralCondition,
-		"consciousness":      rmDup.Consciousness,
-		"blood_pressure":     rmDup.BloodPressure,
-		"systolic":           rmDup.Systolic,
-		"diastolic":          rmDup.Diastolic,
-		"heart_rate":         rmDup.HeartRate,
-		"respiratory_rate":   rmDup.RespiratoryRate,
-		"temperature":        rmDup.Temperature,
-		"oxygen_saturation":  rmDup.OxygenSaturation,
-		"weight":             rmDup.Weight,
-		"height":             rmDup.Height,
-		"bmi":                rmDup.BMI,
-		"head_circum":        rmDup.HeadCircum,
-		"waist":              rmDup.Waist,
-		"pain_method":        rmDup.PainMethod,
-		"pain_scale":         rmDup.PainScale,
-		"pain_location":      rmDup.PainLocation,
-		"head":               rmDup.Head,
-		"eyes":               rmDup.Eyes,
-		"ears":               rmDup.Ears,
-		"nose":               rmDup.Nose,
-		"throat":             rmDup.Throat,
-		"ent":                rmDup.ENT,
-		"neck":               rmDup.Neck,
-		"chest":              rmDup.Chest,
-		"thorax":             rmDup.Thorax,
-		"heart":              rmDup.Heart,
-		"cardiac":            rmDup.Cardiac,
-		"lungs":              rmDup.Lungs,
-		"pulmonary":          rmDup.Pulmonary,
-		"abdomen":            rmDup.Abdomen,
-		"extremities":        rmDup.Extremities,
-		"skin":               rmDup.Skin,
-		"neurological":       rmDup.Neurological,
-		"musculoskel":        rmDup.Musculoskel,
-		"genitourinary":      rmDup.Genitourinary,
-		"other_findings":     rmDup.OtherFindings,
-		"ecg_performed":      rmDup.ECGPerformed,
-		"ecg_result":         rmDup.ECGResult,
-		"ecg_interpretation": rmDup.ECGInterpretation,
-		"ecg_notes":          rmDup.ECGNotes,
-	}
+	// Physical Examination — seed only if missing
 	var physical models.PhysicalExamination
-	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&physical).Error; err == nil {
-		cmx.Model(&physical).Updates(physicalUpdates)
-	} else {
+	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&physical).Error; err != nil {
 		physical = models.PhysicalExamination{
 			VisitID:           rmDup.VisitID,
 			IsCasemix:         true,
@@ -213,25 +150,9 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		cmx.Create(&physical)
 	}
 
-	// Assessment Plan
-	assessmentUpdates := map[string]interface{}{
-		"is_casemix":          true,
-		"casemix_eklaim_id":   casemixEklaimID,
-		"clinical_assessment": rmDup.ClinicalAssessment,
-		"prognosis":           rmDup.Prognosis,
-		"treatment_plan":      rmDup.TreatmentPlan,
-		"medication_plan":     rmDup.MedicationPlan,
-		"diet_plan":           rmDup.DietPlan,
-		"activity_plan":       rmDup.ActivityPlan,
-		"education_plan":      rmDup.EducationPlan,
-		"monitoring_plan":     rmDup.MonitoringPlan,
-		"procedure_plan":      rmDup.ProcedurePlan,
-		"consultation_plan":   rmDup.ConsultationPlan,
-	}
+	// Assessment Plan — seed only if missing
 	var assessment models.AssessmentPlan
-	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&assessment).Error; err == nil {
-		cmx.Model(&assessment).Updates(assessmentUpdates)
-	} else {
+	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&assessment).Error; err != nil {
 		assessment = models.AssessmentPlan{
 			VisitID:            rmDup.VisitID,
 			IsCasemix:          true,
@@ -250,34 +171,9 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		cmx.Create(&assessment)
 	}
 
-	// Disposition
-	dispositionUpdates := map[string]interface{}{
-		"is_casemix":            true,
-		"casemix_eklaim_id":     casemixEklaimID,
-		"disposition_type":      rmDup.DispositionType,
-		"disposition_note":      rmDup.DispositionNote,
-		"discharge_status":      rmDup.DischargeStatus,
-		"discharge_condition":   rmDup.DischargeCondition,
-		"discharge_instruction": rmDup.DischargeInstruction,
-		"discharge_medication":  rmDup.DischargeMedication,
-		"follow_up_instruction": rmDup.FollowUpInstruction,
-		"referral_facility":     rmDup.ReferralFacility,
-		"referral_reason":       rmDup.ReferralReason,
-		"referral_diagnosis":    rmDup.ReferralDiagnosis,
-		"referral_therapy":      rmDup.ReferralTherapy,
-		"referral_notes":        rmDup.ReferralNotes,
-		"death_cause":           rmDup.DeathCause,
-	}
-	if followUpDate := parseFollowUpDate(rmDup.FollowUpDate); followUpDate != nil {
-		dispositionUpdates["follow_up_date"] = *followUpDate
-	}
-	if deathTime := parseRMDuplicateDateTime(rmDup.DeathTime); !deathTime.IsZero() {
-		dispositionUpdates["death_time"] = deathTime
-	}
+	// Disposition — seed only if missing
 	var disposition models.Disposition
-	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&disposition).Error; err == nil {
-		cmx.Model(&disposition).Updates(dispositionUpdates)
-	} else {
+	if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&disposition).Error; err != nil {
 		disposition = models.Disposition{
 			VisitID:              rmDup.VisitID,
 			IsCasemix:            true,
@@ -303,36 +199,10 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		cmx.Create(&disposition)
 	}
 
-	// Triage
+	// Triage — seed only if missing
 	if rmDup.HasTriage {
-		triageUpdates := map[string]interface{}{
-			"is_casemix":        true,
-			"casemix_eklaim_id": casemixEklaimID,
-			"arrival_mode":      rmDup.TriageArrivalMode,
-			"triage_complaint":  rmDup.TriageComplaint,
-			"triage_level":      rmDup.TriageLevel,
-			"airway":            rmDup.TriageAirway,
-			"airway_note":       rmDup.TriageAirwayNote,
-			"breathing":         rmDup.TriageBreathing,
-			"breathing_note":    rmDup.TriageBreathingNote,
-			"breathing_rate":    rmDup.TriageRespiratoryRate,
-			"circulation":       rmDup.TriageCirculation,
-			"circulation_note":  rmDup.TriageCirculationNote,
-			"blood_pressure":    rmDup.TriageBloodPressure,
-			"heart_rate":        rmDup.TriageHeartRate,
-			"temperature":       rmDup.TriageTemperature,
-			"oxygen_saturation": rmDup.TriageOxygenSat,
-			"pain_scale":        rmDup.TriagePainScale,
-			"gcs_e":             rmDup.TriageGCSE,
-			"gcs_v":             rmDup.TriageGCSV,
-			"gcs_m":             rmDup.TriageGCSM,
-			"triage_assessment": rmDup.TriageAssessment,
-			"immediate_actions": rmDup.TriageImmediateAction,
-		}
 		var triage models.Triage
-		if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&triage).Error; err == nil {
-			cmx.Model(&triage).Updates(triageUpdates)
-		} else {
+		if err := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).First(&triage).Error; err != nil {
 			triage = models.Triage{
 				VisitID:          rmDup.VisitID,
 				IsCasemix:        true,
@@ -362,169 +232,177 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		}
 	}
 
-	// Diagnoses
-	diagQuery := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID)
-	diagQuery.Delete(&models.Diagnosis{})
-	for i, d := range rmDup.Diagnoses {
-		diag := models.Diagnosis{
-			VisitID:         rmDup.VisitID,
-			IsCasemix:       true,
-			CasemixEklaimID: &casemixEklaimID,
-			Type:            d.Type,
-			ICD10Code:       d.ICD10Code,
-			ICD10Name:       d.ICD10Name,
+	// Diagnoses — seed only if missing
+	var diagCount int64
+	cmx.Model(&models.Diagnosis{}).Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).Count(&diagCount)
+	if diagCount == 0 {
+		for i, d := range rmDup.Diagnoses {
+			diag := models.Diagnosis{
+				VisitID:         rmDup.VisitID,
+				IsCasemix:       true,
+				CasemixEklaimID: &casemixEklaimID,
+				Type:            d.Type,
+				ICD10Code:       d.ICD10Code,
+				ICD10Name:       d.ICD10Name,
+			}
+			if diag.Type == "" {
+				diag.Type = "secondary"
+			}
+			if diag.ICD10Code == "" {
+				diag.ICD10Code = fmt.Sprintf("DUP-%d", i+1)
+			}
+			if diag.ICD10Name == "" {
+				diag.ICD10Name = "-"
+			}
+			cmx.Create(&diag)
 		}
-		if diag.Type == "" {
-			diag.Type = "secondary"
-		}
-		if diag.ICD10Code == "" {
-			diag.ICD10Code = fmt.Sprintf("DUP-%d", i+1)
-		}
-		if diag.ICD10Name == "" {
-			diag.ICD10Name = "-"
-		}
-		cmx.Create(&diag)
 	}
 
-	// CPPT
-	cpptQuery := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID)
-	cpptQuery.Delete(&models.CPPT{})
-	for _, row := range rmDup.CPPTNotes {
-		if row.IsFake {
-			continue
+	// CPPT — seed only if missing
+	var cpptCount int64
+	cmx.Model(&models.CPPT{}).Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).Count(&cpptCount)
+	if cpptCount == 0 {
+		for _, row := range rmDup.CPPTNotes {
+			if row.IsFake {
+				continue
+			}
+			recordDate := parseRMDuplicateDateTime(row.RecordDate)
+			if recordDate.IsZero() {
+				recordDate = time.Now()
+			}
+			cppt := models.CPPT{
+				VisitID:          rmDup.VisitID,
+				IsCasemix:        true,
+				CasemixEklaimID:  &casemixEklaimID,
+				RecordDate:       recordDate,
+				Profession:       row.Profession,
+				CPPTFormat:       row.CPPTFormat,
+				Subjective:       row.Subjective,
+				Objective:        row.Objective,
+				Assessment:       row.Assessment,
+				Plan:             row.Plan,
+				Instruction:      row.Instruction,
+				BloodPressure:    row.BloodPressure,
+				HeartRate:        row.HeartRate,
+				RespiratoryRate:  row.RespiratoryRate,
+				Temperature:      row.Temperature,
+				OxygenSaturation: row.OxygenSaturation,
+				PainScale:        row.PainScale,
+			}
+			if cppt.Profession == "" {
+				cppt.Profession = models.CPPTProfessionDoctor
+			}
+			if cppt.CPPTFormat == "" {
+				cppt.CPPTFormat = models.CPPTFormatSOAP
+			}
+			cmx.Create(&cppt)
 		}
-		recordDate := parseRMDuplicateDateTime(row.RecordDate)
-		if recordDate.IsZero() {
-			recordDate = time.Now()
-		}
-		cppt := models.CPPT{
-			VisitID:          rmDup.VisitID,
-			IsCasemix:        true,
-			CasemixEklaimID:  &casemixEklaimID,
-			RecordDate:       recordDate,
-			Profession:       row.Profession,
-			CPPTFormat:       row.CPPTFormat,
-			Subjective:       row.Subjective,
-			Objective:        row.Objective,
-			Assessment:       row.Assessment,
-			Plan:             row.Plan,
-			Instruction:      row.Instruction,
-			BloodPressure:    row.BloodPressure,
-			HeartRate:        row.HeartRate,
-			RespiratoryRate:  row.RespiratoryRate,
-			Temperature:      row.Temperature,
-			OxygenSaturation: row.OxygenSaturation,
-			PainScale:        row.PainScale,
-		}
-		if cppt.Profession == "" {
-			cppt.Profession = models.CPPTProfessionDoctor
-		}
-		if cppt.CPPTFormat == "" {
-			cppt.CPPTFormat = models.CPPTFormatSOAP
-		}
-		cmx.Create(&cppt)
 	}
 
-	// Nursing Care
-	nursingQuery := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID)
-	nursingQuery.Delete(&models.NursingCare{})
-	for _, row := range rmDup.NursingCares {
-		if row.IsFake {
-			continue
+	// Nursing Care — seed only if missing
+	var nursingCount int64
+	cmx.Model(&models.NursingCare{}).Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).Count(&nursingCount)
+	if nursingCount == 0 {
+		for _, row := range rmDup.NursingCares {
+			if row.IsFake {
+				continue
+			}
+			recordDate := parseRMDuplicateDateTime(row.RecordDate)
+			if recordDate.IsZero() {
+				recordDate = time.Now()
+			}
+			implementationTime := parseRMDuplicateDateTime(row.ImplementationTime)
+			nursing := models.NursingCare{
+				VisitID:                 rmDup.VisitID,
+				IsCasemix:               true,
+				CasemixEklaimID:         &casemixEklaimID,
+				RecordDate:              recordDate,
+				ShiftType:               row.ShiftType,
+				ChiefComplaint:          row.ChiefComplaint,
+				PainAssessment:          row.PainAssessment,
+				PainScale:               row.PainScale,
+				ConsciousnessLevel:      row.ConsciousnessLevel,
+				FunctionalStatus:        row.FunctionalStatus,
+				FallRiskAssessment:      row.FallRiskAssessment,
+				FallRiskScore:           row.FallRiskScore,
+				NutritionAssessment:     row.NutritionAssessment,
+				SkinAssessment:          row.SkinAssessment,
+				PressureUlcerRisk:       row.PressureUlcerRisk,
+				BloodPressure:           row.BloodPressure,
+				HeartRate:               row.HeartRate,
+				RespiratoryRate:         row.RespiratoryRate,
+				Temperature:             row.Temperature,
+				OxygenSaturation:        row.OxygenSaturation,
+				NursingDiagnosis:        row.NursingDiagnosis,
+				NursingDiagnosisCode:    row.NursingDiagnosisCode,
+				ProblemEtiology:         row.ProblemEtiology,
+				SignsSymptoms:           row.SignsSymptoms,
+				NursingOutcome:          row.NursingOutcome,
+				NursingOutcomeCode:      row.NursingOutcomeCode,
+				OutcomeIndicators:       row.OutcomeIndicators,
+				OutcomeTarget:           row.OutcomeTarget,
+				NursingIntervention:     row.NursingIntervention,
+				NursingInterventionCode: row.NursingInterventionCode,
+				ObservationActions:      row.ObservationActions,
+				TherapeuticActions:      row.TherapeuticActions,
+				EducationActions:        row.EducationActions,
+				CollaborationActions:    row.CollaborationActions,
+				Implementation:          row.Implementation,
+				PatientResponse:         row.PatientResponse,
+				EvaluationSubjective:    row.EvaluationSubjective,
+				EvaluationObjective:     row.EvaluationObjective,
+				EvaluationAnalysis:      row.EvaluationAnalysis,
+				EvaluationPlanning:      row.EvaluationPlanning,
+				ProblemStatus:           row.ProblemStatus,
+				Notes:                   row.Notes,
+			}
+			if !implementationTime.IsZero() {
+				nursing.ImplementationTime = implementationTime
+			}
+			cmx.Create(&nursing)
 		}
-		recordDate := parseRMDuplicateDateTime(row.RecordDate)
-		if recordDate.IsZero() {
-			recordDate = time.Now()
-		}
-		implementationTime := parseRMDuplicateDateTime(row.ImplementationTime)
-		nursing := models.NursingCare{
-			VisitID:                 rmDup.VisitID,
-			IsCasemix:               true,
-			CasemixEklaimID:         &casemixEklaimID,
-			RecordDate:              recordDate,
-			ShiftType:               row.ShiftType,
-			ChiefComplaint:          row.ChiefComplaint,
-			PainAssessment:          row.PainAssessment,
-			PainScale:               row.PainScale,
-			ConsciousnessLevel:      row.ConsciousnessLevel,
-			FunctionalStatus:        row.FunctionalStatus,
-			FallRiskAssessment:      row.FallRiskAssessment,
-			FallRiskScore:           row.FallRiskScore,
-			NutritionAssessment:     row.NutritionAssessment,
-			SkinAssessment:          row.SkinAssessment,
-			PressureUlcerRisk:       row.PressureUlcerRisk,
-			BloodPressure:           row.BloodPressure,
-			HeartRate:               row.HeartRate,
-			RespiratoryRate:         row.RespiratoryRate,
-			Temperature:             row.Temperature,
-			OxygenSaturation:        row.OxygenSaturation,
-			NursingDiagnosis:        row.NursingDiagnosis,
-			NursingDiagnosisCode:    row.NursingDiagnosisCode,
-			ProblemEtiology:         row.ProblemEtiology,
-			SignsSymptoms:           row.SignsSymptoms,
-			NursingOutcome:          row.NursingOutcome,
-			NursingOutcomeCode:      row.NursingOutcomeCode,
-			OutcomeIndicators:       row.OutcomeIndicators,
-			OutcomeTarget:           row.OutcomeTarget,
-			NursingIntervention:     row.NursingIntervention,
-			NursingInterventionCode: row.NursingInterventionCode,
-			ObservationActions:      row.ObservationActions,
-			TherapeuticActions:      row.TherapeuticActions,
-			EducationActions:        row.EducationActions,
-			CollaborationActions:    row.CollaborationActions,
-			Implementation:          row.Implementation,
-			PatientResponse:         row.PatientResponse,
-			EvaluationSubjective:    row.EvaluationSubjective,
-			EvaluationObjective:     row.EvaluationObjective,
-			EvaluationAnalysis:      row.EvaluationAnalysis,
-			EvaluationPlanning:      row.EvaluationPlanning,
-			ProblemStatus:           row.ProblemStatus,
-			Notes:                   row.Notes,
-		}
-		if !implementationTime.IsZero() {
-			nursing.ImplementationTime = implementationTime
-		}
-		cmx.Create(&nursing)
 	}
 
-	// Fluid Balance
-	fluidQuery := cmx.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID)
-	fluidQuery.Delete(&models.FluidBalance{})
-	for _, row := range rmDup.FluidBalances {
-		if row.IsFake {
-			continue
+	// Fluid Balance — seed only if missing
+	var fluidCount int64
+	cmx.Model(&models.FluidBalance{}).Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).Count(&fluidCount)
+	if fluidCount == 0 {
+		for _, row := range rmDup.FluidBalances {
+			if row.IsFake {
+				continue
+			}
+			recordDate := parseRMDuplicateDateTime(row.RecordDate)
+			if recordDate.IsZero() {
+				recordDate = time.Now()
+			}
+			fluid := models.FluidBalance{
+				VisitID:         rmDup.VisitID,
+				IsCasemix:       true,
+				CasemixEklaimID: &casemixEklaimID,
+				RecordDate:      recordDate,
+				ShiftType:       row.ShiftType,
+				OralDrink:       row.OralDrink,
+				OralFood:        row.OralFood,
+				OralMedicine:    row.OralMedicine,
+				IVFluid:         row.IVFluid,
+				IVMedicine:      row.IVMedicine,
+				BloodProduct:    row.BloodProduct,
+				EnteralFeed:     row.EnteralFeed,
+				OtherIntake:     row.OtherIntake,
+				UrineAmount:     row.UrineAmount,
+				FecesAmount:     row.FecesAmount,
+				VomitAmount:     row.VomitAmount,
+				DrainAmount:     row.DrainAmount,
+				BloodLoss:       row.BloodLoss,
+				IWL:             row.IWL,
+				OtherOutput:     row.OtherOutput,
+				TotalIntake:     row.TotalIntake,
+				TotalOutput:     row.TotalOutput,
+				Balance:         row.Balance,
+				Notes:           row.Notes,
+			}
+			cmx.Create(&fluid)
 		}
-		recordDate := parseRMDuplicateDateTime(row.RecordDate)
-		if recordDate.IsZero() {
-			recordDate = time.Now()
-		}
-		fluid := models.FluidBalance{
-			VisitID:         rmDup.VisitID,
-			IsCasemix:       true,
-			CasemixEklaimID: &casemixEklaimID,
-			RecordDate:      recordDate,
-			ShiftType:       row.ShiftType,
-			OralDrink:       row.OralDrink,
-			OralFood:        row.OralFood,
-			OralMedicine:    row.OralMedicine,
-			IVFluid:         row.IVFluid,
-			IVMedicine:      row.IVMedicine,
-			BloodProduct:    row.BloodProduct,
-			EnteralFeed:     row.EnteralFeed,
-			OtherIntake:     row.OtherIntake,
-			UrineAmount:     row.UrineAmount,
-			FecesAmount:     row.FecesAmount,
-			VomitAmount:     row.VomitAmount,
-			DrainAmount:     row.DrainAmount,
-			BloodLoss:       row.BloodLoss,
-			IWL:             row.IWL,
-			OtherOutput:     row.OtherOutput,
-			TotalIntake:     row.TotalIntake,
-			TotalOutput:     row.TotalOutput,
-			Balance:         row.Balance,
-			Notes:           row.Notes,
-		}
-		cmx.Create(&fluid)
 	}
 }
 

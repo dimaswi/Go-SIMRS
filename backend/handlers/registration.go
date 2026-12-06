@@ -50,8 +50,8 @@ func GetRegistrations(c *gin.Context) {
 	var registrations []models.Registration
 	query := database.DB.Preload("Patient").Preload("DestinationRoom").
 		Preload("Doctor").
-		Preload("Visit").Preload("Visit.RoomQueue").
-		Preload("Visits").Preload("Visits.Room")
+		Preload("Visit", "(is_casemix = ? OR is_casemix IS NULL)", false).Preload("Visit.RoomQueue").
+		Preload("Visits", "(is_casemix = ? OR is_casemix IS NULL)", false).Preload("Visits.Room")
 
 	if !includeIndexSummary {
 		query = query.Preload("RegisteredBy").Preload("Queue")
@@ -415,8 +415,8 @@ func GetRegistration(c *gin.Context) {
 
 	if err := database.DB.Preload("Patient").Preload("DestinationRoom").
 		Preload("Doctor").Preload("RegisteredBy").Preload("Queue").
-		Preload("Visit").Preload("Visit.RoomQueue").
-		Preload("Visits").Preload("Visits.Room").
+		Preload("Visit", "(is_casemix = ? OR is_casemix IS NULL)", false).Preload("Visit.RoomQueue").
+		Preload("Visits", "(is_casemix = ? OR is_casemix IS NULL)", false).Preload("Visits.Room").
 		First(&registration, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Registration not found"})
 		return
@@ -1176,11 +1176,11 @@ func CreateRegistration(c *gin.Context) {
 		if room.ServiceType != "" {
 			serviceType = room.ServiceType
 		}
-		
-		isEmergencyOrInpatient := !room.HasSchedule || 
-			serviceType == "gawat_darurat" || 
-			serviceType == "rawat_inap" || 
-			serviceType == "ugd" || 
+
+		isEmergencyOrInpatient := !room.HasSchedule ||
+			serviceType == "gawat_darurat" ||
+			serviceType == "rawat_inap" ||
+			serviceType == "ugd" ||
 			serviceType == "igd"
 
 		if !isEmergencyOrInpatient {
@@ -2442,11 +2442,11 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 		if room.ServiceType != "" {
 			serviceType = room.ServiceType
 		}
-		
-		isEmergencyOrInpatient := !room.HasSchedule || 
-			serviceType == "gawat_darurat" || 
-			serviceType == "rawat_inap" || 
-			serviceType == "ugd" || 
+
+		isEmergencyOrInpatient := !room.HasSchedule ||
+			serviceType == "gawat_darurat" ||
+			serviceType == "rawat_inap" ||
+			serviceType == "ugd" ||
 			serviceType == "igd"
 
 		if !isEmergencyOrInpatient {
@@ -2784,10 +2784,10 @@ func CheckInScheduledRegistration(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Jadwal kontrol tidak memiliki tanggal"})
 			return
 		}
-		
+
 		now := time.Now()
 		scheduledDate := *registration.ScheduledDate
-		
+
 		if scheduledDate.Year() != now.Year() || scheduledDate.Month() != now.Month() || scheduledDate.Day() != now.Day() {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Hanya dapat check-in pada hari H sesuai jadwal kontrol"})
 			return
@@ -2967,7 +2967,7 @@ func CheckInScheduledRegistration(c *gin.Context) {
 						bpjsQueue.SyncStatus = "synced"
 						bpjsQueue.SyncError = ""
 						database.DB.Save(&bpjsQueue)
-						
+
 						t3 := now
 						t2 := now.Add(-3 * time.Minute)
 						t1 := now.Add(-8 * time.Minute)
@@ -3086,10 +3086,10 @@ func BPJSCheckinWithSEP(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Jadwal kontrol tidak memiliki tanggal"})
 			return
 		}
-		
+
 		now := time.Now()
 		scheduledDate := *registration.ScheduledDate
-		
+
 		if scheduledDate.Year() != now.Year() || scheduledDate.Month() != now.Month() || scheduledDate.Day() != now.Day() {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Hanya dapat check-in pada hari H sesuai jadwal kontrol"})
 			return
@@ -3526,7 +3526,7 @@ func BPJSCheckinWithSEP(c *gin.Context) {
 			bpjsService.UpdateTask(bpjsQueue.KodeBooking, 1, t1, nil)
 			bpjsService.UpdateTask(bpjsQueue.KodeBooking, 2, t2, nil)
 			bpjsService.UpdateTask(bpjsQueue.KodeBooking, 3, t3, nil)
-			
+
 			fmt.Printf("[BPJSCheckinWithSEP] Task 1, 2, dan 3 dikirim berurutan untuk kode_booking: %s\n", bpjsQueue.KodeBooking)
 		}
 	}()
@@ -4027,7 +4027,7 @@ func RescheduleRegistration(c *gin.Context) {
 	if input.NewRoom != nil {
 		registration.DestinationRoomID = *input.NewRoom
 	}
-	
+
 	if input.NewDoctor != nil {
 		registration.DoctorID = input.NewDoctor
 	}

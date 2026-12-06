@@ -27,6 +27,7 @@ func GetRoomProceduresForVisit(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	// Check if room allows procedures (rawat_jalan, rawat_inap, gawat_darurat)
 	allowedServiceTypes := []string{"rawat_jalan", "rawat_inap", "gawat_darurat"}
@@ -156,6 +157,7 @@ func CreateVisitProcedure(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	// Check if room allows procedures
 	allowedServiceTypes := []string{"rawat_jalan", "rawat_inap", "gawat_darurat"}

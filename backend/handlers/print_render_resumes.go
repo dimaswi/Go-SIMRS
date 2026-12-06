@@ -50,6 +50,8 @@ func printOutpatientResumeImpl(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
+	applyCasemixVisitOverlay(c, &visit)
 
 	if visit.Registration == nil || visit.Registration.Patient == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Patient data not found"})

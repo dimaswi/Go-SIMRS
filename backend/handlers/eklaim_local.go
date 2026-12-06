@@ -229,19 +229,58 @@ func DuplicateRM(c *gin.Context) {
 // duplicateRMLogic copies original RM data to Casemix marked records
 func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 	return database.DB.Transaction(func(tx *gorm.DB) error {
-		// 1. Delete old Casemix records
-		tables := []string{
+		// 1. Delete old Casemix records scoped to this visit + eklaimLocalID
+		var oldProcOrderIDs []uint
+		tx.Model(&models.ProcedureOrder{}).
+			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Pluck("id", &oldProcOrderIDs)
+		if len(oldProcOrderIDs) > 0 {
+			var oldProcItemIDs []uint
+			tx.Model(&models.ProcedureOrderItem{}).Where("procedure_order_id IN ?", oldProcOrderIDs).Pluck("id", &oldProcItemIDs)
+			if len(oldProcItemIDs) > 0 {
+				tx.Unscoped().Where("procedure_order_item_id IN ?", oldProcItemIDs).Delete(&models.ProcedureOrderResult{})
+			}
+			tx.Unscoped().Where("procedure_order_id IN ?", oldProcOrderIDs).Delete(&models.ProcedureOrderItem{})
+			tx.Unscoped().Where("id IN ?", oldProcOrderIDs).Delete(&models.ProcedureOrder{})
+		}
+
+		var oldMedOrderIDs []uint
+		tx.Model(&models.MedicineOrder{}).
+			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Pluck("id", &oldMedOrderIDs)
+		if len(oldMedOrderIDs) > 0 {
+			tx.Unscoped().Where("medicine_order_id IN ?", oldMedOrderIDs).Delete(&models.MedicineOrderItem{})
+			tx.Unscoped().Where("id IN ?", oldMedOrderIDs).Delete(&models.MedicineOrder{})
+		}
+
+		var oldVPIDs []uint
+		tx.Model(&models.VisitProcedure{}).
+			Where("visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Pluck("id", &oldVPIDs)
+		if len(oldVPIDs) > 0 {
+			tx.Unscoped().Where("visit_procedure_id IN ?", oldVPIDs).Delete(&models.VisitProcedureResult{})
+			tx.Unscoped().Where("id IN ?", oldVPIDs).Delete(&models.VisitProcedure{})
+		}
+
+		visitScopedTables := []string{
 			"triages", "anamneses", "physical_examinations", "diagnoses", "diagnosis_summaries",
 			"assessment_plans", "dispositions", "cppts", "fluid_balances",
-			"nursing_cares", "body_markers", "visit_procedures", "procedure_orders",
-			"medicine_orders",
+			"nursing_cares", "body_markers", "fall_risk_assessments", "discharge_plannings",
 		}
-		for _, t := range tables {
-			if t == "procedure_orders" || t == "medicine_orders" {
-				tx.Exec(fmt.Sprintf("DELETE FROM %s WHERE source_visit_id = ? AND is_casemix = ?", t), visitID, true)
-			} else {
-				tx.Exec(fmt.Sprintf("DELETE FROM %s WHERE visit_id = ? AND is_casemix = ?", t), visitID, true)
-			}
+		for _, t := range visitScopedTables {
+			tx.Exec(fmt.Sprintf("DELETE FROM %s WHERE visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", t), visitID, true, eklaimLocalID)
+		}
+		tx.Exec("DELETE FROM visits WHERE source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID)
+
+		// Duplicate Visit as Casemix visit copy so visit-level edits (DPJP, status, etc.) stay isolated
+		var origVisit models.Visit
+		if err := tx.Where("id = ? AND (is_casemix = ? OR is_casemix IS NULL)", visitID, false).First(&origVisit).Error; err == nil {
+			casemixVisit := origVisit
+			casemixVisit.ID = 0
+			casemixVisit.IsCasemix = true
+			casemixVisit.CasemixEklaimID = &eklaimLocalID
+			casemixVisit.SourceVisitID = &visitID
+			tx.Create(&casemixVisit)
 		}
 
 		// 2. Helper to duplicate
@@ -300,8 +339,6 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			if triagePtr, ok := findTriageForVisit(visitID); ok {
 				triageCopy := *triagePtr
 				triageCopy.ID = 0
-				// Keep the RM Casemix record scoped to the claim visit, even when
-				// the source triage came from a same-registration UGD visit.
 				triageCopy.VisitID = visitID
 				triageCopy.IsCasemix = true
 				triageCopy.CasemixEklaimID = &eklaimLocalID
@@ -349,17 +386,75 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			tx.Create(&newDisp[i])
 		}
 
-		// Visit Procedures
-		var vp, newVp []models.VisitProcedure
-		duplicateRecords(&vp, &newVp, "visit_id")
-		for i := range newVp {
-			newVp[i].ID = 0
-			newVp[i].IsCasemix = true
-			newVp[i].CasemixEklaimID = &eklaimLocalID
-			tx.Create(&newVp[i])
+		// Discharge Planning
+		var dp, newDp []models.DischargePlanning
+		duplicateRecords(&dp, &newDp, "visit_id")
+		for i := range newDp {
+			newDp[i].ID = 0
+			newDp[i].IsCasemix = true
+			newDp[i].CasemixEklaimID = &eklaimLocalID
+			tx.Create(&newDp[i])
 		}
 
-		// Medicine Orders
+		// CPPT
+		var cppts, newCppts []models.CPPT
+		duplicateRecords(&cppts, &newCppts, "visit_id")
+		for i := range newCppts {
+			newCppts[i].ID = 0
+			newCppts[i].IsCasemix = true
+			newCppts[i].CasemixEklaimID = &eklaimLocalID
+			tx.Create(&newCppts[i])
+		}
+
+		// Fluid Balance
+		var fluids, newFluids []models.FluidBalance
+		duplicateRecords(&fluids, &newFluids, "visit_id")
+		for i := range newFluids {
+			newFluids[i].ID = 0
+			newFluids[i].IsCasemix = true
+			newFluids[i].CasemixEklaimID = &eklaimLocalID
+			tx.Create(&newFluids[i])
+		}
+
+		// Nursing Care
+		var nursings, newNursings []models.NursingCare
+		duplicateRecords(&nursings, &newNursings, "visit_id")
+		for i := range newNursings {
+			newNursings[i].ID = 0
+			newNursings[i].IsCasemix = true
+			newNursings[i].CasemixEklaimID = &eklaimLocalID
+			tx.Create(&newNursings[i])
+		}
+
+		// Fall Risk Assessment
+		var falls, newFalls []models.FallRiskAssessment
+		duplicateRecords(&falls, &newFalls, "visit_id")
+		for i := range newFalls {
+			newFalls[i].ID = 0
+			newFalls[i].IsCasemix = true
+			newFalls[i].CasemixEklaimID = &eklaimLocalID
+			tx.Create(&newFalls[i])
+		}
+
+		// Visit Procedures (+ Results)
+		var vps []models.VisitProcedure
+		tx.Where("visit_id = ? AND is_casemix = ?", visitID, false).Preload("Results").Find(&vps)
+		for _, vp := range vps {
+			newVP := vp
+			newVP.ID = 0
+			newVP.IsCasemix = true
+			newVP.CasemixEklaimID = &eklaimLocalID
+			newVP.Results = nil
+			tx.Create(&newVP)
+			for _, res := range vp.Results {
+				newRes := res
+				newRes.ID = 0
+				newRes.VisitProcedureID = newVP.ID
+				tx.Create(&newRes)
+			}
+		}
+
+		// Medicine Orders (+ Items)
 		var mo []models.MedicineOrder
 		tx.Where("source_visit_id = ? AND is_casemix = ?", visitID, false).Preload("Items").Find(&mo)
 		for _, order := range mo {
@@ -378,9 +473,9 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			}
 		}
 
-		// Procedure Orders
+		// Procedure Orders (+ Items + Results)
 		var po []models.ProcedureOrder
-		tx.Where("source_visit_id = ? AND is_casemix = ?", visitID, false).Preload("Items").Find(&po)
+		tx.Where("source_visit_id = ? AND is_casemix = ?", visitID, false).Preload("Items.Results").Find(&po)
 		for _, order := range po {
 			newOrder := order
 			newOrder.ID = 0
@@ -393,12 +488,54 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 				newItem := item
 				newItem.ID = 0
 				newItem.ProcedureOrderID = newOrder.ID
+				newItem.Results = nil
 				tx.Create(&newItem)
+
+				for _, res := range item.Results {
+					newRes := res
+					newRes.ID = 0
+					newRes.ProcedureOrderItemID = newItem.ID
+					tx.Create(&newRes)
+				}
 			}
 		}
 
 		return nil
 	})
+}
+
+// ensureCasemixRMSeeded automatically copies original visit RM into is_casemix=true
+// once per claim if no is_casemix=true records exist yet for this claim.
+func ensureCasemixRMSeeded(visitID uint, eklaimLocalID uint) {
+	if visitID == 0 || eklaimLocalID == 0 {
+		return
+	}
+	var existingCount int64
+	checkTables := []struct {
+		table string
+		col   string
+	}{
+		{"anamneses", "visit_id"},
+		{"physical_examinations", "visit_id"},
+		{"diagnoses", "visit_id"},
+		{"assessment_plans", "visit_id"},
+		{"dispositions", "visit_id"},
+		{"triages", "visit_id"},
+		{"cppts", "visit_id"},
+		{"procedure_orders", "source_visit_id"},
+		{"medicine_orders", "source_visit_id"},
+	}
+	for _, ct := range checkTables {
+		var c int64
+		database.DB.Table(ct.table).
+			Where(ct.col+" = ? AND is_casemix = ? AND casemix_eklaim_id = ? AND deleted_at IS NULL", visitID, true, eklaimLocalID).
+			Count(&c)
+		existingCount += c
+		if existingCount > 0 {
+			return
+		}
+	}
+	_ = duplicateRMLogic(visitID, eklaimLocalID)
 }
 
 // ensureRMDuplicateDraftOnly makes sure one RM duplicate header exists
@@ -4050,9 +4187,30 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 		return
 	}
 
-	// Auto-init RM Duplicate if missing (created empty — user syncs via button)
+	// Auto-init RM Duplicate if missing and ensure is_casemix=true records are seeded from visit RM
 	visitID := item.VisitID
 	if visitID > 0 {
+		ensureCasemixRMSeeded(visitID, item.ID)
+		if item.Visit != nil {
+			loadVisitRoomAndDoctorUnscoped(item.Visit)
+			var casemixVisit models.Visit
+			if err := database.DB.Where("source_visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visitID, true, item.ID).
+				Preload("Room").Preload("Doctor").Order("id DESC").First(&casemixVisit).Error; err == nil {
+				loadVisitRoomAndDoctorUnscoped(&casemixVisit)
+				item.Visit.RoomID = casemixVisit.RoomID
+				if casemixVisit.Room != nil {
+					item.Visit.Room = casemixVisit.Room
+				}
+				item.Visit.DoctorID = casemixVisit.DoctorID
+				item.Visit.Doctor = casemixVisit.Doctor
+				if casemixVisit.Status != "" {
+					item.Visit.Status = casemixVisit.Status
+				}
+				item.Visit.IsCasemix = true
+				item.Visit.CasemixEklaimID = &item.ID
+				item.Visit.SourceVisitID = &visitID
+			}
+		}
 		// Clean up any soft-deleted RM Duplicate to avoid unique constraint issues
 		if item.RMDuplicate == nil {
 			database.DB.Exec("DELETE FROM eklaim_rm_duplicates WHERE e_klaim_local_id = ? AND deleted_at IS NOT NULL", item.ID)
@@ -4128,8 +4286,41 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 		}
 	}
 
+	// Sync latest edits from is_casemix=true records (edited via rm-casemix-page) into RMDuplicate
+	if visitID > 0 && item.RMDuplicate != nil {
+		rm := item.RMDuplicate
+		rmDirty := false
+
+		var casemixPE models.PhysicalExamination
+		if database.DB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visitID, true, item.ID).First(&casemixPE).Error == nil {
+			if casemixPE.Systolic > 0 && (rm.Systolic != casemixPE.Systolic || rm.Diastolic != casemixPE.Diastolic) {
+				rm.Systolic = casemixPE.Systolic
+				rm.Diastolic = casemixPE.Diastolic
+				rm.BloodPressure = casemixPE.BloodPressure
+				rmDirty = true
+			}
+			if casemixPE.Weight != "" && rm.Weight != casemixPE.Weight {
+				rm.Weight = casemixPE.Weight
+				rmDirty = true
+			}
+		}
+
+		var casemixDisp models.Disposition
+		if database.DB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visitID, true, item.ID).First(&casemixDisp).Error == nil {
+			if casemixDisp.DispositionType != "" && rm.DispositionType != casemixDisp.DispositionType {
+				rm.DispositionType = casemixDisp.DispositionType
+				rm.DischargeCondition = casemixDisp.DischargeCondition
+				rmDirty = true
+			}
+		}
+
+		if rmDirty {
+			database.DB.Save(rm)
+		}
+	}
+
 	// ========== Auto-populate empty claim fields from Visit/SEP/RM ==========
-	// Priority: RM Edit (RMDuplicate) > RM Asli (original) > SEP > Visit
+	// Priority: RM Edit (RMDuplicate / is_casemix) > RM Asli (original) > SEP > Visit
 	// SKIP if user already saved form data (FormDataSaved=true)
 	if !item.FormDataSaved && item.TglMasuk == "" && visitID > 0 {
 		visit := item.Visit
@@ -4216,7 +4407,7 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 
 		// === Vital signs: RM Asli first, then RM Edit overrides ===
 		var origPE models.PhysicalExamination
-		if database.DB.Where("visit_id = ?", visitID).First(&origPE).Error == nil {
+		if database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, false).First(&origPE).Error == nil {
 			if item.Sistole == 0 && origPE.Systolic > 0 {
 				item.Sistole = origPE.Systolic
 				item.Diastole = origPE.Diastolic
@@ -4231,7 +4422,7 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 		// === Discharge status: RM Asli first, then RM Edit overrides ===
 		if item.DischargeStatus == "" {
 			var origDisp models.Disposition
-			if database.DB.Where("visit_id = ?", visitID).First(&origDisp).Error == nil {
+			if database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, false).First(&origDisp).Error == nil {
 				item.DischargeStatus = mapEKlaimDischargeStatus(origDisp.DispositionType)
 			}
 		}
@@ -6245,6 +6436,16 @@ func PingEKlaimServer(c *gin.Context) {
 		"message": "Server E-Klaim terhubung",
 		"url":     client.BaseURL,
 	})
+}
+
+// getUserIDFromContext extracts user ID pointer from gin context
+func getUserIDFromContext(c *gin.Context) *uint {
+	if userIDVal, exists := c.Get("userID"); exists {
+		if id, ok := userIDVal.(uint); ok {
+			return &id
+		}
+	}
+	return nil
 }
 
 // getUserIDValue extracts user ID as uint from gin context

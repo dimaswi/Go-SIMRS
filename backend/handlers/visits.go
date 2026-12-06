@@ -14,6 +14,83 @@ import (
 	"gorm.io/gorm"
 )
 
+// loadVisitRoomAndDoctorUnscoped ensures Room and Doctor relations are loaded even if soft-deleted in master data.
+func loadVisitRoomAndDoctorUnscoped(visit *models.Visit) {
+	if visit == nil {
+		return
+	}
+	if visit.Room == nil && visit.RoomID > 0 {
+		var room models.Room
+		if err := database.DB.Unscoped().First(&room, visit.RoomID).Error; err == nil {
+			visit.Room = &room
+		}
+	}
+	if visit.Doctor == nil && visit.DoctorID != nil && *visit.DoctorID > 0 {
+		var doc models.Employee
+		if err := database.DB.Unscoped().First(&doc, *visit.DoctorID).Error; err == nil {
+			visit.Doctor = &doc
+		}
+	}
+}
+
+// applyCasemixVisitOverlay overlays Casemix-scoped Visit edits (is_casemix=true) onto the original visit
+// while keeping the original visit ID so all clinical/casemix sub-tabs continue referencing the same visitId.
+func applyCasemixVisitOverlay(c *gin.Context, visit *models.Visit) {
+	if visit == nil || !requestUsesCasemix(c) {
+		return
+	}
+	sourceID := visit.ID
+	if visit.IsCasemix && visit.SourceVisitID != nil && *visit.SourceVisitID > 0 {
+		sourceID = *visit.SourceVisitID
+	}
+
+	var casemixVisit models.Visit
+	query := applyCasemixEklaimScope(c, database.DB.Where("source_visit_id = ? AND is_casemix = ?", sourceID, true))
+	if err := query.Preload("Room").Preload("Doctor").Order("id DESC").First(&casemixVisit).Error; err != nil {
+		return
+	}
+	loadVisitRoomAndDoctorUnscoped(&casemixVisit)
+
+	visit.RoomID = casemixVisit.RoomID
+	if casemixVisit.Room != nil {
+		visit.Room = casemixVisit.Room
+	}
+	visit.DoctorID = casemixVisit.DoctorID
+	visit.Doctor = casemixVisit.Doctor
+	if casemixVisit.Status != "" {
+		visit.Status = casemixVisit.Status
+	}
+	visit.VisitPurpose = casemixVisit.VisitPurpose
+	visit.Complaint = casemixVisit.Complaint
+	visit.Diagnosis = casemixVisit.Diagnosis
+	visit.Treatment = casemixVisit.Treatment
+	visit.Notes = casemixVisit.Notes
+	if casemixVisit.CheckInTime != nil {
+		visit.CheckInTime = casemixVisit.CheckInTime
+	}
+	if casemixVisit.StartTime != nil {
+		visit.StartTime = casemixVisit.StartTime
+	}
+	if casemixVisit.EndTime != nil {
+		visit.EndTime = casemixVisit.EndTime
+	}
+	if casemixVisit.AdmissionTime != nil {
+		visit.AdmissionTime = casemixVisit.AdmissionTime
+	}
+	if casemixVisit.DischargeTime != nil {
+		visit.DischargeTime = casemixVisit.DischargeTime
+	}
+	if casemixVisit.InpatientClass != "" {
+		visit.InpatientClass = casemixVisit.InpatientClass
+	}
+	if casemixVisit.InpatientDays > 0 {
+		visit.InpatientDays = casemixVisit.InpatientDays
+	}
+	visit.IsCasemix = true
+	visit.CasemixEklaimID = casemixVisit.CasemixEklaimID
+	visit.SourceVisitID = &sourceID
+}
+
 // GetVisits returns all visits with filters
 func GetVisits(c *gin.Context) {
 	var visits []models.Visit
@@ -21,6 +98,10 @@ func GetVisits(c *gin.Context) {
 	query := database.DB.Preload("Registration").Preload("Registration.Patient").Preload("Registration.Queue").
 		Preload("SEP"). // Preload SEP by visit_id (not registration_id)
 		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed")
+
+	if !requestUsesCasemix(c) {
+		query = query.Where("(visits.is_casemix = ? OR visits.is_casemix IS NULL)", false)
+	}
 
 	// Filter by registration_id
 	if registrationID := c.Query("registration_id"); registrationID != "" {
@@ -126,6 +207,9 @@ func GetVisit(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
 		return
 	}
+
+	loadVisitRoomAndDoctorUnscoped(&visit)
+	applyCasemixVisitOverlay(c, &visit)
 
 	if sep, err := resolveAssignedSEP(&visit.RegistrationID, &visit.ID); err == nil {
 		visit.SEP = sep
@@ -328,6 +412,8 @@ func CreateVisit(c *gin.Context) {
 // UpdateVisit updates a visit
 func UpdateVisit(c *gin.Context) {
 	id := c.Param("id")
+	isCasemix := requestUsesCasemix(c)
+	casemixEklaimID := getCasemixEklaimID(c)
 
 	var input struct {
 		DoctorID     *uint  `json:"doctor_id"`
@@ -349,29 +435,34 @@ func UpdateVisit(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
 		return
 	}
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
+	var selectedDoctor *models.Employee
 	// Validate doctor if being updated
 	if input.DoctorID != nil {
 		var doctor models.Employee
-		if err := database.DB.First(&doctor, *input.DoctorID).Error; err != nil {
+		if err := database.DB.Unscoped().First(&doctor, *input.DoctorID).Error; err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Dokter tidak ditemukan"})
 			return
 		}
 
-		// Verify doctor is actually a doctor
-		if doctor.TipeKaryawan != "dokter" {
+		// Verify doctor is actually a doctor (case-insensitive: "Dokter" or "dokter")
+		if !strings.EqualFold(string(doctor.TipeKaryawan), "dokter") {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Karyawan yang dipilih bukan dokter"})
 			return
 		}
+		selectedDoctor = &doctor
 
-		// Check if doctor is assigned to the visit's room
-		var roomStaff models.RoomStaff
-		err := database.DB.Where("room_id = ? AND employee_id = ?", visit.RoomID, *input.DoctorID).
-			Where("end_date IS NULL OR end_date >= ?", time.Now()).
-			First(&roomStaff).Error
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Dokter tidak terdaftar di ruangan kunjungan ini"})
-			return
+		// Check if doctor is assigned to the visit's room (only enforced for non-casemix active rooms)
+		if !isCasemix && visit.Room != nil && !visit.Room.DeletedAt.Valid {
+			var roomStaff models.RoomStaff
+			err := database.DB.Where("room_id = ? AND employee_id = ?", visit.RoomID, *input.DoctorID).
+				Where("end_date IS NULL OR end_date >= ?", time.Now()).
+				First(&roomStaff).Error
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Dokter tidak terdaftar di ruangan kunjungan ini"})
+				return
+			}
 		}
 	}
 
@@ -397,7 +488,108 @@ func UpdateVisit(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid status"})
 			return
 		}
+	}
 
+	// Casemix mode: store/update an isolated Visit row with is_casemix=true so original visit is never modified
+	if isCasemix {
+		sourceID := visit.ID
+		if visit.IsCasemix && visit.SourceVisitID != nil && *visit.SourceVisitID > 0 {
+			sourceID = *visit.SourceVisitID
+		}
+
+		var casemixVisit models.Visit
+		query := applyCasemixEklaimScope(c, database.DB.Unscoped().Where("source_visit_id = ? AND is_casemix = ?", sourceID, true))
+		if err := query.Order("id DESC").First(&casemixVisit).Error; err != nil {
+			casemixVisit = models.Visit{
+				VisitNumber:     visit.VisitNumber,
+				RegistrationID:  visit.RegistrationID,
+				IsCasemix:       true,
+				CasemixEklaimID: casemixEklaimID,
+				SourceVisitID:   &sourceID,
+				RoomID:          visit.RoomID,
+				DoctorID:        visit.DoctorID,
+				VisitType:       visit.VisitType,
+				VisitPurpose:    visit.VisitPurpose,
+				ReferralFrom:    visit.ReferralFrom,
+				Status:          visit.Status,
+				CheckInTime:     visit.CheckInTime,
+				StartTime:       visit.StartTime,
+				EndTime:         visit.EndTime,
+				Complaint:       visit.Complaint,
+				Diagnosis:       visit.Diagnosis,
+				Treatment:       visit.Treatment,
+				Notes:           visit.Notes,
+				BedID:           visit.BedID,
+				AdmissionTime:   visit.AdmissionTime,
+				DischargeTime:   visit.DischargeTime,
+				InpatientClass:  visit.InpatientClass,
+				InpatientDays:   visit.InpatientDays,
+			}
+		} else {
+			casemixVisit.DeletedAt = gorm.DeletedAt{}
+			casemixVisit.IsCasemix = true
+			if casemixEklaimID != nil {
+				casemixVisit.CasemixEklaimID = casemixEklaimID
+			}
+		}
+
+		if input.Status != "" {
+			casemixVisit.Status = input.Status
+			now := time.Now()
+			switch input.Status {
+			case models.VisitStatusInProgress:
+				if casemixVisit.StartTime == nil {
+					casemixVisit.StartTime = &now
+				}
+			case models.VisitStatusCompleted:
+				if casemixVisit.StartTime == nil {
+					casemixVisit.StartTime = &now
+				}
+				casemixVisit.EndTime = &now
+			}
+		}
+		if input.DoctorID != nil {
+			casemixVisit.DoctorID = input.DoctorID
+		}
+		if input.VisitPurpose != "" {
+			casemixVisit.VisitPurpose = input.VisitPurpose
+		}
+		if input.Complaint != "" {
+			casemixVisit.Complaint = input.Complaint
+		}
+		if input.Diagnosis != "" {
+			casemixVisit.Diagnosis = input.Diagnosis
+		}
+		if input.Treatment != "" {
+			casemixVisit.Treatment = input.Treatment
+		}
+		if input.Notes != "" {
+			casemixVisit.Notes = input.Notes
+		}
+
+		if err := database.DB.Unscoped().Save(&casemixVisit).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		// Sync doctor name to EKlaimLocal if DPJP was updated in Casemix mode
+		if selectedDoctor != nil && casemixEklaimID != nil && *casemixEklaimID > 0 {
+			database.DB.Model(&models.EKlaimLocal{}).
+				Where("id = ?", *casemixEklaimID).
+				Update("nama_dokter", selectedDoctor.NamaLengkap)
+		}
+
+		database.DB.Preload("Registration").Preload("Registration.Patient").
+			Preload("Room").Preload("Doctor").Preload("RoomQueue").
+			First(&visit, sourceID)
+		loadVisitRoomAndDoctorUnscoped(&visit)
+		applyCasemixVisitOverlay(c, &visit)
+
+		c.JSON(http.StatusOK, visit)
+		return
+	}
+
+	if input.Status != "" {
 		// Prevent completing pharmacy visit if there are pending medicine orders
 		if input.Status == models.VisitStatusCompleted && visit.Room != nil && visit.Room.ServiceType == "farmasi" {
 			var pendingOrderCount int64
@@ -474,6 +666,7 @@ func UpdateVisit(c *gin.Context) {
 	database.DB.Preload("Registration").Preload("Registration.Patient").
 		Preload("Room").Preload("Doctor").Preload("RoomQueue").
 		First(&visit, visit.ID)
+	loadVisitRoomAndDoctorUnscoped(&visit)
 
 	c.JSON(http.StatusOK, visit)
 }
@@ -819,7 +1012,7 @@ func GetVisitStats(c *gin.Context) {
 	}
 
 	query := database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ?", startDate, endDate)
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ?", false, startDate, endDate)
 
 	if roomID != "" {
 		query = query.Where("room_id = ?", roomID)
@@ -839,23 +1032,23 @@ func GetVisitStats(c *gin.Context) {
 
 	// By status
 	database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ? AND status = ?", startDate, endDate, models.VisitStatusWaiting).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ? AND status = ?", false, startDate, endDate, models.VisitStatusWaiting).
 		Count(&stats.WaitingVisits)
 
 	database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ? AND status = ?", startDate, endDate, models.VisitStatusInQueue).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ? AND status = ?", false, startDate, endDate, models.VisitStatusInQueue).
 		Count(&stats.InQueueVisits)
 
 	database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ? AND status = ?", startDate, endDate, models.VisitStatusInProgress).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ? AND status = ?", false, startDate, endDate, models.VisitStatusInProgress).
 		Count(&stats.InProgressVisits)
 
 	database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ? AND status = ?", startDate, endDate, models.VisitStatusCompleted).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ? AND status = ?", false, startDate, endDate, models.VisitStatusCompleted).
 		Count(&stats.CompletedVisits)
 
 	database.DB.Model(&models.Visit{}).
-		Where("DATE(check_in_time) BETWEEN ? AND ? AND status = ?", startDate, endDate, models.VisitStatusCancelled).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ? AND status = ?", false, startDate, endDate, models.VisitStatusCancelled).
 		Count(&stats.CancelledVisits)
 
 	// Visit type breakdown
@@ -865,7 +1058,7 @@ func GetVisitStats(c *gin.Context) {
 	}
 	database.DB.Model(&models.Visit{}).
 		Select("visit_type, COUNT(*) as count").
-		Where("DATE(check_in_time) BETWEEN ? AND ?", startDate, endDate).
+		Where("(is_casemix = ? OR is_casemix IS NULL) AND DATE(check_in_time) BETWEEN ? AND ?", false, startDate, endDate).
 		Group("visit_type").
 		Scan(&typeStats)
 

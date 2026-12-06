@@ -5,8 +5,11 @@
  */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { Loader2, ArrowLeft, Save, X, Download, Printer, Plus } from "lucide-react";
+import { Loader2, Save, X, Download, Printer, Plus, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/page-shell";
+import { formatPatientName } from "@/lib/print-utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Sheet,
@@ -45,6 +48,7 @@ import {
   nursingCareApi,
   o2UsageApi,
   visitProceduresApi,
+  visitsApi,
 } from "@/lib/api";
 import { emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
 
@@ -96,6 +100,7 @@ const importableTabLabels: Record<string, string> = {
   "o2-usage": "Oksigen",
   "fluid-balance": "Balance Cairan",
   "discharge-planning": "Discharge Planning",
+  disposition: "Tindak Lanjut",
 };
 
 const normalizeDiagnosisImport = (diagnoses: any[]) => ({
@@ -138,6 +143,8 @@ const pickOriginalTabData = (originalRM: any, tabId: string) => {
         : null;
     case "assessment-plan":
       return originalRM?.assessment_plan;
+    case "disposition":
+      return originalRM?.disposition;
     case "discharge-planning":
       return Array.isArray(originalRM?.discharge_planning?.items) && originalRM.discharge_planning.items.length > 0 ? originalRM.discharge_planning : null;
     case "procedure":
@@ -305,57 +312,70 @@ export default function RMCasemixPage() {
   };
 
   // Load eklaim detail to get the linked visit object
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        const res = await eklaimLocalApi.getDetail(eklaimId);
-        const eklaimData = res.data || res; // Fallback in case api interceptor unwraps it
-        
-        // Backend preloads Visit, but Visit.Registration.Patient might be empty in the EklaimLocal context.
-        // Or if visit_id is 0, visit is null. We polyfill it from eklaimData.patient so PatientInfo component renders correctly.
-        let eklaimVisit = eklaimData.visit;
-        
-        const fallbackPatient = eklaimData.patient || eklaimData.sep?.patient || { 
-          id: eklaimData.patient_id || 0,
-          nama_lengkap: eklaimData.nama_pasien || "Pasien Tidak Diketahui",
-          no_rm: eklaimData.no_rm || "-",
-          bpjs_number: eklaimData.no_kartu || "-"
-        };
-        
-        if (!eklaimVisit) {
-          // If there is no visit, construct a synthetic visit object
-          eklaimVisit = {
-            id: eklaimData.visit_id || 0,
-            visit_number: "-",
-            visit_type: eklaimData.jenis_rawat === "1" ? "inpatient" : "outpatient",
-            status: "completed",
-            registration: {
-              registration_number: eklaimData.sep?.no_sep || eklaimData.no_sep || "-",
-              payment_method: "bpjs",
-              patient: fallbackPatient
-            }
-          };
-        } else if (eklaimVisit) {
-          if (!eklaimVisit.registration?.patient) {
-            eklaimVisit.registration = {
-              ...(eklaimVisit.registration || {}),
-              patient: fallbackPatient
-            };
-          }
+  const loadCasemixVisitAndDetail = async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      const res = await eklaimLocalApi.getDetail(eklaimId);
+      const eklaimData = res.data || res; // Fallback in case api interceptor unwraps it
+
+      // Backend preloads Visit, but Visit.Registration.Patient might be empty in the EklaimLocal context.
+      // Or if visit_id is 0, visit is null. We polyfill it from eklaimData.patient so PatientInfo component renders correctly.
+      let eklaimVisit = eklaimData.visit;
+      const targetVisitId = Number(
+        eklaimData.visit_id ||
+        eklaimData.visit?.id ||
+        eklaimData.sep?.visit_id ||
+        0
+      );
+      if (targetVisitId > 0) {
+        const fullVisitRes = await visitsApi.getById(targetVisitId).catch(() => null);
+        if (fullVisitRes?.data) {
+          eklaimVisit = fullVisitRes.data;
         }
-        
-        setDetail({ ...eklaimData, visit: eklaimVisit });
-        setOriginalRM(res?.original_rm || {});
-        setVisit(eklaimVisit);
-      } catch {
-        toast({ title: "Gagal memuat data kunjungan", variant: "destructive" });
-      } finally {
-        setLoading(false);
       }
-    };
-    load();
-  }, [eklaimId, toast]);
+
+      const fallbackPatient = eklaimData.patient || eklaimData.sep?.patient || {
+        id: eklaimData.patient_id || 0,
+        nama_lengkap: eklaimData.nama_pasien || "Pasien Tidak Diketahui",
+        no_rm: eklaimData.no_rm || "-",
+        bpjs_number: eklaimData.no_kartu || "-"
+      };
+
+      if (!eklaimVisit) {
+        // If there is no visit, construct a synthetic visit object
+        eklaimVisit = {
+          id: eklaimData.visit_id || 0,
+          visit_number: "-",
+          visit_type: eklaimData.jenis_rawat === "1" ? "inpatient" : "outpatient",
+          status: "completed",
+          registration: {
+            registration_number: eklaimData.sep?.no_sep || eklaimData.no_sep || "-",
+            payment_method: "bpjs",
+            patient: fallbackPatient
+          }
+        };
+      } else if (eklaimVisit) {
+        if (!eklaimVisit.registration?.patient) {
+          eklaimVisit.registration = {
+            ...(eklaimVisit.registration || {}),
+            patient: fallbackPatient
+          };
+        }
+      }
+
+      setDetail({ ...eklaimData, visit: eklaimVisit });
+      setOriginalRM(res?.original_rm || {});
+      setVisit(eklaimVisit);
+    } catch {
+      toast({ title: "Gagal memuat data kunjungan", variant: "destructive" });
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadCasemixVisitAndDetail(false);
+  }, [eklaimId]);
 
   const resolvedVisitId = useMemo(() => {
     const candidates = [
@@ -863,7 +883,7 @@ export default function RMCasemixPage() {
       emitMedicalRecordTabSaved("prescription-edit", true);
       toast({
         title: "Resep farmasi berhasil diunduh",
-        description: syncRes?.message || "Resep farmasi asli berhasil ditambahkan ke mode casemix.",
+        description: syncRes?.message || "Resep farmasi asli berhasil ditambahkan ke casemix.",
       });
       setPharmacySourceDialogOpen(false);
     } catch (error: any) {
@@ -877,64 +897,99 @@ export default function RMCasemixPage() {
     }
   };
 
+  const patient = visit?.registration?.patient;
+  const formattedPatientName = patient
+    ? formatPatientName(
+      patient.nama_lengkap,
+      patient.jenis_kelamin,
+      patient.status_perkawinan,
+      patient.tanggal_lahir
+    ) ||
+    patient.nama_lengkap ||
+    "Pasien"
+    : detail?.nama_pasien || "Pasien";
+  const patientNoRm = patient?.no_rm || detail?.sep?.no_mr || "-";
+  const roomName = visit?.room?.name || "-";
+  const doctorName = visit?.doctor?.nama_lengkap || detail?.nama_dokter || "-";
+  const genderLabel =
+    patient?.jenis_kelamin === "L"
+      ? "Laki-laki"
+      : patient?.jenis_kelamin === "P"
+        ? "Perempuan"
+        : patient?.jenis_kelamin || "";
+  const ageLabel = (() => {
+    if (!patient?.tanggal_lahir) return "";
+    const birth = new Date(patient.tanggal_lahir);
+    if (Number.isNaN(birth.getTime())) return "";
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return `${age} thn`;
+  })();
+  const visitStatusLabel = (() => {
+    switch (visit?.status) {
+      case "waiting":
+        return "Menunggu";
+      case "in_queue":
+        return "Dalam Antrian";
+      case "in_progress":
+        return "Sedang Dilayani";
+      case "completed":
+        return "Selesai";
+      case "cancelled":
+        return "Dibatalkan";
+      default:
+        return visit?.status || "-";
+    }
+  })();
+
   return (
     <>
-      <div className="medical-record-workspace flex h-full min-h-0 flex-col px-3 pb-3 pt-3 sm:px-6 sm:pb-4 sm:pt-4" ref={containerRef}>
-        <div className="mr-shell grid min-h-0 flex-1 gap-0 border xl:grid-cols-[minmax(240px,15%)_minmax(0,85%)] 2xl:grid-cols-[minmax(260px,15%)_minmax(0,85%)]">
-
-          {/* LEFT SIDEBAR */}
-          <aside className="mr-sidebar min-h-0 min-w-0 border-r">
-            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
-              <div className="min-h-[190px] shrink-0 basis-[30%] border-b">
+      <div
+        className="medical-record-workspace flex h-full min-h-0 flex-col bg-white dark:bg-neutral-950 p-3 sm:p-4"
+        ref={containerRef}
+      >
+        <div className="flex min-h-0 flex-1 flex-col border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+          <PageHeader
+            icon={Stethoscope}
+            title={formattedPatientName}
+            badges={
+              <>
+                <Badge
+                  variant={
+                    visit?.status === "cancelled"
+                      ? "destructive"
+                      : visit?.status === "completed"
+                        ? "outline"
+                        : "default"
+                  }
+                  className="h-5 rounded-none px-1.5 text-[10px]"
+                >
+                  {visitStatusLabel}
+                </Badge>
+                {(genderLabel || ageLabel) && (
+                  <Badge variant="secondary" className="h-5 rounded-none px-1.5 text-[10px]">
+                    {[genderLabel, ageLabel].filter(Boolean).join(" • ")}
+                  </Badge>
+                )}
+                <Badge className="h-5 rounded-none bg-indigo-600 px-1.5 text-[10px] text-white hover:bg-indigo-600">
+                  Casemix
+                </Badge>
+              </>
+            }
+            description={`No. RM: ${patientNoRm} • ${roomName} • ${doctorName} • ${visit?.visit_number || "-"}`}
+            onBack={() => navigate(`/eklaim/data-klaim/${eklaimId}`)}
+            actions={
+              <div className="flex flex-wrap items-center gap-1.5">
                 {visit && (
                   <PatientInfo
                     visit={visit}
-                    variant="compact"
-                    onVisitRefresh={() => window.location.reload()}
+                    variant="header-trigger"
+                    onVisitRefresh={() => void loadCasemixVisitAndDetail(true)}
                   />
                 )}
-              </div>
-              <div className="min-h-0 flex-1 basis-[70%]">
-                <MedicalRecordTabs
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  layout="vertical"
-                  isEmergency={isEmergency}
-                  isInpatient={isInpatient}
-                  showProcedureTab={showProcedureTab}
-                  isLaboratory={isLaboratory}
-                  isRadiology={isRadiology}
-                  isSurgery={isSurgery}
-                  isPharmacy={isPharmacy}
-                  isConsultation={isConsultation}
-                  casemixMode
-                />
-              </div>
-            </div>
-          </aside>
-
-          {/* MAIN CONTENT */}
-          <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-card">
-
-            {/* Toolbar */}
-            <div className="mr-toolbar sticky top-0 z-20 shrink-0 border-b bg-background px-3 py-2 sm:px-4">
-              <div className="flex items-center justify-end gap-2">
                 <TooltipProvider delayDuration={200}>
-                  {/* Back to E-Klaim */}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 rounded-none"
-                        onClick={() => navigate(`/eklaim/data-klaim/${eklaimId}`)}
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Kembali ke E-Klaim</TooltipContent>
-                  </Tooltip>
-
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -993,43 +1048,69 @@ export default function RMCasemixPage() {
                   </Tooltip>
                 </TooltipProvider>
               </div>
-            </div>
+            }
+          />
 
-            {/* Form Content */}
-            <div className="mr-content relative flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6" data-mr-tab-pane={activeTab}>
-              {visitId > 0 ? (
-                renderContent()
-              ) : (
-                <div className="rounded-none border bg-background p-4 text-sm text-muted-foreground">
-                  Visit untuk data klaim ini belum terhubung, jadi komponen Rekam Medis belum bisa mengambil data.
-                </div>
-              )}
-            </div>
-
-            <div className="mr-footer sticky bottom-0 z-20 shrink-0 border-t bg-background px-3 py-2 sm:px-4">
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-none bg-background"
-                  onClick={() => window.location.reload()}
-                >
-                  <X className="mr-1.5 h-3.5 w-3.5" />
-                  Batal
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-8 rounded-none"
-                  onClick={handleSaveActiveTabFromFooter}
-                  disabled={visitId <= 0}
-                >
-                  <Save className="mr-1.5 h-3.5 w-3.5" />
-                  Simpan {/*JANGAN DIGANTI!*/}
-                </Button>
+          <div className="mr-shell grid min-h-0 flex-1 gap-0 lg:grid-cols-[248px_minmax(0,1fr)]">
+            {/* LEFT SIDEBAR */}
+            <aside className="mr-sidebar min-h-0 min-w-0 border-r border-neutral-200 dark:border-neutral-800 flex flex-col overflow-hidden">
+              <div className="min-h-0 flex-1">
+                <MedicalRecordTabs
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  layout="vertical"
+                  isEmergency={isEmergency}
+                  isInpatient={isInpatient}
+                  showProcedureTab={showProcedureTab}
+                  isLaboratory={isLaboratory}
+                  isRadiology={isRadiology}
+                  isSurgery={isSurgery}
+                  isPharmacy={isPharmacy}
+                  isConsultation={isConsultation}
+                  casemixMode
+                />
               </div>
-            </div>
+            </aside>
 
-          </main>
+            {/* MAIN CONTENT */}
+            <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-white dark:bg-neutral-950">
+
+              {/* Form Content */}
+              <div className="mr-content relative flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6" data-mr-tab-pane={activeTab}>
+                {visitId > 0 ? (
+                  renderContent()
+                ) : (
+                  <div className="rounded-none border bg-background p-4 text-sm text-muted-foreground">
+                    Visit untuk data klaim ini belum terhubung, jadi komponen Rekam Medis belum bisa mengambil data.
+                  </div>
+                )}
+              </div>
+
+              <div className="mr-footer sticky bottom-0 z-20 shrink-0 border-t bg-background px-3 py-2 sm:px-4">
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-none bg-background"
+                    onClick={() => window.location.reload()}
+                  >
+                    <X className="mr-1.5 h-3.5 w-3.5" />
+                    Batal
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-8 rounded-none"
+                    onClick={handleSaveActiveTabFromFooter}
+                    disabled={visitId <= 0}
+                  >
+                    <Save className="mr-1.5 h-3.5 w-3.5" />
+                    Simpan {/*JANGAN DIGANTI!*/}
+                  </Button>
+                </div>
+              </div>
+
+            </main>
+          </div>
         </div>
       </div>
 

@@ -40,7 +40,6 @@ import type {
   EKlaimLocalStatus,
   OriginalRM,
 } from '@/lib/api/eklaim-local';
-import { RMDuplicateTab } from './rm-duplicate-tab';
 import CetakanTab from './cetakan-tab';
 import ClaimDataTab from './claim-data-tab';
 import IDRGCodingTab from './idrg-coding-tab';
@@ -376,19 +375,6 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
 
   const status = detail.status as EKlaimLocalStatus;
 
-  // For rekam-medis mode: render the embedded RM tab
-  if (mode === 'rekam-medis') {
-    return (
-      <div className="flex flex-1 min-h-0">
-        <RMDuplicateTab
-          eklaimId={Number(id)}
-          visit={detail.visit}
-          onSaved={refreshData}
-        />
-      </div>
-    );
-  }
-
   return (
     <PageShell>
       {/* Tabs */}
@@ -423,6 +409,17 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
                     ) : (
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-none text-xs"
+                    onClick={() => navigate(`/eklaim/data-klaim/${id}/rekam-medis`)}
+                  >
+                    <FileText className="mr-1.5 h-3.5 w-3.5" />
+                    Rekam Medis Casemix
                   </Button>
 
                   {/* Workflow action buttons */}
@@ -652,6 +649,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
             {detail.idrg_final_success && (
               <TabsTrigger value="inacbg" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Coding INACBG</TabsTrigger>
             )}
+            <TabsTrigger value="cetakan" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Cetakan Berkas</TabsTrigger>
             <TabsTrigger value="status" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Status</TabsTrigger>
           </TabsList>
         )}

@@ -21,6 +21,7 @@ import {
   User,
 } from "lucide-react";
 import { patientAllergyApi, ALLERGY_CATEGORY_LABELS, api, bpjsApi, patientsApi } from "@/lib/api";
+import { restoreCasemixContext } from "@/lib/api/client";
 import type { Patient, PatientAllergy } from "@/lib/api";
 import { MedicalRecordPrintSelect } from "./print-select";
 import { EditDoctorDialog } from "./edit-doctor-dialog";
@@ -383,9 +384,10 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
 
   const currentRoomId = (visit as any).room_id || (visit.room as any)?.id || 0;
   const currentDoctorId = (visit as any).doctor_id || visit.doctor?.id || null;
+  const isCasemixMode = restoreCasemixContext().isCasemix || Boolean((visit as any)?.is_casemix);
 
   const handleOpenDpjpEditor = () => {
-    if (!currentRoomId) {
+    if (!currentRoomId && !isCasemixMode) {
       toast({
         variant: "destructive",
         title: "Ruangan tidak tersedia",
@@ -421,8 +423,8 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
     modalPatient?.jenis_kelamin === "L"
       ? "Laki-laki"
       : modalPatient?.jenis_kelamin === "P"
-      ? "Perempuan"
-      : "-";
+        ? "Perempuan"
+        : "-";
   const modalAgeLabel = modalPatient?.tanggal_lahir
     ? `${calculateAge(modalPatient.tanggal_lahir)} thn`
     : "";
@@ -490,7 +492,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
                   Identitas Pasien
                 </h3>
-                {patientId && (
+                {!isCasemixMode && patientId && (
                   <Button
                     type="button"
                     variant="outline"
@@ -604,7 +606,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
                   Kunjungan &amp; Layanan
                 </h3>
-                {currentRoomId > 0 && (
+                {(currentRoomId > 0 || isCasemixMode) && (
                   <Button
                     type="button"
                     variant="outline"
@@ -617,7 +619,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
                   </Button>
                 )}
               </div>
-              {renderCompactRow("Ruangan", visit.room?.name)}
+              {renderCompactRow("Ruangan", visit.room?.name || sepInfo?.nama_poli)}
               {renderCompactRow(
                 "Dokter DPJP",
                 <button
@@ -625,7 +627,7 @@ export function PatientInfo({ visit, onCopyHistoryOpen, onVisitRefresh, variant 
                   className="font-semibold text-primary hover:underline underline-offset-2 text-right"
                   onClick={handleOpenDpjpEditor}
                 >
-                  {visit.doctor?.nama_lengkap || "Pilih DPJP"}
+                  {visit.doctor?.nama_lengkap || sepInfo?.nama_dpjp || "Pilih DPJP"}
                 </button>
               )}
               {renderCompactRow("Waktu Check-in", formatDateTimeValue(visit.check_in_time), true)}

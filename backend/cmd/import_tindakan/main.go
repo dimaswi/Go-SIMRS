@@ -15,7 +15,7 @@ func main() {
 	cfg := config.Load()
 
 	log.Println("Connecting to database...")
-	if err := database.Connect(cfg.DatabaseDSN, cfg.CasemixDatabaseDSN); err != nil {
+	if err := database.Connect(cfg.DatabaseDSN); err != nil {
 		log.Fatal("Failed to connect to database:", err)
 	}
 

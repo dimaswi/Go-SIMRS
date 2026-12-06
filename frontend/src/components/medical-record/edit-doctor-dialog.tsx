@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { useToast } from "@/hooks/use-toast";
-import { visitsApi, roomsApi } from "@/lib/api";
+import { visitsApi, roomsApi, employeesApi } from "@/lib/api";
 import type { RoomStaff } from "@/lib/api";
 import { Loader2 } from "lucide-react";
 
@@ -41,11 +41,37 @@ export function EditDoctorDialog({
   const loadRoomStaff = async () => {
     setLoading(true);
     try {
-      const response = await roomsApi.getStaff(roomId);
-      const allStaff = response.data?.data || response.data || [];
-      const doctors = allStaff.filter(
-        (staff: RoomStaff) => staff.employee?.tipe_karyawan === "dokter"
-      );
+      let doctors: RoomStaff[] = [];
+      if (roomId > 0) {
+        try {
+          const response = await roomsApi.getStaff(roomId);
+          const allStaff = response.data?.data || response.data || [];
+          doctors = allStaff.filter(
+            (staff: RoomStaff) =>
+              staff.employee?.tipe_karyawan?.toLowerCase() === "dokter"
+          );
+        } catch {
+          // Room might be archived/soft-deleted; fallback to all doctors below
+        }
+      }
+
+      if (doctors.length === 0) {
+        const empRes = await employeesApi.getAll({ tipe_karyawan: "Dokter" });
+        const allEmployees = empRes.data?.data || (empRes.data as any) || [];
+        doctors = (Array.isArray(allEmployees) ? allEmployees : [])
+          .filter((emp: any) => emp?.tipe_karyawan?.toLowerCase() === "dokter")
+          .map((emp: any) => ({
+            id: emp.id,
+            room_id: roomId,
+            employee_id: emp.id,
+            employee: emp,
+            role_type: "primary",
+            start_date: "",
+            created_at: "",
+            updated_at: "",
+          }));
+      }
+
       setRoomStaff(doctors);
     } catch (error: any) {
       console.error("Failed to load room staff:", error);

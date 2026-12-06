@@ -915,7 +915,7 @@ func GetDisposition(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var disposition models.Disposition
-	if err := database.DB.Where("visit_id = ?", visitID).
+	if err := scopedRMQuery(c, visitID).
 		Preload("DischargedBy").
 		Preload("FollowUpRoom").
 		Preload("AdmissionRoom").
@@ -1318,7 +1318,7 @@ func CheckPendingOrders(c *gin.Context) {
 func SaveDisposition(c *gin.Context) {
 	visitID := c.Param("id")
 	userID := c.GetUint("user_id")
-	isCasemix := c.Query("is_casemix") == "true"
+	isCasemix := requestUsesCasemix(c)
 
 	fmt.Printf("DEBUG SaveDisposition ENTRY: visitID=%s, userID=%d\n", visitID, userID)
 
@@ -1742,6 +1742,7 @@ func SaveDisposition(c *gin.Context) {
 // CancelDisposition cancels/resets the disposition and reactivates the visit
 func CancelDisposition(c *gin.Context) {
 	visitID := c.Param("id")
+	isCasemix := requestUsesCasemix(c)
 
 	var visit models.Visit
 	if err := database.DB.First(&visit, visitID).Error; err != nil {
@@ -1758,6 +1759,17 @@ func CancelDisposition(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membaca disposisi: " + err.Error()})
 			return
 		}
+	}
+
+	if isCasemix {
+		if dispositionFound {
+			if err := database.DB.Delete(&disposition).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi casemix: " + err.Error()})
+				return
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "Disposisi casemix berhasil dibatalkan"})
+		return
 	}
 
 	now := time.Now()
@@ -2775,8 +2787,7 @@ func GetSickLetter(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var sickLetter models.SickLetter
-	if err := database.DB.
-		Where("visit_id = ?", visitID).
+	if err := scopedRMQuery(c, visitID).
 		Preload("IssuedBy").
 		First(&sickLetter).Error; err != nil {
 		// Return empty object if not found
@@ -2792,8 +2803,7 @@ func GetSickLetters(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var sickLetters []models.SickLetter
-	if err := database.DB.
-		Where("visit_id = ?", visitID).
+	if err := scopedRMQuery(c, visitID).
 		Preload("IssuedBy").
 		Order("created_at DESC").
 		Find(&sickLetters).Error; err != nil {
@@ -2878,18 +2888,20 @@ func SaveSickLetter(c *gin.Context) {
 		fmt.Sscanf(visitID, "%d", &visitIDUint)
 
 		sickLetter = models.SickLetter{
-			VisitID:      visitIDUint,
-			LetterNumber: letterNumber,
-			StartDate:    startDate,
-			EndDate:      endDate,
-			Days:         days,
-			Reason:       input.Reason,
-			Purpose:      input.Purpose,
-			Institution:  input.Institution,
-			Notes:        input.Notes,
-			Status:       "active",
-			IssuedByID:   employeeID,
-			IssuedAt:     time.Now(),
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    letterNumber,
+			StartDate:       startDate,
+			EndDate:         endDate,
+			Days:            days,
+			Reason:          input.Reason,
+			Purpose:         input.Purpose,
+			Institution:     input.Institution,
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
 		}
 	}
 
@@ -2944,10 +2956,9 @@ func GetDeathCertificate(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var deathCert models.DeathCertificate
-	if err := database.DB.
+	if err := scopedRMQuery(c, visitID).
 		Preload("DeclaringDoctor").
 		Preload("IssuedBy").
-		Where("visit_id = ?", visitID).
 		First(&deathCert).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Surat kematian tidak ditemukan"})
 		return
@@ -2961,10 +2972,9 @@ func GetDeathCertificates(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var deathCerts []models.DeathCertificate
-	database.DB.
+	scopedRMQuery(c, visitID).
 		Preload("DeclaringDoctor").
 		Preload("IssuedBy").
-		Where("visit_id = ?", visitID).
 		Order("created_at DESC").
 		Find(&deathCerts)
 
@@ -3040,6 +3050,8 @@ func SaveDeathCertificate(c *gin.Context) {
 			return
 		}
 		deathCert.VisitID = uint(vid)
+		deathCert.IsCasemix = requestUsesCasemix(c)
+		deathCert.CasemixEklaimID = getCasemixEklaimID(c)
 		deathCert.CertificateNumber = generateDeathCertificateNumber()
 		deathCert.IssuedAt = time.Now()
 		deathCert.IssuedByID = &userIDUint
@@ -3114,7 +3126,7 @@ func generateDeathCertificateNumber() string {
 func GetHealthCertificates(c *gin.Context) {
 	visitID := c.Param("id")
 	var certs []models.HealthCertificate
-	database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, c.Query("is_casemix") == "true").Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
 	c.JSON(http.StatusOK, certs)
 }
 
@@ -3164,16 +3176,18 @@ func SaveHealthCertificate(c *gin.Context) {
 		var visitIDUint uint
 		fmt.Sscanf(visitID, "%d", &visitIDUint)
 		cert = models.HealthCertificate{
-			VisitID:      visitIDUint,
-			LetterNumber: generateHealthCertificateNumber(),
-			ExamDate:     examDate,
-			Purpose:      input.Purpose,
-			Institution:  input.Institution,
-			Result:       input.Result,
-			Notes:        input.Notes,
-			Status:       "active",
-			IssuedByID:   employeeID,
-			IssuedAt:     time.Now(),
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    generateHealthCertificateNumber(),
+			ExamDate:        examDate,
+			Purpose:         input.Purpose,
+			Institution:     input.Institution,
+			Result:          input.Result,
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
 		}
 	}
 
@@ -3213,7 +3227,7 @@ func generateHealthCertificateNumber() string {
 func GetBirthCertificates(c *gin.Context) {
 	visitID := c.Param("id")
 	var certs []models.BirthCertificate
-	database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, c.Query("is_casemix") == "true").Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
 	c.JSON(http.StatusOK, certs)
 }
 
@@ -3291,22 +3305,24 @@ func SaveBirthCertificate(c *gin.Context) {
 		var visitIDUint uint
 		fmt.Sscanf(visitID, "%d", &visitIDUint)
 		cert = models.BirthCertificate{
-			VisitID:      visitIDUint,
-			LetterNumber: generateBirthCertificateNumber(),
-			BirthDate:    birthDate,
-			BirthTime:    input.BirthTime,
-			BabyName:     input.BabyName,
-			Gender:       input.Gender,
-			BirthWeight:  input.BirthWeight,
-			BirthLength:  input.BirthLength,
-			BirthMethod:  input.BirthMethod,
-			MotherName:   input.MotherName,
-			FatherName:   fatherName,
-			ApgarScore:   "",
-			Notes:        input.Notes,
-			Status:       "active",
-			IssuedByID:   employeeID,
-			IssuedAt:     time.Now(),
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    generateBirthCertificateNumber(),
+			BirthDate:       birthDate,
+			BirthTime:       input.BirthTime,
+			BabyName:        input.BabyName,
+			Gender:          input.Gender,
+			BirthWeight:     input.BirthWeight,
+			BirthLength:     input.BirthLength,
+			BirthMethod:     input.BirthMethod,
+			MotherName:      input.MotherName,
+			FatherName:      fatherName,
+			ApgarScore:      "",
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
 		}
 	}
 
@@ -3346,7 +3362,7 @@ func generateBirthCertificateNumber() string {
 func GetLeaveCertificates(c *gin.Context) {
 	visitID := c.Param("id")
 	var certs []models.LeaveCertificate
-	database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, c.Query("is_casemix") == "true").Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
 	c.JSON(http.StatusOK, certs)
 }
 
@@ -3411,19 +3427,21 @@ func SaveLeaveCertificate(c *gin.Context) {
 		var visitIDUint uint
 		fmt.Sscanf(visitID, "%d", &visitIDUint)
 		cert = models.LeaveCertificate{
-			VisitID:      visitIDUint,
-			LetterNumber: generateLeaveCertificateNumber(),
-			LeaveType:    input.LeaveType,
-			StartDate:    startDate,
-			EndDate:      endDate,
-			Days:         days,
-			Reason:       input.Reason,
-			Diagnosis:    input.Diagnosis,
-			Institution:  input.Institution,
-			Notes:        input.Notes,
-			Status:       "active",
-			IssuedByID:   employeeID,
-			IssuedAt:     time.Now(),
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    generateLeaveCertificateNumber(),
+			LeaveType:       input.LeaveType,
+			StartDate:       startDate,
+			EndDate:         endDate,
+			Days:            days,
+			Reason:          input.Reason,
+			Diagnosis:       input.Diagnosis,
+			Institution:     input.Institution,
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
 		}
 	}
 
@@ -3463,7 +3481,7 @@ func generateLeaveCertificateNumber() string {
 func GetMCUCertificates(c *gin.Context) {
 	visitID := c.Param("id")
 	var certs []models.MCUCertificate
-	database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, c.Query("is_casemix") == "true").Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
 	c.JSON(http.StatusOK, certs)
 }
 
@@ -3515,17 +3533,19 @@ func SaveMCUCertificate(c *gin.Context) {
 		var visitIDUint uint
 		fmt.Sscanf(visitID, "%d", &visitIDUint)
 		cert = models.MCUCertificate{
-			VisitID:        visitIDUint,
-			LetterNumber:   generateMCUCertificateNumber(),
-			ExamDate:       examDate,
-			Purpose:        input.Purpose,
-			Institution:    input.Institution,
-			Conclusion:     input.Conclusion,
-			Recommendation: input.Recommendation,
-			Notes:          input.Notes,
-			Status:         "active",
-			IssuedByID:     employeeID,
-			IssuedAt:       time.Now(),
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    generateMCUCertificateNumber(),
+			ExamDate:        examDate,
+			Purpose:         input.Purpose,
+			Institution:     input.Institution,
+			Conclusion:      input.Conclusion,
+			Recommendation:  input.Recommendation,
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
 		}
 	}
 

@@ -3642,6 +3642,7 @@ func unlinkSEPAssignments(tx *gorm.DB, noSEP string) error {
 }
 
 func resolveAssignedSEP(registrationID *uint, visitID *uint) (*models.SEP, error) {
+	// Pass 1: Look for active SEP first
 	if registrationID != nil && *registrationID > 0 {
 		var registration models.Registration
 		if err := database.DB.Select("id", "sep_number").First(&registration, *registrationID).Error; err == nil {
@@ -3672,6 +3673,27 @@ func resolveAssignedSEP(registrationID *uint, visitID *uint) (*models.SEP, error
 		var sep models.SEP
 		if err := database.DB.
 			Where("registration_id = ? AND status = ?", *registrationID, "active").
+			Order("updated_at DESC, id DESC").
+			First(&sep).Error; err == nil {
+			return &sep, nil
+		}
+	}
+
+	// Pass 2: Fallback for discharged visits where SaveDisposition marked SEP status as 'deleted'
+	if visitID != nil && *visitID > 0 {
+		var sep models.SEP
+		if err := database.DB.
+			Where("visit_id = ?", *visitID).
+			Order("updated_at DESC, id DESC").
+			First(&sep).Error; err == nil {
+			return &sep, nil
+		}
+	}
+
+	if registrationID != nil && *registrationID > 0 {
+		var sep models.SEP
+		if err := database.DB.
+			Where("registration_id = ?", *registrationID).
 			Order("updated_at DESC, id DESC").
 			First(&sep).Error; err == nil {
 			return &sep, nil
