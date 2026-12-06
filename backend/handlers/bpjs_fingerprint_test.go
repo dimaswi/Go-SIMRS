@@ -82,8 +82,11 @@ func TestDownloadBPJSFingerprintOneShotLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invalid base64 in one-shot launcher: %v", err)
 	}
-	if !strings.Contains(string(decoded), "ForceForeground") {
-		t.Fatalf("decoded script missing ForceForeground")
+	if !strings.Contains(string(decoded), "BringToFrontSafe") {
+		t.Fatalf("decoded script missing BringToFrontSafe")
+	}
+	if strings.Contains(string(decoded), "AttachThreadInput") {
+		t.Fatalf("decoded script must not call AttachThreadInput")
 	}
 	if !strings.Contains(string(decoded), "00098765432") {
 		t.Fatalf("decoded script missing BPJS card number")
