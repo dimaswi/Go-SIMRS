@@ -119,6 +119,110 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
   const [kecamatanSearched, setKecamatanSearched] = useState(false);
   const [kecamatanFilter, setKecamatanFilter] = useState("");
 
+  // 9. Referensi Tambahan LPK, PRB & Sarana
+  const [extraRefType, setExtraRefType] = useState("procedure");
+  const [extraRefKeyword, setExtraRefKeyword] = useState("");
+  const [extraRefData, setExtraRefData] = useState<Array<{ kode: string; nama: string }>>([]);
+  const [extraRefSearched, setExtraRefSearched] = useState(false);
+
+  const extraRefConfig: Record<
+    string,
+    { label: string; needsInput: boolean; placeholder?: string; emptyHint: string }
+  > = {
+    procedure: {
+      label: "Procedure / Tindakan (ICD-9-CM)",
+      needsInput: true,
+      placeholder: "Contoh: 21.05 atau appendectomy",
+      emptyHint: "Masukkan kode atau nama tindakan lalu tekan Muat Referensi.",
+    },
+    dokter: {
+      label: "Dokter LPK (Sesuai ConsID)",
+      needsInput: true,
+      placeholder: "Contoh: budi",
+      emptyHint: "Masukkan nama dokter lalu tekan Muat Referensi.",
+    },
+    "obat-prb": {
+      label: "Obat Generik Program PRB",
+      needsInput: true,
+      placeholder: "Contoh: insulin atau metformin",
+      emptyHint: "Masukkan nama obat generik PRB lalu tekan Muat Referensi.",
+    },
+    sarana: {
+      label: "Sarana Faskes Rujukan",
+      needsInput: true,
+      placeholder: "Masukkan Kode PPK Rujukan (mis: 1311R001)",
+      emptyHint: "Masukkan Kode PPK Rujukan lalu tekan Muat Referensi.",
+    },
+    "diagnosa-prb": {
+      label: "Diagnosa Program PRB",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar diagnosa PRB.",
+    },
+    "kelas-rawat": {
+      label: "Kelas Rawat (LPK)",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar kelas rawat.",
+    },
+    spesialistik: {
+      label: "Spesialistik (LPK)",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar spesialistik.",
+    },
+    "ruang-rawat": {
+      label: "Ruang Rawat (LPK)",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar ruang rawat.",
+    },
+    "cara-keluar": {
+      label: "Cara Keluar (LPK)",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar cara keluar.",
+    },
+    "pasca-pulang": {
+      label: "Pasca Pulang (LPK)",
+      needsInput: false,
+      emptyHint: "Klik Muat Referensi untuk menampilkan daftar kondisi pasca pulang.",
+    },
+  };
+
+  const handleLoadExtraRef = async (overrideType?: string) => {
+    const targetType = overrideType || extraRefType;
+    const cfg = extraRefConfig[targetType];
+    const kw = extraRefKeyword.trim();
+    if (cfg?.needsInput && !kw) {
+      toast({ variant: "destructive", title: "Input wajib diisi", description: cfg.placeholder });
+      return;
+    }
+
+    setLoadingKey("vclaim-ref-tambahan");
+    setExtraRefSearched(true);
+    try {
+      let rows: Array<{ kode?: string; nama?: string; kodeSarana?: string; namaSarana?: string }> = [];
+      if (targetType === "procedure") rows = (await vclaimApi.getReferensiProcedure(kw)).data.data || [];
+      else if (targetType === "dokter") rows = (await vclaimApi.getReferensiDokter(kw)).data.data || [];
+      else if (targetType === "obat-prb") rows = (await vclaimApi.getReferensiObatPRB(kw)).data.data || [];
+      else if (targetType === "sarana") rows = (await vclaimApi.getRujukanSarana(kw)).data.data || [];
+      else if (targetType === "diagnosa-prb") rows = (await vclaimApi.getReferensiDiagnosaPRB()).data.data || [];
+      else if (targetType === "kelas-rawat") rows = (await vclaimApi.getReferensiKelasRawat()).data.data || [];
+      else if (targetType === "spesialistik") rows = (await vclaimApi.getReferensiSpesialistik()).data.data || [];
+      else if (targetType === "ruang-rawat") rows = (await vclaimApi.getReferensiRuangRawat()).data.data || [];
+      else if (targetType === "cara-keluar") rows = (await vclaimApi.getReferensiCaraKeluar()).data.data || [];
+      else if (targetType === "pasca-pulang") rows = (await vclaimApi.getReferensiPascaPulang()).data.data || [];
+
+      setExtraRefData(
+        rows.map((item) => ({
+          kode: item.kode || item.kodeSarana || "-",
+          nama: item.nama || item.namaSarana || "-",
+        })),
+      );
+    } catch (error) {
+      setExtraRefData([]);
+      showError(error, `Gagal memuat referensi ${cfg?.label || targetType}`);
+    } finally {
+      setLoadingKey(null);
+    }
+  };
+
   const showError = (error: any, fallback: string) => {
     toast({
       variant: "destructive",
@@ -813,6 +917,76 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (activeTab === "vclaim-ref-tambahan") {
+    const cfg = extraRefConfig[extraRefType] || extraRefConfig.procedure;
+    return (
+      <ToolWorkspace
+        form={
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-full sm:w-64">
+              <Label>Jenis Referensi</Label>
+              <Select
+                value={extraRefType}
+                onValueChange={(value) => {
+                  setExtraRefType(value);
+                  setExtraRefData([]);
+                  setExtraRefSearched(false);
+                }}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(extraRefConfig).map(([key, item]) => (
+                    <SelectItem key={key} value={key}>{item.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {cfg.needsInput && (
+              <div className="w-full sm:w-64">
+                <Label>{extraRefType === "sarana" ? "Kode PPK Rujukan" : "Kata Kunci"}</Label>
+                <Input
+                  value={extraRefKeyword}
+                  onChange={(e) => setExtraRefKeyword(e.target.value)}
+                  placeholder={cfg.placeholder}
+                  onKeyDown={(e) => e.key === "Enter" && handleLoadExtraRef()}
+                />
+              </div>
+            )}
+            <Button onClick={() => handleLoadExtraRef()} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-tambahan"}>
+              {loadingKey === "vclaim-ref-tambahan" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+              Muat Referensi
+            </Button>
+          </div>
+        }
+        resultMeta={extraRefSearched ? <Badge variant="secondary">{extraRefData.length} data</Badge> : null}
+        result={
+          extraRefSearched ? (
+            extraRefData.length > 0 ? (
+              <DataTable
+                columns={[
+                  {
+                    header: "Kode",
+                    accessorKey: "kode",
+                    cell: ({ row }) => <CopyCodeCell code={row.original.kode} />,
+                  },
+                  { header: "Nama / Keterangan", accessorKey: "nama" },
+                ]}
+                data={extraRefData}
+                showSearch={true}
+                showPagination={true}
+                pageSize={10}
+              />
+            ) : (
+              <EmptyResult title="Referensi tidak ditemukan" message={`Tidak ada data untuk ${cfg.label}.`} />
+            )
+          ) : (
+            <EmptyResult title="Belum ada pencarian" message={cfg.emptyHint} />
+          )
+        }
+      />
     );
   }
 

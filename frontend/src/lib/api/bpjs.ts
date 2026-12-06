@@ -49,10 +49,14 @@ export interface BPJSFingerprintLaunchRequest {
 export interface BPJSFingerprintLaunchResponse {
   message: string;
   data: {
+    mode?: 'server_windows' | 'client_bridge';
     executable_path: string;
+    username?: string;
+    password?: string;
     auto_submit: boolean;
     bpjs_card_number?: string;
     patient_nik?: string;
+    script?: string;
   };
 }
 
@@ -293,6 +297,9 @@ export const bpjsApi = {
 
   launchFingerprintApp: (data: BPJSFingerprintLaunchRequest) =>
     api.post<BPJSFingerprintLaunchResponse>('/bpjs/fingerprint/launch', data),
+
+  downloadFingerprintClientInstaller: () =>
+    api.get<Blob>('/bpjs/fingerprint/client-installer', { responseType: 'blob' }),
 
   // Logs
   getLogs: (params?: { status?: string; date?: string; endpoint?: string; limit?: number }) => 

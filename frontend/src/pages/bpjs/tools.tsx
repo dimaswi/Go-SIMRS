@@ -49,6 +49,9 @@ import {
   Plus,
   Send,
   BarChart3,
+  UserCheck,
+  ArrowRightLeft,
+  Database,
 } from "lucide-react";
 import { vclaimApi, type VClaimListRencanaKontrolItem, type VClaimPersetujuanSEPItem } from "@/lib/api/vclaim";
 import { bpjsApi, type BPJSPendaftaranAntreanItem, type BPJSListTaskItem } from "@/lib/api/bpjs";
@@ -82,6 +85,12 @@ import {
 } from "./shared-page-chrome";
 import { AntrolToolsPanels } from "./antrol-tools";
 import { VClaimReferensiToolsPanels } from "./vclaim-referensi-tools";
+import { VClaimExtraToolsPanels } from "./vclaim-extra-tools";
+import {
+  FingerprintBridgeDialog,
+  launchBPJSFingerprintWithBridge,
+  type FingerprintBridgePayload,
+} from "@/components/bpjs/fingerprint-bridge";
 
 const DEFAULT_BPJS_FINGERPRINT_EXECUTABLE = String.raw`C:\Program Files (x86)\BPJS Kesehatan\Aplikasi Sidik Jari BPJS Kesehatan\After.exe`;
 
@@ -167,6 +176,8 @@ export default function BPJSToolsPage() {
   const [fingerprintAutoSubmit, setFingerprintAutoSubmit] = useState(false);
   const [fingerprintLoading, setFingerprintLoading] = useState(false);
   const [fingerprintResult, setFingerprintResult] = useState<any>(null);
+  const [fpBridgeOpen, setFpBridgeOpen] = useState(false);
+  const [fpBridgePayload, setFpBridgePayload] = useState<FingerprintBridgePayload | null>(null);
 
   // Apotek Online referensi state
   const [apotekLoading, setApotekLoading] = useState<string | null>(null);
@@ -476,19 +487,28 @@ export default function BPJSToolsPage() {
     setFingerprintLoading(true);
     setFingerprintResult(null);
     try {
-      const res = await bpjsApi.launchFingerprintApp({
+      const result = await launchBPJSFingerprintWithBridge({
         executable_path: fingerprintExecutablePath.trim() || DEFAULT_BPJS_FINGERPRINT_EXECUTABLE,
         username: fingerprintUsername.trim(),
         password: fingerprintPassword,
         auto_submit: fingerprintAutoSubmit,
       });
-      setFingerprintResult({
-        message: res.data.message,
-        executable_path: res.data.data.executable_path,
-        auto_submit: res.data.data.auto_submit,
-        catatan: "Backend harus berjalan pada sesi desktop Windows yang sama agar input keyboard bisa masuk ke aplikasi.",
-      });
-      toast({ title: "Berhasil", description: res.data.message });
+      if (result.launched) {
+        setFingerprintResult({
+          message: result.message,
+          executable_path: result.payload?.executable_path,
+          auto_submit: result.payload?.auto_submit,
+          mode: result.source === "client_bridge" ? "Windows Client Bridge (127.0.0.1:47291)" : "Server Windows",
+        });
+        toast({ title: "Berhasil", description: result.message });
+      } else if (result.payload) {
+        setFpBridgePayload(result.payload);
+        setFpBridgeOpen(true);
+        setFingerprintResult({
+          status: "setup_required",
+          message: "Backend Linux memerlukan Windows Client Bridge terpasang di PC loket Anda.",
+        });
+      }
     } catch (error: any) {
       const detail = error.response?.data?.detail;
       const message = error.response?.data?.error || "Gagal membuka aplikasi sidik jari BPJS";
@@ -631,14 +651,22 @@ export default function BPJSToolsPage() {
       icon: FileCheck,
       items: [
         { key: "get-sep", label: "Get SEP", icon: FileText },
-        { key: "surat-kontrol", label: "Surat Kontrol", icon: ClipboardList },
+        { key: "vclaim-peserta", label: "Cek Peserta", icon: UserCheck },
+        { key: "vclaim-rujukan", label: "Data Rujukan", icon: ArrowRightLeft },
+        { key: "vclaim-fingerprint", label: "Finger Print", icon: Fingerprint },
+        { key: "vclaim-sep-tools", label: "SEP Tools & JR", icon: ShieldCheck },
+        { key: "surat-kontrol", label: "Surat Kontrol (Kartu)", icon: ClipboardList },
+        { key: "vclaim-rencana-kontrol", label: "Rencana Kontrol Tools", icon: Calendar },
         { key: "pengajuan-approval", label: "Pengajuan & Approval", icon: ShieldCheck },
+        { key: "vclaim-monitoring", label: "Monitoring VClaim", icon: BarChart3 },
+        { key: "vclaim-prb-lpk", label: "PRB & LPK", icon: FileCheck },
         { key: "vclaim-ref-poli", label: "Referensi Poli", icon: Building2 },
         { key: "vclaim-ref-diagnosa", label: "Referensi Diagnosa", icon: Activity },
         { key: "vclaim-ref-faskes", label: "Referensi Faskes", icon: Hospital },
         { key: "vclaim-ref-dokter", label: "Referensi Dokter DPJP", icon: Stethoscope },
         { key: "vclaim-ref-spesialistik", label: "Spesialistik Faskes", icon: Filter },
         { key: "vclaim-ref-wilayah", label: "Referensi Wilayah", icon: ClipboardList },
+        { key: "vclaim-ref-tambahan", label: "Referensi LPK & PRB", icon: Database },
       ],
     },
     {
@@ -1415,6 +1443,8 @@ export default function BPJSToolsPage() {
                 />
               )}
 
+              <VClaimExtraToolsPanels activeTab={activeTab} />
+
               <VClaimReferensiToolsPanels activeTab={activeTab} />
 
               <AntrolToolsPanels activeTab={activeTab} />
@@ -1836,6 +1866,20 @@ export default function BPJSToolsPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <FingerprintBridgeDialog
+        open={fpBridgeOpen}
+        onOpenChange={setFpBridgeOpen}
+        payload={fpBridgePayload}
+        onLaunched={(message) =>
+          setFingerprintResult({
+            message,
+            executable_path: fpBridgePayload?.executable_path,
+            auto_submit: fpBridgePayload?.auto_submit,
+            mode: "Windows Client Bridge (127.0.0.1:47291)",
+          })
+        }
+      />
     </BPJSPageFrame>
   );
 }

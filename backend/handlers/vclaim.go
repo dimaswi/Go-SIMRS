@@ -4229,3 +4229,436 @@ func VClaimGetListPersetujuanSEP(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"data": list})
 }
+
+// VClaimGetFingerPrint mengecek status validasi fingerprint/biometrik peserta BPJS
+func VClaimGetFingerPrint(c *gin.Context) {
+	noKartu := strings.TrimSpace(c.Param("noKartu"))
+	tglPelayanan := strings.TrimSpace(c.Query("tglPelayanan"))
+
+	if noKartu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor kartu wajib diisi"})
+		return
+	}
+	if tglPelayanan == "" {
+		tglPelayanan = time.Now().Format("2006-01-02")
+	}
+
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	result, err := client.GetFingerPrint(noKartu, tglPelayanan)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
+func respondVClaimData(c *gin.Context, fn func(*bpjs.VClaimClient) (interface{}, error)) {
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+	res, err := fn(client)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": res})
+}
+
+func currentVClaimUser(c *gin.Context) string {
+	userID, exists := c.Get("userID")
+	if !exists {
+		return "SIMRS"
+	}
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err == nil && user.Username != "" {
+		return user.Username
+	}
+	return "SIMRS"
+}
+
+// ==================== FINGERPRINT TAMBAHAN ====================
+
+// VClaimGetListFingerPrint mengambil daftar peserta yang sudah melakukan fingerprint pada tanggal tertentu
+func VClaimGetListFingerPrint(c *gin.Context) {
+	tglPelayanan := strings.TrimSpace(c.DefaultQuery("tglPelayanan", time.Now().Format("2006-01-02")))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetListFingerPrint(tglPelayanan)
+	})
+}
+
+// VClaimGetFingerPrintRandomQuestion mengambil daftar faskes pertanyaan acak fingerprint
+func VClaimGetFingerPrintRandomQuestion(c *gin.Context) {
+	noKartu := strings.TrimSpace(c.Param("noKartu"))
+	tglSEP := strings.TrimSpace(c.DefaultQuery("tglSep", time.Now().Format("2006-01-02")))
+	if noKartu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor kartu wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetFingerPrintRandomQuestion(noKartu, tglSEP)
+	})
+}
+
+// VClaimPostFingerPrintRandomAnswer mengirimkan jawaban pertanyaan acak fingerprint peserta
+func VClaimPostFingerPrintRandomAnswer(c *gin.Context) {
+	var input bpjs.FingerPrintRandomAnswerRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(input.NoKartu) == "" || strings.TrimSpace(input.TglSEP) == "" || strings.TrimSpace(input.PPKPst) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No. kartu, tgl SEP, dan PPK peserta wajib diisi"})
+		return
+	}
+	if strings.TrimSpace(input.User) == "" {
+		input.User = currentVClaimUser(c)
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		if strings.TrimSpace(input.PPKPelSEP) == "" {
+			input.PPKPelSEP = client.KodePPK
+		}
+		return client.PostFingerPrintRandomAnswer(input)
+	})
+}
+
+// ==================== MONITORING VCLAIM ====================
+
+// VClaimMonitoringKunjungan mengambil monitoring kunjungan SEP harian
+func VClaimMonitoringKunjungan(c *gin.Context) {
+	tglSep := strings.TrimSpace(c.DefaultQuery("tglSep", time.Now().Format("2006-01-02")))
+	jnsPelayanan := strings.TrimSpace(c.DefaultQuery("jnsPelayanan", "2"))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.MonitoringKunjungan(tglSep, jnsPelayanan)
+	})
+}
+
+// VClaimMonitoringKlaim mengambil monitoring klaim SEP berdasarkan tanggal pulang, jenis pelayanan, dan status
+func VClaimMonitoringKlaim(c *gin.Context) {
+	tglPulang := strings.TrimSpace(c.DefaultQuery("tglPulang", time.Now().Format("2006-01-02")))
+	jnsPelayanan := strings.TrimSpace(c.DefaultQuery("jnsPelayanan", "2"))
+	status := strings.TrimSpace(c.DefaultQuery("status", "1"))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.MonitoringKlaim(tglPulang, jnsPelayanan, status)
+	})
+}
+
+// VClaimMonitoringHistoriPelayanan mengambil histori pelayanan peserta
+func VClaimMonitoringHistoriPelayanan(c *gin.Context) {
+	noKartu := strings.TrimSpace(c.Param("noKartu"))
+	tglMulai := strings.TrimSpace(c.DefaultQuery("tglMulai", time.Now().AddDate(0, -1, 0).Format("2006-01-02")))
+	tglAkhir := strings.TrimSpace(c.DefaultQuery("tglAkhir", time.Now().Format("2006-01-02")))
+	if noKartu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor kartu wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.MonitoringHistoriPelayanan(noKartu, tglMulai, tglAkhir)
+	})
+}
+
+// VClaimMonitoringJasaRaharja mengambil monitoring klaim jaminan Jasa Raharja
+func VClaimMonitoringJasaRaharja(c *gin.Context) {
+	jnsPelayanan := strings.TrimSpace(c.DefaultQuery("jnsPelayanan", "2"))
+	tglMulai := strings.TrimSpace(c.DefaultQuery("tglMulai", time.Now().AddDate(0, -1, 0).Format("2006-01-02")))
+	tglAkhir := strings.TrimSpace(c.DefaultQuery("tglAkhir", time.Now().Format("2006-01-02")))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.MonitoringJasaRaharja(jnsPelayanan, tglMulai, tglAkhir)
+	})
+}
+
+// ==================== PRB & LPK ====================
+
+// VClaimGetPRBByNoSRB mencari PRB berdasarkan nomor SRB dan nomor SEP
+func VClaimGetPRBByNoSRB(c *gin.Context) {
+	noSRB := strings.TrimSpace(c.Param("noSRB"))
+	noSEP := strings.TrimSpace(c.Param("noSEP"))
+	if noSRB == "" || noSEP == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No. SRB dan No. SEP wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetPRBByNoSRB(noSRB, noSEP)
+	})
+}
+
+// VClaimGetPRBByTanggal mencari daftar PRB berdasarkan rentang tanggal SRB
+func VClaimGetPRBByTanggal(c *gin.Context) {
+	tglMulai := strings.TrimSpace(c.DefaultQuery("tglMulai", time.Now().AddDate(0, -1, 0).Format("2006-01-02")))
+	tglAkhir := strings.TrimSpace(c.DefaultQuery("tglAkhir", time.Now().Format("2006-01-02")))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetPRBByTanggal(tglMulai, tglAkhir)
+	})
+}
+
+// VClaimGetRekapPotensiPRB mengambil rekap peserta potensi PRB per bulan/tahun
+func VClaimGetRekapPotensiPRB(c *gin.Context) {
+	now := time.Now()
+	tahun := strings.TrimSpace(c.DefaultQuery("tahun", fmt.Sprintf("%d", now.Year())))
+	bulan := strings.TrimSpace(c.DefaultQuery("bulan", fmt.Sprintf("%d", int(now.Month()))))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetRekapPotensiPRB(tahun, bulan)
+	})
+}
+
+// VClaimGetLPK mengambil data Lembar Pengajuan Klaim (LPK)
+func VClaimGetLPK(c *gin.Context) {
+	tglMasuk := strings.TrimSpace(c.DefaultQuery("tglMasuk", time.Now().Format("2006-01-02")))
+	jnsPelayanan := strings.TrimSpace(c.DefaultQuery("jnsPelayanan", "2"))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetLPK(tglMasuk, jnsPelayanan)
+	})
+}
+
+// ==================== RUJUKAN & RENCANA KONTROL TAMBAHAN ====================
+
+// VClaimGetListRujukanKhusus mengambil daftar rujukan khusus per bulan dan tahun
+func VClaimGetListRujukanKhusus(c *gin.Context) {
+	now := time.Now()
+	bulan := strings.TrimSpace(c.DefaultQuery("bulan", fmt.Sprintf("%d", int(now.Month()))))
+	tahun := strings.TrimSpace(c.DefaultQuery("tahun", fmt.Sprintf("%d", now.Year())))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetListRujukanKhusus(bulan, tahun)
+	})
+}
+
+// VClaimGetRujukanLastSEP mengambil detail SEP terakhir berdasarkan nomor rujukan
+func VClaimGetRujukanLastSEP(c *gin.Context) {
+	noRujukan := strings.TrimSpace(c.Param("noRujukan"))
+	if noRujukan == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor rujukan wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetRujukanLastSEP(noRujukan)
+	})
+}
+
+// VClaimGetListRencanaKontrolByTanggal mengambil daftar rencana kontrol berdasarkan rentang tanggal
+func VClaimGetListRencanaKontrolByTanggal(c *gin.Context) {
+	now := time.Now()
+	tglAwal := strings.TrimSpace(c.DefaultQuery("tglAwal", now.AddDate(0, 0, -7).Format("2006-01-02")))
+	tglAkhir := strings.TrimSpace(c.DefaultQuery("tglAkhir", now.Format("2006-01-02")))
+	filter := strings.TrimSpace(c.DefaultQuery("filter", "2"))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetListRencanaKontrolByTanggal(tglAwal, tglAkhir, filter)
+	})
+}
+
+// VClaimGetListSpesialistikRencanaKontrol mengambil daftar spesialistik rencana kontrol/SPRI
+func VClaimGetListSpesialistikRencanaKontrol(c *gin.Context) {
+	jnsKontrol := strings.TrimSpace(c.DefaultQuery("jnsKontrol", "2"))
+	nomor := strings.TrimSpace(c.Query("nomor"))
+	tglRencanaKontrol := strings.TrimSpace(c.DefaultQuery("tglRencanaKontrol", time.Now().Format("2006-01-02")))
+	if nomor == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor Kartu / SEP wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetListSpesialistikRencanaKontrol(jnsKontrol, nomor, tglRencanaKontrol)
+	})
+}
+
+// VClaimGetJadwalPraktekDokterRencanaKontrol mengambil jadwal praktek dokter rencana kontrol/SPRI
+func VClaimGetJadwalPraktekDokterRencanaKontrol(c *gin.Context) {
+	jnsKontrol := strings.TrimSpace(c.DefaultQuery("jnsKontrol", "2"))
+	kdPoli := strings.TrimSpace(c.Query("kdPoli"))
+	tglRencanaKontrol := strings.TrimSpace(c.DefaultQuery("tglRencanaKontrol", time.Now().Format("2006-01-02")))
+	if kdPoli == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode poli wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetJadwalPraktekDokterRencanaKontrol(jnsKontrol, kdPoli, tglRencanaKontrol)
+	})
+}
+
+// ==================== SEP TOOLS TAMBAHAN ====================
+
+// VClaimGetSuplesiJasaRaharja mencari potensi suplesi Jasa Raharja
+func VClaimGetSuplesiJasaRaharja(c *gin.Context) {
+	noKartu := strings.TrimSpace(c.Param("noKartu"))
+	tglPelayanan := strings.TrimSpace(c.DefaultQuery("tglPelayanan", time.Now().Format("2006-01-02")))
+	if noKartu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor kartu wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetSuplesiJasaRaharja(noKartu, tglPelayanan)
+	})
+}
+
+// VClaimGetKLLInduk mencari data induk kecelakaan lalu lintas
+func VClaimGetKLLInduk(c *gin.Context) {
+	noKartu := strings.TrimSpace(c.Param("noKartu"))
+	if noKartu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor kartu wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetKLLInduk(noKartu)
+	})
+}
+
+// VClaimUpdateTglPulangSEP2 mengupdate tanggal pulang SEP versi 2.0
+func VClaimUpdateTglPulangSEP2(c *gin.Context) {
+	var input bpjs.UpdateTglPulang2Request
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(input.NoSEP) == "" || strings.TrimSpace(input.StatusPulang) == "" || strings.TrimSpace(input.TglPulang) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No. SEP, status pulang, dan tanggal pulang wajib diisi"})
+		return
+	}
+	if strings.TrimSpace(input.User) == "" {
+		input.User = currentVClaimUser(c)
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.UpdateTglPulangSEP2(input)
+	})
+}
+
+// VClaimGetListUpdateTglPulangSEP mengambil daftar update tanggal pulang SEP
+func VClaimGetListUpdateTglPulangSEP(c *gin.Context) {
+	now := time.Now()
+	bulan := strings.TrimSpace(c.DefaultQuery("bulan", fmt.Sprintf("%d", int(now.Month()))))
+	tahun := strings.TrimSpace(c.DefaultQuery("tahun", fmt.Sprintf("%d", now.Year())))
+	filter := strings.TrimSpace(c.Query("filter"))
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetListUpdateTglPulangSEP(bulan, tahun, filter)
+	})
+}
+
+// VClaimGetSEPCBG mengambil data integrasi SEP dengan INACBG
+func VClaimGetSEPCBG(c *gin.Context) {
+	noSEP := strings.TrimSpace(c.Param("noSEP"))
+	if noSEP == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor SEP wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetSEPCBG(noSEP)
+	})
+}
+
+// VClaimGetSEPInternal mengambil data SEP internal berdasarkan nomor SEP
+func VClaimGetSEPInternal(c *gin.Context) {
+	noSEP := strings.TrimSpace(c.Param("noSEP"))
+	if noSEP == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor SEP wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetSEPInternal(noSEP)
+	})
+}
+
+// VClaimDeleteSEPInternal menghapus data SEP internal di BPJS
+func VClaimDeleteSEPInternal(c *gin.Context) {
+	var input struct {
+		NoSEP              string `json:"noSep"`
+		NoSurat            string `json:"noSurat"`
+		TglRujukanInternal string `json:"tglRujukanInternal"`
+		KdPoliTuj          string `json:"kdPoliTuj"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Payload tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(input.NoSEP) == "" || strings.TrimSpace(input.NoSurat) == "" || strings.TrimSpace(input.TglRujukanInternal) == "" || strings.TrimSpace(input.KdPoliTuj) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No. SEP, No. Surat, Tanggal Rujukan Internal, dan Kode Poli Tujuan wajib diisi"})
+		return
+	}
+	user := currentVClaimUser(c)
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.DeleteSEPInternal(input.NoSEP, input.NoSurat, input.TglRujukanInternal, input.KdPoliTuj, user)
+	})
+}
+
+// ==================== REFERENSI TAMBAHAN ====================
+
+// VClaimGetReferensiDiagnosaPRB mengambil daftar diagnosa PRB
+func VClaimGetReferensiDiagnosaPRB(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiDiagnosaPRB()
+	})
+}
+
+// VClaimGetReferensiObatPRB mencari obat generik PRB
+func VClaimGetReferensiObatPRB(c *gin.Context) {
+	nama := strings.TrimSpace(c.Query("nama"))
+	if nama == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama obat wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiObatPRB(nama)
+	})
+}
+
+// VClaimGetReferensiProcedure mencari referensi procedure ICD-9-CM
+func VClaimGetReferensiProcedure(c *gin.Context) {
+	keyword := strings.TrimSpace(c.Query("keyword"))
+	if keyword == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Kata kunci procedure wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiProcedure(keyword)
+	})
+}
+
+// VClaimGetReferensiKelasRawat mengambil daftar referensi kelas rawat
+func VClaimGetReferensiKelasRawat(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiKelasRawat()
+	})
+}
+
+// VClaimGetReferensiDokter mencari referensi dokter LPK
+func VClaimGetReferensiDokter(c *gin.Context) {
+	nama := strings.TrimSpace(c.Query("nama"))
+	if nama == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama dokter wajib diisi"})
+		return
+	}
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiDokter(nama)
+	})
+}
+
+// VClaimGetReferensiSpesialistik mengambil daftar spesialistik LPK
+func VClaimGetReferensiSpesialistik(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiSpesialistik()
+	})
+}
+
+// VClaimGetReferensiRuangRawat mengambil daftar ruang rawat LPK
+func VClaimGetReferensiRuangRawat(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiRuangRawat()
+	})
+}
+
+// VClaimGetReferensiCaraKeluar mengambil daftar cara keluar LPK
+func VClaimGetReferensiCaraKeluar(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiCaraKeluar()
+	})
+}
+
+// VClaimGetReferensiPascaPulang mengambil daftar kondisi pasca pulang LPK
+func VClaimGetReferensiPascaPulang(c *gin.Context) {
+	respondVClaimData(c, func(client *bpjs.VClaimClient) (interface{}, error) {
+		return client.GetReferensiPascaPulang()
+	})
+}

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"starter/backend/database"
 	"starter/backend/models"
 	"strconv"
@@ -1997,4 +1998,355 @@ func (c *VClaimClient) GetListPersetujuanSEP(bulan, tahun string) ([]Persetujuan
 	}
 
 	return result.List, nil
+}
+
+// FingerPrintResponse adalah response pengecekan validasi fingerprint peserta BPJS
+type FingerPrintResponse struct {
+	Kode   string `json:"kode"`
+	Status string `json:"status"`
+}
+
+// GetFingerPrint mengecek status validasi fingerprint/biometrik peserta berdasarkan No. Kartu dan Tanggal Pelayanan
+// Endpoint BPJS: GET {BASE URL}/SEP/FingerPrint/Peserta/{noKartu}/TglPelayanan/{tglPelayanan}
+func (c *VClaimClient) GetFingerPrint(noKartu string, tglPelayanan string) (*FingerPrintResponse, error) {
+	endpoint := fmt.Sprintf("/SEP/FingerPrint/Peserta/%s/TglPelayanan/%s", noKartu, tglPelayanan)
+
+	respBody, code, err := c.Request("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("VClaim response code: %d", code)
+	}
+
+	var raw struct {
+		Kode   interface{} `json:"kode"`
+		Status string      `json:"status"`
+	}
+	if err := json.Unmarshal(respBody, &raw); err != nil {
+		return nil, fmt.Errorf("parse fingerprint response: %w", err)
+	}
+
+	kode := ""
+	if raw.Kode != nil {
+		kode = strings.TrimSpace(fmt.Sprintf("%v", raw.Kode))
+	}
+
+	return &FingerPrintResponse{
+		Kode:   kode,
+		Status: raw.Status,
+	}, nil
+}
+
+// ==================== SHARED VCLAIM RESPONSE HELPERS ====================
+
+func (c *VClaimClient) fetchRawResponse(method, endpoint string, body interface{}) ([]byte, error) {
+	respBody, code, err := c.Request(method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("VClaim response code: %d", code)
+	}
+	return respBody, nil
+}
+
+func (c *VClaimClient) fetchNestedList(endpoint string, keys ...string) ([]map[string]interface{}, error) {
+	respBody, err := c.fetchRawResponse("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	current := respBody
+	for _, key := range keys {
+		var envelope map[string]json.RawMessage
+		if err := json.Unmarshal(current, &envelope); err != nil {
+			return nil, fmt.Errorf("parse VClaim envelope (%s): %w", key, err)
+		}
+		next, ok := envelope[key]
+		if !ok || len(next) == 0 || string(next) == "null" {
+			return []map[string]interface{}{}, nil
+		}
+		current = next
+	}
+
+	var list []map[string]interface{}
+	if err := json.Unmarshal(current, &list); err != nil {
+		return nil, fmt.Errorf("parse VClaim list: %w", err)
+	}
+	if list == nil {
+		return []map[string]interface{}{}, nil
+	}
+	return list, nil
+}
+
+func (c *VClaimClient) fetchObject(method, endpoint string, body interface{}, wrapperKey string) (map[string]interface{}, error) {
+	respBody, err := c.fetchRawResponse(method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+
+	var data map[string]interface{}
+	if err := json.Unmarshal(respBody, &data); err != nil {
+		return nil, fmt.Errorf("parse VClaim object: %w", err)
+	}
+	if wrapperKey != "" {
+		if inner, ok := data[wrapperKey].(map[string]interface{}); ok {
+			return inner, nil
+		}
+	}
+	return data, nil
+}
+
+// ==================== MONITORING VCLAIM ====================
+
+// MonitoringKunjungan mengambil data kunjungan SEP harian berdasarkan tanggal dan jenis pelayanan (1=Inap, 2=Jalan).
+func (c *VClaimClient) MonitoringKunjungan(tglSep, jnsPelayanan string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/Monitoring/Kunjungan/Tanggal/%s/JnsPelayanan/%s", url.PathEscape(tglSep), url.PathEscape(jnsPelayanan))
+	return c.fetchNestedList(endpoint, "sep")
+}
+
+// MonitoringKlaim mengambil data klaim berdasarkan tanggal pulang, jenis pelayanan (1/2), dan status (1/2/3).
+func (c *VClaimClient) MonitoringKlaim(tglPulang, jnsPelayanan, status string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/Monitoring/Klaim/Tanggal/%s/JnsPelayanan/%s/Status/%s", url.PathEscape(tglPulang), url.PathEscape(jnsPelayanan), url.PathEscape(status))
+	return c.fetchNestedList(endpoint, "klaim")
+}
+
+// MonitoringHistoriPelayanan mengambil histori pelayanan peserta berdasarkan nomor kartu dan rentang tanggal.
+func (c *VClaimClient) MonitoringHistoriPelayanan(noKartu, tglMulai, tglAkhir string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/monitoring/HistoriPelayanan/NoKartu/%s/tglMulai/%s/tglAkhir/%s", url.PathEscape(noKartu), url.PathEscape(tglMulai), url.PathEscape(tglAkhir))
+	return c.fetchNestedList(endpoint, "histori")
+}
+
+// MonitoringJasaRaharja mengambil data klaim jaminan Jasa Raharja berdasarkan jenis pelayanan dan rentang tanggal.
+func (c *VClaimClient) MonitoringJasaRaharja(jnsPelayanan, tglMulai, tglAkhir string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/monitoring/JasaRaharja/JnsPelayanan/%s/tglMulai/%s/tglAkhir/%s", url.PathEscape(jnsPelayanan), url.PathEscape(tglMulai), url.PathEscape(tglAkhir))
+	return c.fetchNestedList(endpoint, "jaminan")
+}
+
+// ==================== PRB & LPK ====================
+
+// GetPRBByNoSRB mencari data Program Rujuk Balik (PRB) berdasarkan nomor SRB dan nomor SEP.
+func (c *VClaimClient) GetPRBByNoSRB(noSRB, noSEP string) (map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/prb/%s/nosep/%s", url.PathEscape(noSRB), url.PathEscape(noSEP))
+	return c.fetchObject("GET", endpoint, nil, "prb")
+}
+
+// GetPRBByTanggal mencari daftar PRB berdasarkan rentang tanggal SRB.
+func (c *VClaimClient) GetPRBByTanggal(tglMulai, tglAkhir string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/prb/tglMulai/%s/tglAkhir/%s", url.PathEscape(tglMulai), url.PathEscape(tglAkhir))
+	return c.fetchNestedList(endpoint, "prb", "list")
+}
+
+// GetRekapPotensiPRB mengambil rekap klaim peserta potensi PRB per bulan dan tahun.
+func (c *VClaimClient) GetRekapPotensiPRB(tahun, bulan string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/prbpotensi/tahun/%s/bulan/%s", url.PathEscape(tahun), url.PathEscape(bulan))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// GetLPK mengambil data Lembar Pengajuan Klaim (LPK) berdasarkan tanggal masuk dan jenis pelayanan (1=Inap, 2=Jalan).
+func (c *VClaimClient) GetLPK(tglMasuk, jnsPelayanan string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/LPK/TglMasuk/%s/JnsPelayanan/%s", url.PathEscape(tglMasuk), url.PathEscape(jnsPelayanan))
+	return c.fetchNestedList(endpoint, "lpk", "list")
+}
+
+// ==================== RUJUKAN & RENCANA KONTROL TAMBAHAN ====================
+
+// GetListRujukanKhusus mengambil daftar rujukan khusus per bulan dan tahun.
+func (c *VClaimClient) GetListRujukanKhusus(bulan, tahun string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/Rujukan/Khusus/List/Bulan/%s/Tahun/%s", url.PathEscape(bulan), url.PathEscape(tahun))
+	return c.fetchNestedList(endpoint, "rujukan")
+}
+
+// GetRujukanLastSEP mengambil detail SEP terakhir berdasarkan nomor rujukan.
+func (c *VClaimClient) GetRujukanLastSEP(noRujukan string) (map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/Rujukan/lastsep/norujukan/%s", url.PathEscape(noRujukan))
+	return c.fetchObject("GET", endpoint, nil, "")
+}
+
+// GetListRencanaKontrolByTanggal mengambil daftar surat kontrol/SPRI berdasarkan rentang tanggal (filter: 1=TglEntri, 2=TglRencanaKontrol).
+func (c *VClaimClient) GetListRencanaKontrolByTanggal(tglAwal, tglAkhir, filter string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/RencanaKontrol/ListRencanaKontrol/tglAwal/%s/tglAkhir/%s/filter/%s", url.PathEscape(tglAwal), url.PathEscape(tglAkhir), url.PathEscape(filter))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// GetListSpesialistikRencanaKontrol mengambil daftar poli/spesialistik untuk SPRI (1) atau Rencana Kontrol (2).
+func (c *VClaimClient) GetListSpesialistikRencanaKontrol(jnsKontrol, nomor, tglRencanaKontrol string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/RencanaKontrol/ListSpesialistik/JnsKontrol/%s/nomor/%s/TglRencanaKontrol/%s", url.PathEscape(jnsKontrol), url.PathEscape(nomor), url.PathEscape(tglRencanaKontrol))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// GetJadwalPraktekDokterRencanaKontrol mengambil jadwal praktek dokter rencana kontrol / SPRI.
+func (c *VClaimClient) GetJadwalPraktekDokterRencanaKontrol(jnsKontrol, kdPoli, tglRencanaKontrol string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/RencanaKontrol/JadwalPraktekDokter/JnsKontrol/%s/KdPoli/%s/TglRencanaKontrol/%s", url.PathEscape(jnsKontrol), url.PathEscape(kdPoli), url.PathEscape(tglRencanaKontrol))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// ==================== SEP TOOLS, JASA RAHARJA & FINGERPRINT ====================
+
+// GetSuplesiJasaRaharja mencari potensi SEP suplesi Jasa Raharja peserta.
+func (c *VClaimClient) GetSuplesiJasaRaharja(noKartu, tglPelayanan string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/sep/JasaRaharja/Suplesi/%s/tglPelayanan/%s", url.PathEscape(noKartu), url.PathEscape(tglPelayanan))
+	return c.fetchNestedList(endpoint, "jaminan")
+}
+
+// GetKLLInduk mencari daftar SEP induk kecelakaan lalu lintas peserta.
+func (c *VClaimClient) GetKLLInduk(noKartu string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/sep/KllInduk/List/%s", url.PathEscape(noKartu))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// UpdateTglPulang2Request adalah payload untuk PUT /SEP/2.0/updtglplg.
+type UpdateTglPulang2Request struct {
+	NoSEP            string `json:"noSep"`
+	StatusPulang     string `json:"statusPulang"`
+	NoSuratMeninggal string `json:"noSuratMeninggal"`
+	TglMeninggal     string `json:"tglMeninggal"`
+	TglPulang        string `json:"tglPulang"`
+	NoLPManual       string `json:"noLPManual"`
+	User             string `json:"user"`
+}
+
+// UpdateTglPulangSEP2 mengupdate tanggal pulang SEP melalui endpoint VClaim 2.0.
+func (c *VClaimClient) UpdateTglPulangSEP2(input UpdateTglPulang2Request) (string, error) {
+	payload := map[string]interface{}{
+		"request": map[string]interface{}{
+			"t_sep": map[string]interface{}{
+				"noSep":            input.NoSEP,
+				"statusPulang":     input.StatusPulang,
+				"noSuratMeninggal": input.NoSuratMeninggal,
+				"tglMeninggal":     input.TglMeninggal,
+				"tglPulang":        input.TglPulang,
+				"noLPManual":       input.NoLPManual,
+				"user":             input.User,
+			},
+		},
+	}
+	respBody, err := c.fetchRawResponse("PUT", "/SEP/2.0/updtglplg", payload)
+	if err != nil {
+		return "", err
+	}
+	var noSep string
+	if err := json.Unmarshal(respBody, &noSep); err == nil && noSep != "" {
+		return noSep, nil
+	}
+	return string(respBody), nil
+}
+
+// GetListUpdateTglPulangSEP mengambil daftar data update tanggal pulang SEP.
+func (c *VClaimClient) GetListUpdateTglPulangSEP(bulan, tahun, filter string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/Sep/updtglplg/list/bulan/%s/tahun/%s/%s", url.PathEscape(bulan), url.PathEscape(tahun), url.PathEscape(filter))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// GetSEPCBG mengambil data integrasi SEP dengan INACBG berdasarkan nomor SEP.
+func (c *VClaimClient) GetSEPCBG(noSEP string) (map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/sep/cbg/%s", url.PathEscape(noSEP))
+	return c.fetchObject("GET", endpoint, nil, "pesertasep")
+}
+
+// GetSEPInternal mengambil daftar rujukan SEP internal berdasarkan nomor SEP.
+func (c *VClaimClient) GetSEPInternal(noSEP string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/SEP/Internal/%s", url.PathEscape(noSEP))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// DeleteSEPInternal menghapus data SEP internal di VClaim.
+func (c *VClaimClient) DeleteSEPInternal(noSEP, noSurat, tglRujukanInternal, kdPoliTuj, user string) (string, error) {
+	payload := map[string]interface{}{
+		"request": map[string]interface{}{
+			"t_sep": map[string]interface{}{
+				"noSep":              noSEP,
+				"noSurat":            noSurat,
+				"tglRujukanInternal": tglRujukanInternal,
+				"kdPoliTuj":          kdPoliTuj,
+				"user":               user,
+			},
+		},
+	}
+	respBody, err := c.fetchRawResponse("DELETE", "/SEP/Internal/delete", payload)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// GetListFingerPrint mengambil daftar peserta yang sudah melakukan validasi fingerprint pada tanggal tertentu.
+func (c *VClaimClient) GetListFingerPrint(tglPelayanan string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/SEP/FingerPrint/List/Peserta/TglPelayanan/%s", url.PathEscape(tglPelayanan))
+	return c.fetchNestedList(endpoint, "list")
+}
+
+// GetFingerPrintRandomQuestion mengambil daftar faskes untuk pertanyaan acak fingerprint peserta.
+func (c *VClaimClient) GetFingerPrintRandomQuestion(noKartu, tglSEP string) ([]map[string]interface{}, error) {
+	endpoint := fmt.Sprintf("/SEP/FingerPrint/randomquestion/faskesterdaftar/nokapst/%s/tglsep/%s", url.PathEscape(noKartu), url.PathEscape(tglSEP))
+	return c.fetchNestedList(endpoint, "faskes")
+}
+
+// FingerPrintRandomAnswerRequest adalah payload untuk POST /SEP/FingerPrint/randomanswer.
+type FingerPrintRandomAnswerRequest struct {
+	NoKartu   string `json:"noKartu"`
+	TglSEP    string `json:"tglSep"`
+	JenPel    string `json:"jenPel"`
+	PPKPelSEP string `json:"ppkPelSep"`
+	TglLahir  string `json:"tglLahir"`
+	PPKPst    string `json:"ppkPst"`
+	User      string `json:"user"`
+}
+
+// PostFingerPrintRandomAnswer mengirimkan jawaban pertanyaan acak fingerprint ke VClaim.
+func (c *VClaimClient) PostFingerPrintRandomAnswer(input FingerPrintRandomAnswerRequest) (map[string]interface{}, error) {
+	payload := map[string]interface{}{
+		"request": map[string]interface{}{
+			"t_sep": input,
+		},
+	}
+	return c.fetchObject("POST", "/SEP/FingerPrint/randomanswer", payload, "")
+}
+
+// ==================== REFERENSI TAMBAHAN ====================
+
+// GetReferensiDiagnosaPRB mengambil daftar diagnosa program PRB.
+func (c *VClaimClient) GetReferensiDiagnosaPRB() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/diagnosaprb", "list")
+}
+
+// GetReferensiObatPRB mencari obat generik program PRB berdasarkan nama obat.
+func (c *VClaimClient) GetReferensiObatPRB(namaObat string) ([]map[string]interface{}, error) {
+	return c.fetchNestedList(fmt.Sprintf("/referensi/obatprb/%s", url.PathEscape(namaObat)), "list")
+}
+
+// GetReferensiProcedure mencari kode/nama procedure ICD-9-CM untuk LPK.
+func (c *VClaimClient) GetReferensiProcedure(keyword string) ([]map[string]interface{}, error) {
+	return c.fetchNestedList(fmt.Sprintf("/referensi/procedure/%s", url.PathEscape(keyword)), "procedure")
+}
+
+// GetReferensiKelasRawat mengambil daftar referensi kelas rawat LPK.
+func (c *VClaimClient) GetReferensiKelasRawat() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/kelasrawat", "list")
+}
+
+// GetReferensiDokter mencari data dokter LPK dalam faskes.
+func (c *VClaimClient) GetReferensiDokter(namaDokter string) ([]map[string]interface{}, error) {
+	return c.fetchNestedList(fmt.Sprintf("/referensi/dokter/%s", url.PathEscape(namaDokter)), "list")
+}
+
+// GetReferensiSpesialistik mengambil daftar referensi spesialistik LPK.
+func (c *VClaimClient) GetReferensiSpesialistik() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/spesialistik", "list")
+}
+
+// GetReferensiRuangRawat mengambil daftar referensi ruang rawat LPK.
+func (c *VClaimClient) GetReferensiRuangRawat() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/ruangrawat", "list")
+}
+
+// GetReferensiCaraKeluar mengambil daftar referensi cara keluar LPK.
+func (c *VClaimClient) GetReferensiCaraKeluar() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/carakeluar", "list")
+}
+
+// GetReferensiPascaPulang mengambil daftar referensi kondisi pasca pulang LPK.
+func (c *VClaimClient) GetReferensiPascaPulang() ([]map[string]interface{}, error) {
+	return c.fetchNestedList("/referensi/pascapulang", "list")
 }

@@ -29,6 +29,12 @@ import { mergePdfs } from "@/lib/pdf-merge";
 import { setPageTitle } from "@/lib/page-title";
 import { RegistrationSheet } from "@/components/registration/registration-sheet";
 import { SEPDetailSheet } from "@/components/sep/sep-detail-sheet";
+import { PatientIntegrationActions } from "@/components/patient/patient-integration-actions";
+import {
+  FingerprintBridgeDialog,
+  launchBPJSFingerprintWithBridge,
+  type FingerprintBridgePayload,
+} from "@/components/bpjs/fingerprint-bridge";
 import {
   User,
   Loader2,
@@ -333,6 +339,8 @@ export default function PatientSearchShow() {
   const [loadingAdmissionRequests, setLoadingAdmissionRequests] = useState(false);
   const [registrationSheetOpen, setRegistrationSheetOpen] = useState(false);
   const [launchingFingerprint, setLaunchingFingerprint] = useState(false);
+  const [fpBridgeOpen, setFpBridgeOpen] = useState(false);
+  const [fpBridgePayload, setFpBridgePayload] = useState<FingerprintBridgePayload | null>(null);
   const [deleteSepId, setDeleteSepId] = useState<SEPLocal | null>(null);
   const [deletingSep, setDeletingSep] = useState(false);
   const [selectedSep, setSelectedSep] = useState<SEPLocal | null>(null);
@@ -1208,15 +1216,20 @@ export default function PatientSearchShow() {
     event?.stopPropagation();
     setLaunchingFingerprint(true);
     try {
-      const response = await bpjsApi.launchFingerprintApp({
+      const result = await launchBPJSFingerprintWithBridge({
         auto_submit: true,
         bpjs_card_number: patient?.no_bpjs || undefined,
       });
-      toast({
-        variant: "success",
-        title: "Aplikasi sidik jari dibuka",
-        description: response.data.message,
-      });
+      if (result.launched) {
+        toast({
+          variant: "success",
+          title: "Aplikasi sidik jari dibuka",
+          description: result.message,
+        });
+      } else if (result.payload) {
+        setFpBridgePayload(result.payload);
+        setFpBridgeOpen(true);
+      }
     } catch (error: any) {
       const message = error.response?.data?.error || "Gagal membuka aplikasi sidik jari BPJS";
       const detail = error.response?.data?.detail;
@@ -1249,8 +1262,16 @@ export default function PatientSearchShow() {
           title="Profil & Rekam Medis"
           description={`${patient.nama_lengkap} • No. RM: ${patient.no_rm}`}
           onBack={handleBack}
+          badges={
+            patient.satusehat_id ? (
+              <Badge variant="outline" className="rounded-none bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800 font-mono text-[10px]">
+                IHS: {patient.satusehat_id}
+              </Badge>
+            ) : undefined
+          }
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <PatientIntegrationActions patient={patient} onPatientUpdated={loadPatient} />
               <Button
                 variant="outline"
                 size="sm"
@@ -1766,6 +1787,12 @@ export default function PatientSearchShow() {
         open={sepDetailOpen}
         onOpenChange={setSepDetailOpen}
         sep={selectedSep}
+      />
+
+      <FingerprintBridgeDialog
+        open={fpBridgeOpen}
+        onOpenChange={setFpBridgeOpen}
+        payload={fpBridgePayload}
       />
 
       <AlertDialog open={!!deleteSepId} onOpenChange={(open) => !open && setDeleteSepId(null)}>

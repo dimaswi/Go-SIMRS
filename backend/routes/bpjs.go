@@ -112,6 +112,15 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			vclaimRujukanRead.GET("/keluar/:noRujukan", handlers.VClaimGetRujukanKeluarByNomor)
 		}
 
+		vclaimFingerprint := bpjs.Group("/vclaim/fingerprint")
+		vclaimFingerprint.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		{
+			vclaimFingerprint.GET("/peserta/:noKartu", handlers.VClaimGetFingerPrint)
+			vclaimFingerprint.GET("/list", handlers.VClaimGetListFingerPrint)
+			vclaimFingerprint.GET("/random-question/:noKartu", handlers.VClaimGetFingerPrintRandomQuestion)
+			vclaimFingerprint.POST("/random-answer", handlers.VClaimPostFingerPrintRandomAnswer)
+		}
+
 		vclaim := bpjs.Group("/vclaim")
 		vclaim.Use(middleware.RequirePermission("registrations.view"))
 		{
@@ -126,6 +135,8 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			vclaim.DELETE("/rujukan/khusus", middleware.RequirePermission("registrations.delete"), handlers.VClaimDeleteRujukanKhusus)
 			vclaim.GET("/rujukan/spesialistik", handlers.VClaimGetRujukanSpesialistik)
 			vclaim.GET("/rujukan/sarana", handlers.VClaimGetRujukanSarana)
+			vclaim.GET("/rujukan/khusus", handlers.VClaimGetListRujukanKhusus)
+			vclaim.GET("/rujukan/last-sep/:noRujukan", handlers.VClaimGetRujukanLastSEP)
 
 			// SEP
 			vclaim.POST("/sep", middleware.RequirePermission("registrations.create"), handlers.VClaimCreateSEP)
@@ -133,6 +144,13 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			vclaim.POST("/sep/approval", middleware.RequirePermission("registrations.update"), handlers.VClaimApprovalSEP)   // Approval SEP backdate/finger print
 			vclaim.POST("/sep/pengajuan", middleware.RequirePermission("registrations.update"), handlers.VClaimPengajuanSEP) // Pengajuan SEP backdate/finger print
 			vclaim.GET("/sep/:noSEP", handlers.VClaimGetSEP)
+			vclaim.GET("/sep/cbg/:noSEP", handlers.VClaimGetSEPCBG)
+			vclaim.GET("/sep/internal/:noSEP", handlers.VClaimGetSEPInternal)
+			vclaim.DELETE("/sep/internal", middleware.RequirePermission("registrations.delete"), handlers.VClaimDeleteSEPInternal)
+			vclaim.GET("/sep/update-tgl-pulang", handlers.VClaimGetListUpdateTglPulangSEP)
+			vclaim.PUT("/sep/update-tgl-pulang", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateTglPulangSEP2)
+			vclaim.GET("/sep/suplesi-jr/:noKartu", handlers.VClaimGetSuplesiJasaRaharja)
+			vclaim.GET("/sep/kll-induk/:noKartu", handlers.VClaimGetKLLInduk)
 			vclaim.PUT("/sep/:noSEP", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateSEP)
 			vclaim.DELETE("/sep/:noSEP", middleware.RequirePermission("registrations.update"), handlers.VClaimDeleteSEP)
 
@@ -177,6 +195,21 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			// Rencana Kontrol / SKDP
 			vclaim.GET("/rencana-kontrol/sep/:noSEP", handlers.VClaimGetRencanaKontrolBySEP)
 			vclaim.GET("/rencana-kontrol/peserta/:noKartu", handlers.VClaimGetListRencanaKontrol)
+			vclaim.GET("/rencana-kontrol/list", handlers.VClaimGetListRencanaKontrolByTanggal)
+			vclaim.GET("/rencana-kontrol/spesialistik", handlers.VClaimGetListSpesialistikRencanaKontrol)
+			vclaim.GET("/rencana-kontrol/jadwal-dokter", handlers.VClaimGetJadwalPraktekDokterRencanaKontrol)
+
+			// Monitoring VClaim
+			vclaim.GET("/monitoring/kunjungan", handlers.VClaimMonitoringKunjungan)
+			vclaim.GET("/monitoring/klaim", handlers.VClaimMonitoringKlaim)
+			vclaim.GET("/monitoring/histori-pelayanan/:noKartu", handlers.VClaimMonitoringHistoriPelayanan)
+			vclaim.GET("/monitoring/jasa-raharja", handlers.VClaimMonitoringJasaRaharja)
+
+			// PRB & LPK
+			vclaim.GET("/prb/detail/:noSRB/:noSEP", handlers.VClaimGetPRBByNoSRB)
+			vclaim.GET("/prb/tanggal", handlers.VClaimGetPRBByTanggal)
+			vclaim.GET("/prb/potensi", handlers.VClaimGetRekapPotensiPRB)
+			vclaim.GET("/lpk", handlers.VClaimGetLPK)
 
 			// Check-In Kontrol (Surat Kontrol + SEP Kontrol)
 			vclaim.GET("/surat-kontrol/detail/:noSuratKontrol", handlers.VClaimGetSuratKontrolDetail)
@@ -194,6 +227,15 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			vclaim.GET("/referensi/propinsi", handlers.VClaimGetReferensiPropinsi)
 			vclaim.GET("/referensi/kabupaten/:kdPropinsi", handlers.VClaimGetReferensiKabupaten)
 			vclaim.GET("/referensi/kecamatan/:kdKabupaten", handlers.VClaimGetReferensiKecamatan)
+			vclaim.GET("/referensi/diagnosa-prb", handlers.VClaimGetReferensiDiagnosaPRB)
+			vclaim.GET("/referensi/obat-prb", handlers.VClaimGetReferensiObatPRB)
+			vclaim.GET("/referensi/procedure", handlers.VClaimGetReferensiProcedure)
+			vclaim.GET("/referensi/kelas-rawat", handlers.VClaimGetReferensiKelasRawat)
+			vclaim.GET("/referensi/dokter", handlers.VClaimGetReferensiDokter)
+			vclaim.GET("/referensi/spesialistik", handlers.VClaimGetReferensiSpesialistik)
+			vclaim.GET("/referensi/ruang-rawat", handlers.VClaimGetReferensiRuangRawat)
+			vclaim.GET("/referensi/cara-keluar", handlers.VClaimGetReferensiCaraKeluar)
+			vclaim.GET("/referensi/pasca-pulang", handlers.VClaimGetReferensiPascaPulang)
 		}
 
 		// ==================== I-CARE ====================
@@ -208,6 +250,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		fingerprint.Use(middleware.RequirePermission("integrations.manage"))
 		{
 			fingerprint.POST("/launch", handlers.LaunchBPJSFingerprintApp)
+			fingerprint.GET("/client-installer", handlers.DownloadBPJSFingerprintClientInstaller)
 		}
 
 		// ==================== APOTEK ONLINE ====================

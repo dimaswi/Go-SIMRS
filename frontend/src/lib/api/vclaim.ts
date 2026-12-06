@@ -729,6 +729,11 @@ export interface SuratKontrolLocal {
   updated_at: string;
 }
 
+export interface VClaimFingerPrint {
+  kode: string;
+  status: string;
+}
+
 // ==================== VClaim API ====================
 export const vclaimApi = {
   // Peserta
@@ -740,6 +745,12 @@ export const vclaimApi = {
   getPesertaByNIK: (nik: string, tglSEP: string) =>
     api.get<{ data: VClaimPeserta; message: string }>(`/bpjs/vclaim/peserta/nik/${nik}`, {
       params: { tglSEP }
+    }),
+
+  // Finger Print / Biometrik
+  getFingerPrint: (noKartu: string, tglPelayanan: string) =>
+    api.get<{ data: VClaimFingerPrint; message?: string }>(`/bpjs/vclaim/fingerprint/peserta/${noKartu}`, {
+      params: { tglPelayanan }
     }),
 
   // Rujukan
@@ -1067,4 +1078,155 @@ export const vclaimApi = {
 
   pengajuanSEP: (data: VClaimApprovalSEPRequest) =>
     api.post<{ message: string }>('/bpjs/vclaim/sep/pengajuan', data),
+
+  // Finger Print tambahan
+  getListFingerPrint: (tglPelayanan: string) =>
+    api.get<{ data: Array<{ noKartu: string; noSEP: string }> }>('/bpjs/vclaim/fingerprint/list', {
+      params: { tglPelayanan },
+    }),
+
+  getFingerPrintRandomQuestion: (noKartu: string, tglSep: string) =>
+    api.get<{ data: Array<{ kode: string; nama: string }> }>(`/bpjs/vclaim/fingerprint/random-question/${noKartu}`, {
+      params: { tglSep },
+    }),
+
+  postFingerPrintRandomAnswer: (data: {
+    noKartu: string;
+    tglSep: string;
+    jenPel: string;
+    ppkPelSep?: string;
+    tglLahir: string;
+    ppkPst: string;
+    user?: string;
+  }) => api.post<{ data: Record<string, any> }>('/bpjs/vclaim/fingerprint/random-answer', data),
+
+  // Monitoring VClaim
+  monitoringKunjungan: (tglSep: string, jnsPelayanan: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/monitoring/kunjungan', {
+      params: { tglSep, jnsPelayanan },
+    }),
+
+  monitoringKlaim: (tglPulang: string, jnsPelayanan: string, status: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/monitoring/klaim', {
+      params: { tglPulang, jnsPelayanan, status },
+    }),
+
+  monitoringHistoriPelayanan: (noKartu: string, tglMulai: string, tglAkhir: string) =>
+    api.get<{ data: Array<Record<string, any>> }>(`/bpjs/vclaim/monitoring/histori-pelayanan/${noKartu}`, {
+      params: { tglMulai, tglAkhir },
+    }),
+
+  monitoringJasaRaharja: (jnsPelayanan: string, tglMulai: string, tglAkhir: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/monitoring/jasa-raharja', {
+      params: { jnsPelayanan, tglMulai, tglAkhir },
+    }),
+
+  // PRB & LPK
+  getPRBByNoSRB: (noSRB: string, noSEP: string) =>
+    api.get<{ data: Record<string, any> }>(`/bpjs/vclaim/prb/detail/${noSRB}/${noSEP}`),
+
+  getPRBByTanggal: (tglMulai: string, tglAkhir: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/prb/tanggal', {
+      params: { tglMulai, tglAkhir },
+    }),
+
+  getRekapPotensiPRB: (tahun: string, bulan: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/prb/potensi', {
+      params: { tahun, bulan },
+    }),
+
+  getLPK: (tglMasuk: string, jnsPelayanan: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/lpk', {
+      params: { tglMasuk, jnsPelayanan },
+    }),
+
+  // Rujukan tambahan
+  getListRujukanKhusus: (bulan: string, tahun: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/rujukan/khusus', {
+      params: { bulan, tahun },
+    }),
+
+  getRujukanLastSEP: (noRujukan: string) =>
+    api.get<{ data: Record<string, any> }>(`/bpjs/vclaim/rujukan/last-sep/${noRujukan}`),
+
+  // Rencana Kontrol tambahan
+  getListRencanaKontrolByTanggal: (tglAwal: string, tglAkhir: string, filter: string) =>
+    api.get<{ data: VClaimListRencanaKontrolItem[] }>('/bpjs/vclaim/rencana-kontrol/list', {
+      params: { tglAwal, tglAkhir, filter },
+    }),
+
+  getListSpesialistikRencanaKontrol: (jnsKontrol: string, nomor: string, tglRencanaKontrol: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/rencana-kontrol/spesialistik', {
+      params: { jnsKontrol, nomor, tglRencanaKontrol },
+    }),
+
+  getJadwalPraktekDokterRencanaKontrol: (jnsKontrol: string, kdPoli: string, tglRencanaKontrol: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/rencana-kontrol/jadwal-dokter', {
+      params: { jnsKontrol, kdPoli, tglRencanaKontrol },
+    }),
+
+  // SEP Tools tambahan & Jasa Raharja
+  getSuplesiJasaRaharja: (noKartu: string, tglPelayanan: string) =>
+    api.get<{ data: Array<Record<string, any>> }>(`/bpjs/vclaim/sep/suplesi-jr/${noKartu}`, {
+      params: { tglPelayanan },
+    }),
+
+  getKLLInduk: (noKartu: string) =>
+    api.get<{ data: Array<Record<string, any>> }>(`/bpjs/vclaim/sep/kll-induk/${noKartu}`),
+
+  getListUpdateTglPulangSEP: (bulan: string, tahun: string, filter?: string) =>
+    api.get<{ data: Array<Record<string, any>> }>('/bpjs/vclaim/sep/update-tgl-pulang', {
+      params: { bulan, tahun, filter: filter || '' },
+    }),
+
+  updateTglPulangSEP2: (data: {
+    noSep: string;
+    statusPulang: string;
+    noSuratMeninggal?: string;
+    tglMeninggal?: string;
+    tglPulang: string;
+    noLPManual?: string;
+    user?: string;
+  }) => api.put<{ data: string }>('/bpjs/vclaim/sep/update-tgl-pulang', data),
+
+  getSEPCBG: (noSEP: string) =>
+    api.get<{ data: Record<string, any> }>(`/bpjs/vclaim/sep/cbg/${noSEP}`),
+
+  getSEPInternal: (noSEP: string) =>
+    api.get<{ data: Array<Record<string, any>> }>(`/bpjs/vclaim/sep/internal/${noSEP}`),
+
+  deleteSEPInternal: (data: {
+    noSep: string;
+    noSurat: string;
+    tglRujukanInternal: string;
+    kdPoliTuj: string;
+  }) => api.delete<{ data: string }>('/bpjs/vclaim/sep/internal', { data }),
+
+  // Referensi tambahan
+  getReferensiDiagnosaPRB: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/diagnosa-prb'),
+
+  getReferensiObatPRB: (nama: string) =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/obat-prb', { params: { nama } }),
+
+  getReferensiProcedure: (keyword: string) =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/procedure', { params: { keyword } }),
+
+  getReferensiKelasRawat: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/kelas-rawat'),
+
+  getReferensiDokter: (nama: string) =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/dokter', { params: { nama } }),
+
+  getReferensiSpesialistik: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/spesialistik'),
+
+  getReferensiRuangRawat: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/ruang-rawat'),
+
+  getReferensiCaraKeluar: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/cara-keluar'),
+
+  getReferensiPascaPulang: () =>
+    api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/referensi/pasca-pulang'),
 };
