@@ -301,6 +301,9 @@ export const bpjsApi = {
   downloadFingerprintClientInstaller: () =>
     api.get<Blob>('/bpjs/fingerprint/client-installer', { responseType: 'blob' }),
 
+  downloadFingerprintOneShotLauncher: (data: BPJSFingerprintLaunchRequest) =>
+    api.post<Blob>('/bpjs/fingerprint/client-launcher', data, { responseType: 'blob' }),
+
   // Logs
   getLogs: (params?: { status?: string; date?: string; endpoint?: string; limit?: number }) => 
     api.get<{ data: BPJSSyncLog[] }>('/bpjs/logs', { params }),

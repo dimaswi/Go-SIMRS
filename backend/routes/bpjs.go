@@ -251,6 +251,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		{
 			fingerprint.POST("/launch", handlers.LaunchBPJSFingerprintApp)
 			fingerprint.GET("/client-installer", handlers.DownloadBPJSFingerprintClientInstaller)
+			fingerprint.POST("/client-launcher", handlers.DownloadBPJSFingerprintOneShotLauncher)
 		}
 
 		// ==================== APOTEK ONLINE ====================

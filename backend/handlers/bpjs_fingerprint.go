@@ -337,6 +337,38 @@ public static class BPJSWindowHelper {
 	c.Data(http.StatusOK, "application/octet-stream", []byte(batContent))
 }
 
+// DownloadBPJSFingerprintOneShotLauncher generates a standalone .cmd launcher for Windows client PCs
+// without installing anything to Windows Registry or Startup.
+func DownloadBPJSFingerprintOneShotLauncher(c *gin.Context) {
+	var input launchBPJSFingerprintRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format request tidak valid"})
+		return
+	}
+
+	executablePath, username, password, bpjsCardNumber, err, statusCode := resolveBPJSFingerprintInput(input)
+	if err != nil {
+		c.JSON(statusCode, gin.H{"error": err.Error()})
+		return
+	}
+
+	script := buildBPJSFingerprintLaunchScript(executablePath, username, password, bpjsCardNumber, input.AutoSubmit)
+	encoded := base64.StdEncoding.EncodeToString([]byte(script))
+
+	cmdLines := []string{
+		"@echo off",
+		"setlocal",
+		fmt.Sprintf(
+			`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$s=[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('%s')); Invoke-Expression $s"`,
+			encoded,
+		),
+	}
+
+	cmdContent := strings.Join(cmdLines, "\r\n") + "\r\n"
+	c.Header("Content-Disposition", `attachment; filename="Buka-Sidik-Jari-BPJS.cmd"`)
+	c.Data(http.StatusOK, "application/octet-stream", []byte(cmdContent))
+}
+
 func buildBPJSFingerprintLaunchScript(executablePath, username, password, bpjsCardNumber string, autoSubmit bool) string {
 	usernameKeys := escapeSendKeys(username)
 	passwordKeys := escapeSendKeys(password)
