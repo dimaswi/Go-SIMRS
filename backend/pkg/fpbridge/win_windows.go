@@ -83,6 +83,7 @@ const (
 	vkReturn         = 0x0D
 	vkControl        = 0x11
 	vkMenu           = 0x12
+	vkSpace          = 0x20
 	vkA              = 0x41
 	keyEventExtended = 0x0001
 	inputMouse       = 0
@@ -259,27 +260,30 @@ func LaunchAndFill(req LaunchRequest) error {
 				}
 			}
 		} else {
-			// Non-native UI (Java/WPF): click real username field so window gets genuine keyboard focus.
+			// Non-native UI (Java/WPF): click username field to focus it, then use Tab to reach password.
 			clickRelative(targetWin, 0.551, 0.429)
-			time.Sleep(200 * time.Millisecond)
+			time.Sleep(220 * time.Millisecond)
 			fg, _, _ := procGetForegroundWindow.Call()
 			Logf("Setelah klik kolom username: foreground=%d target=%d sama=%v", fg, targetWin, sameProcessWindow(fg, targetWin))
 			if username != "" {
 				selectAll()
 				sendText(username)
-				time.Sleep(120 * time.Millisecond)
+				time.Sleep(150 * time.Millisecond)
 			}
-			clickRelative(targetWin, 0.551, 0.531)
-			time.Sleep(180 * time.Millisecond)
+			sendVK(vkTab)
+			time.Sleep(220 * time.Millisecond)
 			if password != "" {
-				selectAll()
 				sendText(password)
-				time.Sleep(120 * time.Millisecond)
+				time.Sleep(150 * time.Millisecond)
 			}
 			if req.AutoSubmit {
 				sendVK(vkReturn)
+				time.Sleep(200 * time.Millisecond)
+				sendVK(vkTab)
+				time.Sleep(100 * time.Millisecond)
+				sendVK(vkSpace)
 			}
-			Logf("Username/password dikirim via keyboard (SendInput)")
+			Logf("Username/password dikirim via keyboard (Tab + SendInput)")
 		}
 	}
 
