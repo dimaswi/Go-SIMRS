@@ -66,7 +66,9 @@ export function EditDoctorDialog({
             employee_id: emp.id,
             employee: emp,
             role_type: "primary",
+            is_primary: true,
             start_date: "",
+            notes: "",
             created_at: "",
             updated_at: "",
           }));

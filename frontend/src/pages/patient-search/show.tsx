@@ -11,7 +11,6 @@ import { PageShell, PageHeader, PageContent } from "@/components/layout/page-she
 import {
   patientsApi,
   registrationApi,
-  bpjsApi,
   type Patient,
   type Registration,
   api
