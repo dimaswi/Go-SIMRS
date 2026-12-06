@@ -308,28 +308,48 @@ func buildBPJSFingerprintLaunchScript(executablePath, username, password, bpjsCa
 	bpjsCardNumberBlock := ""
 	if autoSubmit && bpjsCardNumber != "" {
 		bpjsCardNumberBlock = fmt.Sprintf(`
-Start-Sleep -Milliseconds 5000
-$activeCardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
-if ($activeCardProc) {
-  [BPJSWindowHelper]::ForceForeground($activeCardProc.MainWindowHandle)
-  $wshell.AppActivate($activeCardProc.Id) | Out-Null
-  Start-Sleep -Milliseconds 250
-} elseif ($targetProcess -and $targetProcess.MainWindowHandle -ne 0) {
-  [BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
-  $wshell.AppActivate($targetProcess.Id) | Out-Null
-  Start-Sleep -Milliseconds 250
+# Wait for post-login verification screen Edit field (up to 15s) instead of blind sleep
+$cardTyped = $false
+$postDeadline = (Get-Date).AddSeconds(15)
+Start-Sleep -Milliseconds 1200
+while ((Get-Date) -lt $postDeadline) {
+  $cardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+  if ($cardProc) {
+    $cardHwnd = $cardProc.MainWindowHandle
+    $postEdits = @(Get-VisibleEdits $cardHwnd)
+    $hasPasswordField = $false
+    foreach ($pe in $postEdits) {
+      try { if ($pe.Current.IsPassword) { $hasPasswordField = $true; break } } catch {}
+    }
+    if ($postEdits.Count -ge 1 -and -not $hasPasswordField) {
+      [BPJSWindowHelper]::ForceForeground($cardHwnd)
+      Start-Sleep -Milliseconds 200
+      $cardTyped = Set-EditInput $postEdits[0] %s
+      break
+    }
+  }
+  Start-Sleep -Milliseconds 300
 }
-[System.Windows.Forms.SendKeys]::SendWait(%s)`, quotePowerShellString(escapeSendKeys(bpjsCardNumber)))
+if (-not $cardTyped) {
+  $cardProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+  if ($cardProc) {
+    [BPJSWindowHelper]::ForceForeground($cardProc.MainWindowHandle)
+    Start-Sleep -Milliseconds 200
+  }
+  [System.Windows.Forms.SendKeys]::SendWait(%s)
+}`, quotePowerShellString(escapeSendKeys(bpjsCardNumber)), quotePowerShellString(escapeSendKeys(bpjsCardNumber)))
 	}
 
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class BPJSWindowHelper {
-  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -337,90 +357,148 @@ public static class BPJSWindowHelper {
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
 
   public static void ForceForeground(IntPtr hWnd) {
     if (hWnd == IntPtr.Zero) return;
+    if (IsIconic(hWnd)) ShowWindow(hWnd, 9);
+    else ShowWindow(hWnd, 5);
+
     IntPtr fgWnd = GetForegroundWindow();
     uint pid;
     uint fgThread = fgWnd != IntPtr.Zero ? GetWindowThreadProcessId(fgWnd, out pid) : 0;
     uint curThread = GetCurrentThreadId();
     uint targetThread = GetWindowThreadProcessId(hWnd, out pid);
 
-    keybd_event(0x12, 0x45, 0x0001, UIntPtr.Zero);
-    keybd_event(0x12, 0x45, 0x0003, UIntPtr.Zero);
-
     if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, true);
     if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, true);
 
-    ShowWindow(hWnd, 9);
-    SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0003);
-    SetWindowPos(hWnd, new IntPtr(-2), 0, 0, 0, 0, 0x0003);
+    SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0043);
+    SetWindowPos(hWnd, new IntPtr(-2), 0, 0, 0, 0, 0x0043);
     BringWindowToTop(hWnd);
     SetForegroundWindow(hWnd);
 
-    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, false);
     if (targetThread != 0 && targetThread != curThread) AttachThreadInput(curThread, targetThread, false);
+    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(curThread, fgThread, false);
+  }
+
+  public static void ClickAt(int x, int y) {
+    SetCursorPos(x, y);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
   }
 }
 "@
+
+function Get-VisibleEdits([IntPtr]$hwnd) {
+  if ($hwnd -eq [IntPtr]::Zero) { return @() }
+  try {
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+    $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    $list = @()
+    foreach ($el in $items) {
+      $cur = $el.Current
+      if ($cur.IsOffscreen -or -not $cur.IsEnabled) { continue }
+      if ($cur.BoundingRectangle.Width -le 10 -or $cur.BoundingRectangle.Height -le 5) { continue }
+      $vp = $null
+      if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
+        if ($vp.Current.IsReadOnly) { continue }
+      }
+      $list += $el
+    }
+    return @($list | Sort-Object { $_.Current.BoundingRectangle.Top }, { $_.Current.BoundingRectangle.Left })
+  } catch {
+    return @()
+  }
+}
+
+function Set-EditInput($editEl, [string]$sendKeysValue) {
+  if (-not $editEl) { return $false }
+  try {
+    $rect = $editEl.Current.BoundingRectangle
+    if ($rect.Width -gt 0 -and $rect.Height -gt 0) {
+      $cx = [int]($rect.Left + ($rect.Width / 2))
+      $cy = [int]($rect.Top + ($rect.Height / 2))
+      [BPJSWindowHelper]::ClickAt($cx, $cy)
+      Start-Sleep -Milliseconds 120
+    }
+    try { $editEl.SetFocus() } catch {}
+    Start-Sleep -Milliseconds 100
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    Start-Sleep -Milliseconds 80
+    [System.Windows.Forms.SendKeys]::SendWait('{BACKSPACE}')
+    Start-Sleep -Milliseconds 80
+    [System.Windows.Forms.SendKeys]::SendWait($sendKeysValue)
+    return $true
+  } catch {
+    return $false
+  }
+}
+
 $wshell = New-Object -ComObject WScript.Shell
 $launchStartedAt = Get-Date
 $processName = [System.IO.Path]::GetFileNameWithoutExtension(%s)
 $process = Start-Process -FilePath %s -WorkingDirectory %s -WindowStyle Normal -PassThru
 $targetProcess = $null
-$activated = $false
-for ($i = 0; $i -lt 40; $i++) {
+for ($i = 0; $i -lt 50; $i++) {
   Start-Sleep -Milliseconds 250
-  try {
-    $process.Refresh()
-  } catch {}
+  try { $process.Refresh() } catch {}
   $candidates = @(Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object {
-    try {
-      $_.StartTime -ge $launchStartedAt.AddSeconds(-3)
-    } catch {
-      $false
-    }
-  } | Sort-Object StartTime)
-  if ($candidates.Count -gt 0) {
-    foreach ($candidate in $candidates) {
-      try {
-        if ($candidate.MainWindowHandle -ne 0) {
-          $targetProcess = $candidate
-          break
-        }
-      } catch {}
-    }
-  }
-  if (-not $targetProcess -and -not $process.HasExited -and $process.MainWindowHandle -ne 0) {
-    $targetProcess = $process
-  }
-  if ($targetProcess -and $targetProcess.MainWindowHandle -ne 0) {
-    [BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
-    Start-Sleep -Milliseconds 150
-    $wshell.AppActivate($targetProcess.Id) | Out-Null
-    $activated = $true
+    $_.MainWindowHandle -ne 0
+  } | Sort-Object StartTime -Descending)
+  $recent = @($candidates | Where-Object {
+    try { $_.StartTime -ge $launchStartedAt.AddSeconds(-3) } catch { $false }
+  })
+  if ($recent.Count -gt 0) {
+    $targetProcess = $recent[0]
     break
   }
-  if ($process.HasExited -and -not $targetProcess) {
-    throw 'Aplikasi sidik jari tertutup sebelum jendela siap digunakan.'
+  if (-not $process.HasExited -and $process.MainWindowHandle -ne 0) {
+    $targetProcess = $process
+    break
+  }
+  if ($process.HasExited -and $candidates.Count -gt 0) {
+    $targetProcess = $candidates[0]
+    break
   }
 }
-if (-not $activated) {
-  throw 'Jendela aplikasi sidik jari tidak ditemukan. Pastikan backend berjalan pada desktop Windows yang sama dengan pengguna.'
+if (-not $targetProcess -or $targetProcess.MainWindowHandle -eq 0) {
+  throw 'Jendela aplikasi sidik jari tidak ditemukan. Pastikan After.exe terpasang di PC Windows ini.'
 }
-Start-Sleep -Milliseconds 3000
+
+[BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
+
+# Poll up to 20s until login Edit controls (Username & Password) are visible and enabled (handles modal dialogs/splash)
+$loginEdits = @()
+$loginDeadline = (Get-Date).AddSeconds(20)
+while ((Get-Date) -lt $loginDeadline) {
+  $liveProc = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+  if ($liveProc) { $targetProcess = $liveProc }
+  $loginEdits = @(Get-VisibleEdits $targetProcess.MainWindowHandle)
+  if ($loginEdits.Count -ge 2) { break }
+  Start-Sleep -Milliseconds 300
+}
+
 [BPJSWindowHelper]::ForceForeground($targetProcess.MainWindowHandle)
 Start-Sleep -Milliseconds 200
-$wshell.AppActivate($targetProcess.Id) | Out-Null
-Start-Sleep -Milliseconds 150
-[System.Windows.Forms.SendKeys]::SendWait(%s)
-[System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-Start-Sleep -Milliseconds 500
-[System.Windows.Forms.SendKeys]::SendWait(%s)
+
+if ($loginEdits.Count -ge 2) {
+  [void](Set-EditInput $loginEdits[0] %s)
+  Start-Sleep -Milliseconds 200
+  [void](Set-EditInput $loginEdits[1] %s)
+  Start-Sleep -Milliseconds 200
+  %s
+} else {
+  [System.Windows.Forms.SendKeys]::SendWait(%s)
+  [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+  Start-Sleep -Milliseconds 400
+  [System.Windows.Forms.SendKeys]::SendWait(%s)
+  %s
+}
 %s
-%s
-`, quotePowerShellString(executablePath), quotePowerShellString(executablePath), quotePowerShellString(workingDirectory), quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitLine, bpjsCardNumberBlock)
+`, quotePowerShellString(executablePath), quotePowerShellString(executablePath), quotePowerShellString(workingDirectory), quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitLine, quotePowerShellString(usernameKeys), quotePowerShellString(passwordKeys), submitLine, bpjsCardNumberBlock)
 }
 
 func quotePowerShellString(value string) string {

@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -84,5 +87,12 @@ func TestDownloadBPJSFingerprintOneShotLauncher(t *testing.T) {
 	}
 	if !strings.Contains(string(decoded), "00098765432") {
 		t.Fatalf("decoded script missing BPJS card number")
+	}
+	if runtime.GOOS == "windows" {
+		psCmd := fmt.Sprintf(`$e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')), [ref]$null, [ref]$e); if ($e -and $e.Count -gt 0) { $e | ForEach-Object { Write-Error $_.Message }; exit 1 }`, match[1])
+		out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", psCmd).CombinedOutput()
+		if err != nil {
+			t.Fatalf("generated PowerShell script syntax error: %v\n%s", err, string(out))
+		}
 	}
 }
