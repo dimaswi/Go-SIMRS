@@ -445,32 +445,9 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	rightM := 10.0
 	contentW := pageW - leftM - rightM // 190mm
 
-	// Subtle BPJS watermark if BPJS document
-	if data.IsBPJS && hospitalInfo.BPJSLogo != "" {
-		logoFile := strings.TrimPrefix(strings.TrimPrefix(hospitalInfo.BPJSLogo, "/"), "uploads/")
-		logoPath := filepath.Join("uploads", logoFile)
-		if _, err := os.Stat(logoPath); err == nil {
-			ext := strings.ToLower(filepath.Ext(logoPath))
-			imgType := "PNG"
-			if ext == ".jpg" || ext == ".jpeg" {
-				imgType = "JPG"
-			}
-			wmW := 130.0
-			wmH := 22.0
-			cX := pageW / 2
-			cY := pageH / 2
-			pdf.SetAlpha(0.05, "Normal")
-			pdf.TransformBegin()
-			pdf.TransformRotate(35, cX, cY)
-			pdf.Image(logoPath, cX-wmW/2, cY-wmH/2, wmW, wmH, false, imgType, 0, "")
-			pdf.TransformEnd()
-			pdf.SetAlpha(1.0, "Normal")
-		}
-	}
-
 	// === HEADER ===
-	y := 7.0
-	logoSize := 12.0
+	y := 7.5
+	logoSize := 15.0
 	hasLogo := false
 	if hospitalInfo.Logo != "" {
 		logoFile := strings.TrimPrefix(strings.TrimPrefix(hospitalInfo.Logo, "/"), "uploads/")
@@ -493,83 +470,101 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 
 	titleX := leftM
 	if hasLogo {
-		titleX = leftM + logoSize + 3
+		titleX = leftM + logoSize + 3.5
 	}
-	rightColW := 68.0
+	rightColW := 66.0
 	titleW := pageW - rightM - rightColW - titleX - 2
 
 	hospName := strings.TrimSpace(strings.ToUpper(hospitalInfo.Name))
 	if hospName == "" {
 		hospName = "KLINIK RAWAT INAP UTAMA MUHAMMADIYAH"
 	}
-	pdf.SetFont("Arial", "B", 10.5)
-	pdf.SetXY(titleX, y)
-	pdf.CellFormat(titleW, 5.2, truncateText(hospName, 54), "", 1, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 11.5)
+	pdf.SetXY(titleX, y+1.0)
+	pdf.CellFormat(titleW, 6.0, truncateText(hospName, 50), "", 1, "L", false, 0, "")
 
-	pdf.SetFont("Arial", "B", 10.5)
-	pdf.SetXY(titleX, y+5.5)
-	pdf.CellFormat(titleW, 5.2, data.HeaderTitle, "", 1, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 11.5)
+	pdf.SetXY(titleX, y+7.5)
+	pdf.CellFormat(titleW, 6.0, data.HeaderTitle, "", 1, "L", false, 0, "")
 
 	// Top-Right Number
 	rightX := pageW - rightM - rightColW
-	pdf.SetFont("Arial", "B", 10)
-	pdf.SetXY(rightX, y+2.5)
-	pdf.CellFormat(rightColW, 5.2, fmt.Sprintf("%s : %s", data.DocNumberLabel, data.DocNumber), "", 1, "R", false, 0, "")
+	pdf.SetFont("Arial", "B", 11)
+	pdf.SetXY(rightX, y+4.0)
+	pdf.CellFormat(rightColW, 6.0, fmt.Sprintf("%s : %s", data.DocNumberLabel, data.DocNumber), "", 1, "R", false, 0, "")
 
 	// Subtle divider under header
-	y = 20.5
-	pdf.SetDrawColor(210, 210, 210)
-	pdf.SetLineWidth(0.25)
+	y = 25.0
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetLineWidth(0.3)
 	pdf.Line(leftM, y, pageW-rightM, y)
 
-	// === MAIN CONTENT BLOCK ===
-	y += 2.5
-	labelW := 34.0
-	colonW := 3.0
+	// Adaptive sizing: bigger comfortable typography when standard row count, compact slightly only if dense
+	denseItems := len(data.ExtraRows)
+	if len(data.TerapiLines) > 2 {
+		denseItems += len(data.TerapiLines) - 2
+	}
+	bodyFont := 10.2
+	tanggalFont := 10.8
+	rowH := 5.8
+	lineH := 5.2
+	rowGap := 0.8
+	labelW := 38.0
+	if denseItems >= 4 {
+		bodyFont = 9.2
+		tanggalFont = 9.8
+		rowH = 5.0
+		lineH = 4.6
+		rowGap = 0.5
+		labelW = 35.0
+	}
+	colonW := 3.5
 
-	pdf.SetFont("Arial", "", 8.5)
+	// === MAIN CONTENT BLOCK ===
+	y += 3.0
+	pdf.SetFont("Arial", "", bodyFont)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(contentW, 4.5, data.IntroText, "", 1, "L", false, 0, "")
-	y += 4.8
+	pdf.CellFormat(contentW, rowH, data.IntroText, "", 1, "L", false, 0, "")
+	y += rowH + 0.5
 
 	// Highlighted Tanggal row (e.g. 07-12-2026 & 06:30:00)
 	tanggalLine := data.TanggalDisplay
 	if strings.TrimSpace(data.JamDisplay) != "" {
 		tanggalLine += " & " + strings.TrimSpace(data.JamDisplay)
 	}
-	pdf.SetFont("Arial", "B", 8.8)
+	pdf.SetFont("Arial", "B", tanggalFont)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(labelW, 4.8, "Tanggal", "", 0, "L", false, 0, "")
-	pdf.CellFormat(colonW, 4.8, ":", "", 0, "L", false, 0, "")
-	pdf.CellFormat(contentW-labelW-colonW, 4.8, tanggalLine, "", 1, "L", false, 0, "")
-	y += 5.5
+	pdf.CellFormat(labelW, rowH+0.4, "Tanggal", "", 0, "L", false, 0, "")
+	pdf.CellFormat(colonW, rowH+0.4, ":", "", 0, "L", false, 0, "")
+	pdf.CellFormat(contentW-labelW-colonW, rowH+0.4, tanggalLine, "", 1, "L", false, 0, "")
+	y += rowH + 1.4
 
-	pdf.SetFont("Arial", "", 8.5)
+	pdf.SetFont("Arial", "", bodyFont)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(contentW, 4.5, "Untuk Pasien dengan :", "", 1, "L", false, 0, "")
-	y += 4.8
+	pdf.CellFormat(contentW, rowH, "Untuk Pasien dengan :", "", 1, "L", false, 0, "")
+	y += rowH + 0.6
 
 	drawKV := func(label, val string, maxValChars int) {
 		if val == "" {
 			val = "-"
 		}
 		valW := contentW - labelW - colonW
-		pdf.SetFont("Arial", "", 8.2)
+		pdf.SetFont("Arial", "", bodyFont)
 		pdf.SetXY(leftM, y)
-		pdf.CellFormat(labelW, 4.2, label, "", 0, "L", false, 0, "")
-		pdf.CellFormat(colonW, 4.2, ":", "", 0, "L", false, 0, "")
+		pdf.CellFormat(labelW, rowH, label, "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, rowH, ":", "", 0, "L", false, 0, "")
 		if maxValChars > 0 {
 			val = truncateText(val, maxValChars)
 		}
-		pdf.MultiCell(valW, 4.1, val, "", "L", false)
+		pdf.MultiCell(valW, lineH, val, "", "L", false)
 		if pdf.GetY() <= y {
-			y += 4.2
+			y += rowH
 		} else {
-			y = pdf.GetY() + 0.3
+			y = pdf.GetY() + rowGap
 		}
 	}
 
-	drawKV("Nama", data.Nama, 90)
+	drawKV("Nama", data.Nama, 85)
 	rmAndCard := strings.TrimSpace(data.NoRM)
 	if rmAndCard == "" {
 		rmAndCard = "-"
@@ -580,7 +575,7 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 			rmAndCard += " (" + strings.TrimSpace(data.HakKelas) + ")"
 		}
 	}
-	drawKV("Nomor RM", rmAndCard, 110)
+	drawKV("Nomor RM", rmAndCard, 105)
 
 	dobVal := data.TanggalLahir
 	if dobVal == "" {
@@ -589,28 +584,28 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	if data.JenisKelamin != "" && data.JenisKelamin != "-" {
 		dobVal += "  (" + data.JenisKelamin + ")"
 	}
-	drawKV("Tanggal Lahir", dobVal, 90)
-	drawKV("Tujuan", data.Tujuan, 115)
-	drawKV("Diagnosa", data.Diagnosa, 120)
+	drawKV("Tanggal Lahir", dobVal, 85)
+	drawKV("Tujuan", data.Tujuan, 105)
+	drawKV("Diagnosa", data.Diagnosa, 115)
 	for _, ex := range data.ExtraRows {
 		if strings.TrimSpace(ex.Value) != "" {
-			drawKV(ex.Label, ex.Value, 125)
+			drawKV(ex.Label, ex.Value, 115)
 		}
 	}
-	drawKV("Keterangan", data.Keterangan, 130)
+	drawKV("Keterangan", data.Keterangan, 120)
 
 	// Terapi (multi-line compact list, capped cleanly before bottom signature)
-	pdf.SetFont("Arial", "", 8.2)
+	pdf.SetFont("Arial", "", bodyFont)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(labelW, 4.1, "Terapi", "", 0, "L", false, 0, "")
-	pdf.CellFormat(colonW, 4.1, ":", "", 0, "L", false, 0, "")
+	pdf.CellFormat(labelW, rowH, "Terapi", "", 0, "L", false, 0, "")
+	pdf.CellFormat(colonW, rowH, ":", "", 0, "L", false, 0, "")
 	if len(data.TerapiLines) == 0 {
-		pdf.CellFormat(contentW-labelW-colonW, 4.1, "-", "", 1, "L", false, 0, "")
-		y += 4.4
+		pdf.CellFormat(contentW-labelW-colonW, rowH, "-", "", 1, "L", false, 0, "")
+		y += rowH + rowGap
 	} else {
-		maxLines := 6
-		if y > 96 {
-			maxLines = 4
+		maxLines := 5
+		if y > 95 {
+			maxLines = 3
 		}
 		shown := data.TerapiLines
 		if len(shown) > maxLines {
@@ -619,52 +614,52 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 		terapiValW := contentW - labelW - colonW
 		for idx, line := range shown {
 			pdf.SetXY(leftM+labelW+colonW, y)
-			pdf.CellFormat(terapiValW, 4.0, truncateText(line, 110), "", 1, "L", false, 0, "")
-			y += 4.0
+			pdf.CellFormat(terapiValW, lineH, truncateText(line, 95), "", 1, "L", false, 0, "")
+			y += lineH
 			if idx >= maxLines-1 {
 				break
 			}
 		}
-		y += 0.6
+		y += rowGap
 	}
 
-	// === BOTTOM SIGNATURE (City, YYYY-MM-DD + Doctor Name) ===
-	sigX := 128.0
+	// === BOTTOM SIGNATURE (compact right below content, no empty gap) ===
+	sigX := 124.0
 	sigW := pageW - rightM - sigX
-	sigY := 116.0
-	if y+3 > sigY {
-		sigY = y + 3
+	sigY := y + 6.0
+	if sigY < 86.0 {
+		sigY = 86.0
 	}
-	if sigY > pageH-24.0 {
-		sigY = pageH - 24.0
+	if sigY > pageH-26.0 {
+		sigY = pageH - 26.0
 	}
 
-	pdf.SetFont("Arial", "", 8.5)
+	pdf.SetFont("Arial", "", 9.8)
 	pdf.SetXY(sigX, sigY)
-	pdf.CellFormat(sigW, 4.2, data.CityDate, "", 1, "L", false, 0, "")
+	pdf.CellFormat(sigW, 4.8, data.CityDate, "", 1, "L", false, 0, "")
 
 	// Optional digital signature QR if signed
 	hasSigQR := false
 	if data.DocID > 0 && data.DocType != "" {
 		if sigLog, ok := findSignatureLogBySlot("right", signatureLookup{data.DocType, data.DocID}); ok {
-			addSignatureQR(pdf, sigLog, sigX+22, sigY+10.5, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
+			addSignatureQR(pdf, sigLog, sigX+22, sigY+11.0, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
 			hasSigQR = true
 		} else if sigLog, ok := findSignatureLog(signatureLookup{data.DocType, data.DocID}); ok {
-			addSignatureQR(pdf, sigLog, sigX+22, sigY+10.5, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
+			addSignatureQR(pdf, sigLog, sigX+22, sigY+11.0, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
 			hasSigQR = true
 		}
 	}
 
-	docNameY := sigY + 13.0
+	docNameY := sigY + 14.0
 	if hasSigQR {
-		docNameY = sigY + 16.5
+		docNameY = sigY + 17.5
 	}
-	if docNameY > pageH-8.0 {
-		docNameY = pageH - 8.0
+	if docNameY > pageH-9.0 {
+		docNameY = pageH - 9.0
 	}
-	pdf.SetFont("Arial", "", 8.5)
+	pdf.SetFont("Arial", "", 9.8)
 	pdf.SetXY(sigX, docNameY)
-	pdf.CellFormat(sigW, 4.2, truncateText(data.DoctorName, 44), "", 1, "L", false, 0, "")
+	pdf.CellFormat(sigW, 4.8, truncateText(data.DoctorName, 40), "", 1, "L", false, 0, "")
 
 	// Bottom-left print timestamp
 	pdf.SetFont("Arial", "I", 6.5)

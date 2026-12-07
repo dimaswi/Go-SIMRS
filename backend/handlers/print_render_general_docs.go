@@ -2390,27 +2390,27 @@ func printSEPImpl(c *gin.Context) {
 	}
 
 	titleW := pageWidth - margin - logoX
-	pdf.SetFont("Arial", "B", 11.5)
+	pdf.SetFont("Arial", "B", 12.5)
 	pdf.SetTextColor(0, 0, 0)
 	pdf.SetXY(logoX, 6.2)
-	pdf.CellFormat(titleW, 5.0, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
+	pdf.CellFormat(titleW, 5.4, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
 
 	rsName := hospitalInfo.SubTitle
 	if rsName == "" {
 		rsName = hospitalInfo.Name
 	}
-	pdf.SetFont("Arial", "", 8.8)
-	pdf.SetXY(logoX, 11.4)
-	pdf.CellFormat(titleW, 4.4, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
+	pdf.SetFont("Arial", "", 9.5)
+	pdf.SetXY(logoX, 11.8)
+	pdf.CellFormat(titleW, 4.6, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
 
 	// === 2 COLUMN MAIN LAYOUT ===
-	startY := 19.0
+	startY := 20.0
 	colWidth := (contentWidth - 4) / 2 // 95mm each
 	col1X := margin
 	col2X := margin + colWidth + 4
-	rowH := 4.8
-	fontSize := 8.2
-	labelW := 27.5
+	rowH := 5.5
+	fontSize := 9.0
+	labelW := 28.0
 	valueW := colWidth - labelW - 1
 
 	addField := func(x, y, lw, vw float64, label, value string) float64 {
@@ -2422,12 +2422,12 @@ func printSEPImpl(c *gin.Context) {
 		pdf.CellFormat(lw, rowH, label, "", 0, "L", false, 0, "")
 		pdf.SetX(x + lw)
 		pdf.CellFormat(2.5, rowH, ":", "", 0, "L", false, 0, "")
-		pdf.MultiCell(vw-2.5, rowH-0.4, value, "", "L", false)
+		pdf.MultiCell(vw-2.5, rowH-0.6, value, "", "L", false)
 		nextY := pdf.GetY()
 		if nextY < y+rowH {
 			return y + rowH
 		}
-		return nextY + 0.3
+		return nextY + 0.4
 	}
 
 	// Resolve primary values (live Cari SEP overrides / enriches local SEP)
@@ -2804,12 +2804,12 @@ func printSEPImpl(c *gin.Context) {
 		sectionEndY = currentYRight
 	}
 
-	footerStartY := 117.5
-	if sectionEndY+4 > footerStartY {
-		footerStartY = sectionEndY + 4
-		if footerStartY > pageHeight-26 {
-			footerStartY = pageHeight - 26
-		}
+	footerStartY := sectionEndY + 6.0
+	if footerStartY < 100.0 {
+		footerStartY = 100.0
+	}
+	if footerStartY > pageHeight-25.0 {
+		footerStartY = pageHeight - 25.0
 	}
 
 	// === FOOTER & SIGNATURE (Pasien / Keluarga Pasien) ===
