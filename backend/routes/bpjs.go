@@ -128,6 +128,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		vclaim.Use(middleware.RequirePermission("registrations.view"))
 		{
 			// Rujukan
+			vclaim.GET("/rujukan/list", handlers.GetRujukanList)
 			vclaim.GET("/rujukan/visit/:visitId", handlers.VClaimGetRujukanByVisit)
 			vclaim.POST("/rujukan/v1", middleware.RequirePermission("registrations.create"), handlers.VClaimCreateRujukanV1)
 			vclaim.PUT("/rujukan/v1/:noRujukan", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateRujukanV1)

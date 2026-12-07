@@ -214,7 +214,8 @@ const menuItems: MenuItem[] = [
       { path: '/bpjs/aplicare', label: 'Aplicare', icon: BedDouble, permission: 'integrations.view' },
       { path: '/bpjs/queue-monitoring', label: 'Monitoring Antrian', icon: Activity, permission: 'integrations.view' },
       { path: '/bpjs/spri-monitoring', label: 'SPRI', icon: FileText, permission: 'integrations.view' },
-      { path: '/bpjs/surat-kontrol-monitoring', label: 'SKDP', icon: CalendarCheck, permission: 'integrations.view' },
+      { path: '/bpjs/surat-kontrol-monitoring', label: 'Kontrol', icon: CalendarCheck, permission: 'integrations.view' },
+      { path: '/bpjs/rujukan-monitoring', label: 'Rujukan', icon: Send, permission: 'integrations.view' },
       { path: '/bpjs/logs', label: 'Log API', icon: FileSearch, permission: 'integrations.view' },
       { path: '/bpjs/api-tester', label: 'API Tester', icon: Send, permission: 'integrations.view' },
     ]

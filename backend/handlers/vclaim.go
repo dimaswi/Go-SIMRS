@@ -230,6 +230,47 @@ type VClaimRujukanV2Input struct {
 	PoliRujukan         string `json:"poli_rujukan"`
 }
 
+type VClaimRujukanV1UpdateInput struct {
+	NoSEP           string `json:"no_sep"`
+	VisitID         uint   `json:"visit_id"`
+	Registration    uint   `json:"registration_id"`
+	PatientID       uint   `json:"patient_id"`
+	SEPID           uint   `json:"sep_id"`
+	TglRujukan      string `json:"tgl_rujukan"`
+	PPKDirujuk      string `json:"ppk_dirujuk" binding:"required"`
+	NamaPPKDirujuk  string `json:"nama_ppk_dirujuk"`
+	JnsPelayanan    string `json:"jns_pelayanan" binding:"required"`
+	Catatan         string `json:"catatan"`
+	DiagRujukan     string `json:"diag_rujukan" binding:"required"`
+	DiagRujukanNama string `json:"diag_rujukan_nama"`
+	TipeRujukan     string `json:"tipe_rujukan" binding:"required"`
+	PoliRujukan     string `json:"poli_rujukan"`
+	PoliRujukanNama string `json:"poli_rujukan_nama"`
+	NoKartu         string `json:"no_kartu"`
+	NamaPeserta     string `json:"nama_peserta"`
+}
+
+type VClaimRujukanV2UpdateInput struct {
+	NoSEP               string `json:"no_sep"`
+	VisitID             uint   `json:"visit_id"`
+	Registration        uint   `json:"registration_id"`
+	PatientID           uint   `json:"patient_id"`
+	SEPID               uint   `json:"sep_id"`
+	TglRujukan          string `json:"tgl_rujukan" binding:"required"`
+	TglRencanaKunjungan string `json:"tgl_rencana_kunjungan" binding:"required"`
+	PPKDirujuk          string `json:"ppk_dirujuk" binding:"required"`
+	NamaPPKDirujuk      string `json:"nama_ppk_dirujuk"`
+	JnsPelayanan        string `json:"jns_pelayanan" binding:"required"`
+	Catatan             string `json:"catatan"`
+	DiagRujukan         string `json:"diag_rujukan" binding:"required"`
+	DiagRujukanNama     string `json:"diag_rujukan_nama"`
+	TipeRujukan         string `json:"tipe_rujukan" binding:"required"`
+	PoliRujukan         string `json:"poli_rujukan"`
+	PoliRujukanNama     string `json:"poli_rujukan_nama"`
+	NoKartu             string `json:"no_kartu"`
+	NamaPeserta         string `json:"nama_peserta"`
+}
+
 type VClaimRujukanKhususInput struct {
 	NoRujukan      string   `json:"no_rujukan" binding:"required"`
 	DiagnosaCodes  []string `json:"diagnosa_codes" binding:"required"`
@@ -251,7 +292,9 @@ func upsertReferralLocal(inputNoSEP, noRujukan, version string, visitID, registr
 
 	referral := existing
 	referral.NoRujukan = noRujukan
-	referral.NoSEP = inputNoSEP
+	if inputNoSEP != "" {
+		referral.NoSEP = inputNoSEP
+	}
 	referral.Version = version
 	referral.UserBuat = userName
 	referral.Status = "active"
@@ -316,6 +359,61 @@ func upsertReferralLocal(inputNoSEP, noRujukan, version string, visitID, registr
 		if referral.NamaPPKDirujuk == "" {
 			referral.NamaPPKDirujuk = resolvePPKName(r.PPKDirujuk)
 		}
+	case *VClaimRujukanV1UpdateInput:
+		if r.TglRujukan != "" {
+			referral.TglRujukan = r.TglRujukan
+		}
+		ppkChanged := referral.PPKDirujuk != r.PPKDirujuk
+		referral.PPKDirujuk = r.PPKDirujuk
+		referral.JnsPelayanan = r.JnsPelayanan
+		referral.Catatan = r.Catatan
+		referral.DiagRujukan = r.DiagRujukan
+		referral.TipeRujukan = r.TipeRujukan
+		referral.PoliRujukan = r.PoliRujukan
+		if r.NamaPPKDirujuk != "" {
+			referral.NamaPPKDirujuk = r.NamaPPKDirujuk
+		} else if ppkChanged || referral.NamaPPKDirujuk == "" {
+			referral.NamaPPKDirujuk = resolvePPKName(r.PPKDirujuk)
+		}
+		if r.DiagRujukanNama != "" {
+			referral.DiagRujukanNama = r.DiagRujukanNama
+		}
+		if r.PoliRujukanNama != "" || r.TipeRujukan == "2" {
+			referral.PoliRujukanNama = r.PoliRujukanNama
+		}
+		if r.NoKartu != "" {
+			referral.NoKartu = r.NoKartu
+		}
+		if r.NamaPeserta != "" {
+			referral.NamaPeserta = r.NamaPeserta
+		}
+	case *VClaimRujukanV2UpdateInput:
+		referral.TglRujukan = r.TglRujukan
+		referral.TglRencanaKunjungan = r.TglRencanaKunjungan
+		ppkChanged := referral.PPKDirujuk != r.PPKDirujuk
+		referral.PPKDirujuk = r.PPKDirujuk
+		referral.JnsPelayanan = r.JnsPelayanan
+		referral.Catatan = r.Catatan
+		referral.DiagRujukan = r.DiagRujukan
+		referral.TipeRujukan = r.TipeRujukan
+		referral.PoliRujukan = r.PoliRujukan
+		if r.NamaPPKDirujuk != "" {
+			referral.NamaPPKDirujuk = r.NamaPPKDirujuk
+		} else if ppkChanged || referral.NamaPPKDirujuk == "" {
+			referral.NamaPPKDirujuk = resolvePPKName(r.PPKDirujuk)
+		}
+		if r.DiagRujukanNama != "" {
+			referral.DiagRujukanNama = r.DiagRujukanNama
+		}
+		if r.PoliRujukanNama != "" || r.TipeRujukan == "2" {
+			referral.PoliRujukanNama = r.PoliRujukanNama
+		}
+		if r.NoKartu != "" {
+			referral.NoKartu = r.NoKartu
+		}
+		if r.NamaPeserta != "" {
+			referral.NamaPeserta = r.NamaPeserta
+		}
 	}
 
 	if existing.ID == 0 {
@@ -327,7 +425,7 @@ func upsertReferralLocal(inputNoSEP, noRujukan, version string, visitID, registr
 
 // VClaimCreateRujukanV1 creates BPJS referral using VClaim v1 endpoint.
 func VClaimCreateRujukanV1(c *gin.Context) {
-	var input VClaimRujukanV1Input
+	var input VClaimRujukanV1UpdateInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -383,7 +481,7 @@ func VClaimUpdateRujukanV1(c *gin.Context) {
 		return
 	}
 
-	var input VClaimRujukanV1Input
+	var input VClaimRujukanV1UpdateInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -429,7 +527,7 @@ func VClaimUpdateRujukanV1(c *gin.Context) {
 
 // VClaimCreateRujukanV2 creates BPJS referral using VClaim v2 endpoint.
 func VClaimCreateRujukanV2(c *gin.Context) {
-	var input VClaimRujukanV2Input
+	var input VClaimRujukanV2UpdateInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -486,7 +584,7 @@ func VClaimUpdateRujukanV2(c *gin.Context) {
 		return
 	}
 
-	var input VClaimRujukanV2Input
+	var input VClaimRujukanV2UpdateInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -659,6 +757,49 @@ func VClaimGetRujukanByVisit(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": referral})
+}
+
+// GetRujukanList returns local SIMRS-generated BPJS referrals with optional filters.
+func GetRujukanList(c *gin.Context) {
+	statusFilter := strings.TrimSpace(c.Query("status"))
+	search := strings.TrimSpace(c.Query("search"))
+	tglTerbitFrom := strings.TrimSpace(c.Query("tgl_terbit_from"))
+	tglTerbitTo := strings.TrimSpace(c.Query("tgl_terbit_to"))
+
+	limit := 200
+	if l := c.Query("limit"); l != "" {
+		fmt.Sscanf(l, "%d", &limit)
+		if limit <= 0 {
+			limit = 200
+		}
+	}
+
+	query := database.DB.Model(&models.BPJSReferral{})
+
+	if statusFilter != "" && statusFilter != "all" {
+		query = query.Where("status = ?", statusFilter)
+	}
+	if tglTerbitFrom != "" {
+		query = query.Where("tgl_rujukan >= ?", tglTerbitFrom)
+	}
+	if tglTerbitTo != "" {
+		query = query.Where("tgl_rujukan <= ?", tglTerbitTo)
+	}
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where(
+			"no_rujukan ILIKE ? OR no_sep ILIKE ? OR no_kartu ILIKE ? OR nama_peserta ILIKE ? OR nama_ppk_dirujuk ILIKE ? OR ppk_dirujuk ILIKE ?",
+			like, like, like, like, like, like,
+		)
+	}
+
+	var list []models.BPJSReferral
+	if err := query.Order("created_at DESC").Limit(limit).Find(&list).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat daftar rujukan: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": list})
 }
 
 // VClaimGetRujukanSpesialistik returns referral specialist list (kode poli) by target PPK and referral date.
@@ -2265,6 +2406,7 @@ func VClaimUpdateSPRI(c *gin.Context) {
 	}
 
 	var input struct {
+		NoKartu           string `json:"no_kartu"`
 		KodeDokter        string `json:"kode_dokter" binding:"required"`
 		NamaDokter        string `json:"nama_dokter"`
 		PoliKontrol       string `json:"poli_kontrol" binding:"required"`
@@ -2285,16 +2427,24 @@ func VClaimUpdateSPRI(c *gin.Context) {
 		return
 	}
 
-	// Cari SPRI di database lokal
-	var spri models.SPRI
-	if err := database.DB.Where("no_spri = ?", noSPRI).First(&spri).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "SPRI tidak ditemukan di database lokal"})
-		return
-	}
-
 	client, err := bpjs.NewVClaimClient()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	// Cari SPRI di database lokal (jika tidak ditemukan, langsung update ke BPJS VClaim)
+	var spri models.SPRI
+	if err := database.DB.Where("no_spri = ?", noSPRI).First(&spri).Error; err != nil {
+		result, err := client.UpdateSPRI(noSPRI, input.NoKartu, input.KodeDokter, input.PoliKontrol, input.TglRencanaKontrol, user.Username)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal update SPRI di BPJS: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"message": "SPRI berhasil diupdate di BPJS",
+			"data":    result,
+		})
 		return
 	}
 
@@ -2390,6 +2540,7 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 	}
 
 	var input struct {
+		NoSEP             string `json:"no_sep"`
 		KodeDokter        string `json:"kode_dokter" binding:"required"`
 		NamaDokter        string `json:"nama_dokter"`
 		PoliKontrol       string `json:"poli_kontrol" binding:"required"`
@@ -2416,10 +2567,16 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 		return
 	}
 
-	// Cari Surat Kontrol di database lokal
+	// Cari Surat Kontrol di database lokal (opsional; fallback ke input.NoSEP untuk data BPJS langsung)
 	var sk models.SuratKontrol
-	if err := database.DB.Where("no_surat_kontrol = ?", noSuratKontrol).First(&sk).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Surat Kontrol tidak ditemukan di database lokal"})
+	localFound := database.DB.Where("no_surat_kontrol = ?", noSuratKontrol).First(&sk).Error == nil
+
+	noSEP := strings.TrimSpace(input.NoSEP)
+	if localFound && sk.NoSEP != "" {
+		noSEP = sk.NoSEP
+	}
+	if noSEP == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor SEP asal wajib diisi untuk update Surat Kontrol"})
 		return
 	}
 
@@ -2445,9 +2602,17 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 		version = "v2"
 	}
 
-	result, err := client.UpdateSuratKontrol(noSuratKontrol, sk.NoSEP, input.KodeDokter, input.PoliKontrol, input.TglRencanaKontrol, user.Username, formPRB, version)
+	result, err := client.UpdateSuratKontrol(noSuratKontrol, noSEP, input.KodeDokter, input.PoliKontrol, input.TglRencanaKontrol, user.Username, formPRB, version)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal update Surat Kontrol di BPJS: " + err.Error()})
+		return
+	}
+
+	if !localFound {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Surat Kontrol berhasil diupdate di BPJS",
+			"data":    result,
+		})
 		return
 	}
 
@@ -3326,8 +3491,9 @@ func VClaimDeleteSuratKontrol(c *gin.Context) {
 		return
 	}
 
-	// Update status di database
+	// Update status di database (SuratKontrol dan SPRI jika cocok)
 	database.DB.Model(&models.SuratKontrol{}).Where("no_surat_kontrol = ?", noSuratKontrol).Update("status", "cancelled")
+	database.DB.Model(&models.SPRI{}).Where("no_spri = ?", noSuratKontrol).Update("status", "cancelled")
 
 	c.JSON(http.StatusOK, gin.H{"message": "Surat Kontrol berhasil dihapus"})
 }

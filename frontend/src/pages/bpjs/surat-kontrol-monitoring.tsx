@@ -58,7 +58,7 @@ import {
   Save,
   PenTool,
 } from "lucide-react";
-import { vclaimApi, type SuratKontrolLocal, type VClaimRefPoli, type VClaimRefDokter } from "@/lib/api/vclaim";
+import { vclaimApi, type SuratKontrolLocal, type VClaimRefPoli, type VClaimRefDokter, type VClaimListRencanaKontrolItem, type VClaimSuratKontrolDetail } from "@/lib/api/vclaim";
 import { signatureApi } from "@/lib/api/signature";
 import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
 import { printApi } from "@/lib/api/print";
@@ -81,7 +81,14 @@ export default function SuratKontrolMonitoringPage() {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(false);
+  const [sourceMode, setSourceMode] = useState<"simrs" | "bpjs">("simrs");
+  const [bpjsFilter, setBpjsFilter] = useState<"1" | "2">("1");
   const [list, setList] = useState<SuratKontrolLocal[]>([]);
+  const [bpjsList, setBpjsList] = useState<VClaimListRencanaKontrolItem[]>([]);
+  const [bpjsDetail, setBpjsDetail] = useState<VClaimSuratKontrolDetail | null>(null);
+  const [bpjsDetailOpen, setBpjsDetailOpen] = useState(false);
+  const [loadingBpjsDetail, setLoadingBpjsDetail] = useState(false);
+  const [bpjsDeletingNo, setBpjsDeletingNo] = useState<string>("");
 
   // Filters
   const today = format(new Date(), "yyyy-MM-dd");
@@ -121,47 +128,81 @@ export default function SuratKontrolMonitoringPage() {
   const poliTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    setPageTitle("SKDP");
-    loadData();
+    setPageTitle("Kontrol");
   }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const params: Record<string, string | number> = {};
-      if (tglTerbitFrom) params.tgl_terbit_from = tglTerbitFrom;
-      if (tglTerbitTo) params.tgl_terbit_to = tglTerbitTo;
-      if (tglKontrolFrom) params.tgl_kontrol_from = tglKontrolFrom;
-      if (tglKontrolTo) params.tgl_kontrol_to = tglKontrolTo;
-      if (statusFilter !== "all") params.status = statusFilter;
-      if (search.trim()) params.search = search.trim();
-      params.limit = 500;
+      if (sourceMode === "simrs") {
+        const params: Record<string, string | number> = {};
+        if (tglTerbitFrom) params.tgl_terbit_from = tglTerbitFrom;
+        if (tglTerbitTo) params.tgl_terbit_to = tglTerbitTo;
+        if (tglKontrolFrom) params.tgl_kontrol_from = tglKontrolFrom;
+        if (tglKontrolTo) params.tgl_kontrol_to = tglKontrolTo;
+        if (statusFilter !== "all") params.status = statusFilter;
+        if (search.trim()) params.search = search.trim();
+        params.limit = 500;
 
-      const resp = await vclaimApi.getSuratKontrolList(params as any);
-      const items = resp.data.data || [];
-      setList(items);
+        const resp = await vclaimApi.getSuratKontrolList(params as any);
+        const items = resp.data.data || [];
+        setList(items);
 
-      // Fetch signature statuses for all surat kontrol (BPJS & SIMRS)
-      if (items.length > 0) {
-        const batchDocs = items
-          .map((i) => ({ document_type: "surat_kontrol", document_id: i.id }));
+        // Fetch signature statuses for all surat kontrol (BPJS & SIMRS)
+        if (items.length > 0) {
+          const batchDocs = items
+            .map((i) => ({ document_type: "surat_kontrol", document_id: i.id }));
 
-        if (batchDocs.length > 0) {
-          try {
-            const sigRes = await signatureApi.batchSignatureStatus(batchDocs);
-            const statuses = sigRes.data?.statuses || {};
-            setSignatureStatuses((prev) => ({ ...prev, ...statuses }));
-          } catch (e) {
-            console.error("Gagal load signature statuses", e);
+          if (batchDocs.length > 0) {
+            try {
+              const sigRes = await signatureApi.batchSignatureStatus(batchDocs);
+              const statuses = sigRes.data?.statuses || {};
+              setSignatureStatuses((prev) => ({ ...prev, ...statuses }));
+            } catch (e) {
+              console.error("Gagal load signature statuses", e);
+            }
           }
         }
+      } else {
+        const trimmedSearch = search.trim();
+        const isNoKartu = /^\d{13}$/.test(trimmedSearch);
+        const refDate = (bpjsFilter === "2" ? tglKontrolFrom : tglTerbitFrom) || today;
+        let items: VClaimListRencanaKontrolItem[] = [];
+        if (isNoKartu) {
+          const [tahun, bulan] = refDate.split("-");
+          const resp = await vclaimApi.getListRencanaKontrol(trimmedSearch, {
+            bulan: bulan || format(new Date(), "MM"),
+            tahun: tahun || format(new Date(), "yyyy"),
+            filter: bpjsFilter,
+          });
+          items = resp.data.data || [];
+        } else {
+          const tglAwal = (bpjsFilter === "2" ? tglKontrolFrom : tglTerbitFrom) || today;
+          const tglAkhir = (bpjsFilter === "2" ? tglKontrolTo : tglTerbitTo) || tglAwal;
+          const resp = await vclaimApi.getListRencanaKontrolByTanggal(tglAwal, tglAkhir, bpjsFilter);
+          items = resp.data.data || [];
+        }
+        setBpjsList(items.filter((i) => String(i.jnsKontrol) === "2"));
       }
-    } catch {
-      toast({ variant: "destructive", title: "Error", description: "Gagal memuat data Surat Kontrol" });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description:
+          err?.response?.data?.error ||
+          (sourceMode === "bpjs"
+            ? "Gagal mengambil data Surat Kontrol dari BPJS VClaim"
+            : "Gagal memuat data Surat Kontrol"),
+      });
+      if (sourceMode === "bpjs") setBpjsList([]);
     } finally {
       setLoading(false);
     }
-  }, [tglTerbitFrom, tglTerbitTo, tglKontrolFrom, tglKontrolTo, statusFilter, search, toast]);
+  }, [sourceMode, bpjsFilter, tglTerbitFrom, tglTerbitTo, tglKontrolFrom, tglKontrolTo, statusFilter, search, today, toast]);
+
+  useEffect(() => {
+    loadData();
+  }, [sourceMode]);
 
   const handleSearch = () => loadData();
   const handleReset = () => {
@@ -200,6 +241,7 @@ export default function SuratKontrolMonitoringPage() {
   };
 
   const handleConfirmDelete = (item: SuratKontrolLocal) => {
+    setBpjsDeletingNo("");
     setDeletingItem(item);
     setDeleteOpen(true);
   };
@@ -214,6 +256,8 @@ export default function SuratKontrolMonitoringPage() {
       kode_dokter: item.kode_dokter || "",
       nama_dokter: item.nama_dokter || "",
     });
+    setPoliOptions(item.kode_poli ? [{ kode: item.kode_poli, nama: item.nama_poli || item.kode_poli }] : []);
+    setDokterOptions(item.kode_dokter ? [{ kode: item.kode_dokter, nama: item.nama_dokter || item.kode_dokter }] : []);
     if (item.source_type !== "simrs") {
       if (item.nama_poli) {
         searchPoli(item.nama_poli.substring(0, 3));
@@ -221,6 +265,44 @@ export default function SuratKontrolMonitoringPage() {
       if (item.kode_poli) {
         searchDokter(item.kode_poli, item.tgl_rencana_kontrol);
       }
+    }
+    setEditOpen(true);
+  };
+
+  const handleOpenEditBPJS = (item: VClaimListRencanaKontrolItem) => {
+    setEditingItem({
+      id: 0,
+      source_type: "bpjs",
+      no_surat_kontrol: item.noSuratKontrol,
+      no_sep: item.noSepAsalKontrol || "",
+      no_kartu: item.noKartu || "",
+      nama: item.nama || "",
+      kelamin: "",
+      tgl_lahir: "",
+      tgl_rencana_kontrol: item.tglRencanaKontrol || "",
+      kode_poli: item.poliTujuan || "",
+      nama_poli: item.namaPoliTujuan || "",
+      kode_dokter: item.kodeDokter || "",
+      nama_dokter: item.namaDokter || "",
+      nama_diagnosa: "",
+      is_prb: false,
+      status: "active",
+      created_at: item.tglTerbitKontrol || "",
+    });
+    setEditForm({
+      tgl_rencana_kontrol: item.tglRencanaKontrol || "",
+      kode_poli: item.poliTujuan || "",
+      nama_poli: item.namaPoliTujuan || "",
+      kode_dokter: item.kodeDokter || "",
+      nama_dokter: item.namaDokter || "",
+    });
+    setPoliOptions(item.poliTujuan ? [{ kode: item.poliTujuan, nama: item.namaPoliTujuan || item.poliTujuan }] : []);
+    setDokterOptions(item.kodeDokter ? [{ kode: item.kodeDokter, nama: item.namaDokter || item.kodeDokter }] : []);
+    if (item.namaPoliTujuan) {
+      searchPoli(item.namaPoliTujuan.substring(0, 3));
+    }
+    if (item.poliTujuan) {
+      searchDokter(item.poliTujuan, item.tglRencanaKontrol);
     }
     setEditOpen(true);
   };
@@ -345,6 +427,7 @@ export default function SuratKontrolMonitoringPage() {
         }
 
         await vclaimApi.updateSuratKontrol(editingItem.no_surat_kontrol, {
+          no_sep: editingItem.no_sep,
           kode_dokter: editForm.kode_dokter,
           nama_dokter: editForm.nama_dokter,
           poli_kontrol: editForm.kode_poli,
@@ -364,13 +447,15 @@ export default function SuratKontrolMonitoringPage() {
   };
 
   const handleDelete = async () => {
-    if (!deletingItem) return;
+    if (!deletingItem && !bpjsDeletingNo) return;
     setDeleting(true);
     try {
-      await vclaimApi.deleteSuratKontrol(deletingItem.no_surat_kontrol);
-      toast({ title: "Berhasil", description: "Surat Kontrol berhasil dihapus" });
+      const targetNo = bpjsDeletingNo || deletingItem!.no_surat_kontrol;
+      await vclaimApi.deleteSuratKontrol(targetNo);
+      toast({ title: "Berhasil", description: `Surat Kontrol ${targetNo} berhasil dihapus` });
       setDeleteOpen(false);
       setDeletingItem(null);
+      setBpjsDeletingNo("");
       loadData();
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.response?.data?.error || "Gagal menghapus Surat Kontrol" });
@@ -545,11 +630,136 @@ export default function SuratKontrolMonitoringPage() {
     }
   ], [signatureStatuses, handleOpenDetail, handleOpenEdit, handleSign, handlePrint, handleConfirmDelete]);
 
+  const handleOpenBPJSDetail = async (noSuratKontrol: string) => {
+    setBpjsDetail(null);
+    setBpjsDetailOpen(true);
+    setLoadingBpjsDetail(true);
+    try {
+      const res = await vclaimApi.getSuratKontrolDetail(noSuratKontrol);
+      setBpjsDetail(res.data.data || null);
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: err?.response?.data?.error || "Gagal memuat detail Surat Kontrol dari BPJS",
+      });
+    } finally {
+      setLoadingBpjsDetail(false);
+    }
+  };
+
+  const filteredBpjsList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return bpjsList;
+    return bpjsList.filter(
+      (item) =>
+        item.noSuratKontrol?.toLowerCase().includes(q) ||
+        item.noSepAsalKontrol?.toLowerCase().includes(q) ||
+        item.noKartu?.toLowerCase().includes(q) ||
+        item.nama?.toLowerCase().includes(q) ||
+        item.namaPoliTujuan?.toLowerCase().includes(q) ||
+        item.namaDokter?.toLowerCase().includes(q)
+    );
+  }, [bpjsList, search]);
+
+  const bpjsColumns = useMemo<ColumnDef<VClaimListRencanaKontrolItem>[]>(() => [
+    {
+      id: "no",
+      header: () => <div className="text-center">#</div>,
+      cell: ({ row }) => <div className="text-center text-muted-foreground text-sm">{row.index + 1}</div>,
+    },
+    {
+      accessorKey: "noSuratKontrol",
+      header: "No. Kontrol (BPJS)",
+      cell: ({ row }) => <span className="font-mono text-xs font-semibold">{row.original.noSuratKontrol}</span>,
+    },
+    {
+      accessorKey: "noSepAsalKontrol",
+      header: "No. SEP Asal",
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.noSepAsalKontrol || "-"}</span>,
+    },
+    {
+      accessorKey: "tglTerbitKontrol",
+      header: "Tgl Terbit",
+      cell: ({ row }) => <span className="text-xs">{row.original.tglTerbitKontrol || "-"}</span>,
+    },
+    {
+      accessorKey: "tglRencanaKontrol",
+      header: "Tgl Rencana",
+      cell: ({ row }) => <span className="text-xs font-medium">{row.original.tglRencanaKontrol || "-"}</span>,
+    },
+    {
+      id: "peserta",
+      header: "Peserta",
+      cell: ({ row }) => (
+        <div className="text-xs">
+          <div className="font-medium">{row.original.nama || "-"}</div>
+          <div className="font-mono text-muted-foreground">{row.original.noKartu || "-"}</div>
+        </div>
+      ),
+    },
+    {
+      id: "poli",
+      header: "Poli Tujuan",
+      cell: ({ row }) => <span className="text-xs">{row.original.namaPoliTujuan || row.original.poliTujuan || "-"}</span>,
+    },
+    {
+      accessorKey: "namaDokter",
+      header: "Dokter DPJP",
+      cell: ({ row }) => <span className="text-xs">{row.original.namaDokter || "-"}</span>,
+    },
+    {
+      accessorKey: "terbitSEP",
+      header: "Terbit SEP",
+      cell: ({ row }) => (
+        <Badge variant="outline" className="text-[10px] rounded-none">
+          {row.original.terbitSEP || "-"}
+        </Badge>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Aksi</div>,
+      cell: ({ row }) => {
+        const item = row.original;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => handleOpenBPJSDetail(item.noSuratKontrol)} title="Detail BPJS">
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-none text-amber-600 hover:text-amber-700"
+              onClick={() => handleOpenEditBPJS(item)}
+              title="Edit Kontrol di BPJS"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
+              onClick={() => {
+                setDeletingItem(null);
+                setBpjsDeletingNo(item.noSuratKontrol);
+                setDeleteOpen(true);
+              }}
+              title="Hapus Kontrol dari BPJS"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], []);
+
   return (
     <BPJSPageFrame
       icon={Calendar}
-      title="SKDP"
-      description="Monitoring dan pengelolaan Surat Kontrol / SKDP BPJS"
+      title="Kontrol"
+      description="Monitoring dan pengelolaan Surat Kontrol (SIMRS & BPJS VClaim)"
       noPadding
       className="space-y-0"
       actions={
@@ -560,28 +770,51 @@ export default function SuratKontrolMonitoringPage() {
       }
     >
       <PageToolbar className="justify-between">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+          <Select value={sourceMode} onValueChange={(v) => setSourceMode(v as "simrs" | "bpjs")}>
+            <SelectTrigger className="w-[145px] h-8 rounded-none text-xs font-medium bg-white dark:bg-neutral-950">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-none">
+              <SelectItem value="simrs">Sumber: SIMRS</SelectItem>
+              <SelectItem value="bpjs">Sumber: BPJS</SelectItem>
+            </SelectContent>
+          </Select>
+
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              placeholder="Cari no. kartu atau nama..."
+              placeholder={sourceMode === "bpjs" ? "Cari No. Kartu (13 digit) / nama / Kontrol..." : "Cari no. kartu atau nama..."}
               value={search}
               onChange={e => setSearch(e.target.value)}
               onKeyDown={e => e.key === "Enter" && handleSearch()}
               className="h-8 pl-8 rounded-none text-xs bg-white dark:bg-neutral-950"
             />
           </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[140px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="rounded-none">
-              <SelectItem value="all">Semua Status</SelectItem>
-              <SelectItem value="active">Aktif</SelectItem>
-              <SelectItem value="used">Digunakan</SelectItem>
-              <SelectItem value="cancelled">Dibatalkan</SelectItem>
-            </SelectContent>
-          </Select>
+
+          {sourceMode === "simrs" ? (
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[140px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-none">
+                <SelectItem value="all">Semua Status</SelectItem>
+                <SelectItem value="active">Aktif</SelectItem>
+                <SelectItem value="used">Digunakan</SelectItem>
+                <SelectItem value="cancelled">Dibatalkan</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <Select value={bpjsFilter} onValueChange={(v) => setBpjsFilter(v as "1" | "2")}>
+              <SelectTrigger className="w-[165px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-none">
+                <SelectItem value="1">Filter: Tgl Entri</SelectItem>
+                <SelectItem value="2">Filter: Tgl Rencana</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -636,23 +869,67 @@ export default function SuratKontrolMonitoringPage() {
         <div className="flex min-h-[220px] items-center justify-center bg-white dark:bg-neutral-950">
           <div className="text-center">
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
-            <p className="mt-2 text-xs text-muted-foreground">Memuat data...</p>
+            <p className="mt-2 text-xs text-muted-foreground">Memuat data Kontrol ({sourceMode === "bpjs" ? "BPJS VClaim" : "SIMRS"})...</p>
           </div>
         </div>
-      ) : list.length === 0 ? (
+      ) : (sourceMode === "simrs" ? list.length : filteredBpjsList.length) === 0 ? (
         <div className="flex min-h-[220px] flex-col items-center justify-center bg-white dark:bg-neutral-950 text-center">
           <FileText className="mb-2 h-8 w-8 text-muted-foreground/50" />
           <p className="text-sm font-medium text-muted-foreground">Tidak ada data Surat Kontrol</p>
           <p className="text-xs text-muted-foreground">Coba ubah filter pencarian</p>
         </div>
-      ) : (
+      ) : sourceMode === "simrs" ? (
         <DataTable
           columns={columns}
           data={list}
           showSearch={false}
           pageSize={10}
         />
+      ) : (
+        <DataTable
+          columns={bpjsColumns}
+          data={filteredBpjsList}
+          showSearch={false}
+          pageSize={10}
+        />
       )}
+
+      {/* BPJS VClaim Detail Dialog */}
+      <Dialog open={bpjsDetailOpen} onOpenChange={setBpjsDetailOpen}>
+        <DialogContent className="max-w-lg rounded-none">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+              <FileText className="h-4 w-4 text-primary" />
+              Detail Surat Kontrol (BPJS VClaim)
+            </DialogTitle>
+          </DialogHeader>
+          {loadingBpjsDetail ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : bpjsDetail ? (
+            <div className="grid grid-cols-2 gap-3 border p-3 text-xs">
+              <div><span className="text-muted-foreground">No. Surat Kontrol</span><p className="font-mono font-semibold">{bpjsDetail.noSuratKontrol}</p></div>
+              <div><span className="text-muted-foreground">Tgl Rencana Kontrol</span><p className="font-medium">{bpjsDetail.tglRencanaKontrol || "-"}</p></div>
+              <div><span className="text-muted-foreground">Tgl Terbit</span><p>{bpjsDetail.tglTerbitKontrol || "-"}</p></div>
+              <div><span className="text-muted-foreground">Jenis Kontrol</span><p>{bpjsDetail.namaJnsKontrol || bpjsDetail.jnsKontrol || "-"}</p></div>
+              <div><span className="text-muted-foreground">Poli Tujuan</span><p>{bpjsDetail.namaPoliTujuan || bpjsDetail.poliTujuan || "-"}</p></div>
+              <div><span className="text-muted-foreground">Dokter</span><p>{bpjsDetail.namaDokter || bpjsDetail.kodeDokter || "-"}</p></div>
+              {(bpjsDetail.nama || bpjsDetail.noKartu) && (
+                <>
+                  <div><span className="text-muted-foreground">Nama Peserta</span><p className="font-medium">{bpjsDetail.nama || "-"}</p></div>
+                  <div><span className="text-muted-foreground">No. Kartu</span><p className="font-mono">{bpjsDetail.noKartu || "-"}</p></div>
+                </>
+              )}
+              {bpjsDetail.namaDiagnosa && (
+                <div className="col-span-2"><span className="text-muted-foreground">Diagnosa</span><p>{bpjsDetail.namaDiagnosa}</p></div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground py-4 text-center">Detail tidak ditemukan.</p>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
@@ -735,7 +1012,7 @@ export default function SuratKontrolMonitoringPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Surat Kontrol?</AlertDialogTitle>
             <AlertDialogDescription>
-              Apakah Anda yakin ingin menghapus surat kontrol {deletingItem?.no_surat_kontrol}?
+              Apakah Anda yakin ingin menghapus surat kontrol {bpjsDeletingNo || deletingItem?.no_surat_kontrol}?
               Tindakan ini juga akan menghapus data di sistem BPJS.
             </AlertDialogDescription>
           </AlertDialogHeader>

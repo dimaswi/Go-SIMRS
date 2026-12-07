@@ -168,6 +168,27 @@ export interface VClaimCreateRujukanV2Request extends VClaimCreateRujukanV1Reque
   tgl_rencana_kunjungan: string;
 }
 
+export interface VClaimUpdateRujukanV1Request {
+  no_sep?: string;
+  tgl_rujukan?: string;
+  ppk_dirujuk: string;
+  nama_ppk_dirujuk?: string;
+  jns_pelayanan: string;
+  catatan?: string;
+  diag_rujukan: string;
+  diag_rujukan_nama?: string;
+  tipe_rujukan: string;
+  poli_rujukan?: string;
+  poli_rujukan_nama?: string;
+  no_kartu?: string;
+  nama_peserta?: string;
+}
+
+export interface VClaimUpdateRujukanV2Request extends VClaimUpdateRujukanV1Request {
+  tgl_rujukan: string;
+  tgl_rencana_kunjungan: string;
+}
+
 export interface VClaimRujukanKhususRequest {
   no_rujukan: string;
   diagnosa_codes: string[];
@@ -780,16 +801,19 @@ export const vclaimApi = {
   getRujukanByVisit: (visitId: number) =>
     api.get<{ data: VClaimReferralLocal }>(`/bpjs/vclaim/rujukan/visit/${visitId}`),
 
+  getRujukanList: (params?: { status?: string; tgl_terbit_from?: string; tgl_terbit_to?: string; search?: string; limit?: number }) =>
+    api.get<{ data: VClaimReferralLocal[] }>('/bpjs/vclaim/rujukan/list', { params }),
+
   createRujukanV1: (payload: VClaimCreateRujukanV1Request) =>
     api.post<{ data: { noRujukan?: string }; message: string }>('/bpjs/vclaim/rujukan/v1', payload),
 
-  updateRujukanV1: (noRujukan: string, payload: VClaimCreateRujukanV1Request) =>
+  updateRujukanV1: (noRujukan: string, payload: VClaimUpdateRujukanV1Request) =>
     api.put<{ data: { no_rujukan?: string }; message: string }>(`/bpjs/vclaim/rujukan/v1/${noRujukan}`, payload),
 
   createRujukanV2: (payload: VClaimCreateRujukanV2Request) =>
     api.post<{ data: { noRujukan?: string }; message: string }>('/bpjs/vclaim/rujukan/v2', payload),
 
-  updateRujukanV2: (noRujukan: string, payload: VClaimCreateRujukanV2Request) =>
+  updateRujukanV2: (noRujukan: string, payload: VClaimUpdateRujukanV2Request) =>
     api.put<{ data: { no_rujukan?: string }; message: string }>(`/bpjs/vclaim/rujukan/v2/${noRujukan}`, payload),
 
   deleteRujukan: (noRujukan: string) =>
@@ -933,7 +957,7 @@ export const vclaimApi = {
   deleteSPRI: (noSPRI: string) =>
     api.delete<{ message: string }>(`/bpjs/vclaim/spri/${noSPRI}`),
 
-  updateSPRI: (noSPRI: string, data: { kode_dokter: string; nama_dokter: string; poli_kontrol: string; nama_poli: string; tgl_rencana_kontrol: string }) =>
+  updateSPRI: (noSPRI: string, data: { no_kartu?: string; kode_dokter: string; nama_dokter: string; poli_kontrol: string; nama_poli: string; tgl_rencana_kontrol: string }) =>
     api.put<{ data: VClaimSPRIResponse; message: string }>(`/bpjs/vclaim/spri/${noSPRI}`, data),
 
   searchPoliSPRI: (nama: string) =>
@@ -1010,7 +1034,7 @@ export const vclaimApi = {
   deleteSuratKontrolLocal: (noSuratKontrol: string) =>
     api.delete<{ message: string }>(`/bpjs/vclaim/surat-kontrol/${noSuratKontrol}/local`),
 
-  updateSuratKontrol: (noSuratKontrol: string, data: { kode_dokter: string; nama_dokter?: string; poli_kontrol: string; nama_poli?: string; tgl_rencana_kontrol: string; is_prb?: boolean; kd_status_prb?: string; data_prb?: any; version?: string }) =>
+  updateSuratKontrol: (noSuratKontrol: string, data: { no_sep?: string; kode_dokter: string; nama_dokter?: string; poli_kontrol: string; nama_poli?: string; tgl_rencana_kontrol: string; is_prb?: boolean; kd_status_prb?: string; data_prb?: any; version?: string }) =>
     api.put<{ data: SuratKontrolResponse; message: string }>(`/bpjs/vclaim/surat-kontrol/${noSuratKontrol}`, data),
 
   getSuratKontrolByVisit: (visitId: number) =>
