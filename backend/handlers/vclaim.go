@@ -2475,6 +2475,76 @@ func fetchBPJSRencanaKontrolByNoKartu(client *bpjs.VClaimClient, noKartu string,
 			}
 		}
 	}
+
+	// Fallback ke GetListRencanaKontrolByTanggal (dipakai di Monitoring SPRI) lalu filter berdasarkan noKartu
+	if len(items) == 0 {
+		ranges := []struct {
+			filter string
+			start  string
+			end    string
+		}{
+			{filter: "2", start: now.AddDate(0, 0, -2).Format("2006-01-02"), end: now.AddDate(0, 0, 21).Format("2006-01-02")},
+			{filter: "1", start: now.AddDate(0, 0, -7).Format("2006-01-02"), end: now.Format("2006-01-02")},
+		}
+		if !refTime.IsZero() && refTime.Before(now.AddDate(0, 0, -7)) && now.Sub(refTime) <= 28*24*time.Hour {
+			ranges = append(ranges, struct {
+				filter string
+				start  string
+				end    string
+			}{
+				filter: "1",
+				start:  refTime.Add(-24 * time.Hour).Format("2006-01-02"),
+				end:    now.Format("2006-01-02"),
+			})
+		}
+		mapStr := func(m map[string]interface{}, key string) string {
+			v, ok := m[key]
+			if !ok || v == nil {
+				return ""
+			}
+			s := strings.TrimSpace(fmt.Sprint(v))
+			if s == "<nil>" {
+				return ""
+			}
+			return s
+		}
+		for _, r := range ranges {
+			rawList, rErr := client.GetListRencanaKontrolByTanggal(r.start, r.end, r.filter)
+			if rErr != nil || len(rawList) == 0 {
+				continue
+			}
+			for _, raw := range rawList {
+				card := mapStr(raw, "noKartu")
+				if card != noKartu {
+					continue
+				}
+				key := mapStr(raw, "noSuratKontrol")
+				if key == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				items = append(items, bpjs.ListRencanaKontrolItem{
+					NoSuratKontrol:    key,
+					JnsPelayanan:      mapStr(raw, "jnsPelayanan"),
+					JnsKontrol:        mapStr(raw, "jnsKontrol"),
+					NamaJnsKontrol:    mapStr(raw, "namaJnsKontrol"),
+					TglRencanaKontrol: mapStr(raw, "tglRencanaKontrol"),
+					TglTerbitKontrol:  mapStr(raw, "tglTerbitKontrol"),
+					NoSepAsalKontrol:  mapStr(raw, "noSepAsalKontrol"),
+					PoliAsal:          mapStr(raw, "poliAsal"),
+					NamaPoliAsal:      mapStr(raw, "namaPoliAsal"),
+					PoliTujuan:        mapStr(raw, "poliTujuan"),
+					NamaPoliTujuan:    mapStr(raw, "namaPoliTujuan"),
+					TglSEP:            mapStr(raw, "tglSEP"),
+					KodeDokter:        mapStr(raw, "kodeDokter"),
+					NamaDokter:        mapStr(raw, "namaDokter"),
+					NoKartu:           card,
+					Nama:              mapStr(raw, "nama"),
+					TerbitSEP:         mapStr(raw, "terbitSEP"),
+				})
+			}
+		}
+	}
 	return items
 }
 
@@ -2519,20 +2589,36 @@ func GetSPRIByVisit(c *gin.Context) {
 
 			var reg models.Registration
 			var patient models.Patient
-			var noKartu string
+			var cardCandidates []string
+			addCard := func(c string) {
+				c = strings.TrimSpace(c)
+				if c == "" {
+					return
+				}
+				for _, existing := range cardCandidates {
+					if existing == c {
+						return
+					}
+				}
+				cardCandidates = append(cardCandidates, c)
+			}
+
+			var sep models.SEP
+			if database.DB.Where("visit_id = ? AND status != ?", visit.ID, "batal").Order("created_at DESC").First(&sep).Error == nil {
+				addCard(sep.NoKartu)
+			} else if visit.RegistrationID > 0 && database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&sep).Error == nil {
+				addCard(sep.NoKartu)
+			}
+
 			if visit.RegistrationID > 0 {
 				if rErr := database.DB.Select("id", "patient_id").First(&reg, visit.RegistrationID).Error; rErr == nil && reg.PatientID > 0 {
 					_ = database.DB.Select("id", "no_bpjs", "nama_lengkap", "jenis_kelamin", "tanggal_lahir").First(&patient, reg.PatientID).Error
-					noKartu = strings.TrimSpace(patient.NoBPJS)
+					addCard(patient.NoBPJS)
 				}
 			}
-			if noKartu == "" {
-				var sep models.SEP
-				if database.DB.Where("visit_id = ? AND status != ?", visit.ID, "batal").Order("created_at DESC").First(&sep).Error == nil {
-					noKartu = strings.TrimSpace(sep.NoKartu)
-				} else if visit.RegistrationID > 0 && database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&sep).Error == nil {
-					noKartu = strings.TrimSpace(sep.NoKartu)
-				}
+			noKartu := ""
+			if len(cardCandidates) > 0 {
+				noKartu = cardCandidates[0]
 			}
 
 			visitWindowStart := visit.CreatedAt.Add(-24 * time.Hour)
@@ -2547,42 +2633,52 @@ func GetSPRIByVisit(c *gin.Context) {
 			}
 
 			// Fallback via no_kartu di database lokal
-			if err != nil && noKartu != "" {
-				err = database.DB.Where("no_kartu = ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
-					noKartu, "active", visitWindowStart, visitDate).
+			if err != nil && len(cardCandidates) > 0 {
+				err = database.DB.Where("no_kartu IN ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
+					cardCandidates, "active", visitWindowStart, visitDate).
 					Order("created_at DESC").
 					First(&spri).Error
 			}
 
 			// Auto-sync dari BPJS VClaim bila SPRI sudah terbit di BPJS namun belum tersimpan/tertaut di lokal
-			if err != nil && noKartu != "" && reg.PatientID > 0 {
+			if err != nil && len(cardCandidates) > 0 && reg.PatientID > 0 {
 				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
-					items := fetchBPJSRencanaKontrolByNoKartu(client, noKartu, visit.CreatedAt)
 					var matched *bpjs.ListRencanaKontrolItem
-					for i := range items {
-						item := &items[i]
-						isSPRI := strings.TrimSpace(item.JnsKontrol) == "1" || strings.EqualFold(strings.TrimSpace(item.NamaJnsKontrol), "SPRI")
-						if !isSPRI {
-							continue
+					var matchedCard string
+					for _, card := range cardCandidates {
+						items := fetchBPJSRencanaKontrolByNoKartu(client, card, visit.CreatedAt)
+						for i := range items {
+							item := &items[i]
+							isSPRI := strings.TrimSpace(item.JnsKontrol) == "1" || strings.EqualFold(strings.TrimSpace(item.NamaJnsKontrol), "SPRI")
+							if !isSPRI {
+								continue
+							}
+							if strings.EqualFold(strings.TrimSpace(item.TerbitSEP), "Sudah") {
+								continue
+							}
+							if item.TglRencanaKontrol < visitDate && item.TglTerbitKontrol < visitDate {
+								continue
+							}
+							var cancelCnt int64
+							database.DB.Unscoped().Model(&models.SPRI{}).
+								Where("no_spri = ? AND status = ?", item.NoSuratKontrol, "cancelled").
+								Count(&cancelCnt)
+							if cancelCnt > 0 {
+								continue
+							}
+							if matched == nil || item.NoSuratKontrol > matched.NoSuratKontrol {
+								matched = item
+								matchedCard = card
+							}
 						}
-						if strings.EqualFold(strings.TrimSpace(item.TerbitSEP), "Sudah") {
-							continue
-						}
-						if item.TglRencanaKontrol < visitDate && item.TglTerbitKontrol < visitDate {
-							continue
-						}
-						var cancelCnt int64
-						database.DB.Unscoped().Model(&models.SPRI{}).
-							Where("no_spri = ? AND status = ?", item.NoSuratKontrol, "cancelled").
-							Count(&cancelCnt)
-						if cancelCnt > 0 {
-							continue
-						}
-						if matched == nil || item.NoSuratKontrol > matched.NoSuratKontrol {
-							matched = item
+						if matched != nil {
+							break
 						}
 					}
 					if matched != nil {
+						if matchedCard != "" {
+							noKartu = matchedCard
+						}
 						var existing models.SPRI
 						_ = database.DB.Unscoped().Where("no_spri = ?", matched.NoSuratKontrol).First(&existing).Error
 						spri = existing

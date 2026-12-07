@@ -325,6 +325,18 @@ func Migrate() error {
 		return err
 	}
 
+	// Ensure BPJS tables and newly added columns exist on existing databases
+	if err := DB.AutoMigrate(
+		&models.PPKMaster{},
+		&models.SEP{},
+		&models.SPRI{},
+		&models.SuratKontrol{},
+		&models.BPJSReferral{},
+	); err != nil {
+		log.Printf("Warning: BPJS AutoMigrate notice: %v", err)
+	}
+	DB.Exec("ALTER TABLE spri ADD COLUMN IF NOT EXISTS kode_diagnosa varchar(20)")
+
 	// Drop old unique index on nutrition_package_items if exists (replaced with regular composite index)
 	if DB.Migrator().HasTable(&models.NutritionPackageItem{}) {
 		DB.Exec("DROP INDEX IF EXISTS idx_package_menu")
