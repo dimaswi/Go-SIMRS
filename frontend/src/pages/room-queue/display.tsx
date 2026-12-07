@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
-import { roomQueuesApi, roomsApi, settingsApi } from "@/lib/api";
+import { api, settingsApi } from "@/lib/api";
 import type { RoomQueue } from "@/lib/api/room-queues";
+import type { Room } from "@/lib/api/rooms";
 import {
   disableSharedAnnouncementAudio,
   enableSharedAnnouncementAudio,
@@ -11,6 +12,9 @@ import {
 import {
   DisplayMediaPanel,
   DisplayRunningTextTicker,
+  getLocalTodayDateString,
+  getQueueCallTimeMs,
+  spellQueueNumberForSpeech,
 } from "@/components/queue-display/display-media-panel";
 import { Volume2, Users, Clock, CheckCircle, Megaphone, AlertTriangle, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,53 +25,6 @@ const getBaseUrl = () => {
 };
 
 const BASE_URL = getBaseUrl();
-
-const INDONESIAN_SPEECH_MAP: Record<string, string> = {
-  A: "a",
-  B: "be",
-  C: "ce",
-  D: "de",
-  E: "e",
-  F: "ef",
-  G: "ge",
-  H: "ha",
-  I: "i",
-  J: "je",
-  K: "ka",
-  L: "el",
-  M: "em",
-  N: "en",
-  O: "o",
-  P: "pe",
-  Q: "kiu",
-  R: "er",
-  S: "es",
-  T: "te",
-  U: "u",
-  V: "ve",
-  W: "we",
-  X: "eks",
-  Y: "ye",
-  Z: "zet",
-  "0": "nol",
-  "1": "satu",
-  "2": "dua",
-  "3": "tiga",
-  "4": "empat",
-  "5": "lima",
-  "6": "enam",
-  "7": "tujuh",
-  "8": "delapan",
-  "9": "sembilan",
-};
-
-const spellQueueNumberForSpeech = (value: string) =>
-  value
-    .trim()
-    .split("")
-    .map((char) => INDONESIAN_SPEECH_MAP[char.toUpperCase()] || "")
-    .filter(Boolean)
-    .join(" ");
 
 const getRoomQueueAnnouncementVersion = (queue: RoomQueue) =>
   queue.called_at || queue.updated_at || queue.created_at || new Date().toISOString();
@@ -97,7 +54,7 @@ export default function RoomQueueDisplay() {
 
   const enableAudio = useCallback(async () => {
     const result = await enableSharedAnnouncementAudio();
-    setAudioReady(result.audioReady);
+    setAudioReady(result.audioReady || result.speechReady);
   }, []);
 
   useEffect(() => {
@@ -116,35 +73,26 @@ export default function RoomQueueDisplay() {
 
   const loadQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await roomQueuesApi.getAll({
-        room_id: parseInt(roomId!, 10),
-        date: today,
+      const today = getLocalTodayDateString();
+      const response = await api.get<RoomQueue[]>("/public/room-queues", {
+        params: {
+          room_id: parseInt(roomId!, 10),
+          date: today,
+        },
       });
-      const allData = response.data || [];
-      const filteredData = allData.filter(
-        (q) => q.status === "called" || q.status === "serving"
-      );
+      const allData = Array.isArray(response.data) ? response.data : [];
+      const filteredData = allData
+        .filter((q) => q.status === "called" || q.status === "serving")
+        .sort((a, b) => getQueueCallTimeMs(b) - getQueueCallTimeMs(a));
 
-      const calledQueues = filteredData
-        .filter((q) => q.status === "called" && q.called_at)
-        .sort((a, b) => {
-          if (!a.called_at || !b.called_at) return 0;
-          return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-        });
-
-      const servingQueues = filteredData
-        .filter((q) => q.status === "serving" && q.called_at)
-        .sort((a, b) => {
-          if (!a.called_at || !b.called_at) return 0;
-          return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-        });
+      const calledQueues = filteredData.filter((q) => q.status === "called");
+      const servingQueues = filteredData.filter((q) => q.status === "serving");
 
       setQueues(filteredData);
 
       const latest = calledQueues.length > 0 ? calledQueues[0] : servingQueues[0];
 
-      if (latest && latest.status === "called" && latest.called_at) {
+      if (latest && latest.status === "called") {
         const uniqueId = `${latest.id}-${getRoomQueueAnnouncementVersion(latest)}`;
         if (uniqueId !== announcementRef.current) {
           announcementRef.current = uniqueId;
@@ -172,12 +120,14 @@ export default function RoomQueueDisplay() {
 
   const loadAllQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await roomQueuesApi.getAll({
-        room_id: parseInt(roomId!, 10),
-        date: today,
+      const today = getLocalTodayDateString();
+      const response = await api.get<RoomQueue[]>("/public/room-queues", {
+        params: {
+          room_id: parseInt(roomId!, 10),
+          date: today,
+        },
       });
-      setAllQueues(response.data || []);
+      setAllQueues(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Failed to load all queues:", error);
     }
@@ -201,7 +151,7 @@ export default function RoomQueueDisplay() {
 
     const loadRoom = async () => {
       try {
-        const response = await roomsApi.getById(parseInt(roomId!, 10));
+        const response = await api.get<{ data: Room }>(`/public/rooms/${roomId}`);
         if (response.data.data) setRoom(response.data.data);
       } catch (error) {
         console.error("Failed to load room:", error);

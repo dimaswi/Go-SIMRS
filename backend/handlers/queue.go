@@ -45,9 +45,8 @@ func GetQueues(c *gin.Context) {
 		queueDate = time.Now()
 	}
 
-	startOfDay := time.Date(queueDate.Year(), queueDate.Month(), queueDate.Day(), 0, 0, 0, 0, queueDate.Location())
-	endOfDay := startOfDay.Add(24 * time.Hour)
-	query = query.Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	targetDate := queueDate.Format("2006-01-02")
+	query = query.Where("DATE(queue_date) = ?", targetDate)
 
 	if status := c.Query("status"); status != "" {
 		query = query.Where("status = ?", status)
@@ -65,19 +64,19 @@ func GetQueues(c *gin.Context) {
 	// Get summary counts
 	var waiting, called, serving, completed, skipped int64
 	database.DB.Model(&models.Queue{}).
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+		Where("DATE(queue_date) = ?", targetDate).
 		Where("status = ?", "waiting").Count(&waiting)
 	database.DB.Model(&models.Queue{}).
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+		Where("DATE(queue_date) = ?", targetDate).
 		Where("status = ?", "called").Count(&called)
 	database.DB.Model(&models.Queue{}).
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+		Where("DATE(queue_date) = ?", targetDate).
 		Where("status = ?", "serving").Count(&serving)
 	database.DB.Model(&models.Queue{}).
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+		Where("DATE(queue_date) = ?", targetDate).
 		Where("status = ?", "completed").Count(&completed)
 	database.DB.Model(&models.Queue{}).
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+		Where("DATE(queue_date) = ?", targetDate).
 		Where("status = ?", "skipped").Count(&skipped)
 
 	c.JSON(http.StatusOK, gin.H{
@@ -685,16 +684,14 @@ func CancelQueue(c *gin.Context) {
 // @Success 200 {object} map[string]interface{}
 // @Router /queues/current [get]
 func GetCurrentQueue(c *gin.Context) {
-	today := time.Now()
-	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
-	endOfDay := startOfDay.Add(24 * time.Hour)
+	todayStr := time.Now().Format("2006-01-02")
 
-	query := database.DB.Preload("CalledBy").
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay).
+	query := database.DB.Preload("CalledBy").Preload("Counter").
+		Where("DATE(queue_date) = ?", todayStr).
 		Where("status IN ?", []string{"called", "serving"})
 
 	if counter := c.Query("counter"); counter != "" {
-		query = query.Where("counter = ?", counter)
+		query = query.Where("counter_id = ?", counter)
 	}
 
 	var queues []models.Queue
@@ -713,44 +710,42 @@ func GetCurrentQueue(c *gin.Context) {
 // @Success 200 {object} map[string]interface{}
 // @Router /queues/stats [get]
 func GetQueueStats(c *gin.Context) {
-	today := time.Now()
-	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
-	endOfDay := startOfDay.Add(24 * time.Hour)
+	todayStr := time.Now().Format("2006-01-02")
 
 	var waiting, called, serving, completed, skipped, cancelled int64
 	var tempQuery *gorm.DB
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
 	tempQuery.Where("status = ?", "waiting").Count(&waiting)
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
 	tempQuery.Where("status = ?", "called").Count(&called)
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
 	tempQuery.Where("status = ?", "serving").Count(&serving)
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
 	tempQuery.Where("status = ?", "completed").Count(&completed)
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
 	tempQuery.Where("status = ?", "skipped").Count(&skipped)
 
-	tempQuery = database.DB.Model(&models.Queue{}).Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+	tempQuery = database.DB.Model(&models.Queue{}).Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		tempQuery = tempQuery.Where("counter_id = ?", counterID)
 	}
@@ -764,7 +759,7 @@ func GetQueueStats(c *gin.Context) {
 	var typeStats []TypeStat
 	typeQuery := database.DB.Model(&models.Queue{}).
 		Select("queue_type, count(*) as count").
-		Where("queue_date >= ? AND queue_date < ?", startOfDay, endOfDay)
+		Where("DATE(queue_date) = ?", todayStr)
 	if counterID := c.Query("counter_id"); counterID != "" {
 		typeQuery = typeQuery.Where("counter_id = ?", counterID)
 	}

@@ -56,6 +56,25 @@ export function spellQueueNumberForSpeech(value: string): string {
     .join(" ");
 }
 
+export function getLocalTodayDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function getQueueCallTimeMs(item: {
+  called_at?: string | null;
+  updated_at?: string | null;
+  created_at?: string | null;
+}): number {
+  const raw = item.called_at || item.updated_at || item.created_at;
+  if (!raw) return 0;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 export function resolveDisplayMediaUrl(url: string, baseUrl: string): string {
   const trimmed = (url || "").trim();
   if (!trimmed) return "";

@@ -12,6 +12,9 @@ import {
 import {
   DisplayMediaPanel,
   DisplayRunningTextTicker,
+  getLocalTodayDateString,
+  getQueueCallTimeMs,
+  spellQueueNumberForSpeech,
 } from "@/components/queue-display/display-media-panel";
 import { Volume2, Users, Clock, CheckCircle, Megaphone, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,96 +34,6 @@ const INDONESIAN_VOICE_NAME_PRIORITY = [
   "Indonesian",
   "id-ID",
 ];
-
-const INDONESIAN_SPEECH_MAP: Record<string, string> = {
-  A: "a",
-  B: "be",
-  C: "ce",
-  D: "de",
-  E: "e",
-  F: "ef",
-  G: "ge",
-  H: "ha",
-  I: "i",
-  J: "je",
-  K: "ka",
-  L: "el",
-  M: "em",
-  N: "en",
-  O: "o",
-  P: "pe",
-  Q: "kiu",
-  R: "er",
-  S: "es",
-  T: "te",
-  U: "u",
-  V: "ve",
-  W: "we",
-  X: "eks",
-  Y: "ye",
-  Z: "zet",
-  "0": "nol",
-  "1": "satu",
-  "2": "dua",
-  "3": "tiga",
-  "4": "empat",
-  "5": "lima",
-  "6": "enam",
-  "7": "tujuh",
-  "8": "delapan",
-  "9": "sembilan",
-};
-
-const getPreferredIndonesianVoice = () => {
-  if (!("speechSynthesis" in window)) return null;
-
-  const voices = window.speechSynthesis.getVoices();
-  const indonesianVoices = voices.filter((voice) =>
-    voice.lang.toLowerCase().startsWith("id")
-  );
-
-  if (indonesianVoices.length === 0) {
-    return null;
-  }
-
-  const sortedVoices = [...indonesianVoices].sort((left, right) => {
-    const leftIndex = INDONESIAN_VOICE_NAME_PRIORITY.findIndex((keyword) =>
-      left.name.toLowerCase().includes(keyword.toLowerCase()) ||
-      left.voiceURI.toLowerCase().includes(keyword.toLowerCase())
-    );
-    const rightIndex = INDONESIAN_VOICE_NAME_PRIORITY.findIndex((keyword) =>
-      right.name.toLowerCase().includes(keyword.toLowerCase()) ||
-      right.voiceURI.toLowerCase().includes(keyword.toLowerCase())
-    );
-
-    const leftScore = leftIndex === -1 ? Number.MAX_SAFE_INTEGER : leftIndex;
-    const rightScore = rightIndex === -1 ? Number.MAX_SAFE_INTEGER : rightIndex;
-
-    if (leftScore !== rightScore) {
-      return leftScore - rightScore;
-    }
-
-    if (left.default !== right.default) {
-      return left.default ? -1 : 1;
-    }
-
-    if (left.localService !== right.localService) {
-      return left.localService ? -1 : 1;
-    }
-
-    return left.name.localeCompare(right.name);
-  });
-
-  return sortedVoices[0] || null;
-};
-
-const spellQueueNumberForSpeech = (value: string) =>
-  value
-    .trim()
-    .split("")
-    .map((char) => INDONESIAN_SPEECH_MAP[char.toUpperCase()] || "")
-    .filter(Boolean)
-    .join(" ");
 
 const getQueueAnnouncementVersion = (queue: Queue) =>
   queue.called_at || queue.updated_at || queue.created_at || new Date().toISOString();
@@ -155,7 +68,15 @@ export default function CounterQueueDisplay() {
 
     const synth = window.speechSynthesis;
     const updateVoices = () => {
-      setHasIndonesianVoice(Boolean(getPreferredIndonesianVoice()));
+      const voices = synth.getVoices();
+      setHasIndonesianVoice(
+        voices.some((voice) =>
+          voice.lang.toLowerCase().startsWith("id") ||
+          INDONESIAN_VOICE_NAME_PRIORITY.some((keyword) =>
+            voice.name.toLowerCase().includes(keyword.toLowerCase())
+          )
+        )
+      );
     };
 
     updateVoices();
@@ -188,9 +109,10 @@ export default function CounterQueueDisplay() {
 
     try {
       const result = await enableSharedAnnouncementAudio();
-      setSpeechReady(result.audioReady && result.speechReady);
+      const ready = result.audioReady || result.speechReady;
+      setSpeechReady(ready);
       setHasIndonesianVoice(result.hasIndonesianVoice);
-      return result.audioReady && result.speechReady;
+      return ready;
     } catch (error) {
       if (error !== "not-allowed") {
         console.error("Failed to enable speech:", error);
@@ -204,7 +126,7 @@ export default function CounterQueueDisplay() {
 
   const loadQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalTodayDateString();
       const response = await api.get<{ data: Queue[] }>("/public/queues", {
         params: {
           date: today,
@@ -212,29 +134,18 @@ export default function CounterQueueDisplay() {
         },
       });
       const allData = response.data.data || [];
-      const filteredData = allData.filter(
-        (q) => q.status === "called" || q.status === "serving"
-      );
+      const filteredData = allData
+        .filter((q) => q.status === "called" || q.status === "serving")
+        .sort((a, b) => getQueueCallTimeMs(b) - getQueueCallTimeMs(a));
 
-      const calledQueues = filteredData
-        .filter((q) => q.status === "called" && q.called_at)
-        .sort((a, b) => {
-          if (!a.called_at || !b.called_at) return 0;
-          return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-        });
-
-      const servingQueues = filteredData
-        .filter((q) => q.status === "serving" && q.called_at)
-        .sort((a, b) => {
-          if (!a.called_at || !b.called_at) return 0;
-          return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-        });
+      const calledQueues = filteredData.filter((q) => q.status === "called");
+      const servingQueues = filteredData.filter((q) => q.status === "serving");
 
       setQueues(filteredData);
 
       const latest = calledQueues.length > 0 ? calledQueues[0] : servingQueues[0];
 
-      if (latest && latest.status === "called" && latest.called_at) {
+      if (latest && latest.status === "called") {
         const uniqueId = `${latest.id}-${getQueueAnnouncementVersion(latest)}`;
         if (uniqueId !== announcementRef.current) {
           announcementRef.current = uniqueId;
@@ -262,7 +173,7 @@ export default function CounterQueueDisplay() {
 
   const loadAllQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalTodayDateString();
       const response = await api.get<{ data: Queue[] }>("/public/queues", {
         params: {
           date: today,

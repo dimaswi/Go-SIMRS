@@ -2082,7 +2082,7 @@ func CallRegistrationForCashier(c *gin.Context) {
 // GetCashierDisplay returns today's cashier queue call data for TV display
 func GetCashierDisplay(c *gin.Context) {
 	dateStr := c.DefaultQuery("date", time.Now().Format("2006-01-02"))
-	parsedDate, err := time.ParseInLocation("2006-01-02", dateStr, time.Local)
+	parsedDate, err := ParseLocalDate(dateStr)
 	if err != nil {
 		parsedDate = time.Now()
 	}
@@ -2095,7 +2095,7 @@ func GetCashierDisplay(c *gin.Context) {
 		Preload("Queue").
 		Preload("DestinationRoom").
 		Where("status != ?", "cancelled").
-		Where("(registration_date >= ? AND registration_date < ?) OR (created_at >= ? AND created_at < ?)", startOfDay, endOfDay, startOfDay, endOfDay).
+		Where("(registration_date >= ? AND registration_date < ?) OR (created_at >= ? AND created_at < ?) OR (cashier_called_at >= ? AND cashier_called_at < ?)", startOfDay, endOfDay, startOfDay, endOfDay, startOfDay, endOfDay).
 		Order("created_at ASC").
 		Find(&registrations).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -2113,7 +2113,7 @@ func GetCashierDisplay(c *gin.Context) {
 
 	if len(regIDs) > 0 {
 		var visits []models.Visit
-		database.DB.Preload("Room").Preload("RoomQueue").Where("registration_id IN ?", regIDs).Order("created_at ASC").Find(&visits)
+		database.DB.Preload("Room").Preload("RoomQueue").Where("registration_id IN ?", regIDs).Order("created_at ASC, id ASC").Find(&visits)
 		for _, v := range visits {
 			if _, ok := visitRoomByReg[v.RegistrationID]; !ok && v.Room != nil {
 				visitRoomByReg[v.RegistrationID] = v.Room.Name

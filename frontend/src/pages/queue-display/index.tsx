@@ -8,6 +8,8 @@ import { billingApi, type CashierDisplayQueueItem } from "@/lib/api/billing";
 import {
   DisplayMediaPanel,
   DisplayRunningTextTicker,
+  getLocalTodayDateString,
+  getQueueCallTimeMs,
 } from "@/components/queue-display/display-media-panel";
 import { Users, Clock, CheckCircle, Building2, ClipboardList, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -76,7 +78,7 @@ export default function QueueDisplay() {
 
   const loadRegistrationQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalTodayDateString();
       const response = await api.get<{ data: Queue[] }>("/public/queues", {
         params: { date: today },
       });
@@ -92,7 +94,7 @@ export default function QueueDisplay() {
 
   const loadRoomQueues = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalTodayDateString();
       const [roomRes, cashierRes] = await Promise.all([
         api.get<RoomQueue[]>("/public/room-queues", {
           params: { date: today },
@@ -133,7 +135,7 @@ export default function QueueDisplay() {
     const loadRooms = async () => {
       try {
         const response = await api.get<{ data: Room[] }>("/public/rooms", {
-          params: { is_active: "true", limit: 100 },
+          params: { is_active: "true", limit: 500 },
         });
         setRooms(response.data.data || []);
       } catch (error) {
@@ -148,15 +150,28 @@ export default function QueueDisplay() {
   useEffect(() => {
     const loadCounters = async () => {
       try {
-        const response = await api.get<{ data: Counter[] }>("/public/counters/open");
-        const data = response.data.data || [];
+        const [openRes, allRes] = await Promise.all([
+          api.get<{ data: Counter[] }>("/public/counters/open"),
+          api.get<{ data: Counter[] }>("/public/counters").catch(() => null),
+        ]);
+        const openData = openRes.data.data || [];
+        const allData = allRes?.data?.data || [];
+        const baseData = openData.length > 0 ? openData : allData;
         const savedCounters = localStorage.getItem("queueDisplay_selectedCounters");
         if (savedCounters) {
-          const selectedIds = JSON.parse(savedCounters) as number[];
-          setCounters(selectedIds.length > 0 ? data.filter((c) => selectedIds.includes(c.id)) : data);
-        } else {
-          setCounters(data);
+          try {
+            const selectedIds = JSON.parse(savedCounters) as number[];
+            if (Array.isArray(selectedIds) && selectedIds.length > 0) {
+              const sourcePool = allData.length > 0 ? allData : baseData;
+              const matched = sourcePool.filter((c) => selectedIds.includes(c.id));
+              setCounters(matched.length > 0 ? matched : baseData);
+              return;
+            }
+          } catch {
+            // ignore invalid localStorage
+          }
         }
+        setCounters(baseData);
       } catch (error) {
         console.error("Failed to load counters:", error);
       }
@@ -202,15 +217,32 @@ export default function QueueDisplay() {
   const roomCompletedQueues = filteredRoomQueues.filter((q) => q.status === "completed").length;
 
   const activeRoomIds = [...new Set(filteredRoomQueues.map((q) => q.room_id))];
-  const displayRooms =
+  const selectedMatchingRooms =
     selectedRoomIds.length > 0
       ? rooms.filter((r) => selectedRoomIds.includes(r.id))
+      : [];
+  const displayRooms =
+    selectedMatchingRooms.length > 0
+      ? selectedMatchingRooms
       : activeRoomIds.length > 0
         ? rooms.filter((r) => activeRoomIds.includes(r.id))
         : rooms.slice(0, 20);
 
-  const showRooms = selectedRoomIds.length > 0 || rooms.length > 0;
-  const showCounters = selectedCounterIds.length > 0 || counters.length > 0;
+  const counterMap = new Map<number, Counter>();
+  counters.forEach((c) => counterMap.set(c.id, c));
+  allRegistrationQueues.forEach((q) => {
+    if (q.counter && !counterMap.has(q.counter.id)) {
+      if (selectedCounterIds.length === 0 || selectedCounterIds.includes(q.counter.id)) {
+        counterMap.set(q.counter.id, q.counter);
+      }
+    }
+  });
+  const displayCounters = Array.from(counterMap.values()).sort(
+    (a, b) => (a.display_order || 0) - (b.display_order || 0) || a.name.localeCompare(b.name)
+  );
+
+  const showRooms = displayRooms.length > 0 || rooms.length > 0;
+  const showCounters = displayCounters.length > 0;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 select-none">
@@ -281,10 +313,7 @@ export default function QueueDisplay() {
                   {displayRooms.map((room) => {
                     const roomQueueList = roomQueues
                       .filter((q) => q.room_id === room.id)
-                      .sort((a, b) => {
-                        if (!a.called_at || !b.called_at) return 0;
-                        return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-                      });
+                      .sort((a, b) => getQueueCallTimeMs(b) - getQueueCallTimeMs(a));
                     const latestQueue = roomQueueList[0];
                     const roomAllQueues = allRoomQueues.filter((q) => q.room_id === room.id);
                     const roomWaiting = roomAllQueues.filter((q) => q.status === "waiting").length;
@@ -364,13 +393,10 @@ export default function QueueDisplay() {
 
               <div className="min-h-0 flex-1 overflow-auto p-3">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
-                  {counters.map((counter) => {
+                  {displayCounters.map((counter) => {
                     const counterQueues = registrationQueues
                       .filter((q) => q.counter_id === counter.id)
-                      .sort((a, b) => {
-                        if (!a.called_at || !b.called_at) return 0;
-                        return new Date(b.called_at).getTime() - new Date(a.called_at).getTime();
-                      });
+                      .sort((a, b) => getQueueCallTimeMs(b) - getQueueCallTimeMs(a));
                     const latestQueue = counterQueues[0];
                     const counterAllQueues = allRegistrationQueues.filter((q) => q.counter_id === counter.id);
                     const counterWaiting = counterAllQueues.filter((q) => q.status === "waiting").length;

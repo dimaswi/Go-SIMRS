@@ -195,6 +195,22 @@ func GetRoom(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": room})
 }
 
+// PublicGetRoom returns basic public room details (without patient PII) for queue displays
+func PublicGetRoom(c *gin.Context) {
+	id := c.Param("id")
+	var room models.Room
+
+	if err := database.DB.
+		Select("id", "code", "name", "queue_code", "service_type", "room_type", "is_active").
+		Where("is_active = ?", true).
+		First(&room, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Room not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": room})
+}
+
 // loadBedPatientInfo loads patient information for occupied beds in a room
 func loadBedPatientInfo(db *gorm.DB, room *models.Room) {
 	for i := range room.Units {

@@ -244,42 +244,88 @@ const broadcastMessage = (message: SharedAnnouncementMessage) => {
   sharedChannel?.postMessage(message);
 };
 
+const getFallbackVoice = () => {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find((voice) => voice.default) || voices[0] || null;
+};
+
 const speakText = async (text: string) => {
   if (!("speechSynthesis" in window)) {
     throw new Error("Speech synthesis not supported");
   }
 
+  const synth = window.speechSynthesis;
+  if (synth.paused) {
+    try {
+      synth.resume();
+    } catch {
+      // ignore
+    }
+  }
+
   const preferredVoice = getPreferredIndonesianVoice();
+  const fallbackVoice = preferredVoice || getFallbackVoice();
   const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.lang = preferredVoice?.lang || "id-ID";
-  if (preferredVoice) {
-    utterance.voice = preferredVoice;
+  utterance.lang = preferredVoice?.lang || fallbackVoice?.lang || "id-ID";
+  if (fallbackVoice) {
+    utterance.voice = fallbackVoice;
   }
   utterance.rate = SHARED_ANNOUNCEMENT_SPEECH_RATE;
   utterance.pitch = SHARED_ANNOUNCEMENT_SPEECH_PITCH;
   utterance.volume = SHARED_ANNOUNCEMENT_SPEECH_VOLUME;
 
   await new Promise<void>((resolve, reject) => {
-    utterance.onend = () => resolve();
+    let settled = false;
+    const finish = (err?: unknown) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      if (err) reject(err);
+      else resolve();
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      try {
+        synth.cancel();
+      } catch {
+        // ignore
+      }
+      finish();
+    }, 12000);
+
+    utterance.onend = () => finish();
     utterance.onerror = (event) => {
-      reject(event.error || new Error("Speech synthesis failed"));
+      finish(event.error || new Error("Speech synthesis failed"));
     };
 
     try {
-      window.speechSynthesis.speak(utterance);
+      synth.speak(utterance);
     } catch (error) {
-      reject(error);
+      finish(error);
     }
   });
 };
 
 const playSharedAnnouncement = async (announcement: SharedQueueAnnouncement) => {
-  await playQueueAudioFeedback("in");
+  try {
+    await playQueueAudioFeedback("in");
+  } catch {
+    // continue with speech even if chime playback fails
+  }
   await waitForDelay(SHARED_ANNOUNCEMENT_CLIP_GAP_MS);
-  await speakText(announcement.speechText);
+  try {
+    await speakText(announcement.speechText);
+  } catch (error) {
+    console.error("Failed to speak queue announcement:", error);
+  }
   await waitForDelay(SHARED_ANNOUNCEMENT_CLIP_GAP_MS);
-  await playQueueAudioFeedback("out");
+  try {
+    await playQueueAudioFeedback("out");
+  } catch {
+    // ignore chime playback failure
+  }
 };
 
 const processLocalAnnouncementQueue = async () => {
@@ -331,24 +377,35 @@ const unlockSpeechSynthesis = async () => {
   }
 
   const preferredVoice = getPreferredIndonesianVoice();
+  const fallbackVoice = preferredVoice || getFallbackVoice();
 
   return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(ready);
+    };
+
+    const timeoutId = window.setTimeout(() => finish(false), 1500);
+
     const utterance = new SpeechSynthesisUtterance("siap");
-    utterance.lang = preferredVoice?.lang || "id-ID";
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
+    utterance.lang = preferredVoice?.lang || fallbackVoice?.lang || "id-ID";
+    if (fallbackVoice) {
+      utterance.voice = fallbackVoice;
     }
     utterance.rate = SHARED_ANNOUNCEMENT_SPEECH_RATE;
     utterance.pitch = SHARED_ANNOUNCEMENT_SPEECH_PITCH;
     utterance.volume = 0;
-    utterance.onstart = () => resolve(true);
-    utterance.onend = () => resolve(true);
-    utterance.onerror = () => resolve(false);
+    utterance.onstart = () => finish(true);
+    utterance.onend = () => finish(true);
+    utterance.onerror = () => finish(false);
 
     try {
       window.speechSynthesis.speak(utterance);
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 };

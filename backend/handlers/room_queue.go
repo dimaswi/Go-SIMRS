@@ -33,14 +33,18 @@ func GetRoomQueues(c *gin.Context) {
 		query = query.Where("room_id = ?", roomID)
 	}
 
-	// Filter by date
-	if date := c.Query("date"); date != "" {
-		query = query.Where("queue_date = ?", date)
+	// Filter by date (default to today in local WIB timezone)
+	dateStr := c.Query("date")
+	if dateStr != "" {
+		if parsed, err := ParseLocalDate(dateStr); err == nil {
+			dateStr = parsed.Format("2006-01-02")
+		} else {
+			dateStr = time.Now().Format("2006-01-02")
+		}
 	} else {
-		// Default to today
-		today := time.Now().Format("2006-01-02")
-		query = query.Where("queue_date = ?", today)
+		dateStr = time.Now().Format("2006-01-02")
 	}
+	query = query.Where("DATE(queue_date) = ?", dateStr)
 
 	// Filter by status
 	if status := c.Query("status"); status != "" {

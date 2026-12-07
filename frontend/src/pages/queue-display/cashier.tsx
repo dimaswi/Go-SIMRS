@@ -10,6 +10,7 @@ import {
 import {
   DisplayMediaPanel,
   DisplayRunningTextTicker,
+  getLocalTodayDateString,
   spellQueueNumberForSpeech,
 } from "@/components/queue-display/display-media-panel";
 import { Volume2, Users, Clock, CheckCircle, Megaphone, Receipt } from "lucide-react";
@@ -80,7 +81,7 @@ export default function CashierQueueDisplay() {
 
   const loadDisplayData = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = getLocalTodayDateString();
       const res = await billingApi.getCashierDisplay(today);
       const payload = res.data;
 
