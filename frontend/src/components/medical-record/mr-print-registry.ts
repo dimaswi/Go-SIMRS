@@ -582,35 +582,39 @@ function buildMR35(ctx: MRPrintContext): MRPrintEntry[] {
 }
 
 function buildMR36(ctx: MRPrintContext): MRPrintEntry[] {
+  const entries: MRPrintEntry[] = [];
   if (ctx.suratKontrolDoc?.id) {
-    return [
-      makeEntry(mr36, "ready", "Cetak Surat Kontrol / SKDP.", {
+    entries.push(
+      makeEntry(mr36, "ready", "Cetak Surat Kontrol / SKDP BPJS.", {
         handler: () => printApi.suratKontrol(ctx.suratKontrolDoc.id),
         documentType: DOCUMENT_TYPES.SURAT_KONTROL,
         documentId: ctx.suratKontrolDoc.id,
         key: `surat-kontrol-${ctx.suratKontrolDoc.id}`,
       }),
-    ];
+    );
   }
   if (ctx.followUpRegistrationId) {
-    return [
-      makeEntry(mr36, "partial", "Cetak Surat Kontrol follow-up dari SIMRS umum.", {
+    entries.push(
+      makeEntry(mr36, "ready", "Cetak Surat Kontrol follow-up dari SIMRS.", {
         handler: () => printApi.suratKontrolSimrs(ctx.followUpRegistrationId as number),
         key: `surat-kontrol-simrs-${ctx.followUpRegistrationId}`,
       }),
-    ];
+    );
   }
   if (ctx.spriDoc?.id) {
-    return [
-      makeEntry(mr36, "partial", "Cetak SPRI sebagai tindak lanjut rawat inap BPJS.", {
+    entries.push(
+      makeEntry(mr36, "ready", "Cetak SPRI (Surat Perintah Rawat Inap).", {
         handler: () => printApi.spri(ctx.spriDoc.id),
         documentType: DOCUMENT_TYPES.SPRI,
         documentId: ctx.spriDoc.id,
         key: `spri-${ctx.spriDoc.id}`,
       }),
-    ];
+    );
   }
-  return [makeEntry(mr36, "missing-data", "Belum ada surat kontrol / tindak lanjut di kunjungan ini.")];
+  if (entries.length === 0) {
+    return [makeEntry(mr36, "missing-data", "Belum ada surat kontrol / tindak lanjut / SPRI di kunjungan ini.")];
+  }
+  return entries;
 }
 
 function buildMR37(): MRPrintEntry[] {

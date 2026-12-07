@@ -781,6 +781,32 @@ export const medicalRecordsApi = {
   cancelDisposition: async (visitId: number) => {
     return api.delete<{ message: string }>(`/visits/${visitId}/disposition`);
   },
+  saveVisitFollowUp: async (visitId: number, data: {
+    follow_up_date?: string;
+    follow_up_instruction?: string;
+    follow_up_room_id?: number;
+    follow_up_doctor_id?: number;
+    create_follow_up?: boolean;
+  }) => {
+    return api.post<Disposition>(`/visits/${visitId}/follow-up`, data);
+  },
+  saveVisitReferral: async (visitId: number, data: {
+    referral_facility: string;
+    referral_address?: string;
+    referral_phone?: string;
+    referral_specialist?: string;
+    referral_reason?: string;
+    referral_urgency?: string;
+    referral_diagnosis?: string;
+    referral_therapy?: string;
+    referral_lab_result?: string;
+    referral_notes?: string;
+  }) => {
+    return api.post<Disposition>(`/visits/${visitId}/referral`, data);
+  },
+  deleteVisitReferral: async (visitId: number) => {
+    return api.delete<{ message: string }>(`/visits/${visitId}/referral`);
+  },
   cancelFollowUpRegistration: async (visitId: number) => {
     return api.delete<{ message: string }>(`/visits/${visitId}/follow-up-registration`);
   },

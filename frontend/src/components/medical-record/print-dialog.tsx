@@ -575,8 +575,11 @@ export function MedicalRecordPrintDialog({
       });
     }
 
-    // Surat Rujukan - show if disposition type is 'rujuk'
-    const hasReferral = medicalRecord?.disposition?.disposition_type === "rujuk";
+    // Surat Rujukan - show if disposition type is 'rujuk' or standalone referral data exists
+    const hasReferral =
+      medicalRecord?.disposition?.disposition_type === "rujuk" ||
+      Boolean(medicalRecord?.disposition?.referral_facility) ||
+      Boolean(medicalRecord?.disposition?.referral_reason);
     if (hasReferral) {
       items.push({
         id: "referral-letter",

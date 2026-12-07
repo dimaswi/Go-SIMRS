@@ -1011,11 +1011,34 @@ func printReferralLetterImpl(c *gin.Context) {
 	patient := visit.Registration.Patient
 	hospitalInfo := getHospitalInfo()
 
-	// Load disposition with referral data
+	// Load disposition or BPJS referral data
 	var disposition models.Disposition
-	if err := clinicalVisitQuery(c, visitID).Where("disposition_type = ?", "rujuk").First(&disposition).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Data rujukan tidak ditemukan. Pastikan disposisi pasien adalah 'Rujuk'."})
-		return
+	dispErr := clinicalVisitQuery(c, visitID).
+		Where("disposition_type = ? OR COALESCE(referral_facility, '') <> '' OR COALESCE(referral_reason, '') <> ''", "rujuk").
+		First(&disposition).Error
+	if dispErr != nil {
+		var bpjsRef models.BPJSReferral
+		if bpjsErr := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&bpjsRef).Error; bpjsErr != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Data rujukan tidak ditemukan. Pastikan surat rujukan sudah dibuat di tab RM."})
+			return
+		}
+		disposition.ReferralFacility = bpjsRef.NamaPPKDirujuk
+		if disposition.ReferralFacility == "" {
+			disposition.ReferralFacility = bpjsRef.PPKDirujuk
+		}
+		disposition.ReferralSpecialist = bpjsRef.PoliRujukanNama
+		if disposition.ReferralSpecialist == "" {
+			disposition.ReferralSpecialist = bpjsRef.PoliRujukan
+		}
+		disposition.ReferralReason = bpjsRef.Catatan
+		if bpjsRef.DiagRujukan != "" {
+			if bpjsRef.DiagRujukanNama != "" {
+				disposition.ReferralDiagnosis = bpjsRef.DiagRujukan + " - " + bpjsRef.DiagRujukanNama
+			} else {
+				disposition.ReferralDiagnosis = bpjsRef.DiagRujukan
+			}
+		}
+		disposition.ReferralUrgency = "elektif"
 	}
 
 	// Load diagnoses

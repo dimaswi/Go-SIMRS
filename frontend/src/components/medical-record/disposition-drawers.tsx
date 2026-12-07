@@ -39,13 +39,9 @@ import { Combobox } from "@/components/ui/combobox";
 import { SearchModal } from "@/components/sep/search-modal";
 import {
   BPJS_FIELD_CLASS,
-  BPJS_PANEL_CLASS,
-  BPJSSectionHeader,
   BPJSStatePanel,
 } from "@/components/sep/bpjs-sheet-chrome";
 import { cn } from "@/lib/utils";
-import { CheckInQRCode } from "@/components/qrcode/checkin-qrcode";
-import { BPJSControlSection } from "@/components/medical-record/bpjs-control-section";
 import { BedSelectionModal } from "@/components/medical-record/bed-selection-modal";
 import { useToast } from "@/hooks/use-toast";
 import { icd10Api } from "@/lib/api/icd";
@@ -56,7 +52,6 @@ import {
   type SEPLocal,
   type VClaimReferralLocal,
   type VClaimSPRIResponse,
-  type SuratKontrolResponse,
 } from "@/lib/api/vclaim";
 import { type Room } from "@/lib/api/rooms";
 
@@ -126,19 +121,8 @@ export interface DispositionFormData {
   transfer_reason?: string;
 }
 
-interface FollowUpRegData {
-  id: number;
-  registration_number: string;
-  scheduled_date?: string;
-  room_name?: string;
-  doctor_name?: string;
-  queue_number?: string;
-  patient_name?: string;
-}
-
 const DISPOSITION_BODY_CLASS = "mx-auto flex w-full max-w-[1320px] flex-col gap-5 [&_input]:rounded-none [&_input]:border-border/70 [&_input]:bg-background [&_textarea]:rounded-none [&_textarea]:border-border/70 [&_textarea]:bg-background [&_[role=combobox]]:h-10 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:border-border/70 [&_[role=combobox]]:bg-background [&_[role=combobox]]:shadow-none";
 const DISPOSITION_TEXTAREA_CLASS = "min-h-[96px] resize-y";
-const DISPOSITION_HELP_CLASS = "text-xs leading-relaxed text-muted-foreground";
 
 
 interface DispositionSheetShellProps {
@@ -204,104 +188,7 @@ function DispositionSheetShell({
   );
 }
 
-interface DispositionSectionProps {
-  eyebrow: string;
-  title: string;
-  description?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}
-
-function DispositionSection({ eyebrow, title, description, action, children, className }: DispositionSectionProps) {
-  return (
-    <div className={cn(BPJS_PANEL_CLASS, "p-4 sm:p-5", className)}>
-      <BPJSSectionHeader eyebrow={eyebrow} title={title} action={action} />
-      {description ? <div className={DISPOSITION_HELP_CLASS}>{description}</div> : null}
-      {children}
-    </div>
-  );
-}
-
-type SelectionCardTone = "neutral" | "blue" | "green" | "amber" | "rose";
-
-interface SelectionCardOption {
-  value: string;
-  title: string;
-  description: string;
-  icon?: ReactNode;
-  tone?: SelectionCardTone;
-  disabled?: boolean;
-  note?: ReactNode;
-}
-
-interface SelectionCardGridProps {
-  value: string;
-  onChange: (value: string) => void;
-  options: SelectionCardOption[];
-  columns?: 2 | 3 | 4;
-  disabled?: boolean;
-}
-
-function SelectionCardGrid({ value, onChange, options, columns = 3, disabled = false }: SelectionCardGridProps) {
-  const gridClass = {
-    2: "grid-cols-1 md:grid-cols-2",
-    3: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
-    4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
-  }[columns];
-
-  const toneClass: Record<SelectionCardTone, { selected: string; icon: string }> = {
-    neutral: { selected: "border-slate-400 bg-slate-50/80", icon: "text-slate-600" },
-    blue: { selected: "border-sky-400 bg-sky-50/80", icon: "text-sky-600" },
-    green: { selected: "border-emerald-400 bg-emerald-50/80", icon: "text-emerald-600" },
-    amber: { selected: "border-amber-400 bg-amber-50/80", icon: "text-amber-600" },
-    rose: { selected: "border-rose-400 bg-rose-50/80", icon: "text-rose-600" },
-  };
-
-  return (
-    <div className={cn("grid gap-3", gridClass)}>
-      {options.map((option) => {
-        const tone = toneClass[option.tone || "neutral"];
-        const isSelected = value === option.value;
-        const isUnavailable = disabled || option.disabled;
-
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={isSelected}
-            onClick={() => onChange(option.value)}
-            disabled={isUnavailable}
-            className={cn(
-              BPJS_PANEL_CLASS,
-              "min-h-[124px] p-4 text-left transition-colors",
-              isSelected ? tone.selected : "hover:border-foreground/30 hover:bg-muted/10",
-              isUnavailable && "cursor-not-allowed opacity-55 hover:border-border/70 hover:bg-background",
-            )}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {option.icon ? <span className={cn("shrink-0", tone.icon)}>{option.icon}</span> : null}
-                  <span>{option.title}</span>
-                </div>
-                <p className={DISPOSITION_HELP_CLASS}>{option.description}</p>
-              </div>
-              {isSelected ? (
-                <Badge variant="outline" className="rounded-none border-border/70 text-[10px] uppercase tracking-[0.18em]">
-                  Dipilih
-                </Badge>
-              ) : null}
-            </div>
-            {option.note ? <div className="mt-3 text-xs leading-relaxed text-muted-foreground">{option.note}</div> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// Props for the discharge drawer (pulang/aps)
+// Props for the discharge drawer (pulang / kontrol / rujuk / aps)
 interface DischargeDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -310,16 +197,6 @@ interface DischargeDrawerProps {
   onSubmit: () => void;
   saving: boolean;
   isDisabled: boolean;
-  isInpatient: boolean;
-  // Follow-up
-  poliRooms: Room[];
-  availableDoctors: AvailableDoctor[];
-  loadingDoctors: boolean;
-  roomClosed: boolean;
-  followUpRegData: FollowUpRegData | null;
-  // BPJS
-  patientNoBpjs: string | null;
-  activeSEP: SEPLocal | null;
   patientData: {
     id: number;
     no_rm: string;
@@ -329,86 +206,35 @@ interface DischargeDrawerProps {
     tanggal_lahir?: string;
     jenis_kelamin?: string;
   } | null;
-  visitId: number;
-  suratKontrolResult: SuratKontrolResponse | null;
-  setSuratKontrolResult: (data: SuratKontrolResponse | null) => void;
-  // Options
   dischargeConditionOptions: { value: string; label: string }[];
-  // Surat Kontrol Type Selection
-  kontrolType: "none" | "simrs" | "bpjs";
-  setKontrolType: (type: "none" | "simrs" | "bpjs") => void;
 }
 
-interface FollowUpDoctorSelectorProps {
-  label: string;
-  loadingDoctors: boolean;
-  roomClosed: boolean;
-  availableDoctors: AvailableDoctor[];
-  selectedDoctorId?: number;
-  hasRoomSelected: boolean;
-  isDisabled: boolean;
-  onSelectDoctor: (doctorId: number) => void;
-  columnsClassName?: string;
-}
-
-function FollowUpDoctorSelector({
-  label,
-  loadingDoctors,
-  roomClosed,
-  availableDoctors,
-  selectedDoctorId,
-  hasRoomSelected,
-  isDisabled,
-  onSelectDoctor,
-  columnsClassName = "grid-cols-1 sm:grid-cols-2 md:grid-cols-4",
-}: FollowUpDoctorSelectorProps) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-medium">
-        {label} <span className="text-destructive">*</span>
-      </Label>
-      {loadingDoctors ? (
-        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          <span>Memuat jadwal dokter...</span>
-        </div>
-      ) : roomClosed ? (
-        <div className="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          Poli tutup pada tanggal ini.
-        </div>
-      ) : availableDoctors.length === 0 ? (
-        <div className="border-b border-dashed border-border/70 py-2.5 text-xs text-muted-foreground">
-          {hasRoomSelected ? "Tidak ada dokter yang praktik." : "Pilih poli tujuan untuk melihat jadwal dokter."}
-        </div>
-      ) : (
-        <div className={cn("grid gap-2", columnsClassName)}>
-          {availableDoctors.map((doctor) => {
-            const isSelected = selectedDoctorId === doctor.employee_id;
-            return (
-              <button
-                key={doctor.employee_id}
-                type="button"
-                onClick={() => onSelectDoctor(doctor.employee_id)}
-                disabled={isDisabled}
-                className={cn(
-                  "rounded-md border px-3 py-2 text-left transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border/70 bg-background hover:bg-muted/40"
-                )}
-              >
-                <div className="text-xs font-medium leading-tight">{doctor.employee_name}</div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
-                  {doctor.start_time} - {doctor.end_time}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
+const dischargeDrawerMeta: Record<string, { title: string; description: string; metaLabel: string; icon: LucideIcon }> = {
+  pulang: {
+    title: "Pemulangan Pasien (Pulang)",
+    description: "Catat kondisi pulang, instruksi, dan obat pulang pasien.",
+    metaLabel: "PULANG",
+    icon: Home,
+  },
+  kontrol: {
+    title: "Pemulangan Pasien (Kontrol)",
+    description: "Catat status pulang kontrol dan kondisi pasien. Penerbitan SKDP / jadwal kontrol dilakukan di tab SPRI / SKDP / Rujuk.",
+    metaLabel: "KONTROL",
+    icon: Calendar,
+  },
+  rujuk: {
+    title: "Pemulangan Pasien (Rujuk)",
+    description: "Catat status pulang rujuk dan kondisi pasien. Penerbitan surat rujukan dilakukan di tab SPRI / SKDP / Rujuk.",
+    metaLabel: "RUJUK",
+    icon: Ambulance,
+  },
+  aps: {
+    title: "Atas Permintaan Sendiri (APS)",
+    description: "Dokumentasikan pasien pulang atas permintaan sendiri beserta kondisi keluarnya.",
+    metaLabel: "APS",
+    icon: ExternalLink,
+  },
+};
 
 export function DischargeDrawer({
   open,
@@ -418,29 +244,32 @@ export function DischargeDrawer({
   onSubmit,
   saving,
   isDisabled,
-  isInpatient: _isInpatient,
-  poliRooms,
-  availableDoctors,
-  loadingDoctors,
-  roomClosed,
-  followUpRegData,
-  patientNoBpjs,
-  activeSEP,
   patientData,
-  visitId,
-  suratKontrolResult,
-  setSuratKontrolResult,
   dischargeConditionOptions,
-  kontrolType,
-  setKontrolType,
 }: DischargeDrawerProps) {
   const isAPS = formData.disposition_type === "aps";
-  const showFollowUpFields = !isAPS && kontrolType === "simrs";
-  const showBPJSKontrol = !isAPS && kontrolType === "bpjs";
-  const showDischargeCondition = isAPS || kontrolType === "none";
+  const selectedOutcome = isAPS
+    ? formData.discharge_status || "pulang"
+    : formData.disposition_type || "pulang";
+  const meta =
+    dischargeDrawerMeta[isAPS ? "aps" : selectedOutcome] ||
+    dischargeDrawerMeta.pulang;
 
-  // Show SIMRS follow-up form after BPJS Surat Kontrol is created
-  const showBPJSFollowUpSync = !isAPS && kontrolType === "bpjs" && !!suratKontrolResult;
+  const outcomeOptions = [
+    { value: "pulang", label: isAPS ? "Pulang (APS)" : "Pulang" },
+    { value: "kontrol", label: "Kontrol" },
+    { value: "rujuk", label: "Rujuk" },
+    { value: "rawat_inap", label: "Rawat Inap" },
+  ];
+
+  const handleOutcomeChange = (value: string) => {
+    if (isAPS) {
+      onFormChange("discharge_status", value);
+    } else {
+      onFormChange("disposition_type", value);
+      onFormChange("discharge_status", value);
+    }
+  };
 
   const footer = (
     <div className="flex w-full justify-end gap-2">
@@ -449,7 +278,7 @@ export function DischargeDrawer({
       </Button>
       <Button size="sm" onClick={onSubmit} disabled={saving || isDisabled} className="h-8 text-xs">
         {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-        Simpan & Pulangkan
+        Simpan &amp; Pulangkan
       </Button>
     </div>
   );
@@ -459,263 +288,40 @@ export function DischargeDrawer({
       open={open}
       onOpenChange={onOpenChange}
       eyebrow="Pasien Pulang"
-      title={formData.disposition_type === "pulang" ? "Pemulangan Pasien" : "Atas Permintaan Sendiri"}
-      description={
-        formData.disposition_type === "pulang"
-          ? "Ringkas pemulangan, kontrol lanjutan, dan instruksi pasien dalam satu alur yang aman."
-          : "Dokumentasikan pasien pulang atas permintaan sendiri dengan kondisi keluar yang jelas."
-      }
-      icon={formData.disposition_type === "pulang" ? Home : ExternalLink}
-      metaLabel={formData.disposition_type === "pulang" ? "DISCHARGE" : "APS"}
-      railTitle={formData.disposition_type === "pulang" ? "Checklist Pemulangan" : "Checklist APS"}
+      title={meta.title}
+      description={meta.description}
+      icon={meta.icon}
+      metaLabel={meta.metaLabel}
+      railTitle="Kondisi Pemulangan"
       railDescription=""
       railPoints={[]}
       footer={footer}
       patientData={patientData}
-      bodyClassName="mx-auto flex w-full max-w-[1320px] flex-col divide-y divide-border/70"
-      headerAction={
-        !isAPS && (
-          <div className="flex flex-col items-end gap-1">
-            <div className="inline-flex items-center rounded-md border border-border/60 bg-muted p-0.5">
-              {(
-                [
-                  { value: "none", label: "Tanpa Kontrol" },
-                  { value: "simrs", label: "Kontrol SIMRS" },
-                  { value: "bpjs", label: "Kontrol BPJS" },
-                ] as const
-              ).map((opt) => {
-                const active = kontrolType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setKontrolType(opt.value)}
-                    disabled={isDisabled}
-                    className={cn(
-                      "h-7 rounded-sm px-2.5 text-xs font-medium transition-colors",
-                      active
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                      isDisabled && "cursor-not-allowed opacity-50"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            {!patientNoBpjs && kontrolType === "none" && (
-              <span className="text-[10px] font-medium text-amber-600 leading-none">
-                * Pasien tidak memiliki No. BPJS
-              </span>
-            )}
-          </div>
-        )
-      }
+      bodyClassName="mx-auto flex w-full max-w-[1100px] flex-col divide-y divide-border/70"
     >
-      {/* BPJS Control Section & SIMRS Sync */}
-      {showBPJSKontrol && (
-        <div className="py-4 first:pt-1 space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Kontrol BPJS &amp; Sinkronisasi
-          </div>
-
-          {patientNoBpjs && activeSEP && patientData ? (
-            <div className="space-y-4">
-              <BPJSControlSection
-                dispositionType={formData.disposition_type as "pulang" | "aps"}
-                activeSEP={activeSEP}
-                patient={patientData}
-                visitId={visitId}
-                isDisabled={isDisabled}
-                existingSuratKontrol={suratKontrolResult}
-                onSuratKontrolCreated={(skData) => setSuratKontrolResult(skData)}
-                onSuratKontrolCleared={() => setSuratKontrolResult(null)}
-                className="space-y-3"
-              />
-
-              {/* SIMRS Follow Up Form - shown after BPJS Surat Kontrol is created */}
-              {showBPJSFollowUpSync && (
-                <div className="border-t border-border/60 pt-3 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      <Calendar className="h-3.5 w-3.5 text-blue-600" />
-                      <span>Sinkronisasi SIMRS</span>
-                    </div>
-                    <Badge variant="outline" className="h-5 text-[10px] border-blue-300 text-blue-700">
-                      Wajib
-                    </Badge>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">
-                        Tgl Kontrol (BPJS)
-                      </Label>
-                      <Input
-                        type="date"
-                        value={suratKontrolResult?.tglRencanaKontrol || formData.follow_up_date}
-                        className="h-8 text-xs bg-muted rounded-md"
-                        disabled
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="follow_up_room_id_bpjs_sync" className="text-xs font-medium">
-                        Poli Tujuan <span className="text-destructive">*</span>
-                      </Label>
-                      <Combobox
-                        options={poliRooms.map(r => ({ value: r.id.toString(), label: r.name }))}
-                        value={formData.follow_up_room_id?.toString() || ""}
-                        onValueChange={(value) => {
-                          onFormChange("follow_up_room_id", value ? parseInt(value) : undefined);
-                          onFormChange("follow_up_doctor_id", undefined);
-                          if (suratKontrolResult?.tglRencanaKontrol) {
-                            onFormChange("follow_up_date", suratKontrolResult.tglRencanaKontrol);
-                          }
-                        }}
-                        placeholder="Pilih poli..."
-                        searchPlaceholder="Cari poli..."
-                        emptyText="Poli tidak ditemukan"
-                        disabled={isDisabled}
-                        className="h-8 text-xs rounded-md"
-                      />
-                    </div>
-                  </div>
-
-                  <FollowUpDoctorSelector
-                    label="Pilih Dokter SIMRS"
-                    loadingDoctors={loadingDoctors}
-                    roomClosed={roomClosed}
-                    availableDoctors={availableDoctors}
-                    selectedDoctorId={formData.follow_up_doctor_id}
-                    hasRoomSelected={!!formData.follow_up_room_id}
-                    isDisabled={isDisabled}
-                    onSelectDoctor={(id) => onFormChange("follow_up_doctor_id", id)}
-                    columnsClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-4"
-                  />
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-start gap-2.5 border-l-2 border-amber-500 bg-amber-50/60 px-3 py-2 text-xs text-amber-800">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <div className="font-semibold">Tidak Dapat Membuat Surat Kontrol BPJS</div>
-                <p>
-                  {!patientNoBpjs
-                    ? 'Pasien tidak memiliki nomor BPJS. Silakan pilih "Kontrol SIMRS" atau lengkapi data BPJS.'
-                    : !activeSEP
-                    ? "Pasien belum memiliki SEP aktif untuk kunjungan ini."
-                    : "Data pasien tidak lengkap."}
-                </p>
-              </div>
-            </div>
-          )}
+      {/* Discharge Condition & Instructions */}
+      <div className="py-3 first:pt-1 last:pb-1 space-y-3">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Kondisi &amp; Catatan Pemulangan
         </div>
-      )}
 
-      {/* Follow Up Form (Kontrol SIMRS) */}
-      {showFollowUpFields && (
-        <div className="py-3 first:pt-1 space-y-2.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Kontrol SIMRS
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="follow_up_date_drawer" className="text-xs font-medium">
-                Tanggal Kontrol <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="follow_up_date_drawer"
-                type="date"
-                value={formData.follow_up_date}
-                onChange={(e) => onFormChange("follow_up_date", e.target.value)}
-                className="h-8 text-xs bg-background rounded-md"
-                min={new Date().toISOString().split("T")[0]}
-                disabled={isDisabled}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="follow_up_room_id_drawer" className="text-xs font-medium">
-                Poli Tujuan <span className="text-destructive">*</span>
-              </Label>
-              <Combobox
-                options={poliRooms.map(r => ({ value: r.id.toString(), label: r.name }))}
-                value={formData.follow_up_room_id?.toString() || ""}
-                onValueChange={(value) => {
-                  onFormChange("follow_up_room_id", value ? parseInt(value) : undefined);
-                  onFormChange("follow_up_doctor_id", undefined);
-                }}
-                placeholder="Pilih poli..."
-                searchPlaceholder="Cari poli..."
-                emptyText="Poli tidak ditemukan"
-                disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
-              />
-            </div>
-          </div>
-
-          <FollowUpDoctorSelector
-            label="Pilih Dokter"
-            loadingDoctors={loadingDoctors}
-            roomClosed={roomClosed}
-            availableDoctors={availableDoctors}
-            selectedDoctorId={formData.follow_up_doctor_id}
-            hasRoomSelected={!!formData.follow_up_room_id}
-            isDisabled={isDisabled}
-            onSelectDoctor={(id) => onFormChange("follow_up_doctor_id", id)}
-          />
-
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="follow_up_instruction_drawer" className="text-xs font-medium">
-              Instruksi Kontrol
+            <Label className="text-xs font-medium">
+              Tindak Lanjut / Status Pulang
             </Label>
-            <Textarea
-              id="follow_up_instruction_drawer"
-              placeholder="Rencana pemeriksaan/tindakan saat kontrol..."
-              value={formData.follow_up_instruction}
-              onChange={(e) => onFormChange("follow_up_instruction", e.target.value)}
-              className="min-h-[64px] resize-y text-xs rounded-md"
+            <Combobox
+              options={outcomeOptions}
+              value={selectedOutcome}
+              onValueChange={handleOutcomeChange}
+              placeholder="Pilih status pulang..."
+              searchPlaceholder="Cari status..."
+              emptyText="Status tidak ditemukan"
               disabled={isDisabled}
+              className="h-8 text-xs rounded-md"
             />
           </div>
 
-          {followUpRegData && (
-            <div className="border-t border-border/60 pt-2.5 space-y-1">
-              <Label className="text-xs font-medium">Jadwal Kontrol Terdaftar</Label>
-              <div className="flex items-center gap-3 border-l-2 border-blue-500 bg-blue-50/50 px-3 py-2">
-                <div className="flex-shrink-0">
-                  <CheckInQRCode
-                    registrationId={followUpRegData.id}
-                    registrationNumber={followUpRegData.registration_number}
-                    patientName={followUpRegData.patient_name || "Pasien"}
-                    scheduledDate={followUpRegData.scheduled_date}
-                    roomName={followUpRegData.room_name}
-                    doctorName={followUpRegData.doctor_name}
-                    queueNumber={followUpRegData.queue_number}
-                  />
-                </div>
-                <div className="text-xs space-y-0.5 text-blue-900">
-                  <p className="font-semibold">{followUpRegData.registration_number}</p>
-                  {followUpRegData.scheduled_date && (
-                    <p>{new Date(followUpRegData.scheduled_date).toLocaleDateString("id-ID")}</p>
-                  )}
-                  {followUpRegData.room_name && <p className="text-muted-foreground">{followUpRegData.room_name}</p>}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Discharge Condition & Instructions */}
-      <div className="py-3 first:pt-1 last:pb-1 space-y-2.5">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Kondisi &amp; Edukasi Pasien
-        </div>
-
-        {showDischargeCondition && (
           <div className="space-y-1">
             <Label className="text-xs font-medium">
               Kondisi Pasien Saat Pulang
@@ -731,7 +337,21 @@ export function DischargeDrawer({
               className="h-8 text-xs rounded-md"
             />
           </div>
-        )}
+
+          <div className="space-y-1">
+            <Label htmlFor="disposition_note_drawer" className="text-xs font-medium">
+              Catatan Pemulangan
+            </Label>
+            <Input
+              id="disposition_note_drawer"
+              placeholder="Catatan singkat kondisi/status pulang..."
+              value={formData.disposition_note}
+              onChange={(e) => onFormChange("disposition_note", e.target.value)}
+              disabled={isDisabled}
+              className="h-8 text-xs rounded-md"
+            />
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-1">
@@ -776,9 +396,6 @@ interface AdmissionDrawerProps {
   onSubmit: () => void;
   saving: boolean;
   isDisabled: boolean;
-  // BPJS
-  patientNoBpjs: string | null;
-  activeSEP: SEPLocal | null;
   patientData: {
     id: number;
     no_rm: string;
@@ -788,14 +405,7 @@ interface AdmissionDrawerProps {
     tanggal_lahir?: string;
     jenis_kelamin?: string;
   } | null;
-  visitId: number;
-  spriResult: VClaimSPRIResponse | null;
-  setSpriResult: (data: VClaimSPRIResponse) => void;
-  // Options
-  inpatientClassOptions: { value: string; label: string }[];
-  // SPRI Type Selection
-  spriType: "simrs" | "bpjs";
-  setSpriType: (type: "simrs" | "bpjs") => void;
+  spriResult?: VClaimSPRIResponse | null;
 }
 
 export function AdmissionDrawer({
@@ -806,18 +416,9 @@ export function AdmissionDrawer({
   onSubmit,
   saving,
   isDisabled,
-  patientNoBpjs,
-  activeSEP,
   patientData,
-  visitId,
   spriResult,
-  setSpriResult,
-  spriType,
-  setSpriType,
 }: AdmissionDrawerProps) {
-  const hasBPJSSPRI = !!spriResult;
-  const showBPJSSPRI = spriType === "bpjs";
-  const showSIMRSForm = spriType === "simrs";
   const [bedModalOpen, setBedModalOpen] = useState(false);
 
   const footer = (
@@ -827,7 +428,7 @@ export function AdmissionDrawer({
       </Button>
       <Button onClick={onSubmit} disabled={saving || isDisabled} className="rounded-none">
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {hasBPJSSPRI ? "Simpan Disposisi" : "Kirim Permintaan"}
+        Simpan &amp; Lanjut Rawat Inap
       </Button>
     </div>
   );
@@ -837,356 +438,134 @@ export function AdmissionDrawer({
       open={open}
       onOpenChange={onOpenChange}
       eyebrow="Pasien Pulang"
-      title="Rencana Rawat Inap"
-      description="Satukan keputusan rawat inap, dokumen BPJS, dan permintaan admisi dalam drawer yang lebih lega dan terstruktur."
+      title="Lanjut Rawat Inap"
+      description="Konfirmasi status lanjut rawat inap dan permintaan admisi kamar. Penerbitan SPRI dilakukan di tab SPRI / SKDP / Rujuk."
       icon={Hospital}
-      metaLabel="ADMISI"
-      railTitle="Checklist Rawat Inap"
-      railDescription="Drawer admisi dirombak menjadi workbench dua kolom: rel panduan di kiri, field tetap di kanan. Tidak ada field yang dihapus atau diganti."
+      metaLabel="RAWAT INAP"
+      railTitle="Lanjut Rawat Inap"
+      railDescription="Penerbitan SPRI terpisah di tab RM SPRI / SKDP / Rujuk."
       railPoints={[
-        "Pilih jalur admisi terlebih dahulu: SIMRS untuk umum, SPRI untuk BPJS.",
-        "Lengkapi tipe rawat inap, prioritas, dan indikasi klinis sebelum permintaan dikirim.",
-        "Jika SPRI sudah dibuat, pastikan data SIMRS tetap diisi agar admisi bisa menindaklanjuti.",
+        "Pilih saran tempat tidur dan prioritas permintaan admisi bila diperlukan.",
+        "Isi alasan/indikasi rawat inap untuk bagian admisi.",
       ]}
-      railStatus={spriType === "bpjs" ? (
-        <BPJSStatePanel
-          tone={patientNoBpjs ? "success" : "danger"}
-          title={patientNoBpjs ? "SPRI siap diproses" : "SPRI belum bisa diproses"}
-          description={patientNoBpjs ? "Bridging BPJS dapat digunakan bila data pasien lengkap." : "Nomor BPJS pasien belum tersedia, jadi jalur SPRI dinonaktifkan."}
-        />
-      ) : undefined}
       footer={footer}
       patientData={patientData}
     >
-      {/* Pilihan Jenis Rawat Inap */}
-      <DispositionSection
-        eyebrow="Mode Admisi"
-        title="Pilih Jalur Permintaan Rawat Inap"
-        description=""
-      >
-        <SelectionCardGrid
-          value={spriType}
-          onChange={(value) => setSpriType(value as "simrs" | "bpjs")}
+      {spriResult && (
+        <Alert className="bg-emerald-50 border-emerald-200">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <AlertTitle className="text-emerald-700">SPRI Sudah Terbit di Tab RM</AlertTitle>
+          <AlertDescription className="text-emerald-700 text-xs">
+            No. SPRI: <strong>{spriResult.noSPRI}</strong> ({spriResult.tglRencanaKontrol})
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Saran Bed Selection */}
+      <div className="space-y-2">
+        <Label className="text-sm">Saran Tempat Tidur</Label>
+        <div className="border-2 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-sm">
+            {formData.suggested_bed_name ? (
+              <>
+                <span className="text-muted-foreground">Saran Bed:</span>{" "}
+                <span className="font-semibold text-primary">{formData.suggested_bed_name}</span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">Belum ada tempat tidur yang disarankan.</span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {formData.suggested_bed_id && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onFormChange("suggested_bed_id", undefined);
+                  onFormChange("suggested_bed_name", "");
+                }}
+                disabled={isDisabled}
+              >
+                Hapus
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setBedModalOpen(true)}
+              disabled={isDisabled}
+            >
+              <Search className="h-4 w-4 mr-2" />
+              {formData.suggested_bed_id ? "Ubah Saran Bed" : "Pilih Saran Bed"}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <BedSelectionModal
+        open={bedModalOpen}
+        onOpenChange={setBedModalOpen}
+        onSelect={(bed) => {
+          onFormChange("suggested_bed_id", bed.id);
+          const roomName = bed.room_unit?.room?.name ? `${bed.room_unit.room.name} - ` : "";
+          const unitName = bed.room_unit?.name || "";
+          onFormChange("suggested_bed_name", `${roomName}${unitName} (Bed ${bed.bed_number})`);
+        }}
+      />
+
+      {/* Priority Selection */}
+      <div className="space-y-2">
+        <Label className="text-sm">
+          Prioritas <span className="text-destructive">*</span>
+        </Label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { value: "normal", label: "Normal", desc: "Prioritas standar", color: "text-green-600" },
+            { value: "urgent", label: "Urgent", desc: "Perlu segera", color: "text-orange-600" },
+            { value: "emergency", label: "Emergency", desc: "Sangat mendesak", color: "text-red-600" },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onFormChange("admission_priority", opt.value)}
+              disabled={isDisabled}
+              className={cn(
+                "p-4 rounded-lg border-2 text-left transition-all",
+                formData.admission_priority === opt.value
+                  ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                  : "border-muted hover:border-primary/50 hover:bg-muted/30"
+              )}
+            >
+              <div className={cn("font-semibold text-sm", opt.color)}>{opt.label}</div>
+              <div className="text-xs text-muted-foreground mt-1">{opt.desc}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-sm">Alasan / Indikasi Rawat Inap</Label>
+        <Textarea
+          placeholder="Jelaskan alasan klinis pasien perlu dirawat inap..."
+          value={formData.admission_reason}
+          onChange={(e) => onFormChange("admission_reason", e.target.value)}
+          className={DISPOSITION_TEXTAREA_CLASS}
           disabled={isDisabled}
-          columns={2}
-          options={[
-            {
-              value: "simrs",
-              title: "Admisi SIMRS",
-              description: "Permintaan rawat inap umum langsung ke pendaftaran atau admisi.",
-              icon: <Hospital className="h-4 w-4" />,
-              tone: "blue",
-            },
-            {
-              value: "bpjs",
-              title: "SPRI BPJS",
-              description: "Bangun permintaan rawat inap dari bridging VClaim lalu sinkronkan ke SIMRS.",
-              icon: <Hospital className="h-4 w-4" />,
-              tone: "green",
-              disabled: !patientNoBpjs,
-              note: !patientNoBpjs ? "Nomor BPJS belum tersedia pada data pasien." : undefined,
-            },
-          ]}
         />
-      </DispositionSection>
+      </div>
 
-      {/* BPJS Control Section - SPRI (tidak memerlukan SEP) */}
-      {showBPJSSPRI && (
-        <>
-          {patientNoBpjs && patientData ? (
-            <BPJSControlSection
-              dispositionType="rawat_inap"
-              activeSEP={activeSEP}
-              patient={patientData}
-              visitId={visitId}
-              isDisabled={isDisabled}
-              existingSPRI={spriResult}
-              onSPRICreated={(spriData) => setSpriResult(spriData)}
-            />
-          ) : (
-            <Alert className="bg-amber-50 border-amber-200">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <AlertTitle className="text-amber-700">Tidak Dapat Membuat SPRI BPJS</AlertTitle>
-              <AlertDescription className="text-amber-600">
-                {!patientNoBpjs ? (
-                  <p>Pasien tidak memiliki nomor BPJS. Silakan pilih "Rawat Inap SIMRS (Umum)" atau lengkapi data BPJS pasien terlebih dahulu.</p>
-                ) : (
-                  <p>Data pasien tidak lengkap. Silakan periksa kembali data pasien.</p>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-        </>
-      )}
-
-      {/* Show admission form for SIMRS */}
-      {showSIMRSForm && (
-        <>
-          {/* Admission Type Selection */}
-          {/* Saran Bed Selection */}
-          <div className="space-y-2">
-            <Label className="text-sm">Saran Tempat Tidur</Label>
-            <div className="border-2 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-sm">
-                {formData.suggested_bed_name ? (
-                  <>
-                    <span className="text-muted-foreground">Saran Bed:</span> <span className="font-semibold text-primary">{formData.suggested_bed_name}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Belum ada tempat tidur yang disarankan.</span>
-                )}
-              </div>
-              <div className="flex gap-2">
-                {formData.suggested_bed_id && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      onFormChange("suggested_bed_id", undefined);
-                      onFormChange("suggested_bed_name", "");
-                    }}
-                    disabled={isDisabled}
-                  >
-                    Hapus
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setBedModalOpen(true)}
-                  disabled={isDisabled}
-                >
-                  <Search className="h-4 w-4 mr-2" />
-                  {formData.suggested_bed_id ? "Ubah Saran Bed" : "Pilih Saran Bed"}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <BedSelectionModal
-            open={bedModalOpen}
-            onOpenChange={setBedModalOpen}
-            onSelect={(bed) => {
-              onFormChange("suggested_bed_id", bed.id);
-              const roomName = bed.room_unit?.room?.name ? `${bed.room_unit.room.name} - ` : "";
-              const unitName = bed.room_unit?.name || "";
-              onFormChange("suggested_bed_name", `${roomName}${unitName} (Bed ${bed.bed_number})`);
-            }}
-          />
-
-          {/* Priority Selection */}
-          <div className="space-y-2">
-            <Label className="text-sm">Prioritas <span className="text-destructive">*</span></Label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { value: "normal", label: "Normal", desc: "Prioritas standar", color: "text-green-600" },
-                { value: "urgent", label: "Urgent", desc: "Perlu segera", color: "text-orange-600" },
-                { value: "emergency", label: "Emergency", desc: "Sangat mendesak", color: "text-red-600" },
-              ].map(opt => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onFormChange("admission_priority", opt.value)}
-                  disabled={isDisabled}
-                  className={cn(
-                    "p-4 rounded-lg border-2 text-left transition-all",
-                    formData.admission_priority === opt.value
-                      ? "border-primary bg-primary/10 ring-2 ring-primary/20"
-                      : "border-muted hover:border-primary/50 hover:bg-muted/30"
-                  )}
-                >
-                  <div className={cn("font-semibold text-sm", opt.color)}>{opt.label}</div>
-                  <div className="text-xs text-muted-foreground mt-1">{opt.desc}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Preferred Class */}
-          {/* <div className="space-y-2">
-            <Label className="text-sm">Kelas Kamar yang Diinginkan</Label>
-            <Combobox
-              options={inpatientClassOptions}
-              value={formData.preferred_class || ""}
-              onValueChange={(value) => onFormChange("preferred_class", value)}
-              placeholder="Pilih kelas kamar..."
-              searchPlaceholder="Cari kelas..."
-              emptyText="Tidak ada kelas"
-              disabled={isDisabled}
-              className={BPJS_FIELD_CLASS}
-            />
-            <p className="text-xs text-muted-foreground">
-              Opsional. Bagian admisi akan menyesuaikan dengan ketersediaan kamar.
-            </p>
-          </div> */}
-
-          <div className="space-y-2">
-            <Label className="text-sm">
-              Alasan/Indikasi Rawat Inap <span className="text-destructive">*</span>
-            </Label>
-            <Textarea
-              placeholder="Jelaskan alasan klinis pasien perlu dirawat inap..."
-              value={formData.admission_reason}
-              onChange={(e) => onFormChange("admission_reason", e.target.value)}
-              className={DISPOSITION_TEXTAREA_CLASS}
-              disabled={isDisabled}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label className="text-sm">Catatan Khusus</Label>
-            <Textarea
-              placeholder="Catatan khusus untuk bagian admisi (misal: perlu ruang isolasi, pasien bariatrik, dll)..."
-              value={formData.special_notes || ""}
-              onChange={(e) => onFormChange("special_notes", e.target.value)}
-              className={DISPOSITION_TEXTAREA_CLASS}
-              disabled={isDisabled}
-            />
-          </div>
-        </>
-      )}
-
-      {/* Show success message and admission form when SPRI is created */}
-      {hasBPJSSPRI && (
-        <>
-          <Alert className="bg-green-50 border-green-200">
-            <CheckCircle2 className="h-4 w-4 text-green-600" />
-            <AlertTitle className="text-green-700">SPRI Berhasil Dibuat</AlertTitle>
-            <AlertDescription className="text-green-600">
-              <p>No. SPRI: <strong>{spriResult.noSPRI}</strong></p>
-              <p className="mt-2 text-sm">
-                Lengkapi data rawat inap di bawah untuk membuat Permintaan Rawat Inap ke Admisi.
-              </p>
-            </AlertDescription>
-          </Alert>
-
-          {/* Admission Form Fields for BPJS SPRI */}
-          <div className="rounded-lg border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/20 p-4 space-y-4">
-            <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300">
-              <Send className="h-4 w-4" />
-              <span className="font-semibold text-sm">Data Permintaan Rawat Inap SIMRS</span>
-              <span className="text-xs bg-blue-600 text-white px-2 py-0.5 rounded">WAJIB</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Data ini diperlukan untuk membuat permintaan rawat inap di SIMRS yang terhubung dengan SPRI BPJS.
-            </p>
-
-            {/* Saran Bed Selection */}
-            <div className="space-y-2">
-              <Label className="text-sm">Saran Tempat Tidur</Label>
-              <div className="border-2 border-blue-200/50 bg-white/50 dark:bg-black/20 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="text-sm">
-                  {formData.suggested_bed_name ? (
-                    <>
-                      <span className="text-muted-foreground">Saran Bed:</span> <span className="font-semibold text-primary">{formData.suggested_bed_name}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">Belum ada tempat tidur yang disarankan.</span>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  {formData.suggested_bed_id && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onFormChange("suggested_bed_id", undefined);
-                        onFormChange("suggested_bed_name", "");
-                      }}
-                      disabled={isDisabled}
-                    >
-                      Hapus
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setBedModalOpen(true)}
-                    disabled={isDisabled}
-                  >
-                    <Search className="h-4 w-4 mr-2" />
-                    {formData.suggested_bed_id ? "Ubah Saran Bed" : "Pilih Saran Bed"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* Priority Selection */}
-            <div className="space-y-2">
-              <Label className="text-sm">Prioritas <span className="text-destructive">*</span></Label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {[
-                  { value: "normal", label: "Normal", desc: "Prioritas standar", color: "text-green-600" },
-                  { value: "urgent", label: "Urgent", desc: "Perlu segera", color: "text-orange-600" },
-                  { value: "emergency", label: "Emergency", desc: "Sangat mendesak", color: "text-red-600" },
-                ].map(opt => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onFormChange("admission_priority", opt.value)}
-                    disabled={isDisabled}
-                    className={cn(
-                      "p-4 rounded-lg border-2 text-left transition-all",
-                      formData.admission_priority === opt.value
-                        ? "border-primary bg-primary/10 ring-2 ring-primary/20"
-                        : "border-muted hover:border-primary/50 hover:bg-muted/30"
-                    )}
-                  >
-                    <div className={cn("font-semibold text-sm", opt.color)}>{opt.label}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{opt.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Preferred Class */}
-            {/* <div className="space-y-2">
-              <Label className="text-sm">Kelas Kamar yang Diinginkan</Label>
-              <Combobox
-                options={inpatientClassOptions}
-                value={formData.preferred_class || ""}
-                onValueChange={(value) => onFormChange("preferred_class", value)}
-                placeholder="Pilih kelas kamar..."
-                searchPlaceholder="Cari kelas..."
-                emptyText="Tidak ada kelas"
-                disabled={isDisabled}
-                className={BPJS_FIELD_CLASS}
-              />
-              <p className="text-xs text-muted-foreground">
-                Opsional. Bagian admisi akan menyesuaikan dengan ketersediaan kamar.
-              </p>
-            </div> */}
-
-            <div className="space-y-2">
-              <Label className="text-sm">
-                Alasan/Indikasi Rawat Inap <span className="text-destructive">*</span>
-              </Label>
-              <Textarea
-                placeholder="Jelaskan alasan klinis pasien perlu dirawat inap..."
-                value={formData.admission_reason}
-                onChange={(e) => onFormChange("admission_reason", e.target.value)}
-                className={DISPOSITION_TEXTAREA_CLASS}
-                disabled={isDisabled}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm">Catatan Khusus</Label>
-              <Textarea
-                placeholder="Catatan khusus untuk bagian admisi (misal: perlu ruang isolasi, pasien bariatrik, dll)..."
-                value={formData.special_notes || ""}
-                onChange={(e) => onFormChange("special_notes", e.target.value)}
-                className={DISPOSITION_TEXTAREA_CLASS}
-                disabled={isDisabled}
-              />
-            </div>
-          </div>
-        </>
-      )}
+      <div className="space-y-2">
+        <Label className="text-sm">Catatan Khusus</Label>
+        <Textarea
+          placeholder="Catatan khusus untuk bagian admisi (misal: perlu ruang isolasi, dll)..."
+          value={formData.special_notes || ""}
+          onChange={(e) => onFormChange("special_notes", e.target.value)}
+          className={DISPOSITION_TEXTAREA_CLASS}
+          disabled={isDisabled}
+        />
+      </div>
     </DispositionSheetShell>
   );
 }

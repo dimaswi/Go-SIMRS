@@ -1388,9 +1388,9 @@ func SaveDisposition(c *gin.Context) {
 		return
 	}
 
-	// Validate: For real discharge (pulang), check for pending orders.
+	// Validate: For home discharge (pulang / kontrol), check for pending orders.
 	// Casemix edits are claim-only clinical copies and must not affect live queues.
-	if !isCasemix && input.DispositionType == "pulang" {
+	if !isCasemix && (input.DispositionType == "pulang" || input.DispositionType == "kontrol") {
 		var pendingMedicineOrders int64
 		database.DB.Model(&models.MedicineOrder{}).
 			Where("source_visit_id = ? AND status NOT IN ('delivered', 'cancelled')", visitID).
@@ -1412,7 +1412,7 @@ func SaveDisposition(c *gin.Context) {
 	}
 
 	resolvedDischargeMedication := strings.TrimSpace(input.DischargeMedication)
-	if input.DispositionType == "pulang" {
+	if input.DispositionType == "pulang" || input.DispositionType == "kontrol" {
 		autoDischargeMedication, err := buildAutoDischargeMedicationFromTakeHomeOrders(visit.ID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data obat pulang: " + err.Error()})
@@ -1466,31 +1466,52 @@ func SaveDisposition(c *gin.Context) {
 		}
 	}
 
-	// Update disposition fields
+	// Update disposition fields (preserve standalone follow-up / referral letters issued from RM tab when omitted)
 	disposition.DispositionType = input.DispositionType
 	disposition.DispositionNote = input.DispositionNote
 	disposition.DischargeStatus = input.DischargeStatus
 	disposition.DischargeCondition = input.DischargeCondition
 	disposition.DischargeInstruction = input.DischargeInstruction
 	disposition.DischargeMedication = resolvedDischargeMedication
-	disposition.FollowUpDate = followUpDate
-	disposition.FollowUpInstruction = input.FollowUpInstruction
-	disposition.FollowUpRoomID = input.FollowUpRoomID
-	disposition.ReferralFacility = input.ReferralFacility
-	disposition.ReferralAddress = input.ReferralAddress
-	disposition.ReferralPhone = input.ReferralPhone
-	disposition.ReferralSpecialist = input.ReferralSpecialist
-	disposition.ReferralReason = input.ReferralReason
-	disposition.ReferralUrgency = input.ReferralUrgency
-	disposition.ReferralDiagnosis = input.ReferralDiagnosis
-	disposition.ReferralTherapy = input.ReferralTherapy
-	disposition.ReferralLabResult = input.ReferralLabResult
-	disposition.ReferralNotes = input.ReferralNotes
-	disposition.AdmissionType = input.AdmissionType
-	disposition.AdmissionWard = input.AdmissionWard
-	disposition.AdmissionReason = input.AdmissionReason
-	disposition.AdmissionRoomID = input.AdmissionRoomID
-	disposition.AdmissionBedID = input.AdmissionBedID
+	if followUpDate != nil {
+		disposition.FollowUpDate = followUpDate
+	}
+	if input.FollowUpInstruction != "" {
+		disposition.FollowUpInstruction = input.FollowUpInstruction
+	}
+	if input.FollowUpRoomID != nil {
+		disposition.FollowUpRoomID = input.FollowUpRoomID
+	}
+	hasReferralInput := input.ReferralFacility != "" || input.ReferralAddress != "" || input.ReferralPhone != "" ||
+		input.ReferralSpecialist != "" || input.ReferralReason != "" || input.ReferralUrgency != "" ||
+		input.ReferralDiagnosis != "" || input.ReferralTherapy != "" || input.ReferralLabResult != "" || input.ReferralNotes != ""
+	if hasReferralInput {
+		disposition.ReferralFacility = input.ReferralFacility
+		disposition.ReferralAddress = input.ReferralAddress
+		disposition.ReferralPhone = input.ReferralPhone
+		disposition.ReferralSpecialist = input.ReferralSpecialist
+		disposition.ReferralReason = input.ReferralReason
+		disposition.ReferralUrgency = input.ReferralUrgency
+		disposition.ReferralDiagnosis = input.ReferralDiagnosis
+		disposition.ReferralTherapy = input.ReferralTherapy
+		disposition.ReferralLabResult = input.ReferralLabResult
+		disposition.ReferralNotes = input.ReferralNotes
+	}
+	if input.AdmissionType != "" {
+		disposition.AdmissionType = input.AdmissionType
+	}
+	if input.AdmissionWard != "" {
+		disposition.AdmissionWard = input.AdmissionWard
+	}
+	if input.AdmissionReason != "" {
+		disposition.AdmissionReason = input.AdmissionReason
+	}
+	if input.AdmissionRoomID != nil {
+		disposition.AdmissionRoomID = input.AdmissionRoomID
+	}
+	if input.AdmissionBedID != nil {
+		disposition.AdmissionBedID = input.AdmissionBedID
+	}
 	disposition.DeathTime = deathTime
 	disposition.DeathCause = input.DeathCause
 
@@ -1635,18 +1656,27 @@ func SaveDisposition(c *gin.Context) {
 		}
 
 		switch input.DispositionType {
-		case "pulang":
+		case "pulang", "kontrol", "aps":
 			// Notify current room about patient discharge
+			notifTitle := "Pasien Pulang"
+			notifBody := fmt.Sprintf("Pasien %s telah pulang dari %s", patientName, roomName)
+			if input.DispositionType == "kontrol" {
+				notifTitle = "Pasien Pulang (Kontrol)"
+				notifBody = fmt.Sprintf("Pasien %s selesai berobat di %s dengan status kontrol", patientName, roomName)
+			} else if input.DispositionType == "aps" {
+				notifTitle = "Pasien Pulang APS"
+				notifBody = fmt.Sprintf("Pasien %s pulang atas permintaan sendiri dari %s", patientName, roomName)
+			}
 			go NotifService.NotifyRoomUsers(
 				visitWithPatient.RoomID,
 				models.NotificationTypeDischarge,
-				"Pasien Pulang",
-				fmt.Sprintf("Pasien %s telah pulang dari %s", patientName, roomName),
+				notifTitle,
+				notifBody,
 				map[string]interface{}{
 					"visit_id":         visit.ID,
 					"patient_name":     patientName,
 					"room_name":        roomName,
-					"disposition_type": "pulang",
+					"disposition_type": input.DispositionType,
 				},
 			)
 		case "rawat_inap":
@@ -1684,16 +1714,24 @@ func SaveDisposition(c *gin.Context) {
 			)
 		case "rujuk":
 			// Notify about patient referral
+			referralTarget := input.ReferralFacility
+			if referralTarget == "" {
+				referralTarget = disposition.ReferralFacility
+			}
+			referralMsg := fmt.Sprintf("Pasien %s dirujuk keluar", patientName)
+			if referralTarget != "" {
+				referralMsg = fmt.Sprintf("Pasien %s dirujuk ke %s", patientName, referralTarget)
+			}
 			go NotifService.NotifyRoomUsers(
 				visitWithPatient.RoomID,
 				models.NotificationTypeDischarge,
 				"Pasien Dirujuk",
-				fmt.Sprintf("Pasien %s dirujuk ke %s", patientName, input.ReferralFacility),
+				referralMsg,
 				map[string]interface{}{
 					"visit_id":          visit.ID,
 					"patient_name":      patientName,
 					"room_name":         roomName,
-					"referral_facility": input.ReferralFacility,
+					"referral_facility": referralTarget,
 					"disposition_type":  "rujuk",
 				},
 			)
@@ -1774,21 +1812,6 @@ func CancelDisposition(c *gin.Context) {
 
 	now := time.Now()
 
-	// Cancel follow-up registration if exists (SIMRS jadwal kontrol)
-	if dispositionFound && disposition.FollowUpRegistrationID != nil {
-		// Get the follow-up visit first
-		var followUpVisit models.Visit
-		if err := database.DB.Where("registration_id = ?", *disposition.FollowUpRegistrationID).First(&followUpVisit).Error; err == nil {
-			// Delete room queue for follow-up visit
-			database.DB.Where("visit_id = ?", followUpVisit.ID).Delete(&models.RoomQueue{})
-			// Delete the follow-up visit
-			database.DB.Delete(&followUpVisit)
-		}
-		// Cancel the follow-up registration
-		database.DB.Model(&models.Registration{}).Where("id = ?", *disposition.FollowUpRegistrationID).
-			Update("status", models.RegistrationStatusCancelled)
-	}
-
 	// Cancel outpatient visit if exists (UGD → Rawat Jalan transfer)
 	if dispositionFound && disposition.OutpatientVisitID != nil {
 		// Cancel room queue for the outpatient visit
@@ -1798,58 +1821,48 @@ func CancelDisposition(c *gin.Context) {
 		fmt.Printf("[CancelDisposition] Cancelled outpatient visit %d\n", *disposition.OutpatientVisitID)
 	}
 
-	// Reset disposition (soft delete)
+	// Reset discharge disposition fields while preserving standalone RM letters/schedules (SPRI, SKDP/Kontrol, Rujukan)
 	if dispositionFound {
-		if err := database.DB.Delete(&disposition).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi: " + err.Error()})
-			return
-		}
-	}
+		hasStandaloneLetters := disposition.FollowUpRegistrationID != nil ||
+			disposition.FollowUpDate != nil ||
+			disposition.FollowUpRoomID != nil ||
+			strings.TrimSpace(disposition.FollowUpInstruction) != "" ||
+			strings.TrimSpace(disposition.ReferralFacility) != "" ||
+			strings.TrimSpace(disposition.ReferralReason) != "" ||
+			strings.TrimSpace(disposition.ReferralDiagnosis) != ""
 
-	fmt.Printf("[CancelDisposition] Mencari SPRI dan Surat Kontrol untuk visit_id=%s\n", visitID)
-
-	// Get current user for BPJS API calls
-	userID, _ := c.Get("userID")
-	var user models.User
-	database.DB.First(&user, userID)
-	fmt.Printf("[CancelDisposition] User: %s\n", user.Username)
-
-	// Cancel BPJS SPRI if exists (delete from BPJS using same API as Surat Kontrol)
-	var spri models.SPRI
-	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").First(&spri).Error; err == nil {
-		fmt.Printf("[CancelDisposition] SPRI ditemukan: %s (ID=%d)\n", spri.NoSPRI, spri.ID)
-		// Try to delete from BPJS (same API endpoint as Surat Kontrol)
-		if client, err := bpjs.NewVClaimClient(); err == nil {
-			if deleteErr := client.DeleteSuratKontrol(spri.NoSPRI, user.Username); deleteErr != nil {
-				fmt.Printf("[CancelDisposition] Gagal hapus SPRI dari BPJS: %v\n", deleteErr)
-			} else {
-				fmt.Printf("[CancelDisposition] SPRI %s berhasil dihapus dari BPJS\n", spri.NoSPRI)
+		if hasStandaloneLetters {
+			disposition.DispositionType = ""
+			disposition.DispositionNote = ""
+			disposition.DischargeStatus = ""
+			disposition.DischargeCondition = ""
+			disposition.DischargeInstruction = ""
+			disposition.DischargeMedication = ""
+			disposition.AdmissionType = ""
+			disposition.AdmissionWard = ""
+			disposition.AdmissionReason = ""
+			disposition.AdmissionRoomID = nil
+			disposition.AdmissionBedID = nil
+			disposition.InpatientVisitID = nil
+			disposition.OutpatientVisitID = nil
+			disposition.OutpatientRoomID = nil
+			disposition.TransferReason = ""
+			disposition.DeathTime = nil
+			disposition.DeathCause = ""
+			disposition.DischargedByID = nil
+			if err := database.DB.Save(&disposition).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mereset disposisi: " + err.Error()})
+				return
 			}
 		} else {
-			fmt.Printf("[CancelDisposition] Gagal buat VClaim client: %v\n", err)
-		}
-		// Update local status regardless of BPJS result
-		database.DB.Model(&spri).Update("status", "cancelled")
-	} else {
-		fmt.Printf("[CancelDisposition] SPRI tidak ditemukan untuk visit_id=%s: %v\n", visitID, err)
-	}
-
-	// Cancel BPJS Surat Kontrol if exists (delete from BPJS + update local status)
-	var suratKontrol models.SuratKontrol
-	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").First(&suratKontrol).Error; err == nil {
-		// Try to delete from BPJS
-		if client, err := bpjs.NewVClaimClient(); err == nil {
-			if deleteErr := client.DeleteSuratKontrol(suratKontrol.NoSuratKontrol, user.Username); deleteErr != nil {
-				fmt.Printf("[CancelDisposition] Gagal hapus Surat Kontrol dari BPJS: %v\n", deleteErr)
-			} else {
-				fmt.Printf("[CancelDisposition] Surat Kontrol %s berhasil dihapus dari BPJS\n", suratKontrol.NoSuratKontrol)
+			if err := database.DB.Delete(&disposition).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi: " + err.Error()})
+				return
 			}
 		}
-		// Update local status regardless of BPJS result
-		database.DB.Model(&suratKontrol).Update("status", "cancelled")
-	} else {
-		fmt.Printf("[CancelDisposition] Surat Kontrol tidak ditemukan untuk visit_id=%s: %v\n", visitID, err)
 	}
+
+	// Standalone SPRI and Surat Kontrol managed via RM tab are intentionally preserved on CancelDisposition.
 
 	// Reactivate the visit - use raw SQL for nil values
 	if err := database.DB.Exec(`UPDATE visits SET status = ?, end_time = NULL, discharge_time = NULL, updated_at = ? WHERE id = ?`,
@@ -1950,6 +1963,204 @@ func CancelFollowUpRegistration(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Jadwal kontrol berhasil dibatalkan",
 	})
+}
+
+// SaveVisitFollowUp saves/creates a standalone SIMRS follow-up schedule from the RM tab without discharging the patient.
+func SaveVisitFollowUp(c *gin.Context) {
+	visitID := c.Param("id")
+	userID := c.GetUint("user_id")
+	isCasemix := requestUsesCasemix(c)
+
+	var input struct {
+		FollowUpDate        string `json:"follow_up_date"`
+		FollowUpInstruction string `json:"follow_up_instruction"`
+		FollowUpRoomID      *uint  `json:"follow_up_room_id"`
+		FollowUpDoctorID    *uint  `json:"follow_up_doctor_id"`
+		CreateFollowUp      *bool  `json:"create_follow_up"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	var visit models.Visit
+	if err := database.DB.Preload("Registration").First(&visit, visitID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Visit tidak ditemukan"})
+		return
+	}
+
+	var followUpDate *time.Time
+	if strings.TrimSpace(input.FollowUpDate) != "" {
+		parsed, err := ParseLocalDate(strings.TrimSpace(input.FollowUpDate))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Format tanggal kontrol tidak valid"})
+			return
+		}
+		followUpDate = &parsed
+	}
+
+	var disposition models.Disposition
+	err := applyCasemixEklaimScope(c, database.DB.Unscoped().Where("visit_id = ? AND is_casemix = ?", visitID, isCasemix)).
+		First(&disposition).Error
+	if err != nil {
+		disposition = models.Disposition{
+			VisitID:         visit.ID,
+			IsCasemix:       isCasemix,
+			CasemixEklaimID: getCasemixEklaimID(c),
+		}
+	} else {
+		disposition.DeletedAt = gorm.DeletedAt{}
+	}
+
+	createFollowUp := true
+	if input.CreateFollowUp != nil {
+		createFollowUp = *input.CreateFollowUp
+	}
+
+	if !isCasemix && createFollowUp {
+		if followUpDate == nil || input.FollowUpRoomID == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Tanggal kontrol dan poli tujuan wajib diisi"})
+			return
+		}
+		if disposition.FollowUpRegistrationID != nil {
+			var existingReg models.Registration
+			if regErr := database.DB.First(&existingReg, *disposition.FollowUpRegistrationID).Error; regErr == nil &&
+				existingReg.Status != models.RegistrationStatusCancelled {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Sudah ada jadwal kontrol aktif. Batalkan jadwal kontrol sebelumnya terlebih dahulu untuk mengubah jadwal."})
+				return
+			}
+			disposition.FollowUpRegistrationID = nil
+		}
+		followUpReg, err := createFollowUpRegistration(database.DB, &visit, followUpDate, input.FollowUpRoomID, input.FollowUpDoctorID, userID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat jadwal kontrol: " + err.Error()})
+			return
+		}
+		disposition.FollowUpRegistrationID = &followUpReg.ID
+	}
+
+	disposition.FollowUpDate = followUpDate
+	disposition.FollowUpInstruction = input.FollowUpInstruction
+	disposition.FollowUpRoomID = input.FollowUpRoomID
+
+	if err := database.DB.Unscoped().Save(&disposition).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	database.DB.Where("id = ?", disposition.ID).
+		Preload("DischargedBy").
+		Preload("FollowUpRoom").
+		Preload("AdmissionRoom").
+		Preload("AdmissionBed").
+		Preload("OutpatientRoom").
+		First(&disposition)
+
+	c.JSON(http.StatusOK, disposition)
+}
+
+// SaveVisitReferral saves standalone manual referral letter data from the RM tab without discharging the patient.
+func SaveVisitReferral(c *gin.Context) {
+	visitID := c.Param("id")
+	isCasemix := requestUsesCasemix(c)
+
+	var input struct {
+		ReferralFacility   string `json:"referral_facility"`
+		ReferralAddress    string `json:"referral_address"`
+		ReferralPhone      string `json:"referral_phone"`
+		ReferralSpecialist string `json:"referral_specialist"`
+		ReferralReason     string `json:"referral_reason"`
+		ReferralUrgency    string `json:"referral_urgency"`
+		ReferralDiagnosis  string `json:"referral_diagnosis"`
+		ReferralTherapy    string `json:"referral_therapy"`
+		ReferralLabResult  string `json:"referral_lab_result"`
+		ReferralNotes      string `json:"referral_notes"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if strings.TrimSpace(input.ReferralFacility) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Fasilitas kesehatan tujuan rujukan wajib diisi"})
+		return
+	}
+
+	var visit models.Visit
+	if err := database.DB.First(&visit, visitID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Visit tidak ditemukan"})
+		return
+	}
+
+	var disposition models.Disposition
+	err := applyCasemixEklaimScope(c, database.DB.Unscoped().Where("visit_id = ? AND is_casemix = ?", visitID, isCasemix)).
+		First(&disposition).Error
+	if err != nil {
+		disposition = models.Disposition{
+			VisitID:         visit.ID,
+			IsCasemix:       isCasemix,
+			CasemixEklaimID: getCasemixEklaimID(c),
+		}
+	} else {
+		disposition.DeletedAt = gorm.DeletedAt{}
+	}
+
+	disposition.ReferralFacility = input.ReferralFacility
+	disposition.ReferralAddress = input.ReferralAddress
+	disposition.ReferralPhone = input.ReferralPhone
+	disposition.ReferralSpecialist = input.ReferralSpecialist
+	disposition.ReferralReason = input.ReferralReason
+	disposition.ReferralUrgency = input.ReferralUrgency
+	disposition.ReferralDiagnosis = input.ReferralDiagnosis
+	disposition.ReferralTherapy = input.ReferralTherapy
+	disposition.ReferralLabResult = input.ReferralLabResult
+	disposition.ReferralNotes = input.ReferralNotes
+
+	if err := database.DB.Unscoped().Save(&disposition).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	database.DB.Where("id = ?", disposition.ID).
+		Preload("DischargedBy").
+		Preload("FollowUpRoom").
+		Preload("AdmissionRoom").
+		Preload("AdmissionBed").
+		Preload("OutpatientRoom").
+		First(&disposition)
+
+	c.JSON(http.StatusOK, disposition)
+}
+
+// DeleteVisitReferral clears manual referral fields from the RM tab.
+func DeleteVisitReferral(c *gin.Context) {
+	visitID := c.Param("id")
+
+	var disposition models.Disposition
+	if err := scopedRMQuery(c, visitID).First(&disposition).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data rujukan tidak ditemukan"})
+		return
+	}
+
+	disposition.ReferralFacility = ""
+	disposition.ReferralAddress = ""
+	disposition.ReferralPhone = ""
+	disposition.ReferralSpecialist = ""
+	disposition.ReferralReason = ""
+	disposition.ReferralUrgency = ""
+	disposition.ReferralDiagnosis = ""
+	disposition.ReferralTherapy = ""
+	disposition.ReferralLabResult = ""
+	disposition.ReferralNotes = ""
+
+	if err := database.DB.Save(&disposition).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus data rujukan: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Data surat rujukan berhasil dihapus"})
 }
 
 func buildAutoDischargeMedicationFromTakeHomeOrders(visitID uint) (string, error) {

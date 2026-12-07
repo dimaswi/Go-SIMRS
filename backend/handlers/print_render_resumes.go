@@ -699,6 +699,7 @@ func printOutpatientResumeImpl(c *gin.Context) {
 	dispType := safeString(disposition.DispositionType)
 	dispTypeDisplay := map[string]string{
 		"pulang":     "Pulang",
+		"kontrol":    "Kontrol",
 		"rawat_inap": "Rawat Inap",
 		"rujuk":      "Rujuk",
 		"meninggal":  "Meninggal",
@@ -710,7 +711,7 @@ func printOutpatientResumeImpl(c *gin.Context) {
 	}
 	addTableRow(pdf, "Status Pulang", dispType, 40)
 
-	// Format discharge status
+	// Format discharge status / condition
 	status := safeString(disposition.DischargeCondition)
 	if disposition.DischargeStatus != "" {
 		statusDisplay := map[string]string{
@@ -718,10 +719,20 @@ func printOutpatientResumeImpl(c *gin.Context) {
 			"membaik":      "Membaik",
 			"belum_sembuh": "Belum Sembuh",
 			"pulang_paksa": "Pulang Paksa",
+			"pulang":       "Pulang",
+			"kontrol":      "Kontrol",
+			"rujuk":        "Rujuk",
+			"rawat_inap":   "Rawat Inap",
+			"aps":          "Atas Permintaan Sendiri",
 		}
-		status = disposition.DischargeStatus
-		if text, ok := statusDisplay[status]; ok {
-			status = text
+		mapped := disposition.DischargeStatus
+		if text, ok := statusDisplay[mapped]; ok {
+			mapped = text
+		}
+		if status != "" && status != "-" {
+			status = fmt.Sprintf("%s (%s)", status, mapped)
+		} else {
+			status = mapped
 		}
 	}
 	addTableRow(pdf, "Kondisi Pulang", status, 40)

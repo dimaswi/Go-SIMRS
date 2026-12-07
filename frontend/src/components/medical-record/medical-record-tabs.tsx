@@ -98,7 +98,7 @@ export function MedicalRecordTabs({
   const [dragOverTabId, setDragOverTabId] = useState<string | null>(null);
   const [dragOverPosition, setDragOverPosition] = useState<"before" | "after">("before");
   const [expandedTabs, setExpandedTabs] = useState<Record<string, boolean>>({});
-  
+
   useEffect(() => {
     // Clear local expansion state when navigating. 
     // The active parent will stay open automatically because of hasActiveSubTab check.
@@ -415,6 +415,13 @@ export function MedicalRecordTabs({
       label: "Surat",
       icon: <FileText />,
       permission: "medical_records.sick_letter",
+      section: "administrative",
+    },
+    {
+      id: "followup-letters",
+      label: "BPJS",
+      icon: <ArrowRightLeft />,
+      permission: "medical_records.disposition",
       section: "administrative",
     },
     {
@@ -1072,7 +1079,7 @@ export function MedicalRecordTabs({
             {tab.subTabs.map(subTab => {
               const isSubActive = activeTab === subTab.id;
               const isSubSaved = savedStates[subTab.id];
-              
+
               return (
                 <button
                   key={subTab.id}

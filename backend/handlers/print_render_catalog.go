@@ -90,8 +90,13 @@ func getAvailableDocsImpl(c *gin.Context) {
 
 	var referralCount int64
 	applyCasemixEklaimScope(c, getClinicalDB(c).Model(&models.Disposition{}).
-		Where("visit_id = ? AND is_casemix = ? AND disposition_type = ?", visitID, isCasemix, "rujuk")).
+		Where("visit_id = ? AND is_casemix = ? AND (disposition_type = ? OR COALESCE(referral_facility, '') <> '' OR COALESCE(referral_reason, '') <> '')", visitID, isCasemix, "rujuk")).
 		Count(&referralCount)
+	if referralCount == 0 && !isCasemix {
+		database.DB.Model(&models.BPJSReferral{}).
+			Where("visit_id = ? AND status = ?", visitID, "active").
+			Count(&referralCount)
+	}
 	if referralCount > 0 {
 		docs = append(docs, "referral_letter")
 	}

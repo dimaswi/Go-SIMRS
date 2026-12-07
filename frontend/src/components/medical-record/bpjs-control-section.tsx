@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -133,10 +132,15 @@ interface BPJSControlSectionProps {
   // SPRI specific
   existingSPRI?: VClaimSPRIResponse | null;
   onSPRICreated?: (spriData: VClaimSPRIResponse) => void;
+  onSPRICleared?: () => void;
   // Surat Kontrol specific
   existingSuratKontrol?: SuratKontrolResponse | null;
   onSuratKontrolCreated?: (skData: SuratKontrolResponse) => void;
   onSuratKontrolCleared?: () => void;
+  defaultEnabled?: boolean;
+  controlMode?: "auto" | "bpjs" | "local";
+  controlledVersion?: "v1" | "v2";
+  hideHeaderControls?: boolean;
   className?: string;
 }
 
@@ -148,9 +152,14 @@ export function BPJSControlSection({
   isDisabled = false,
   existingSPRI,
   onSPRICreated,
+  onSPRICleared,
   existingSuratKontrol,
   onSuratKontrolCreated,
   onSuratKontrolCleared,
+  defaultEnabled = false,
+  controlMode = "auto",
+  controlledVersion,
+  hideHeaderControls = false,
   className,
 }: BPJSControlSectionProps) {
   const { toast } = useToast();
@@ -166,7 +175,7 @@ export function BPJSControlSection({
   const [pesertaError, setPesertaError] = useState<string | null>(null);
 
   // Toggle state - apakah user ingin membuat BPJS control
-  const [wantsBPJSControl, setWantsBPJSControl] = useState(false);
+  const [wantsBPJSControl, setWantsBPJSControl] = useState(defaultEnabled);
 
   // Form state - untuk SPRI dan Surat Kontrol
   const [tglRencanaKontrol, setTglRencanaKontrol] = useState(defaultTanggalKontrol);
@@ -197,6 +206,15 @@ export function BPJSControlSection({
   useEffect(() => {
     setSuratKontrolResult(existingSuratKontrol || null);
   }, [existingSuratKontrol]);
+
+  useEffect(() => {
+    if (controlledVersion) {
+      setVersion(controlledVersion);
+      if (controlledVersion === "v1") {
+        setIsPRB(false);
+      }
+    }
+  }, [controlledVersion]);
 
   // Check peserta saat pertama kali toggle on
   // For SPRI, we can check peserta even without SEP
@@ -289,6 +307,32 @@ export function BPJSControlSection({
     }
   };
 
+  const handleDeleteSPRI = async () => {
+    if (!spriResult?.noSPRI) return;
+    if (!window.confirm(`Hapus / batalkan SPRI ${spriResult.noSPRI}?`)) return;
+
+    setDeletingExisting(true);
+    try {
+      await vclaimApi.deleteSPRI(spriResult.noSPRI);
+      setSPRIResult(null);
+      setIsEditingExisting(false);
+      setWantsBPJSControl(true);
+      onSPRICleared?.();
+      toast({
+        title: "Berhasil",
+        description: "SPRI berhasil dihapus / dibatalkan.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Gagal menghapus SPRI",
+        description: err?.response?.data?.error || err?.message || "Terjadi kesalahan saat menghapus SPRI.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingExisting(false);
+    }
+  };
+
   const handleDeleteSuratKontrol = async () => {
     if (!suratKontrolResult?.noSuratKontrol) return;
     if (!window.confirm(`Hapus Surat Kontrol BPJS ${suratKontrolResult.noSuratKontrol}?`)) return;
@@ -343,7 +387,31 @@ export function BPJSControlSection({
 
   // Submit function
   const handleSubmit = async () => {
-    const isLocalOnly = !patient?.no_bpjs || (!isRawatInap && !activeSEP);
+    const isLocalOnly =
+      controlMode === "local"
+        ? true
+        : controlMode === "bpjs"
+        ? false
+        : !patient?.no_bpjs || (!isRawatInap && !activeSEP);
+
+    if (!isLocalOnly && controlMode === "bpjs") {
+      if (!patient?.no_bpjs && !activeSEP?.no_kartu) {
+        toast({
+          title: "No. Kartu BPJS belum tersedia",
+          description: "Silakan lengkapi No. BPJS pasien atau pilih jalur Lokal.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!isRawatInap && !activeSEP) {
+        toast({
+          title: "SEP belum tersedia",
+          description: "Kunjungan ini belum memiliki SEP aktif. Gunakan jalur Lokal atau Jadwal SIMRS.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
 
     if (isRawatInap) {
       // For SPRI, we only need patient with no_bpjs (SEP is optional) for BPJS SPRI
@@ -541,6 +609,22 @@ export function BPJSControlSection({
               </Badge>
             </div>
 
+            {isRawatInap && spriResult && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-destructive hover:text-destructive"
+                  onClick={handleDeleteSPRI}
+                  disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  title="Hapus / Batalkan SPRI"
+                >
+                  {deletingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            )}
+
             {!isRawatInap && suratKontrolResult && (
               <div className="flex items-center gap-1">
                 <Button
@@ -618,7 +702,7 @@ export function BPJSControlSection({
             </div>
           </div>
         </div>
-      ) : (
+      ) : !hideHeaderControls ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Switch
@@ -654,38 +738,26 @@ export function BPJSControlSection({
             )}
           </div>
 
-          {wantsBPJSControl && !isRawatInap && (
-            <div className="inline-flex items-center rounded-md border border-border/60 bg-muted p-0.5">
-              <button
-                type="button"
-                onClick={() => { setVersion("v1"); setIsPRB(false); }}
-                disabled={isDisabled}
-                className={cn(
-                  "h-6 rounded-sm px-2.5 text-xs font-medium transition-colors",
-                  version === "v1"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                V1 (Standar)
-              </button>
-              <button
-                type="button"
-                onClick={() => setVersion("v2")}
-                disabled={isDisabled}
-                className={cn(
-                  "h-6 rounded-sm px-2.5 text-xs font-medium transition-colors",
-                  version === "v2"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                V2 (PRB)
-              </button>
-            </div>
+          {wantsBPJSControl && !isRawatInap && !controlledVersion && (
+            <Select
+              value={version}
+              onValueChange={(val: "v1" | "v2") => {
+                setVersion(val);
+                if (val === "v1") setIsPRB(false);
+              }}
+              disabled={isDisabled}
+            >
+              <SelectTrigger className="h-8 w-[160px] rounded-none text-xs">
+                <SelectValue placeholder="Pilih versi..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="v1">V1 (Standar)</SelectItem>
+                <SelectItem value="v2">V2 (PRB)</SelectItem>
+              </SelectContent>
+            </Select>
           )}
         </div>
-      )}
+      ) : null}
 
       {/* Form - only show if toggle is on and no result yet */}
       {wantsBPJSControl && (!hasResult || isEditingExisting) && (

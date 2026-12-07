@@ -14,10 +14,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
 import { setPageTitle } from "@/lib/page-title";
-import { Activity, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
+import { Activity, CalendarCheck, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-shell";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
-import { visitsApi, medicalRecordsApi, cpptApi, fluidBalanceApi, nursingCareApi, fallRiskApi, o2UsageApi, bhpUsageApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi } from "@/lib/api";
+import { visitsApi, medicalRecordsApi, cpptApi, fluidBalanceApi, nursingCareApi, fallRiskApi, o2UsageApi, bhpUsageApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi, vclaimApi } from "@/lib/api";
 import { PatientInfo } from "@/components/medical-record/patient-info";
 import { MedicalRecordTabs } from "@/components/medical-record/medical-record-tabs";
 import { BersalinForm } from "@/components/medical-record/bersalin-form";
@@ -28,6 +28,7 @@ import { BodyMarkerForm } from "@/components/medical-record/body-marker-form";
 import { DiagnosisForm } from "@/components/medical-record/diagnosis-form";
 import { AssessmentPlanForm } from "@/components/medical-record/assessment-plan-form";
 import { DispositionForm } from "@/components/medical-record/disposition-form";
+import { FollowUpLettersForm } from "@/components/medical-record/followup-letters-form";
 import { MedicineOrderForm } from "@/components/medical-record/medicine-order-form";
 import { MedicineTimesheetForm } from "@/components/medical-record/medicine-timesheet-form";
 import { InformedConsentContainer } from "@/components/medical-record/informed-consent-container";
@@ -64,6 +65,7 @@ import { VisitMedicineSummary } from "@/components/medical-record/visit-medicine
 import { MedicalRecordPrintSelect } from "@/components/medical-record/print-select";
 import { PharmacyQueueCallButton } from "@/components/medical-record/pharmacy-queue-call-button";
 import { ObservationReportDrawer } from "@/components/medical-record/observation-report-drawer";
+import { UpdateTglPulangDialog } from "@/components/medical-record/update-tgl-pulang-dialog";
 import { MEDICAL_RECORD_TAB_INDICATOR_EVENT, MEDICAL_RECORD_TAB_SAVED_EVENT, emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
 import type { MedicalRecordSummary } from "@/lib/api/medical-records";
 
@@ -94,7 +96,7 @@ const EDIT_TAB_IDS = new Set([
 ]);
 
 const NO_BUTTON_TAB_IDS = new Set(["procedure", "bhp-usage", "cppt", "nursing-care", "unit-transfer", "patient-discharge"]);
-const ADMIN_TAB_IDS = new Set(["surat", "disposition", "medicine-timesheet", "discharge-planning"]);
+const ADMIN_TAB_IDS = new Set(["surat", "followup-letters", "disposition", "medicine-timesheet", "discharge-planning"]);
 const INLINE_PRIMARY_ACTION_REGEX = /(simpan|save|perbarui|update|kirim|send|selesaikan|submit)/i;
 const FOOTER_ACTION_EVENT = "medical-record-footer-action";
 const PHARMACY_REVIEW_REQUEST_EVENT = "pharmacy-review-request";
@@ -144,6 +146,7 @@ export default function VisitShow() {
   const [tabSavedStates, setTabSavedStates] = useState<Record<string, boolean>>({});
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [observationDrawerOpen, setObservationDrawerOpen] = useState(false);
+  const [updateTglPulangOpen, setUpdateTglPulangOpen] = useState(false);
   const [patientId, setPatientId] = useState<number | null>(null);
   const [patientName, setPatientName] = useState<string>("");
   const [medicalRecordSummary, setMedicalRecordSummary] = useState<MedicalRecordSummary | null>(null);
@@ -979,6 +982,34 @@ export default function VisitShow() {
         }
       })
     );
+
+    // Preload indicator for SPRI / SKDP / Rujuk tab
+    try {
+      const [dispRes, spriRes, skRes, refRes] = await Promise.allSettled([
+        medicalRecordsApi.getDisposition(visitId),
+        vclaimApi.getSPRIByVisit(visitId),
+        vclaimApi.getSuratKontrolByVisit(visitId),
+        vclaimApi.getRujukanByVisit(visitId),
+      ]);
+      const dispData = dispRes.status === "fulfilled" ? dispRes.value.data : null;
+      const hasSpri = spriRes.status === "fulfilled" && Boolean(spriRes.value.data?.data);
+      const hasSk =
+        (skRes.status === "fulfilled" && Boolean(skRes.value.data?.data)) ||
+        Boolean(dispData?.follow_up_registration_id);
+      const hasRujuk =
+        (refRes.status === "fulfilled" &&
+          Boolean(refRes.value.data?.data && refRes.value.data.data.status !== "cancelled")) ||
+        Boolean(dispData?.referral_facility || dispData?.referral_reason);
+      const letterCount = (hasSpri ? 1 : 0) + (hasSk ? 1 : 0) + (hasRujuk ? 1 : 0);
+      emitMedicalRecordTabIndicator("followup-letters", `${letterCount}`);
+      emitMedicalRecordTabSaved("followup-letters", letterCount > 0);
+      setTabIndicators((prev) => ({
+        ...prev,
+        ["followup-letters"]: `${letterCount}`,
+      }));
+    } catch {
+      // ignore
+    }
   };
 
   // Callback to refresh visit data after status-changing operations
@@ -1869,6 +1900,30 @@ export default function VisitShow() {
         }
         return <DocumentPreviewTab key={`doc-preview-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
 
+      case "followup-letters":
+        if (isSupportVisit) {
+          return renderWrongVisitTypeMessage("klinis (Rawat Jalan/Rawat Inap/UGD)");
+        }
+        if (!hasPermission("medical_records.disposition")) {
+          return (
+            <Card className="p-6">
+              <p className="text-center text-muted-foreground">
+                Anda tidak memiliki akses untuk SPRI / SKDP / Rujuk
+              </p>
+            </Card>
+          );
+        }
+        return (
+          <FollowUpLettersForm
+            key={`followup-letters-${visit.id}`}
+            visitId={visit.id}
+            isEmergency={isEmergency}
+            isInpatient={isInpatient}
+            readOnly={isPatientDischarged}
+            onUpdate={handleVisitUpdate}
+          />
+        );
+
       case "disposition":
         // Disposition only for clinical visits (not support visits)
         if (isSupportVisit) {
@@ -2200,6 +2255,23 @@ export default function VisitShow() {
                   </Tooltip>
                 )}
 
+                {isInpatient && !isCasemixMode && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 rounded-none text-xs gap-1.5"
+                        onClick={() => setUpdateTglPulangOpen(true)}
+                      >
+                        <CalendarCheck className="h-3.5 w-3.5" />
+                        Update Tgl Pulang
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Update Tanggal Pulang SEP (VClaim 2.0)</TooltipContent>
+                  </Tooltip>
+                )}
+
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -2378,6 +2450,17 @@ export default function VisitShow() {
         visitStartAt={visit?.start_time || visit?.check_in_time || visit?.created_at}
         summary={medicalRecordSummary}
       />
+
+      {isInpatient && !isCasemixMode && (
+        <UpdateTglPulangDialog
+          open={updateTglPulangOpen}
+          onOpenChange={setUpdateTglPulangOpen}
+          visitId={visit.id}
+          registrationId={visit?.registration_id}
+          defaultDischargeDate={visit?.discharge_time}
+          onSuccess={() => loadVisit(true)}
+        />
+      )}
     </div>
   );
 }

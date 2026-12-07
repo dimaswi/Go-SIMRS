@@ -653,7 +653,7 @@ func VClaimGetRujukanByVisit(c *gin.Context) {
 	}
 
 	var referral models.BPJSReferral
-	if err := database.DB.Where("visit_id = ?", visitID).Order("created_at DESC").First(&referral).Error; err != nil {
+	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&referral).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Rujukan BPJS tidak ditemukan"})
 		return
 	}

@@ -88,6 +88,7 @@ export function MedicalRecordPrintSelect({
   const [unitTransfers, setUnitTransfers] = useState<any[]>([]);
   const [spriDoc, setSpriDoc] = useState<SPRILocal | null>(null);
   const [suratKontrolDoc, setSuratKontrolDoc] = useState<SuratKontrolLocal | null>(null);
+  const [hasBPJSReferral, setHasBPJSReferral] = useState(false);
 
   // Signature state
   const [signatureStatuses, setSignatureStatuses] = useState<Record<string, { is_signed: boolean; signer_name?: string; required_signatures?: number; signed_signatures?: number; is_fully_signed?: boolean; signed_slots?: Record<string, boolean> }>>({});
@@ -295,6 +296,13 @@ export function MedicalRecordPrintSelect({
           setSuratKontrolDoc(null);
         }
       }
+      try {
+        const res = await vclaimApi.getRujukanByVisit(visitId);
+        const r = res.data?.data;
+        setHasBPJSReferral(Boolean(r && r.status !== "cancelled" && r.no_rujukan));
+      } catch {
+        setHasBPJSReferral(false);
+      }
     } catch (error) {
       console.error("Error loading print data:", error);
     } finally {
@@ -478,7 +486,11 @@ export function MedicalRecordPrintSelect({
   const hasDiagnosis = (medicalRecord?.diagnoses?.length || 0) > 0;
   const hasAnyMedicalData = hasAnamnesis || hasDiagnosis;
   const hasTriage = medicalRecord?.triage?.id > 0;
-  const hasReferral = medicalRecord?.disposition?.disposition_type === "rujuk";
+  const hasReferral =
+    medicalRecord?.disposition?.disposition_type === "rujuk" ||
+    Boolean(medicalRecord?.disposition?.referral_facility) ||
+    Boolean(medicalRecord?.disposition?.referral_reason) ||
+    hasBPJSReferral;
   const followUpRegistrationId = medicalRecord?.disposition?.follow_up_registration_id;
 
   // Completed orders - include orders with completed/validated items too
