@@ -111,7 +111,14 @@ export default function SuratKontrolMonitoringPage() {
   // Edit sheet
   const [editOpen, setEditOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SuratKontrolLocal | null>(null);
-  const [editForm, setEditForm] = useState({ tgl_rencana_kontrol: "", kode_poli: "", nama_poli: "", kode_dokter: "", nama_dokter: "" });
+  const [editForm, setEditForm] = useState({
+    version: "v1" as "v1" | "v2",
+    tgl_rencana_kontrol: "",
+    kode_poli: "",
+    nama_poli: "",
+    kode_dokter: "",
+    nama_dokter: "",
+  });
   const isEditingSIMRS = editingItem?.source_type === "simrs";
   const [saving, setSaving] = useState(false);
 
@@ -250,6 +257,7 @@ export default function SuratKontrolMonitoringPage() {
   const handleOpenEdit = (item: SuratKontrolLocal) => {
     setEditingItem(item);
     setEditForm({
+      version: item.is_prb ? "v2" : "v1",
       tgl_rencana_kontrol: item.tgl_rencana_kontrol || "",
       kode_poli: item.kode_poli || "",
       nama_poli: item.nama_poli || "",
@@ -296,6 +304,7 @@ export default function SuratKontrolMonitoringPage() {
       updated_at: item.tglTerbitKontrol || "",
     });
     setEditForm({
+      version: "v1",
       tgl_rencana_kontrol: item.tglRencanaKontrol || "",
       kode_poli: item.poliTujuan || "",
       nama_poli: item.namaPoliTujuan || "",
@@ -432,6 +441,15 @@ export default function SuratKontrolMonitoringPage() {
           return;
         }
 
+        let parsedDataPRB: any = undefined;
+        if (editForm.version === "v2" && editingItem.is_prb && editingItem.data_prb) {
+          try {
+            parsedDataPRB = JSON.parse(editingItem.data_prb);
+          } catch {
+            parsedDataPRB = undefined;
+          }
+        }
+
         await vclaimApi.updateSuratKontrol(editingItem.no_surat_kontrol, {
           no_sep: editingItem.no_sep,
           kode_dokter: editForm.kode_dokter,
@@ -439,8 +457,12 @@ export default function SuratKontrolMonitoringPage() {
           poli_kontrol: editForm.kode_poli,
           nama_poli: editForm.nama_poli,
           tgl_rencana_kontrol: editForm.tgl_rencana_kontrol,
+          version: editForm.version,
+          is_prb: editForm.version === "v2" ? editingItem.is_prb : false,
+          kd_status_prb: editForm.version === "v2" ? editingItem.kd_status_prb : "",
+          data_prb: parsedDataPRB,
         });
-        toast({ title: "Berhasil", description: "Surat Kontrol berhasil diupdate" });
+        toast({ title: "Berhasil", description: `Surat Kontrol berhasil diupdate (${editForm.version.toUpperCase()})` });
       }
       setEditOpen(false);
       setEditingItem(null);
@@ -1120,19 +1142,38 @@ export default function SuratKontrolMonitoringPage() {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Informasi Surat Kontrol
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">
-                    Tanggal Rencana Kontrol <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="date"
-                    value={editForm.tgl_rencana_kontrol}
-                    onChange={(e) => {
-                      setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: e.target.value }));
-                      if (editForm.kode_poli) searchDokter(editForm.kode_poli, e.target.value);
-                    }}
-                    className="h-8 w-full text-xs rounded-md"
-                  />
+                <div className={cn("grid gap-3", !isEditingSIMRS ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1")}>
+                  {!isEditingSIMRS && (
+                    <div className="space-y-1">
+                      <Label className="text-xs font-medium">Endpoint Update BPJS</Label>
+                      <Select
+                        value={editForm.version}
+                        onValueChange={(v) => setEditForm((prev) => ({ ...prev, version: v as "v1" | "v2" }))}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="v1">V1 (/RencanaKontrol/Update)</SelectItem>
+                          <SelectItem value="v2">V2 (/RencanaKontrol/v2/Update)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium">
+                      Tanggal Rencana Kontrol <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      type="date"
+                      value={editForm.tgl_rencana_kontrol}
+                      onChange={(e) => {
+                        setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: e.target.value }));
+                        if (editForm.kode_poli) searchDokter(editForm.kode_poli, e.target.value);
+                      }}
+                      className="h-8 w-full text-xs rounded-md"
+                    />
+                  </div>
                 </div>
 
                 {!isEditingSIMRS && (

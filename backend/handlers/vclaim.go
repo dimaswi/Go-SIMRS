@@ -2596,10 +2596,14 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 		}
 	}
 
-	// Determine version (default: v2)
+	// Determine version (default: v1 untuk non-PRB, v2 untuk PRB)
 	version := input.Version
 	if version == "" {
-		version = "v2"
+		if input.IsPRB {
+			version = "v2"
+		} else {
+			version = "v1"
+		}
 	}
 
 	result, err := client.UpdateSuratKontrol(noSuratKontrol, noSEP, input.KodeDokter, input.PoliKontrol, input.TglRencanaKontrol, user.Username, formPRB, version)
@@ -2858,10 +2862,14 @@ func VClaimCreateSuratKontrol(c *gin.Context) {
 		}
 	}
 
-	// Determine version (default: v2)
+	// Determine version (default: v1 untuk non-PRB, v2 untuk PRB)
 	version := input.Version
 	if version == "" {
-		version = "v2"
+		if input.IsPRB {
+			version = "v2"
+		} else {
+			version = "v1"
+		}
 	}
 
 	// Insert Surat Kontrol ke BPJS

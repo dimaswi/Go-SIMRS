@@ -501,6 +501,10 @@ export function BPJSControlSection({
             poli_kontrol: kodePoli,
             nama_poli: namaPoli,
             tgl_rencana_kontrol: tglRencanaKontrol,
+            version,
+            is_prb: version === "v2" && isPRB,
+            kd_status_prb: version === "v2" && isPRB ? kdStatusPRB : undefined,
+            data_prb: version === "v2" && isPRB ? dataPRB : undefined,
           });
 
           if (res.data.data) {
