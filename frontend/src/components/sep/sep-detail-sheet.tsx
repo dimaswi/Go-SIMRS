@@ -132,7 +132,10 @@ export function SEPDetailSheet({
       return [];
     }
     try {
-      const jnsPelayanan = sep?.jns_pelayanan || "2";
+      const poliCode = (editForm.poli_tujuan || sep?.kode_poli || "").trim().toUpperCase();
+      const kwUpper = keyword.trim().toUpperCase();
+      const isEmergencyPoli = poliCode === "IGD" || poliCode === "UGD" || kwUpper === "IGD" || kwUpper === "UGD";
+      const jnsPelayanan = isEmergencyPoli ? "1" : (sep?.jns_pelayanan || "2");
       const tglSEP = sep?.tgl_sep || new Date().toISOString().split('T')[0];
       const res = await vclaimApi.searchDokterDPJP(jnsPelayanan, tglSEP, keyword);
       return res.data.data || [];

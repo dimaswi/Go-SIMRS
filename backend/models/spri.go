@@ -40,6 +40,7 @@ type SPRI struct {
 	NamaPoli          string `gorm:"size:200" json:"nama_poli"`
 	KodeDokter        string `gorm:"size:20;index" json:"kode_dokter"`
 	NamaDokter        string `gorm:"size:200" json:"nama_dokter"`
+	KodeDiagnosa      string `gorm:"size:20" json:"kode_diagnosa"`
 	NamaDiagnosa      string `gorm:"size:500" json:"nama_diagnosa"`
 
 	// User yang membuat

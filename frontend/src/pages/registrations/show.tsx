@@ -442,7 +442,10 @@ export default function RegistrationShow() {
       return [];
     }
     try {
-      const jnsPelayanan = sepData?.jns_pelayanan || "2";
+      const poliCode = (sepEditForm.poli_tujuan || sepData?.kode_poli || "").trim().toUpperCase();
+      const kwUpper = keyword.trim().toUpperCase();
+      const isEmergencyPoli = poliCode === "IGD" || poliCode === "UGD" || kwUpper === "IGD" || kwUpper === "UGD";
+      const jnsPelayanan = isEmergencyPoli ? "1" : (sepData?.jns_pelayanan || "2");
       const tglSEP = sepData?.tgl_sep || new Date().toISOString().split("T")[0];
       const res = await vclaimApi.searchDokterDPJP(jnsPelayanan, tglSEP, keyword);
       return res.data.data || [];

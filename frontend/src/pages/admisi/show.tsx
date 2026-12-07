@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 
@@ -45,6 +45,7 @@ import {
   Pencil,
   Search,
   Trash2,
+  Fingerprint,
 } from "lucide-react";
 import {
   admissionRequestApi,
@@ -58,12 +59,17 @@ import {
 } from "@/lib/api/rooms";
 import { employeesApi } from "@/lib/api/employees";
 import { patientsApi, type Patient, api } from "@/lib/api";
-import { vclaimApi, type SEPLocal, type VClaimSEP } from "@/lib/api/vclaim";
+import { vclaimApi, type SEPLocal, type SPRILocal, type VClaimSEP } from "@/lib/api/vclaim";
 import { SEPFormSheet } from "@/components/sep/sep-form-sheet";
 import { SPRIFormSheet } from "@/components/sep/spri-form-sheet";
 import { EditPaymentDialog } from "@/pages/registrations/edit-payment-dialog";
 import { formatPatientName } from "@/lib/print-utils";
 import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
+import {
+  FingerprintBridgeDialog,
+  launchBPJSFingerprintWithBridge,
+  type FingerprintBridgePayload,
+} from "@/components/bpjs/fingerprint-bridge";
 
 interface RoomWithBeds extends Room {
   available_beds?: number;
@@ -135,11 +141,49 @@ export default function AdmissionRequestShowPage() {
   // SPRI (Surat Perintah Rawat Inap)
   const [spriSheetOpen, setSpriSheetOpen] = useState(false);
   const [spriNumber, setSpriNumber] = useState("");
+  const [existingSPRI, setExistingSPRI] = useState<SPRILocal | null>(null);
   const [existingOutpatientSEP, setExistingOutpatientSEP] = useState<SEPLocal | null>(null);
 
   // Success / Signature Modal
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+
+  // BPJS Fingerprint
+  const [launchingFingerprint, setLaunchingFingerprint] = useState(false);
+  const [fpBridgeOpen, setFpBridgeOpen] = useState(false);
+  const [fpBridgePayload, setFpBridgePayload] = useState<FingerprintBridgePayload | null>(null);
+
+  const handleLaunchFingerprint = useCallback(async (event?: React.MouseEvent<HTMLButtonElement>) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    setLaunchingFingerprint(true);
+    try {
+      const result = await launchBPJSFingerprintWithBridge({
+        auto_submit: true,
+        bpjs_card_number: patientDetail?.no_bpjs || undefined,
+      });
+      if (result.launched) {
+        toast({
+          variant: "success",
+          title: "Aplikasi sidik jari dibuka",
+          description: result.message,
+        });
+      } else if (result.payload) {
+        setFpBridgePayload(result.payload);
+        setFpBridgeOpen(true);
+      }
+    } catch (error: any) {
+      const message = error.response?.data?.error || "Gagal membuka aplikasi sidik jari BPJS";
+      const detail = error.response?.data?.detail;
+      toast({
+        variant: "destructive",
+        title: "Gagal",
+        description: detail ? `${message}: ${detail}` : message,
+      });
+    } finally {
+      setLaunchingFingerprint(false);
+    }
+  }, [patientDetail?.no_bpjs, toast]);
 
   useEffect(() => {
     if (id) {
@@ -266,6 +310,7 @@ export default function AdmissionRequestShowPage() {
         try {
           const res = await vclaimApi.getSPRIByVisit(sourceVisitId);
           if (res.data?.data?.no_spri) {
+            setExistingSPRI(res.data.data);
             setSpriNumber(res.data.data.no_spri);
             return;
           }
@@ -276,6 +321,7 @@ export default function AdmissionRequestShowPage() {
         try {
           const res = await vclaimApi.getSPRIByRegistration(registrationId);
           if (res.data?.data?.no_spri) {
+            setExistingSPRI(res.data.data);
             setSpriNumber(res.data.data.no_spri);
             return;
           }
@@ -730,6 +776,25 @@ export default function AdmissionRequestShowPage() {
             {getStatusBadge(request.status)}
             {getPriorityBadge(request.priority)}
           </>
+        }
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-none px-3 text-xs font-semibold shadow-none gap-1.5"
+            onClick={handleLaunchFingerprint}
+            disabled={launchingFingerprint}
+            title="Buka aplikasi sidik jari BPJS"
+            aria-label="Buka aplikasi sidik jari BPJS"
+          >
+            {launchingFingerprint ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Fingerprint className="h-3.5 w-3.5" />
+            )}
+            <span>Sidik Jari BPJS</span>
+          </Button>
         }
       />
 
@@ -1499,6 +1564,11 @@ export default function AdmissionRequestShowPage() {
           registrationId={request?.registration_id}
           initialValues={{
             jenisPelayanan: "1", // Rawat Inap
+            noSuratKontrol: existingSPRI?.is_bpjs ? existingSPRI.no_spri : undefined,
+            diagAwal: existingSPRI?.kode_diagnosa || existingOutpatientSEP?.diag_awal || undefined,
+            namaDiagnosa: existingSPRI?.nama_diagnosa || existingOutpatientSEP?.nama_diagnosa || undefined,
+            kodeDokter: existingSPRI?.kode_dokter || undefined,
+            namaDokter: existingSPRI?.nama_dokter || undefined,
           }}
           onSEPCreated={(noSEP) => {
             setSepNumber(noSEP);
@@ -1643,6 +1713,7 @@ export default function AdmissionRequestShowPage() {
           visitId={request?.source_visit_id || 0}
           onSPRICreated={(spriData) => {
             setSpriNumber(spriData.noSPRI);
+            fetchExistingSPRI(request?.registration_id, request?.source_visit_id);
             toast({
               title: "Berhasil",
               description: `SPRI berhasil dibuat: ${spriData.noSPRI}`,
@@ -1701,6 +1772,12 @@ export default function AdmissionRequestShowPage() {
           right: "pasien"
         }}
         requiredSignatures={2}
+      />
+
+      <FingerprintBridgeDialog
+        open={fpBridgeOpen}
+        onOpenChange={setFpBridgeOpen}
+        payload={fpBridgePayload}
       />
     </PageShell>
   );

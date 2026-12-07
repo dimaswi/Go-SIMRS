@@ -463,10 +463,6 @@ export default function RujukanMonitoringPage() {
       toast({ variant: "destructive", title: "Error", description: "Diagnosa rujukan wajib dipilih / diisi" });
       return;
     }
-    if (editForm.tipeRujukan !== "2" && !editForm.poliRujukan.trim()) {
-      toast({ variant: "destructive", title: "Error", description: "Poli rujukan wajib diisi untuk tipe Penuh / Partial" });
-      return;
-    }
     if (editForm.version === "v2" && (!editForm.tglRujukan || !editForm.tglRencanaKunjungan)) {
       toast({ variant: "destructive", title: "Error", description: "Tanggal rujukan & rencana kunjungan wajib diisi" });
       return;
@@ -1128,7 +1124,7 @@ export default function RujukanMonitoringPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-medium">
-                    Poli Rujukan {editForm.tipeRujukan !== "2" && <span className="text-destructive">*</span>}
+                    Poli Rujukan <span className="text-muted-foreground font-normal">(Opsional)</span>
                   </Label>
                   <Combobox
                     options={poliOptions.map((p) => ({ value: p.kode, label: `${p.kode} - ${p.nama}` }))}

@@ -585,6 +585,8 @@ export interface VClaimSPRIRequest {
   poli_kontrol: string;
   nama_poli?: string;
   tgl_rencana_kontrol: string; // yyyy-mm-dd
+  kode_diagnosa?: string;
+  nama_diagnosa?: string;
   visit_id?: number;
   registration_id?: number;
   sep_id?: number;
@@ -599,6 +601,7 @@ export interface VClaimSPRIResponse {
   nama: string;
   kelamin: string;
   tglLahir: string;
+  kodeDiagnosa?: string | null;
   namaDiagnosa: string | null;
 }
 
@@ -616,6 +619,7 @@ export interface SPRILocal {
   nama_poli: string;
   kode_dokter: string;
   nama_dokter: string;
+  kode_diagnosa?: string;
   nama_diagnosa: string;
   registration_id?: number;
   visit_id?: number;
@@ -743,6 +747,7 @@ export interface SuratKontrolLocal {
   nama_poli: string;
   kode_dokter: string;
   nama_dokter: string;
+  kode_diagnosa?: string;
   nama_diagnosa: string;
   is_prb: boolean;
   kd_status_prb: string;
@@ -923,6 +928,7 @@ export const vclaimApi = {
     poli_kontrol: string;
     nama_poli?: string;
     tgl_rencana_kontrol: string;
+    kode_diagnosa?: string;
     nama_diagnosa?: string;
     visit_id?: number;
     registration_id?: number;
@@ -1025,6 +1031,7 @@ export const vclaimApi = {
     poli_kontrol: string;
     nama_poli?: string;
     tgl_rencana_kontrol: string;
+    kode_diagnosa?: string;
     nama_diagnosa?: string;
     visit_id?: number;
     registration_id?: number;

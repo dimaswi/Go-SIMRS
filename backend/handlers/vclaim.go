@@ -431,10 +431,7 @@ func VClaimCreateRujukanV1(c *gin.Context) {
 		return
 	}
 
-	if input.TipeRujukan != "2" && input.PoliRujukan == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Poli rujukan wajib diisi untuk tipe rujukan 0/1"})
-		return
-	}
+	// PoliRujukan bersifat opsional (sesuai instruksi, termasuk untuk rujukan rawat inap / tanpa poli)
 
 	userID, _ := c.Get("userID")
 	var user models.User
@@ -487,10 +484,7 @@ func VClaimUpdateRujukanV1(c *gin.Context) {
 		return
 	}
 
-	if input.TipeRujukan != "2" && input.PoliRujukan == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Poli rujukan wajib diisi untuk tipe rujukan 0/1"})
-		return
-	}
+	// PoliRujukan bersifat opsional (sesuai instruksi, termasuk untuk rujukan rawat inap / tanpa poli)
 
 	userID, _ := c.Get("userID")
 	var user models.User
@@ -533,10 +527,7 @@ func VClaimCreateRujukanV2(c *gin.Context) {
 		return
 	}
 
-	if input.TipeRujukan != "2" && input.PoliRujukan == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Poli rujukan wajib diisi untuk tipe rujukan 0/1"})
-		return
-	}
+	// PoliRujukan bersifat opsional (sesuai instruksi, termasuk untuk rujukan rawat inap / tanpa poli)
 
 	userID, _ := c.Get("userID")
 	var user models.User
@@ -590,10 +581,7 @@ func VClaimUpdateRujukanV2(c *gin.Context) {
 		return
 	}
 
-	if input.TipeRujukan != "2" && input.PoliRujukan == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Poli rujukan wajib diisi untuk tipe rujukan 0/1"})
-		return
-	}
+	// PoliRujukan bersifat opsional (sesuai instruksi, termasuk untuk rujukan rawat inap / tanpa poli)
 
 	userID, _ := c.Get("userID")
 	var user models.User
@@ -1885,6 +1873,8 @@ type SPRIInput struct {
 	PoliKontrol       string `json:"poli_kontrol" binding:"required"`
 	NamaPoli          string `json:"nama_poli"`
 	TglRencanaKontrol string `json:"tgl_rencana_kontrol" binding:"required"` // yyyy-mm-dd
+	KodeDiagnosa      string `json:"kode_diagnosa"`
+	NamaDiagnosa      string `json:"nama_diagnosa"`
 	// Optional - untuk tracking di SIMRS
 	VisitID        uint `json:"visit_id"`
 	RegistrationID uint `json:"registration_id"`
@@ -1926,12 +1916,15 @@ func VClaimCreateSPRI(c *gin.Context) {
 		return
 	}
 
-	// Get patient ID from visit or registration
+	// Get patient ID (and registration_id fallback) from visit or registration
 	var patientID uint
 	if input.VisitID > 0 {
 		var visit models.Visit
 		if err := database.DB.First(&visit, input.VisitID).Error; err == nil {
 			if visit.RegistrationID > 0 {
+				if input.RegistrationID == 0 {
+					input.RegistrationID = visit.RegistrationID
+				}
 				var reg models.Registration
 				if err := database.DB.First(&reg, visit.RegistrationID).Error; err == nil {
 					patientID = reg.PatientID
@@ -1943,6 +1936,11 @@ func VClaimCreateSPRI(c *gin.Context) {
 		if err := database.DB.First(&reg, input.RegistrationID).Error; err == nil {
 			patientID = reg.PatientID
 		}
+	}
+
+	namaDiagnosa := strings.TrimSpace(input.NamaDiagnosa)
+	if namaDiagnosa == "" {
+		namaDiagnosa = result.NamaDiagnosa
 	}
 
 	// Save SPRI to local database
@@ -1958,7 +1956,8 @@ func VClaimCreateSPRI(c *gin.Context) {
 		NamaPoli:          input.NamaPoli,
 		KodeDokter:        input.KodeDokter,
 		NamaDokter:        input.NamaDokter,
-		NamaDiagnosa:      result.NamaDiagnosa,
+		KodeDiagnosa:      strings.TrimSpace(input.KodeDiagnosa),
+		NamaDiagnosa:      namaDiagnosa,
 		UserBuat:          user.Username,
 		PatientID:         patientID,
 		Status:            "active",
@@ -2014,6 +2013,7 @@ func CreateLocalSPRI(c *gin.Context) {
 		PoliKontrol       string `json:"poli_kontrol"`
 		NamaPoli          string `json:"nama_poli"`
 		TglRencanaKontrol string `json:"tgl_rencana_kontrol"`
+		KodeDiagnosa      string `json:"kode_diagnosa"`
 		NamaDiagnosa      string `json:"nama_diagnosa"`
 		// Optional - untuk tracking di SIMRS
 		VisitID        uint `json:"visit_id"`
@@ -2033,12 +2033,15 @@ func CreateLocalSPRI(c *gin.Context) {
 		return
 	}
 
-	// Get patient ID from visit or registration
+	// Get patient ID (and registration_id fallback) from visit or registration
 	var patientID uint
 	if input.VisitID > 0 {
 		var visit models.Visit
 		if err := database.DB.First(&visit, input.VisitID).Error; err == nil {
 			if visit.RegistrationID > 0 {
+				if input.RegistrationID == 0 {
+					input.RegistrationID = visit.RegistrationID
+				}
 				var reg models.Registration
 				if err := database.DB.First(&reg, visit.RegistrationID).Error; err == nil {
 					patientID = reg.PatientID
@@ -2072,6 +2075,7 @@ func CreateLocalSPRI(c *gin.Context) {
 		NamaPoli:          input.NamaPoli,
 		KodeDokter:        input.KodeDokter,
 		NamaDokter:        input.NamaDokter,
+		KodeDiagnosa:      strings.TrimSpace(input.KodeDiagnosa),
 		NamaDiagnosa:      input.NamaDiagnosa,
 		UserBuat:          user.Username,
 		PatientID:         patientID,
@@ -2110,6 +2114,7 @@ func CreateLocalSuratKontrol(c *gin.Context) {
 		PoliKontrol       string `json:"poli_kontrol"`
 		NamaPoli          string `json:"nama_poli"`
 		TglRencanaKontrol string `json:"tgl_rencana_kontrol"`
+		KodeDiagnosa      string `json:"kode_diagnosa"`
 		NamaDiagnosa      string `json:"nama_diagnosa"`
 		// Optional - untuk tracking di SIMRS
 		VisitID        uint `json:"visit_id"`
@@ -2129,12 +2134,15 @@ func CreateLocalSuratKontrol(c *gin.Context) {
 		return
 	}
 
-	// Get patient ID from visit or registration
+	// Get patient ID (and registration_id fallback) from visit or registration
 	var patientID uint
 	if input.VisitID > 0 {
 		var visit models.Visit
 		if err := database.DB.First(&visit, input.VisitID).Error; err == nil {
 			if visit.RegistrationID > 0 {
+				if input.RegistrationID == 0 {
+					input.RegistrationID = visit.RegistrationID
+				}
 				var reg models.Registration
 				if err := database.DB.First(&reg, visit.RegistrationID).Error; err == nil {
 					patientID = reg.PatientID
@@ -2220,9 +2228,17 @@ func GetSPRIByRegistration(c *gin.Context) {
 	}
 
 	var spri models.SPRI
-	if err := database.DB.Where("registration_id = ? AND status = ?", registrationID, "active").
+	err := database.DB.Where("registration_id = ? AND status = ?", registrationID, "active").
 		Order("created_at DESC").
-		First(&spri).Error; err != nil {
+		First(&spri).Error
+	if err != nil {
+		// Fallback via visits.registration_id for legacy SPRI records linked only by visit_id
+		err = database.DB.Joins("JOIN visits ON visits.id = spri.visit_id").
+			Where("visits.registration_id = ? AND spri.status = ?", registrationID, "active").
+			Order("spri.created_at DESC").
+			First(&spri).Error
+	}
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "SPRI tidak ditemukan"})
 		return
 	}

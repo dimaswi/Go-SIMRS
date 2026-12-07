@@ -239,10 +239,51 @@ export function SEPFormSheet({
 
       if (initialValues.diagAwal) {
         setDiagAwal(initialValues.diagAwal);
-        if (initialValues.namaDiagnosa) setNamaDiagnosa(initialValues.namaDiagnosa);
+        setNamaDiagnosa(initialValues.namaDiagnosa || initialValues.diagAwal);
       }
     }
   }, [open, initialValues]);
+
+  // Auto-load SPRI data (No. SPRI, Diagnosa, Dokter) saat membuka SEP Rawat Inap
+  useEffect(() => {
+    if (!open || initialValues?.jenisPelayanan !== "1") return;
+    if (!registrationId && !visitId) return;
+
+    let cancelled = false;
+    const loadSPRIForInpatientSEP = async () => {
+      let spri = null;
+      if (registrationId) {
+        try {
+          const res = await vclaimApi.getSPRIByRegistration(registrationId);
+          spri = res.data?.data || null;
+        } catch { /* ignore */ }
+      }
+      if (!spri && visitId) {
+        try {
+          const res = await vclaimApi.getSPRIByVisit(visitId);
+          spri = res.data?.data || null;
+        } catch { /* ignore */ }
+      }
+      if (cancelled || !spri) return;
+
+      if (spri.is_bpjs && spri.no_spri) {
+        setNoSuratKontrol((prev) => prev || spri!.no_spri);
+      }
+      if (spri.kode_diagnosa) {
+        setDiagAwal((prev) => prev || spri!.kode_diagnosa || "");
+        setNamaDiagnosa((prev) => prev || spri!.nama_diagnosa || spri!.kode_diagnosa || "");
+      }
+      if (spri.kode_dokter) {
+        setKodeDPJP((prev) => prev || spri!.kode_dokter || "");
+        setNamaDPJP((prev) => prev || spri!.nama_dokter || "");
+      }
+    };
+
+    loadSPRIForInpatientSEP();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, initialValues?.jenisPelayanan, registrationId, visitId]);
 
   // Auto fetch kepesertaan saat drawer buka (sekali saja)
   useEffect(() => {
@@ -386,8 +427,14 @@ export function SEPFormSheet({
       return [];
     }
     try {
-      // jnsPelayanan, tglPelayanan, spesialis (dari keyword yang diketik user)
-      const res = await vclaimApi.searchDokterDPJP(jnsPelayanan, tglSEP, keyword);
+      // Untuk UGD/IGD, referensi dokter DPJP BPJS menggunakan jenis pelayanan 1 (Rawat Inap)
+      const isEmergencyPoli =
+        kodePoli.trim().toUpperCase() === "IGD" ||
+        kodePoli.trim().toUpperCase() === "UGD" ||
+        keyword.trim().toUpperCase() === "IGD" ||
+        keyword.trim().toUpperCase() === "UGD";
+      const effectiveJnsPelayanan = isEmergencyPoli ? "1" : jnsPelayanan;
+      const res = await vclaimApi.searchDokterDPJP(effectiveJnsPelayanan, tglSEP, keyword);
       return res.data.data || [];
     } catch {
       return [];
@@ -925,7 +972,13 @@ export function SEPFormSheet({
                         <Label className="text-xs font-medium">Diagnosa Awal (ICD-10) *</Label>
                         <div className="relative">
                           <Input
-                            value={namaDiagnosa ? `${diagAwal} - ${namaDiagnosa}` : ""}
+                            value={
+                              diagAwal
+                                ? namaDiagnosa && namaDiagnosa !== diagAwal
+                                  ? `${diagAwal} - ${namaDiagnosa}`
+                                  : diagAwal
+                                : ""
+                            }
                             placeholder="Pilih diagnosa"
                             readOnly
                             className="h-9 pr-9 text-xs cursor-pointer bg-muted/20"

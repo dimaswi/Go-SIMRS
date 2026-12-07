@@ -24,6 +24,8 @@ import {
   Pencil,
   Trash2,
   Unlink2,
+  Search,
+  X,
 } from "lucide-react";
 import {
   vclaimApi,
@@ -34,6 +36,7 @@ import {
   type PRBFormData,
 } from "@/lib/api/vclaim";
 import { PoliDokterSelector } from "@/components/sep/poli-dokter-selector";
+import { SearchModal } from "@/components/sep/search-modal";
 
 // PRB status options
 const PRB_STATUS_OPTIONS = [
@@ -183,6 +186,9 @@ export function BPJSControlSection({
   const [namaPoli, setNamaPoli] = useState("");
   const [kodeDokter, setKodeDokter] = useState("");
   const [namaDokter, setNamaDokter] = useState("");
+  const [kodeDiagnosa, setKodeDiagnosa] = useState("");
+  const [namaDiagnosa, setNamaDiagnosa] = useState("");
+  const [diagnosaModalOpen, setDiagnosaModalOpen] = useState(false);
 
   // Surat Kontrol specific - version and PRB
   const [version, setVersion] = useState<"v1" | "v2">("v1");
@@ -202,6 +208,13 @@ export function BPJSControlSection({
   useEffect(() => {
     setSPRIResult(existingSPRI || null);
   }, [existingSPRI]);
+
+  useEffect(() => {
+    if (isRawatInap && activeSEP?.diag_awal && !kodeDiagnosa) {
+      setKodeDiagnosa(activeSEP.diag_awal);
+      setNamaDiagnosa(activeSEP.nama_diagnosa || activeSEP.diag_awal);
+    }
+  }, [isRawatInap, activeSEP?.diag_awal, activeSEP?.nama_diagnosa]);
 
   useEffect(() => {
     setSuratKontrolResult(existingSuratKontrol || null);
@@ -385,6 +398,15 @@ export function BPJSControlSection({
     }
   };
 
+  const handleSearchDiagnosa = async (keyword: string) => {
+    try {
+      const res = await vclaimApi.searchDiagnosa(keyword);
+      return res.data.data || [];
+    } catch {
+      return [];
+    }
+  };
+
   // Submit function
   const handleSubmit = async () => {
     const isLocalOnly =
@@ -450,7 +472,8 @@ export function BPJSControlSection({
             nama_poli: namaPoli,
             kode_dokter: kodeDokter,
             nama_dokter: namaDokter,
-            nama_diagnosa: "", // Can be filled if needed
+            kode_diagnosa: kodeDiagnosa || undefined,
+            nama_diagnosa: namaDiagnosa || undefined,
           });
 
           if (res.data.data) {
@@ -463,6 +486,7 @@ export function BPJSControlSection({
               nama: localSPRI.nama,
               kelamin: localSPRI.kelamin,
               tglLahir: localSPRI.tgl_lahir,
+              kodeDiagnosa: localSPRI.kode_diagnosa,
               namaDiagnosa: localSPRI.nama_diagnosa,
             };
             setSPRIResult(mappedResult);
@@ -476,17 +500,25 @@ export function BPJSControlSection({
           const res = await vclaimApi.createSPRI({
             no_kartu: noKartu,
             visit_id: visitId,
+            registration_id: activeSEP?.registration_id || undefined,
             sep_id: activeSEP?.id,
             tgl_rencana_kontrol: tglRencanaKontrol,
             poli_kontrol: kodePoli,
             nama_poli: namaPoli,
             kode_dokter: kodeDokter,
             nama_dokter: namaDokter,
+            kode_diagnosa: kodeDiagnosa || undefined,
+            nama_diagnosa: namaDiagnosa || undefined,
           });
 
           if (res.data.data) {
-            setSPRIResult(res.data.data);
-            onSPRICreated?.(res.data.data);
+            const createdSPRI: VClaimSPRIResponse = {
+              ...res.data.data,
+              kodeDiagnosa: kodeDiagnosa || res.data.data.kodeDiagnosa,
+              namaDiagnosa: namaDiagnosa || res.data.data.namaDiagnosa,
+            };
+            setSPRIResult(createdSPRI);
+            onSPRICreated?.(createdSPRI);
             toast({
               title: "SPRI BPJS Berhasil Dibuat",
               description: `No. SPRI: ${res.data.data.noSPRI}`,
@@ -704,6 +736,15 @@ export function BPJSControlSection({
                 {(isRawatInap ? spriResult?.namaDokter : suratKontrolResult?.namaDokter) || "-"}
               </div>
             </div>
+            {isRawatInap && (spriResult?.kodeDiagnosa || spriResult?.namaDiagnosa) && (
+              <div className="col-span-2 md:col-span-4">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Diagnosa Awal (Untuk SEP Ranap)</span>
+                <div className="font-medium text-foreground">
+                  {spriResult.kodeDiagnosa ? `${spriResult.kodeDiagnosa} - ` : ""}
+                  {spriResult.namaDiagnosa || spriResult.kodeDiagnosa}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : !hideHeaderControls ? (
@@ -805,6 +846,52 @@ export function BPJSControlSection({
             disabled={isDisabled}
             compact
           />
+
+          {/* Diagnosa Awal (SIMRS cache untuk auto-load SEP Rawat Inap) */}
+          {isRawatInap && (
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">
+                Diagnosa Awal (ICD-10){" "}
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  (Opsional untuk BPJS, disimpan agar otomatis terisi saat buat SEP Rawat Inap)
+                </span>
+              </Label>
+              <div className="flex gap-1.5">
+                <div className="relative flex-1">
+                  <Input
+                    value={
+                      kodeDiagnosa
+                        ? namaDiagnosa && namaDiagnosa !== kodeDiagnosa
+                          ? `${kodeDiagnosa} - ${namaDiagnosa}`
+                          : kodeDiagnosa
+                        : ""
+                    }
+                    placeholder="Cari diagnosa ICD-10..."
+                    readOnly
+                    disabled={isDisabled}
+                    onClick={() => !isDisabled && setDiagnosaModalOpen(true)}
+                    className="h-8 pr-8 text-xs rounded-md bg-muted/20 cursor-pointer"
+                  />
+                  <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+                {kodeDiagnosa && !isDisabled && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => {
+                      setKodeDiagnosa("");
+                      setNamaDiagnosa("");
+                    }}
+                    title="Hapus diagnosa"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* PRB Section - Only for Surat Kontrol v2 */}
           {!isRawatInap && version === "v2" && (
@@ -911,6 +998,24 @@ export function BPJSControlSection({
             ? "Aktifkan bridging untuk membuat SPRI (wajib pada rawat inap BPJS)."
             : "Aktifkan bridging jika ingin membuat surat kontrol BPJS untuk kunjungan ulang."}
         </p>
+      )}
+
+      {isRawatInap && (
+        <SearchModal
+          open={diagnosaModalOpen}
+          onOpenChange={setDiagnosaModalOpen}
+          title="Cari Diagnosa Awal (ICD-10)"
+          placeholder="Ketik kode atau nama diagnosa..."
+          columns={[
+            { key: "kode", label: "Kode", width: "100px" },
+            { key: "nama", label: "Nama Diagnosa" },
+          ]}
+          onSearch={handleSearchDiagnosa}
+          onSelect={(item) => {
+            setKodeDiagnosa(item.kode || "");
+            setNamaDiagnosa(item.nama || item.kode || "");
+          }}
+        />
       )}
     </div>
   );

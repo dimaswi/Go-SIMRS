@@ -18,6 +18,7 @@ import {
   Search,
   FileCheck,
   CheckCircle2,
+  X,
 } from "lucide-react";
 import {
   vclaimApi,
@@ -27,6 +28,7 @@ import {
   type VClaimSuratKontrolDetail,
 } from "@/lib/api/vclaim";
 import { PoliDokterSelector } from "./poli-dokter-selector";
+import { SearchModal } from "./search-modal";
 
 interface SPRIFormSheetProps {
   open: boolean;
@@ -72,6 +74,9 @@ export function SPRIFormSheet({
   const [namaPoli, setNamaPoli] = useState("");
   const [kodeDokter, setKodeDokter] = useState("");
   const [namaDokter, setNamaDokter] = useState("");
+  const [kodeDiagnosa, setKodeDiagnosa] = useState("");
+  const [namaDiagnosa, setNamaDiagnosa] = useState("");
+  const [diagnosaModalOpen, setDiagnosaModalOpen] = useState(false);
   const [searchNoSPRI, setSearchNoSPRI] = useState("");
   const [searchingSPRI, setSearchingSPRI] = useState(false);
   const [assigningSPRI, setAssigningSPRI] = useState(false);
@@ -90,6 +95,8 @@ export function SPRIFormSheet({
       setNamaPoli("");
       setKodeDokter("");
       setNamaDokter("");
+      setKodeDiagnosa(activeSEP?.diag_awal || "");
+      setNamaDiagnosa(activeSEP?.nama_diagnosa || activeSEP?.diag_awal || "");
       setSearchNoSPRI("");
       setSearchingSPRI(false);
       setAssigningSPRI(false);
@@ -132,7 +139,19 @@ export function SPRIFormSheet({
 
   const handleSearchPoli = async (keyword: string) => {
     try {
-      const res = await vclaimApi.searchPoliSPRI(keyword);
+      const res = await vclaimApi.searchPoliSPRI(keyword, {
+        nomor: noKartu || undefined,
+        tgl_pelayanan: tglRencanaKontrol || undefined,
+      });
+      return res.data.data || [];
+    } catch {
+      return [];
+    }
+  };
+
+  const handleSearchDiagnosa = async (keyword: string) => {
+    try {
+      const res = await vclaimApi.searchDiagnosa(keyword);
       return res.data.data || [];
     } catch {
       return [];
@@ -185,12 +204,18 @@ export function SPRIFormSheet({
         poli_kontrol: kodePoli,
         nama_poli: namaPoli,
         tgl_rencana_kontrol: tglRencanaKontrol,
+        kode_diagnosa: kodeDiagnosa || undefined,
+        nama_diagnosa: namaDiagnosa || undefined,
         visit_id: visitId,
         registration_id: registrationId || activeSEP?.registration_id || 0,
         sep_id: activeSEP?.id || 0,
       });
 
-      const spriData = res.data.data;
+      const spriData: VClaimSPRIResponse = {
+        ...res.data.data,
+        kodeDiagnosa: kodeDiagnosa || res.data.data?.kodeDiagnosa,
+        namaDiagnosa: namaDiagnosa || res.data.data?.namaDiagnosa,
+      };
 
       toast({
         title: "SPRI Berhasil Dibuat",
@@ -505,10 +530,52 @@ export function SPRIFormSheet({
                   dokterInputPlaceholder="Pilih dokter rawat inap"
                   dokterInputPlaceholderDisabled="Pilih poli & tanggal perintah dulu"
                   dokterHint="Pilih poli dan tanggal perintah rawat inap terlebih dahulu untuk mencari dokter"
-                  poliBPJSMinSearch={3}
-                  dokterBPJSMinSearch={1}
+                  poliBPJSMinSearch={0}
+                  dokterBPJSMinSearch={0}
                   compact={true}
                 />
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">
+                    Diagnosa Awal (ICD-10){" "}
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      (Opsional untuk BPJS, disimpan untuk SEP Rawat Inap)
+                    </span>
+                  </Label>
+                  <div className="flex gap-1.5">
+                    <div className="relative flex-1">
+                      <Input
+                        value={
+                          kodeDiagnosa
+                            ? namaDiagnosa && namaDiagnosa !== kodeDiagnosa
+                              ? `${kodeDiagnosa} - ${namaDiagnosa}`
+                              : kodeDiagnosa
+                            : ""
+                        }
+                        placeholder="Cari diagnosa ICD-10..."
+                        readOnly
+                        onClick={() => setDiagnosaModalOpen(true)}
+                        className="h-8 pr-8 text-xs bg-muted/20 cursor-pointer"
+                      />
+                      <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    </div>
+                    {kodeDiagnosa && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 shrink-0"
+                        onClick={() => {
+                          setKodeDiagnosa("");
+                          setNamaDiagnosa("");
+                        }}
+                        title="Hapus diagnosa"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
                 {tglRencanaKontrol && kodePoli && kodeDokter && (
                   <div className="border-l-2 border-emerald-500 bg-emerald-50/40 px-3 py-2 text-xs space-y-1">
@@ -543,6 +610,22 @@ export function SPRIFormSheet({
           </Button>
         </SheetFooter>
       </SheetContent>
+
+      <SearchModal
+        open={diagnosaModalOpen}
+        onOpenChange={setDiagnosaModalOpen}
+        title="Cari Diagnosa Awal (ICD-10)"
+        placeholder="Ketik kode atau nama diagnosa..."
+        columns={[
+          { key: "kode", label: "Kode", width: "100px" },
+          { key: "nama", label: "Nama Diagnosa" },
+        ]}
+        onSearch={handleSearchDiagnosa}
+        onSelect={(item) => {
+          setKodeDiagnosa(item.kode || "");
+          setNamaDiagnosa(item.nama || item.kode || "");
+        }}
+      />
     </Sheet>
   );
 }

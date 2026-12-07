@@ -776,10 +776,6 @@ export function ReferralDrawer({
       toast({ variant: "destructive", title: "Data tidak lengkap", description: "Tanggal rujukan wajib diisi." });
       return;
     }
-    if (formData.referral_tipe_rujukan !== "2" && !formData.referral_poli_code) {
-      toast({ variant: "destructive", title: "Data tidak lengkap", description: "Poli rujukan wajib diisi untuk tipe 0/1." });
-      return;
-    }
     if (referralMode === "bpjs_v2" && !formData.referral_tgl_rencana_kunjungan) {
       toast({ variant: "destructive", title: "Data tidak lengkap", description: "Tanggal rencana kunjungan wajib diisi untuk V2." });
       return;
