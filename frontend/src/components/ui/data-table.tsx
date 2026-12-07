@@ -341,11 +341,21 @@ export function DataTable<TData, TValue>({
                   ?.renderSubRow as
                   | ((data: TData) => React.ReactNode)
                   | undefined;
+                const getRowClassName = (meta as Record<string, unknown>)
+                  ?.getRowClassName as
+                  | ((data: TData) => string)
+                  | undefined;
+                const customRowClass = getRowClassName
+                  ? getRowClassName(row.original)
+                  : "";
                 return (
                   <React.Fragment key={row.id}>
                     <tr
                       data-state={row.getIsSelected() && "selected"}
-                      className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/50 transition-colors"
+                      className={cn(
+                        "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/50 transition-colors",
+                        customRowClass,
+                      )}
                     >
                       {row.getVisibleCells().map((cell) => (
                         <td

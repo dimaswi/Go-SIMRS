@@ -71,8 +71,8 @@ import { BPJSPageFrame } from "./shared-page-chrome";
 import { PageToolbar } from "@/components/layout/page-shell";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  active: { label: "Aktif", className: "bg-green-50 text-green-700 border-green-200" },
-  used: { label: "Digunakan", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  active: { label: "Aktif (Belum SEP)", className: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700 font-semibold" },
+  used: { label: "Digunakan (Sudah SEP)", className: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold" },
   cancelled: { label: "Dibatalkan", className: "bg-red-50 text-red-700 border-red-200" },
 };
 
@@ -751,11 +751,23 @@ export default function SuratKontrolMonitoringPage() {
     {
       accessorKey: "terbitSEP",
       header: "Terbit SEP",
-      cell: ({ row }) => (
-        <Badge variant="outline" className="text-[10px] rounded-none">
-          {row.original.terbitSEP || "-"}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const val = (row.original.terbitSEP || "").trim();
+        const isSudah = val.toLowerCase() === "sudah";
+        return (
+          <Badge
+            variant="outline"
+            className={cn(
+              "text-[10px] rounded-none font-semibold",
+              isSudah
+                ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
+            )}
+          >
+            {val || "Belum"}
+          </Badge>
+        );
+      },
     },
     {
       id: "actions",
@@ -902,6 +914,12 @@ export default function SuratKontrolMonitoringPage() {
           data={list}
           showSearch={false}
           pageSize={10}
+          meta={{
+            getRowClassName: (item: SuratKontrolLocal) =>
+              item.status === "active"
+                ? "bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/35"
+                : "",
+          }}
         />
       ) : (
         <DataTable
@@ -909,6 +927,12 @@ export default function SuratKontrolMonitoringPage() {
           data={filteredBpjsList}
           showSearch={false}
           pageSize={10}
+          meta={{
+            getRowClassName: (item: VClaimListRencanaKontrolItem) =>
+              (item.terbitSEP || "").trim().toLowerCase() !== "sudah"
+                ? "bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/35"
+                : "",
+          }}
         />
       )}
 

@@ -72,11 +72,11 @@ import { BPJSPageFrame } from "./shared-page-chrome";
 import { PageToolbar } from "@/components/layout/page-shell";
 
 const statusConfig: Record<string, { label: string; variant: string; className: string }> = {
-  active: { label: "Aktif", variant: "outline", className: "bg-green-50 text-green-700 border-green-200" },
-  draft: { label: "Draft Lokal", variant: "outline", className: "bg-amber-50 text-amber-700 border-amber-200" },
-  terdaftar: { label: "Terdaftar", variant: "outline", className: "bg-purple-50 text-purple-700 border-purple-200" },
-  sep_created: { label: "SEP Dibuat", variant: "outline", className: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  used: { label: "Digunakan", variant: "outline", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  active: { label: "Aktif • Belum SEP", variant: "outline", className: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700 font-semibold" },
+  draft: { label: "Draft Lokal • Belum SEP", variant: "outline", className: "bg-amber-50 text-amber-700 border-amber-300" },
+  terdaftar: { label: "Terdaftar • Belum SEP", variant: "outline", className: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700" },
+  sep_created: { label: "SEP Terbit", variant: "outline", className: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold" },
+  used: { label: "Digunakan (SEP)", variant: "outline", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   cancelled: { label: "Dibatalkan", variant: "outline", className: "bg-red-50 text-red-700 border-red-200" },
 };
 
@@ -358,7 +358,15 @@ export default function SPRIMonitoringPage() {
       setDeleteOpen(false);
       loadData();
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Error", description: error.response?.data?.error || "Gagal menghapus SPRI" });
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description:
+          error?.response?.data?.error ||
+          error?.response?.data?.message ||
+          error?.message ||
+          "Gagal menghapus SPRI",
+      });
     } finally {
       setDeleting(false);
     }
@@ -612,11 +620,23 @@ export default function SPRIMonitoringPage() {
     {
       accessorKey: "terbitSEP",
       header: "Terbit SEP",
-      cell: ({ row }) => (
-        <Badge variant="outline" className="text-[10px] rounded-none">
-          {row.original.terbitSEP || "-"}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const val = (row.original.terbitSEP || "").trim();
+        const isSudah = val.toLowerCase() === "sudah";
+        return (
+          <Badge
+            variant="outline"
+            className={cn(
+              "text-[10px] rounded-none font-semibold",
+              isSudah
+                ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
+            )}
+          >
+            {val || "Belum"}
+          </Badge>
+        );
+      },
     },
     {
       id: "actions",
@@ -766,6 +786,12 @@ export default function SPRIMonitoringPage() {
           data={spriList}
           showSearch={false}
           pageSize={10}
+          meta={{
+            getRowClassName: (spri: SPRILocal) =>
+              spri.status === "active" && !spri.inpatient_sep_id
+                ? "bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/35"
+                : "",
+          }}
         />
       ) : (
         <DataTable
@@ -773,6 +799,12 @@ export default function SPRIMonitoringPage() {
           data={filteredBpjsList}
           showSearch={false}
           pageSize={10}
+          meta={{
+            getRowClassName: (item: VClaimListRencanaKontrolItem) =>
+              (item.terbitSEP || "").trim().toLowerCase() !== "sudah"
+                ? "bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/35"
+                : "",
+          }}
         />
       )}
 

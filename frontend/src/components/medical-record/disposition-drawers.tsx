@@ -121,7 +121,7 @@ export interface DispositionFormData {
   transfer_reason?: string;
 }
 
-const DISPOSITION_BODY_CLASS = "mx-auto flex w-full max-w-[1320px] flex-col gap-5 [&_input]:rounded-none [&_input]:border-border/70 [&_input]:bg-background [&_textarea]:rounded-none [&_textarea]:border-border/70 [&_textarea]:bg-background [&_[role=combobox]]:h-10 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:border-border/70 [&_[role=combobox]]:bg-background [&_[role=combobox]]:shadow-none";
+const DISPOSITION_BODY_CLASS = "flex w-full max-w-full flex-col gap-5 [&_input]:rounded-none [&_input]:border-border/70 [&_input]:bg-background [&_textarea]:rounded-none [&_textarea]:border-border/70 [&_textarea]:bg-background [&_[role=combobox]]:h-10 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:border-border/70 [&_[role=combobox]]:bg-background [&_[role=combobox]]:shadow-none";
 const DISPOSITION_TEXTAREA_CLASS = "min-h-[96px] resize-y";
 
 
@@ -160,7 +160,7 @@ function DispositionSheetShell({
 }: DispositionSheetShellProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
+      <SheetContent className="flex w-full max-w-full flex-col gap-0 p-0 sm:w-full sm:max-w-full">
         <div className="flex flex-col border-b px-4 py-2">
           <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
             <div className="space-y-0.5 text-left">
@@ -207,6 +207,10 @@ interface DischargeDrawerProps {
     jenis_kelamin?: string;
   } | null;
   dischargeConditionOptions: { value: string; label: string }[];
+  detectedFollowUp?: {
+    type: "rawat_inap" | "rujuk" | "kontrol" | "pulang";
+    message: string;
+  } | null;
 }
 
 const dischargeDrawerMeta: Record<string, { title: string; description: string; metaLabel: string; icon: LucideIcon }> = {
@@ -228,6 +232,12 @@ const dischargeDrawerMeta: Record<string, { title: string; description: string; 
     metaLabel: "RUJUK",
     icon: Ambulance,
   },
+  rawat_inap: {
+    title: "Pemulangan Pasien (Lanjut Rawat Inap)",
+    description: "Pasien memiliki SPRI aktif dan dilanjutkan ke perawatan rawat inap.",
+    metaLabel: "RAWAT INAP",
+    icon: Hospital,
+  },
   aps: {
     title: "Atas Permintaan Sendiri (APS)",
     description: "Dokumentasikan pasien pulang atas permintaan sendiri beserta kondisi keluarnya.",
@@ -246,11 +256,12 @@ export function DischargeDrawer({
   isDisabled,
   patientData,
   dischargeConditionOptions,
+  detectedFollowUp,
 }: DischargeDrawerProps) {
   const isAPS = formData.disposition_type === "aps";
   const selectedOutcome = isAPS
     ? formData.discharge_status || "pulang"
-    : formData.disposition_type || "pulang";
+    : formData.discharge_status || formData.disposition_type || "pulang";
   const meta =
     dischargeDrawerMeta[isAPS ? "aps" : selectedOutcome] ||
     dischargeDrawerMeta.pulang;
@@ -297,8 +308,18 @@ export function DischargeDrawer({
       railPoints={[]}
       footer={footer}
       patientData={patientData}
-      bodyClassName="mx-auto flex w-full max-w-[1100px] flex-col divide-y divide-border/70"
+      bodyClassName="flex w-full max-w-full flex-col divide-y divide-border/70"
     >
+      {detectedFollowUp && detectedFollowUp.type !== "pulang" && (
+        <div className="py-2 first:pt-1">
+          <Alert className="rounded-none border-emerald-300 bg-emerald-50/70 py-2 dark:border-emerald-800 dark:bg-emerald-950/30">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <AlertDescription className="text-xs text-emerald-900 dark:text-emerald-200">
+              {detectedFollowUp.message}
+            </AlertDescription>
+          </Alert>
+        </div>
+      )}
       {/* Discharge Condition & Instructions */}
       <div className="py-3 first:pt-1 last:pb-1 space-y-3">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

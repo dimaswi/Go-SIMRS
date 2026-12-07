@@ -139,6 +139,8 @@ export function DispositionForm({
   const [pendingOrdersInfo, setPendingOrdersInfo] = useState<PendingOrdersInfo | null>(null);
 
   const [spriResult, setSpriResult] = useState<(VClaimSPRIResponse & { id?: number }) | null>(null);
+  const [hasActiveKontrol, setHasActiveKontrol] = useState(false);
+  const [hasActiveRujukan, setHasActiveRujukan] = useState(false);
   const [patientData, setPatientData] = useState<{
     id: number;
     no_rm: string;
@@ -260,24 +262,56 @@ export function DispositionForm({
           }
         }
 
-        try {
-          const spriResponse = await vclaimApi.getSPRIByVisit(visitId);
-          if (spriResponse.data?.data) {
-            const spriData = spriResponse.data.data;
-            setSpriResult({
-              id: spriData.id,
-              noSPRI: spriData.no_spri,
-              tglRencanaKontrol: spriData.tgl_rencana_kontrol,
-              namaDokter: spriData.nama_dokter,
-              noKartu: spriData.no_kartu,
-              nama: spriData.nama,
-              kelamin: spriData.kelamin,
-              tglLahir: spriData.tgl_lahir,
-              namaDiagnosa: spriData.nama_diagnosa,
-            });
-          }
-        } catch {
-          setSpriResult(null);
+        const regId = visitRes?.data?.registration_id;
+        const [spriSettled, skSettled, refSettled] = await Promise.allSettled([
+          vclaimApi.getSPRIByVisit(visitId).catch(() =>
+            regId ? vclaimApi.getSPRIByRegistration(regId) : Promise.reject()
+          ),
+          vclaimApi.getSuratKontrolByVisit(visitId).catch(() =>
+            regId ? vclaimApi.getSuratKontrolByRegistration(regId) : Promise.reject()
+          ),
+          vclaimApi.getRujukanByVisit(visitId),
+        ]);
+
+        let detectedSpri: (VClaimSPRIResponse & { id?: number }) | null = null;
+        if (spriSettled.status === "fulfilled" && spriSettled.value?.data?.data && spriSettled.value.data.data.status !== "cancelled") {
+          const spriData = spriSettled.value.data.data;
+          detectedSpri = {
+            id: spriData.id,
+            noSPRI: spriData.no_spri,
+            tglRencanaKontrol: spriData.tgl_rencana_kontrol,
+            namaDokter: spriData.nama_dokter,
+            noKartu: spriData.no_kartu,
+            nama: spriData.nama,
+            kelamin: spriData.kelamin,
+            tglLahir: spriData.tgl_lahir,
+            namaDiagnosa: spriData.nama_diagnosa,
+          };
+        }
+        setSpriResult(detectedSpri);
+
+        const hasSK =
+          (skSettled.status === "fulfilled" && Boolean(skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled")) ||
+          Boolean(dispRes?.data?.follow_up_registration_id);
+        setHasActiveKontrol(hasSK);
+
+        const hasRef =
+          (refSettled.status === "fulfilled" && Boolean(refSettled.value?.data?.data && refSettled.value.data.data.status !== "cancelled")) ||
+          Boolean(dispRes?.data?.referral_facility || dispRes?.data?.referral_reason);
+        setHasActiveRujukan(hasRef);
+
+        if (!dispRes?.data?.disposition_type) {
+          const autoOutcome = detectedSpri
+            ? "rawat_inap"
+            : hasRef
+              ? "rujuk"
+              : hasSK
+                ? "kontrol"
+                : "pulang";
+          setFormData((prev) => ({
+            ...prev,
+            discharge_status: prev.discharge_status || autoOutcome,
+          }));
         }
       } finally {
         setLoading(false);
@@ -365,17 +399,60 @@ export function DispositionForm({
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const recommendedOutcome: "rawat_inap" | "rujuk" | "kontrol" | "pulang" = spriResult
+    ? "rawat_inap"
+    : hasActiveRujukan
+      ? "rujuk"
+      : hasActiveKontrol
+        ? "kontrol"
+        : "pulang";
+
+  const detectedFollowUpBanner: { type: "rawat_inap" | "rujuk" | "kontrol" | "pulang"; message: string } | null =
+    spriResult
+      ? {
+          type: "rawat_inap",
+          message: `Pasien memiliki SPRI terbit (${spriResult.noSPRI}) — Tindak lanjut otomatis diarahkan ke Rawat Inap.`,
+        }
+      : hasActiveRujukan
+        ? {
+            type: "rujuk",
+            message: "Pasien memiliki Surat Rujukan aktif — Tindak lanjut otomatis diarahkan ke Rujuk.",
+          }
+        : hasActiveKontrol
+          ? {
+              type: "kontrol",
+              message: "Pasien memiliki Surat Kontrol / Jadwal Kontrol aktif — Tindak lanjut otomatis diarahkan ke Kontrol.",
+            }
+          : null;
+
   const handleDispositionSelect = (type: string) => {
+    if (type === "rawat_inap") {
+      setFormData((prev) => ({
+        ...prev,
+        disposition_type: "rawat_inap",
+        discharge_status: "rawat_inap",
+      }));
+      setAdmissionDrawerOpen(true);
+      return;
+    }
+
+    if (type === "aps") {
+      setFormData((prev) => ({
+        ...prev,
+        disposition_type: "aps",
+        discharge_status: recommendedOutcome === "pulang" ? prev.discharge_status || "pulang" : recommendedOutcome,
+      }));
+      setDischargeDrawerOpen(true);
+      return;
+    }
+
+    // type === "pulang": tentukan otomatis berdasarkan SPRI -> Rawat Inap, Rujukan -> Rujuk, Kontrol -> Kontrol, lainnya -> Pulang
     setFormData((prev) => ({
       ...prev,
-      disposition_type: type,
-      discharge_status: type === "aps" ? prev.discharge_status || "pulang" : type,
+      disposition_type: recommendedOutcome,
+      discharge_status: recommendedOutcome,
     }));
-    if (type === "rawat_inap") {
-      setAdmissionDrawerOpen(true);
-    } else {
-      setDischargeDrawerOpen(true);
-    }
+    setDischargeDrawerOpen(true);
   };
 
   const handleSubmit = async () => {
@@ -426,7 +503,7 @@ export function DispositionForm({
         return admissionResponse.data.data.request_number;
       };
 
-      if (formData.disposition_type === "rawat_inap") {
+      if (formData.disposition_type === "rawat_inap" && !dischargeDrawerOpen) {
         let admissionMsg = "";
         try {
           const reqNo = await ensureAdmissionRequestIfNeeded();
@@ -463,9 +540,13 @@ export function DispositionForm({
       }
 
       let dischargeAdmissionMsg = "";
-      if (formData.discharge_status === "rawat_inap") {
-        const reqNo = await ensureAdmissionRequestIfNeeded();
-        if (reqNo) dischargeAdmissionMsg = ` • Permintaan Rawat Inap ${reqNo}`;
+      if (formData.disposition_type === "rawat_inap" || formData.discharge_status === "rawat_inap") {
+        try {
+          const reqNo = await ensureAdmissionRequestIfNeeded();
+          if (reqNo) dischargeAdmissionMsg = ` • Permintaan Rawat Inap ${reqNo}`;
+        } catch {
+          // ignore if admission request creation not needed/blocked
+        }
       }
 
       const payload = {
@@ -719,6 +800,7 @@ export function DispositionForm({
         isDisabled={isDisabled || readOnly}
         patientData={patientData}
         dischargeConditionOptions={dischargeConditionOptions}
+        detectedFollowUp={detectedFollowUpBanner}
       />
 
       {/* Admission Drawer (Lanjut Rawat Inap) */}
