@@ -299,6 +299,19 @@ export function BPJSControlSection({
     }));
   };
 
+  const startEditSPRI = () => {
+    if (!spriResult) return;
+    setTglRencanaKontrol(spriResult.tglRencanaKontrol || defaultTanggalKontrol);
+    setKodePoli(spriResult.kodePoli || "");
+    setNamaPoli(spriResult.namaPoli || "");
+    setKodeDokter(spriResult.kodeDokter || "");
+    setNamaDokter(spriResult.namaDokter || "");
+    setKodeDiagnosa(spriResult.kodeDiagnosa || "");
+    setNamaDiagnosa(spriResult.namaDiagnosa || spriResult.kodeDiagnosa || "");
+    setWantsBPJSControl(true);
+    setIsEditingExisting(true);
+  };
+
   const startEditSuratKontrol = async () => {
     if (!suratKontrolResult) return;
     try {
@@ -309,14 +322,25 @@ export function BPJSControlSection({
       setNamaPoli(local.nama_poli || "");
       setKodeDokter(local.kode_dokter || "");
       setNamaDokter(local.nama_dokter || suratKontrolResult.namaDokter || "");
+      if (local.is_prb) {
+        setVersion("v2");
+        setIsPRB(true);
+        setKdStatusPRB(local.kd_status_prb || "");
+        if (local.data_prb) {
+          try {
+            setDataPRB(typeof local.data_prb === "string" ? JSON.parse(local.data_prb) : local.data_prb);
+          } catch {
+            setDataPRB({});
+          }
+        }
+      }
       setWantsBPJSControl(true);
       setIsEditingExisting(true);
-    } catch (err: any) {
-      toast({
-        title: "Gagal membuka mode edit",
-        description: err?.response?.data?.error || err?.message || "Detail Surat Kontrol lokal tidak ditemukan.",
-        variant: "destructive",
-      });
+    } catch {
+      setTglRencanaKontrol(suratKontrolResult.tglRencanaKontrol || defaultTanggalKontrol);
+      setNamaDokter(suratKontrolResult.namaDokter || "");
+      setWantsBPJSControl(true);
+      setIsEditingExisting(true);
     }
   };
 
@@ -348,7 +372,7 @@ export function BPJSControlSection({
 
   const handleDeleteSuratKontrol = async () => {
     if (!suratKontrolResult?.noSuratKontrol) return;
-    if (!window.confirm(`Hapus Surat Kontrol BPJS ${suratKontrolResult.noSuratKontrol}?`)) return;
+    if (!window.confirm(`Hapus Surat Kontrol ${suratKontrolResult.noSuratKontrol}?`)) return;
 
     setDeletingExisting(true);
     try {
@@ -359,7 +383,7 @@ export function BPJSControlSection({
       onSuratKontrolCleared?.();
       toast({
         title: "Berhasil",
-        description: "Surat Kontrol BPJS berhasil dihapus.",
+        description: "Surat Kontrol berhasil dihapus.",
       });
     } catch (err: any) {
       toast({
@@ -455,8 +479,42 @@ export function BPJSControlSection({
     setLoading(true);
     try {
       if (isRawatInap) {
-        // Create SPRI - use patient's no_bpjs if SEP not available
+        // Create or Update SPRI - use patient's no_bpjs if SEP not available
         const noKartu = activeSEP?.no_kartu || patient?.no_bpjs || "";
+
+        if (spriResult && isEditingExisting) {
+          const res = await vclaimApi.updateSPRI(spriResult.noSPRI, {
+            no_kartu: noKartu || undefined,
+            kode_dokter: kodeDokter,
+            nama_dokter: namaDokter,
+            poli_kontrol: kodePoli,
+            nama_poli: namaPoli,
+            tgl_rencana_kontrol: tglRencanaKontrol,
+            kode_diagnosa: kodeDiagnosa || undefined,
+            nama_diagnosa: namaDiagnosa || undefined,
+            local_only: isLocalOnly,
+          });
+
+          if (res.data.data) {
+            const updatedSPRI: VClaimSPRIResponse = {
+              ...res.data.data,
+              kodePoli,
+              namaPoli,
+              kodeDokter,
+              isBPJS: !isLocalOnly,
+              kodeDiagnosa: kodeDiagnosa || res.data.data.kodeDiagnosa,
+              namaDiagnosa: namaDiagnosa || res.data.data.namaDiagnosa,
+            };
+            setSPRIResult(updatedSPRI);
+            onSPRICreated?.(updatedSPRI);
+            setIsEditingExisting(false);
+            toast({
+              title: "SPRI Berhasil Diperbarui",
+              description: `No. SPRI: ${updatedSPRI.noSPRI}`,
+            });
+          }
+          return;
+        }
 
         if (isLocalOnly) {
           const res = await vclaimApi.createLocalSPRI({
@@ -532,17 +590,19 @@ export function BPJSControlSection({
           }
         }
       } else {
-        if (suratKontrolResult && isEditingExisting && !isLocalOnly) {
+        if (suratKontrolResult && isEditingExisting) {
           const res = await vclaimApi.updateSuratKontrol(suratKontrolResult.noSuratKontrol, {
+            no_sep: activeSEP?.no_sep || undefined,
             kode_dokter: kodeDokter,
             nama_dokter: namaDokter,
             poli_kontrol: kodePoli,
             nama_poli: namaPoli,
             tgl_rencana_kontrol: tglRencanaKontrol,
             version,
-            is_prb: version === "v2" && isPRB,
-            kd_status_prb: version === "v2" && isPRB ? kdStatusPRB : undefined,
-            data_prb: version === "v2" && isPRB ? dataPRB : undefined,
+            is_prb: !isLocalOnly && version === "v2" && isPRB,
+            kd_status_prb: !isLocalOnly && version === "v2" && isPRB ? kdStatusPRB : undefined,
+            data_prb: !isLocalOnly && version === "v2" && isPRB ? dataPRB : undefined,
+            local_only: isLocalOnly,
           });
 
           if (res.data.data) {
@@ -644,7 +704,14 @@ export function BPJSControlSection({
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               <span className="text-xs font-semibold text-foreground">
-                {isRawatInap ? "SPRI" : "Surat Kontrol"} BPJS Terbit
+                {isRawatInap
+                  ? spriResult?.isBPJS === false || spriResult?.noSPRI?.startsWith("LOCAL-")
+                    ? "SPRI Lokal Terbit"
+                    : "SPRI BPJS Terbit"
+                  : suratKontrolResult?.noSuratKontrol?.toUpperCase().includes("LOKAL") ||
+                      suratKontrolResult?.noSuratKontrol?.toUpperCase().includes("LOCAL")
+                    ? "Surat Kontrol Lokal Terbit"
+                    : "Surat Kontrol BPJS Terbit"}
               </span>
               <Badge variant="outline" className="h-5 px-2 font-mono text-[10px]">
                 {isRawatInap ? spriResult?.noSPRI : suratKontrolResult?.noSuratKontrol}
@@ -653,6 +720,17 @@ export function BPJSControlSection({
 
             {isRawatInap && spriResult && (
               <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={startEditSPRI}
+                  disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  title="Edit SPRI"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -973,7 +1051,19 @@ export function BPJSControlSection({
           )}
 
           {/* Submit Button */}
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end gap-2 pt-1">
+            {isEditingExisting && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditingExisting(false)}
+                disabled={loading}
+                className="h-8 text-xs"
+              >
+                Batal Edit
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"
@@ -989,7 +1079,7 @@ export function BPJSControlSection({
               ) : (
                 <>
                   <FileCheck className="h-3.5 w-3.5 mr-1.5" />
-                  Buat {isRawatInap ? "SPRI" : "Surat Kontrol"}
+                  {isEditingExisting ? "Update" : "Buat"} {isRawatInap ? "SPRI" : "Surat Kontrol"}
                 </>
               )}
             </Button>

@@ -24,6 +24,7 @@ import {
   Plus,
   Save,
   Trash2,
+  Pencil,
   XCircle,
   ArrowRight,
   Ban,
@@ -152,6 +153,7 @@ export function FollowUpLettersForm({
   const [savingReferral, setSavingReferral] = useState(false);
   const [bpjsSubmitting, setBpjsSubmitting] = useState(false);
   const [deletingManualReferral, setDeletingManualReferral] = useState(false);
+  const [isEditingReferral, setIsEditingReferral] = useState(false);
 
   // Search/create modals for referral
   const [diagnosaModalOpen, setDiagnosaModalOpen] = useState(false);
@@ -310,7 +312,6 @@ export function FollowUpLettersForm({
           ...prev,
           referral_no_sep: prev.referral_no_sep || sepLocal?.no_sep || "",
         }));
-        setReferralMode((prev) => (prev === "manual" ? "bpjs_v2" : prev));
       } else {
         setSpriMode((prev) => (visit?.registration?.patient?.no_bpjs ? prev : "local"));
         setSkdpMode((prev) => (prev === "bpjs_v1" ? "local_skdp" : prev));
@@ -396,6 +397,15 @@ export function FollowUpLettersForm({
         loadedRef = null;
       }
       setBpjsReferral(loadedRef);
+      setIsEditingReferral(false);
+      if (loadedRef) {
+        if (loadedRef.version === "v1") setReferralMode("bpjs_v1");
+        else if (loadedRef.version === "v2") setReferralMode("bpjs_v2");
+      } else if (disp?.referral_facility || disp?.referral_reason) {
+        setReferralMode("manual");
+      } else if (sepLocal?.no_sep) {
+        setReferralMode((prev) => (prev === "manual" ? "bpjs_v2" : prev));
+      }
 
       updateIndicators(loadedSpri, loadedSK, disp, loadedRef);
     } catch {
@@ -595,6 +605,7 @@ export function FollowUpLettersForm({
         title: "Berhasil",
         description: "Data surat rujukan berhasil disimpan.",
       });
+      setIsEditingReferral(false);
       await loadAllData();
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
       onUpdate?.();
@@ -678,11 +689,14 @@ export function FollowUpLettersForm({
         sep_id: activeSEP?.id,
         tgl_rujukan: referralForm.referral_tgl_rujukan,
         ppk_dirujuk: referralForm.referral_ppk_code,
+        nama_ppk_dirujuk: referralForm.referral_facility || undefined,
         jns_pelayanan: referralForm.referral_jns_pelayanan || "2",
         catatan: referralForm.referral_reason || "",
         diag_rujukan: referralForm.referral_diag_code,
+        diag_rujukan_nama: selectedDiagnosaNama || undefined,
         tipe_rujukan: referralForm.referral_tipe_rujukan || "0",
         poli_rujukan: referralForm.referral_tipe_rujukan === "2" ? "" : referralForm.referral_poli_code || "",
+        poli_rujukan_nama: referralForm.referral_tipe_rujukan === "2" ? "" : selectedPoliNama || undefined,
       };
 
       let noRujukan = referralForm.referral_no_rujukan || "";
@@ -729,6 +743,7 @@ export function FollowUpLettersForm({
         title: "Berhasil",
         description: noRujukan ? `Rujukan BPJS ${noRujukan} berhasil disimpan.` : "Rujukan BPJS berhasil disimpan.",
       });
+      setIsEditingReferral(false);
       await loadAllData();
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
       onUpdate?.();
@@ -744,14 +759,19 @@ export function FollowUpLettersForm({
   };
 
   const deleteBPJSReferral = async () => {
-    if (!referralForm.referral_no_rujukan) return;
-    if (!window.confirm(`Hapus rujukan BPJS ${referralForm.referral_no_rujukan}?`)) return;
+    const targetNoRujukan = referralForm.referral_no_rujukan || bpjsReferral?.no_rujukan;
+    if (!targetNoRujukan) return;
+    if (!window.confirm(`Hapus rujukan BPJS ${targetNoRujukan}?`)) return;
     setBpjsSubmitting(true);
     try {
-      await vclaimApi.deleteRujukan(referralForm.referral_no_rujukan);
+      await vclaimApi.deleteRujukan(targetNoRujukan);
+      if (hasSavedManualReferral) {
+        await medicalRecordsApi.deleteVisitReferral(visitId).catch(() => {});
+      }
       setRefField("referral_no_rujukan", "");
       setRefField("referral_khusus_id", "");
       setBpjsReferral(null);
+      setIsEditingReferral(false);
       toast({ title: "Berhasil", description: "Rujukan BPJS berhasil dihapus." });
       await loadAllData();
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
@@ -792,6 +812,7 @@ export function FollowUpLettersForm({
         procedure_codes: procedureCodes,
       });
       toast({ title: "Berhasil", description: "Rujukan khusus BPJS berhasil dibuat." });
+      setIsEditingReferral(false);
       await loadAllData();
     } catch (err: any) {
       toast({
@@ -831,6 +852,10 @@ export function FollowUpLettersForm({
         noSPRI: spriDoc.no_spri,
         tglRencanaKontrol: spriDoc.tgl_rencana_kontrol,
         namaDokter: spriDoc.nama_dokter,
+        kodeDokter: spriDoc.kode_dokter,
+        kodePoli: spriDoc.kode_poli,
+        namaPoli: spriDoc.nama_poli,
+        isBPJS: spriDoc.is_bpjs,
         noKartu: spriDoc.no_kartu,
         nama: spriDoc.nama,
         kelamin: spriDoc.kelamin,
@@ -1056,29 +1081,31 @@ export function FollowUpLettersForm({
             )}
 
             <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                      Formulir SPRI
-                    </h4>
-                  </div>
-                  <div className="w-[230px]">
-                    <Combobox
-                      options={[
-                        { value: "bpjs", label: "SPRI BPJS (VClaim)" },
-                        { value: "local", label: "SPRI Lokal (Draft SIMRS)" },
-                      ]}
-                      value={spriMode}
-                      onValueChange={(val) => setSpriMode((val || "bpjs") as SPRIMode)}
-                      placeholder="Pilih jalur SPRI..."
-                      searchPlaceholder="Cari jalur..."
-                      disabled={readOnly}
-                      className="h-8 rounded-none text-xs"
-                    />
+              {!hasSavedSPRI && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                        Formulir SPRI
+                      </h4>
+                    </div>
+                    <div className="w-[230px]">
+                      <Combobox
+                        options={[
+                          { value: "bpjs", label: "SPRI BPJS (VClaim)" },
+                          { value: "local", label: "SPRI Lokal (Draft SIMRS)" },
+                        ]}
+                        value={spriMode}
+                        onValueChange={(val) => setSpriMode((val || "bpjs") as SPRIMode)}
+                        placeholder="Pilih jalur SPRI..."
+                        searchPlaceholder="Cari jalur..."
+                        disabled={readOnly}
+                        className="h-8 rounded-none text-xs"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
               <BPJSControlSection
                 dispositionType="rawat_inap"
                 activeSEP={activeSEP}
@@ -1112,25 +1139,27 @@ export function FollowUpLettersForm({
               <div className="flex flex-wrap items-center gap-3">
                 <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Jenis Surat Kontrol
+                    {hasSavedSKDP ? "Surat Kontrol Aktif" : "Jenis Surat Kontrol"}
                   </h4>
                 </div>
-                <div className="w-[270px]">
-                  <Combobox
-                    options={[
-                      { value: "bpjs_v1", label: "Surat Kontrol BPJS V1 (Standar)" },
-                      { value: "bpjs_v2", label: "Surat Kontrol BPJS V2 (PRB)" },
-                      { value: "local_skdp", label: "Surat Kontrol Lokal (SIMRS)" },
-                      { value: "simrs_schedule", label: "Jadwal Kontrol SIMRS (Antrean & QR)" },
-                    ]}
-                    value={skdpMode}
-                    onValueChange={(val) => setSkdpMode((val || "bpjs_v1") as SKDPMode)}
-                    placeholder="Pilih jenis surat kontrol..."
-                    searchPlaceholder="Cari jenis..."
-                    disabled={readOnly}
-                    className="h-8 rounded-none text-xs"
-                  />
-                </div>
+                {!hasSavedSKDP && (
+                  <div className="w-[270px]">
+                    <Combobox
+                      options={[
+                        { value: "bpjs_v1", label: "Surat Kontrol BPJS V1 (Standar)" },
+                        { value: "bpjs_v2", label: "Surat Kontrol BPJS V2 (PRB)" },
+                        { value: "local_skdp", label: "Surat Kontrol Lokal (SIMRS)" },
+                        { value: "simrs_schedule", label: "Jadwal Kontrol SIMRS (Antrean & QR)" },
+                      ]}
+                      value={skdpMode}
+                      onValueChange={(val) => setSkdpMode((val || "bpjs_v1") as SKDPMode)}
+                      placeholder="Pilih jenis surat kontrol..."
+                      searchPlaceholder="Cari jenis..."
+                      disabled={readOnly}
+                      className="h-8 rounded-none text-xs"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -1338,28 +1367,31 @@ export function FollowUpLettersForm({
               <div className="flex flex-wrap items-center gap-3">
                 <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Jalur Rujukan
+                    {canPrintReferral && !isEditingReferral ? "Surat Rujukan Aktif" : "Jalur Rujukan"}
                   </h4>
                 </div>
-                <div className="w-[220px]">
-                  <Combobox
-                    options={[
-                      { value: "manual", label: "Manual SIMRS" },
-                      { value: "bpjs_v1", label: "BPJS V1" },
-                      { value: "bpjs_v2", label: "BPJS V2" },
-                      { value: "bpjs_khusus", label: "BPJS Khusus" },
-                    ]}
-                    value={referralMode}
-                    onValueChange={(val) => setReferralMode((val || "manual") as ReferralMode)}
-                    placeholder="Pilih jalur rujukan..."
-                    searchPlaceholder="Cari jalur..."
-                    className="h-8 rounded-none text-xs"
-                  />
-                </div>
+                {(!canPrintReferral || isEditingReferral) && (
+                  <div className="w-[220px]">
+                    <Combobox
+                      options={[
+                        { value: "manual", label: "Manual SIMRS" },
+                        { value: "bpjs_v1", label: "BPJS V1" },
+                        { value: "bpjs_v2", label: "BPJS V2" },
+                        { value: "bpjs_khusus", label: "BPJS Khusus" },
+                      ]}
+                      value={referralMode}
+                      onValueChange={(val) => setReferralMode((val || "manual") as ReferralMode)}
+                      placeholder="Pilih jalur rujukan..."
+                      searchPlaceholder="Cari jalur..."
+                      disabled={readOnly}
+                      className="h-8 rounded-none text-xs"
+                    />
+                  </div>
+                )}
               </div>
 
               {canPrintReferral && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Button
                     type="button"
                     size="sm"
@@ -1387,16 +1419,50 @@ export function FollowUpLettersForm({
                     <Printer className="h-3.5 w-3.5" />
                     Cetak Surat Rujukan
                   </Button>
-                  {!readOnly && hasSavedManualReferral && (
+                  {!readOnly && !isEditingReferral && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-none text-xs gap-1.5"
+                      onClick={() => {
+                        if (hasSavedBPJSReferral) {
+                          setReferralMode(bpjsReferral?.version === "v1" ? "bpjs_v1" : "bpjs_v2");
+                        } else {
+                          setReferralMode("manual");
+                        }
+                        setIsEditingReferral(true);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  )}
+                  {!readOnly && isEditingReferral && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-none text-xs"
+                      onClick={() => setIsEditingReferral(false)}
+                    >
+                      Batal Edit
+                    </Button>
+                  )}
+                  {!readOnly && (
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       className="h-8 rounded-none text-xs text-destructive hover:text-destructive gap-1.5"
-                      onClick={handleDeleteManualReferral}
-                      disabled={deletingManualReferral}
+                      onClick={hasSavedBPJSReferral ? deleteBPJSReferral : handleDeleteManualReferral}
+                      disabled={deletingManualReferral || bpjsSubmitting}
                     >
-                      {deletingManualReferral ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      {deletingManualReferral || bpjsSubmitting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
                       Hapus Rujukan
                     </Button>
                   )}
@@ -1404,6 +1470,135 @@ export function FollowUpLettersForm({
               )}
             </div>
 
+            {canPrintReferral && !isEditingReferral ? (
+              <div className="space-y-3">
+                <div className="border-l-4 border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                        {hasSavedBPJSReferral ? "Rujukan BPJS Terbit" : "Surat Rujukan Manual Tersimpan"}
+                      </span>
+                      {bpjsReferral?.no_rujukan && (
+                        <Badge variant="outline" className="rounded-none font-mono text-[11px]">
+                          {bpjsReferral.no_rujukan}
+                        </Badge>
+                      )}
+                      {hasSavedBPJSReferral && (
+                        <Badge variant="secondary" className="rounded-none text-[10px]">
+                          {bpjsReferral?.version === "v1" ? "BPJS V1" : "BPJS V2"}
+                        </Badge>
+                      )}
+                      {bpjsReferral?.is_khusus && (
+                        <Badge variant="secondary" className="rounded-none text-[10px]">
+                          Rujukan Khusus
+                        </Badge>
+                      )}
+                    </div>
+                    {!readOnly && hasSavedBPJSReferral && !bpjsReferral?.is_khusus && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-none text-xs"
+                        onClick={() => {
+                          setReferralMode("bpjs_khusus");
+                          setIsEditingReferral(true);
+                        }}
+                      >
+                        Buat Rujukan Khusus
+                      </Button>
+                    )}
+                  </div>
+
+                  {hasSavedBPJSReferral && bpjsReferral ? (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-2 text-xs pt-1">
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">No. SEP</span>
+                        <div className="font-mono font-medium text-foreground">{bpjsReferral.no_sep || "-"}</div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Tgl Rujukan</span>
+                        <div className="font-medium text-foreground">
+                          {bpjsReferral.tgl_rujukan || "-"}
+                          {bpjsReferral.tgl_rencana_kunjungan ? ` · Rencana: ${bpjsReferral.tgl_rencana_kunjungan}` : ""}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Faskes Dirujuk</span>
+                        <div className="font-medium text-foreground">
+                          {bpjsReferral.nama_ppk_dirujuk || bpjsReferral.ppk_dirujuk || "-"}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Poli Tujuan</span>
+                        <div className="font-medium text-foreground">
+                          {bpjsReferral.poli_rujukan_nama || bpjsReferral.poli_rujukan || "-"}
+                        </div>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Diagnosa</span>
+                        <div className="font-medium text-foreground">
+                          {bpjsReferral.diag_rujukan
+                            ? `${bpjsReferral.diag_rujukan}${bpjsReferral.diag_rujukan_nama ? ` - ${bpjsReferral.diag_rujukan_nama}` : ""}`
+                            : "-"}
+                        </div>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Catatan</span>
+                        <div className="font-medium text-foreground">
+                          {bpjsReferral.catatan || disposition?.referral_reason || "-"}
+                        </div>
+                      </div>
+                      {bpjsReferral.is_khusus && (
+                        <div className="col-span-2 md:col-span-4 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-200/70 dark:border-emerald-800/70 pt-2">
+                          <div className="text-xs text-muted-foreground">
+                            Rujukan Khusus · ID:{" "}
+                            <span className="font-mono font-medium text-foreground">{bpjsReferral.khusus_id_rujukan || "-"}</span>
+                            {bpjsReferral.khusus_diagnosa_codes && (
+                              <> · Dx: <span className="font-mono text-foreground">{bpjsReferral.khusus_diagnosa_codes}</span></>
+                            )}
+                            {bpjsReferral.khusus_procedure_codes && (
+                              <> · Proc: <span className="font-mono text-foreground">{bpjsReferral.khusus_procedure_codes}</span></>
+                            )}
+                          </div>
+                          {!readOnly && bpjsReferral.khusus_id_rujukan && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              className="h-7 rounded-none text-xs"
+                              onClick={deleteRujukanKhusus}
+                              disabled={bpjsSubmitting}
+                            >
+                              Hapus Rujukan Khusus
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-xs pt-1">
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fasilitas Tujuan</span>
+                        <div className="font-medium text-foreground">{disposition?.referral_facility || "-"}</div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Spesialis / Urgensi</span>
+                        <div className="font-medium text-foreground">
+                          {disposition?.referral_specialist || "-"} · {disposition?.referral_urgency || "elektif"}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Alasan Rujukan</span>
+                        <div className="font-medium text-foreground">{disposition?.referral_reason || "-"}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
             {referralMode === "manual" && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1829,6 +2024,8 @@ export function FollowUpLettersForm({
                   </div>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         )}

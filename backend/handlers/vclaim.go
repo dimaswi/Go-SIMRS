@@ -730,7 +730,7 @@ func VClaimDeleteRujukanKhusus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Rujukan khusus BPJS berhasil dihapus", "data": gin.H{"id_rujukan": deletedID}})
 }
 
-// VClaimGetRujukanByVisit returns latest active local BPJS referral linked to a visit.
+// VClaimGetRujukanByVisit returns latest active local BPJS referral linked to a visit (or its registration).
 func VClaimGetRujukanByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -739,7 +739,16 @@ func VClaimGetRujukanByVisit(c *gin.Context) {
 	}
 
 	var referral models.BPJSReferral
-	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&referral).Error; err != nil {
+	err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&referral).Error
+	if err != nil {
+		var visit models.Visit
+		if vErr := database.DB.Select("id", "registration_id").First(&visit, visitID).Error; vErr == nil && visit.RegistrationID > 0 {
+			err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
+				Order("created_at DESC").
+				First(&referral).Error
+		}
+	}
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Rujukan BPJS tidak ditemukan"})
 		return
 	}
@@ -2315,7 +2324,7 @@ func CreateLocalSuratKontrol(c *gin.Context) {
 	})
 }
 
-// GetSPRIByVisit mendapatkan SPRI berdasarkan visit ID
+// GetSPRIByVisit mendapatkan SPRI berdasarkan visit ID (dengan fallback registration / admission request / patient aktif)
 func GetSPRIByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -2324,9 +2333,50 @@ func GetSPRIByVisit(c *gin.Context) {
 	}
 
 	var spri models.SPRI
-	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").
+	err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").
 		Order("created_at DESC").
-		First(&spri).Error; err != nil {
+		First(&spri).Error
+	if err != nil {
+		var visit models.Visit
+		if vErr := database.DB.Select("id", "registration_id", "created_at").First(&visit, visitID).Error; vErr == nil {
+			if visit.RegistrationID > 0 {
+				err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
+					Order("created_at DESC").
+					First(&spri).Error
+			}
+			// Fallback via AdmissionRequest (jika SPRI dibuat saat proses rawat inap / visit rawat inap terkait)
+			if err != nil {
+				var admReqs []models.AdmissionRequest
+				database.DB.Select("id", "inpatient_visit_id").
+					Where("source_visit_id = ? AND inpatient_visit_id IS NOT NULL", visit.ID).
+					Find(&admReqs)
+				var visitIDs []uint
+				for _, ar := range admReqs {
+					if ar.InpatientVisitID != nil && *ar.InpatientVisitID > 0 {
+						visitIDs = append(visitIDs, *ar.InpatientVisitID)
+					}
+				}
+				if len(visitIDs) > 0 {
+					err = database.DB.Where("visit_id IN ? AND status = ?", visitIDs, "active").
+						Order("created_at DESC").
+						First(&spri).Error
+				}
+			}
+			// Fallback via patient_id untuk SPRI aktif yang dibuat sejak kunjungan ini atau tanggal kontrol >= tanggal kunjungan
+			if err != nil && visit.RegistrationID > 0 {
+				var reg models.Registration
+				if rErr := database.DB.Select("id", "patient_id").First(&reg, visit.RegistrationID).Error; rErr == nil && reg.PatientID > 0 {
+					visitWindowStart := visit.CreatedAt.Add(-24 * time.Hour)
+					visitDate := visit.CreatedAt.Format("2006-01-02")
+					err = database.DB.Where("patient_id = ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
+						reg.PatientID, "active", visitWindowStart, visitDate).
+						Order("created_at DESC").
+						First(&spri).Error
+				}
+			}
+		}
+	}
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "SPRI tidak ditemukan"})
 		return
 	}
@@ -2551,6 +2601,9 @@ func VClaimUpdateSPRI(c *gin.Context) {
 		PoliKontrol       string `json:"poli_kontrol" binding:"required"`
 		NamaPoli          string `json:"nama_poli"`
 		TglRencanaKontrol string `json:"tgl_rencana_kontrol" binding:"required"`
+		KodeDiagnosa      string `json:"kode_diagnosa"`
+		NamaDiagnosa      string `json:"nama_diagnosa"`
+		LocalOnly         bool   `json:"local_only"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -2566,15 +2619,14 @@ func VClaimUpdateSPRI(c *gin.Context) {
 		return
 	}
 
-	client, err := bpjs.NewVClaimClient()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
-		return
-	}
-
 	// Cari SPRI di database lokal (jika tidak ditemukan, langsung update ke BPJS VClaim)
 	var spri models.SPRI
 	if err := database.DB.Where("no_spri = ?", noSPRI).First(&spri).Error; err != nil {
+		client, clientErr := bpjs.NewVClaimClient()
+		if clientErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + clientErr.Error()})
+			return
+		}
 		result, err := client.UpdateSPRI(noSPRI, input.NoKartu, input.KodeDokter, input.PoliKontrol, input.TglRencanaKontrol, user.Username)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal update SPRI di BPJS: " + err.Error()})
@@ -2584,6 +2636,46 @@ func VClaimUpdateSPRI(c *gin.Context) {
 			"message": "SPRI berhasil diupdate di BPJS",
 			"data":    result,
 		})
+		return
+	}
+
+	if !spri.IsBPJS && input.LocalOnly {
+		updates := map[string]interface{}{
+			"kode_dokter":         input.KodeDokter,
+			"nama_dokter":         input.NamaDokter,
+			"kode_poli":           input.PoliKontrol,
+			"nama_poli":           input.NamaPoli,
+			"tgl_rencana_kontrol": input.TglRencanaKontrol,
+			"kode_diagnosa":       strings.TrimSpace(input.KodeDiagnosa),
+			"nama_diagnosa":       strings.TrimSpace(input.NamaDiagnosa),
+		}
+		if err := database.DB.Model(&spri).Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update SPRI lokal: " + err.Error()})
+			return
+		}
+		namaDiag := strings.TrimSpace(input.NamaDiagnosa)
+		if namaDiag == "" {
+			namaDiag = spri.NamaDiagnosa
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"message": "SPRI lokal berhasil diupdate",
+			"data": &bpjs.SPRIResponse{
+				NoSPRI:            spri.NoSPRI,
+				TglRencanaKontrol: input.TglRencanaKontrol,
+				NamaDokter:        input.NamaDokter,
+				NoKartu:           spri.NoKartu,
+				Nama:              spri.Nama,
+				Kelamin:           spri.Kelamin,
+				TglLahir:          spri.TglLahir,
+				NamaDiagnosa:      namaDiag,
+			},
+		})
+		return
+	}
+
+	client, err := bpjs.NewVClaimClient()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
 		return
 	}
 
@@ -2611,11 +2703,14 @@ func VClaimUpdateSPRI(c *gin.Context) {
 			"nama_poli":           input.NamaPoli,
 			"tgl_rencana_kontrol": input.TglRencanaKontrol,
 		}
+		if strings.TrimSpace(input.KodeDiagnosa) != "" || strings.TrimSpace(input.NamaDiagnosa) != "" {
+			updates["kode_diagnosa"] = strings.TrimSpace(input.KodeDiagnosa)
+			updates["nama_diagnosa"] = strings.TrimSpace(input.NamaDiagnosa)
+		} else if result.NamaDiagnosa != "" {
+			updates["nama_diagnosa"] = result.NamaDiagnosa
+		}
 		if result.NamaDokter != "" {
 			updates["nama_dokter"] = result.NamaDokter
-		}
-		if result.NamaDiagnosa != "" {
-			updates["nama_diagnosa"] = result.NamaDiagnosa
 		}
 		if result.Nama != "" {
 			updates["nama"] = result.Nama
@@ -2653,11 +2748,14 @@ func VClaimUpdateSPRI(c *gin.Context) {
 		"nama_poli":           input.NamaPoli,
 		"tgl_rencana_kontrol": input.TglRencanaKontrol,
 	}
+	if strings.TrimSpace(input.KodeDiagnosa) != "" || strings.TrimSpace(input.NamaDiagnosa) != "" {
+		updates["kode_diagnosa"] = strings.TrimSpace(input.KodeDiagnosa)
+		updates["nama_diagnosa"] = strings.TrimSpace(input.NamaDiagnosa)
+	} else if result.NamaDiagnosa != "" {
+		updates["nama_diagnosa"] = result.NamaDiagnosa
+	}
 	if result.NamaDokter != "" {
 		updates["nama_dokter"] = result.NamaDokter
-	}
-	if result.NamaDiagnosa != "" {
-		updates["nama_diagnosa"] = result.NamaDiagnosa
 	}
 
 	if err := database.DB.Model(&spri).Updates(updates).Error; err != nil {
@@ -2685,7 +2783,8 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 		PoliKontrol       string `json:"poli_kontrol" binding:"required"`
 		NamaPoli          string `json:"nama_poli"`
 		TglRencanaKontrol string `json:"tgl_rencana_kontrol" binding:"required"`
-		
+		LocalOnly         bool   `json:"local_only"`
+
 		// PRB
 		IsPRB       bool                   `json:"is_prb"`
 		KdStatusPRB string                 `json:"kd_status_prb"`
@@ -2709,6 +2808,40 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 	// Cari Surat Kontrol di database lokal (opsional; fallback ke input.NoSEP untuk data BPJS langsung)
 	var sk models.SuratKontrol
 	localFound := database.DB.Where("no_surat_kontrol = ?", noSuratKontrol).First(&sk).Error == nil
+
+	upperNoSK := strings.ToUpper(noSuratKontrol)
+	isLocalRecord := (localFound && strings.TrimSpace(sk.NoSEP) == "") ||
+		strings.Contains(upperNoSK, "LOKAL") ||
+		strings.Contains(upperNoSK, "LOCAL") ||
+		input.LocalOnly
+
+	if localFound && isLocalRecord {
+		updates := map[string]interface{}{
+			"kode_dokter":         input.KodeDokter,
+			"nama_dokter":         input.NamaDokter,
+			"kode_poli":           input.PoliKontrol,
+			"nama_poli":           input.NamaPoli,
+			"tgl_rencana_kontrol": input.TglRencanaKontrol,
+		}
+		if err := database.DB.Model(&sk).Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update Surat Kontrol lokal: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Surat Kontrol lokal berhasil diupdate",
+			"data": &bpjs.SuratKontrolResponse{
+				NoSuratKontrol:    sk.NoSuratKontrol,
+				TglRencanaKontrol: input.TglRencanaKontrol,
+				NamaDokter:        input.NamaDokter,
+				NoKartu:           sk.NoKartu,
+				Nama:              sk.Nama,
+				Kelamin:           sk.Kelamin,
+				TglLahir:          sk.TglLahir,
+				NamaDiagnosa:      sk.NamaDiagnosa,
+			},
+		})
+		return
+	}
 
 	noSEP := strings.TrimSpace(input.NoSEP)
 	if localFound && sk.NoSEP != "" {
@@ -2846,7 +2979,8 @@ func VClaimDeleteSPRI(c *gin.Context) {
 		}
 	}
 
-	// Hapus record lokal (soft delete via DeletedAt)
+	// Tandai status cancelled dan soft delete record lokal
+	_ = database.DB.Model(&spri).Update("status", "cancelled").Error
 	if err := database.DB.Delete(&spri).Error; err != nil {
 		if spri.IsBPJS {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "SPRI dihapus dari BPJS namun gagal menghapus data lokal: " + err.Error()})
@@ -3355,7 +3489,7 @@ func generateKodeBookingSuratKontrol(tanggal time.Time, kodePoli string) string 
 	return fmt.Sprintf("SK%s%s%s", dateStr, kodePoli, timeSuffix)
 }
 
-// GetSuratKontrolByVisit mendapatkan surat kontrol berdasarkan visit ID
+// GetSuratKontrolByVisit mendapatkan surat kontrol berdasarkan visit ID (dengan fallback registration ID)
 func GetSuratKontrolByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -3364,9 +3498,18 @@ func GetSuratKontrolByVisit(c *gin.Context) {
 	}
 
 	var suratKontrol models.SuratKontrol
-	if err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").
+	err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").
 		Order("created_at DESC").
-		First(&suratKontrol).Error; err != nil {
+		First(&suratKontrol).Error
+	if err != nil {
+		var visit models.Visit
+		if vErr := database.DB.Select("id", "registration_id").First(&visit, visitID).Error; vErr == nil && visit.RegistrationID > 0 {
+			err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
+				Order("created_at DESC").
+				First(&suratKontrol).Error
+		}
+	}
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Surat Kontrol tidak ditemukan"})
 		return
 	}
@@ -3374,7 +3517,7 @@ func GetSuratKontrolByVisit(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": suratKontrol})
 }
 
-// GetSuratKontrolByRegistration mendapatkan surat kontrol berdasarkan registration ID
+// GetSuratKontrolByRegistration mendapatkan surat kontrol berdasarkan registration ID (dengan fallback join visits)
 func GetSuratKontrolByRegistration(c *gin.Context) {
 	registrationID := c.Param("registrationId")
 	if registrationID == "" {
@@ -3383,9 +3526,16 @@ func GetSuratKontrolByRegistration(c *gin.Context) {
 	}
 
 	var suratKontrol models.SuratKontrol
-	if err := database.DB.Where("registration_id = ? AND status = ?", registrationID, "active").
+	err := database.DB.Where("registration_id = ? AND status = ?", registrationID, "active").
 		Order("created_at DESC").
-		First(&suratKontrol).Error; err != nil {
+		First(&suratKontrol).Error
+	if err != nil {
+		err = database.DB.Joins("JOIN visits ON visits.id = surat_kontrol.visit_id").
+			Where("visits.registration_id = ? AND surat_kontrol.status = ?", registrationID, "active").
+			Order("surat_kontrol.created_at DESC").
+			First(&suratKontrol).Error
+	}
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Surat Kontrol tidak ditemukan"})
 		return
 	}
@@ -3682,7 +3832,7 @@ func GetSuratKontrolLocal(c *gin.Context) {
 	})
 }
 
-// VClaimDeleteSuratKontrol menghapus surat kontrol
+// VClaimDeleteSuratKontrol menghapus surat kontrol (BPJS dan/atau lokal)
 func VClaimDeleteSuratKontrol(c *gin.Context) {
 	noSuratKontrol := c.Param("noSuratKontrol")
 	if noSuratKontrol == "" {
@@ -3698,23 +3848,36 @@ func VClaimDeleteSuratKontrol(c *gin.Context) {
 		return
 	}
 
-	client, err := bpjs.NewVClaimClient()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
-		return
-	}
+	var sk models.SuratKontrol
+	localFound := database.DB.Where("no_surat_kontrol = ?", noSuratKontrol).First(&sk).Error == nil
+	upperNoSK := strings.ToUpper(noSuratKontrol)
+	isLocal := (localFound && strings.TrimSpace(sk.NoSEP) == "") ||
+		strings.Contains(upperNoSK, "LOKAL") ||
+		strings.Contains(upperNoSK, "LOCAL")
 
-	// Delete from BPJS
-	if err := client.DeleteSuratKontrol(noSuratKontrol, user.Username); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal menghapus Surat Kontrol: " + err.Error()})
-		return
+	if !isLocal {
+		client, err := bpjs.NewVClaimClient()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+			return
+		}
+
+		// Delete from BPJS
+		if err := client.DeleteSuratKontrol(noSuratKontrol, user.Username); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal menghapus Surat Kontrol: " + err.Error()})
+			return
+		}
 	}
 
 	// Update status di database (SuratKontrol dan SPRI jika cocok)
 	database.DB.Model(&models.SuratKontrol{}).Where("no_surat_kontrol = ?", noSuratKontrol).Update("status", "cancelled")
 	database.DB.Model(&models.SPRI{}).Where("no_spri = ?", noSuratKontrol).Update("status", "cancelled")
 
-	c.JSON(http.StatusOK, gin.H{"message": "Surat Kontrol berhasil dihapus"})
+	msg := "Surat Kontrol berhasil dihapus"
+	if isLocal {
+		msg = "Surat Kontrol lokal berhasil dihapus"
+	}
+	c.JSON(http.StatusOK, gin.H{"message": msg})
 }
 
 // DeleteSuratKontrolLocal melepas assignment surat kontrol lokal tanpa call BPJS.

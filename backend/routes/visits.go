@@ -79,7 +79,7 @@ func SetupVisitRoutes(r *gin.Engine) {
 		visits.POST("/:id/body-markers", middleware.RequirePermission("medical_records.physical_exam"), handlers.SaveBodyMarkers)
 		visits.PUT("/:id/body-markers", middleware.RequirePermission("medical_records.physical_exam"), handlers.SaveBodyMarkers)
 		visits.DELETE("/:id/disposition", middleware.RequirePermission("visits.delete"), handlers.CancelDisposition)
-		visits.DELETE("/:id/follow-up-registration", middleware.RequirePermission("visits.delete"), handlers.CancelFollowUpRegistration)
+		visits.DELETE("/:id/follow-up-registration", middleware.RequireAnyPermission("visits.delete", "medical_records.disposition"), handlers.CancelFollowUpRegistration)
 		visits.GET("/:id/pending-orders", handlers.CheckPendingOrders)
 
 		// Consultation - untuk visit konsultasi
