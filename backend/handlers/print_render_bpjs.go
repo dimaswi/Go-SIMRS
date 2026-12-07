@@ -116,18 +116,20 @@ func addBPJSDocSignatureImpl(pdf *gofpdf.Fpdf, city, doctorName, label, docNumbe
 	pdf.SetTextColor(0, 0, 0)
 }
 
+type followUpA5ExtraRow struct {
+	Label string
+	Value string
+}
+
 type followUpA5PrintData struct {
 	IsSPRI         bool
 	IsBPJS         bool
-	SourceLabel    string
 	HeaderTitle    string // "SURAT RENCANA KONTROL" | "SURAT PERINTAH RAWAT INAP (SPRI)"
-	DocNumberLabel string // "No. Surat RS" | "No. Surat Kontrol" | "No. SPRI"
+	DocNumberLabel string // "No. Surat" | "No. Surat Kontrol" | "No. SPRI"
 	DocNumber      string
 	IntroText      string
 	TanggalDisplay string
 	JamDisplay     string
-	QRPayload      string
-	AntrianDisplay string
 	Nama           string
 	NoRM           string
 	NoKartu        string
@@ -137,13 +139,12 @@ type followUpA5PrintData struct {
 	Tujuan         string
 	Diagnosa       string
 	Keterangan     string
+	ExtraRows      []followUpA5ExtraRow
 	TerapiLines    []string
 	CityDate       string
 	DoctorName     string
 	DocType        string
 	DocID          uint
-	BPJSDetail     *bpjs.SuratKontrolDetailResponse
-	BPJSError      string
 }
 
 func resolveVisitClinicalPrintInfo(visitID *uint, registrationID *uint) (diag string, notes string, terapi []string) {
@@ -305,6 +306,132 @@ func formatFollowUpGender(raw string) string {
 	}
 }
 
+func appendBPJSDetailExtraRowsAndNotes(
+	extraRows []followUpA5ExtraRow,
+	visitNotes string,
+	bpjsDetail *bpjs.SuratKontrolDetailResponse,
+	isPRB bool,
+	kdStatusPRB string,
+	namaStatusPRB string,
+) ([]followUpA5ExtraRow, string) {
+	if bpjsDetail != nil && bpjsDetail.Sep != nil {
+		s := bpjsDetail.Sep
+		var sepParts []string
+		if strings.TrimSpace(s.NoSep) != "" {
+			sepParts = append(sepParts, strings.TrimSpace(s.NoSep))
+		}
+		var sepMeta []string
+		if strings.TrimSpace(s.TglSep) != "" {
+			sepMeta = append(sepMeta, "Tgl: "+strings.TrimSpace(s.TglSep))
+		}
+		if strings.TrimSpace(s.JnsPelayanan) != "" {
+			sepMeta = append(sepMeta, strings.TrimSpace(s.JnsPelayanan))
+		}
+		if strings.TrimSpace(s.Poli) != "" {
+			sepMeta = append(sepMeta, strings.TrimSpace(s.Poli))
+		}
+		if len(sepMeta) > 0 {
+			sepParts = append(sepParts, "("+strings.Join(sepMeta, " | ")+")")
+		}
+		if len(sepParts) > 0 {
+			extraRows = append(extraRows, followUpA5ExtraRow{
+				Label: "SEP Asal",
+				Value: strings.Join(sepParts, " "),
+			})
+		}
+
+		var faskesParts []string
+		if pu := strings.TrimSpace(s.ProvUmum.NmProvider); pu != "" {
+			if s.ProvUmum.KdProvider != "" {
+				faskesParts = append(faskesParts, fmt.Sprintf("%s (%s)", pu, strings.TrimSpace(s.ProvUmum.KdProvider)))
+			} else {
+				faskesParts = append(faskesParts, pu)
+			}
+		}
+		if pp := strings.TrimSpace(s.ProvPerujuk.NmProviderPerujuk); pp != "" {
+			rjk := "Perujuk: " + pp
+			if s.ProvPerujuk.KdProviderPerujuk != "" {
+				rjk += " (" + strings.TrimSpace(s.ProvPerujuk.KdProviderPerujuk) + ")"
+			}
+			faskesParts = append(faskesParts, rjk)
+		}
+		if nr := strings.TrimSpace(s.ProvPerujuk.NoRujukan); nr != "" {
+			rjkNo := "No. Rujukan: " + nr
+			if tr := strings.TrimSpace(s.ProvPerujuk.TglRujukan); tr != "" {
+				rjkNo += " (" + tr + ")"
+			}
+			faskesParts = append(faskesParts, rjkNo)
+		}
+		if ar := strings.TrimSpace(s.ProvPerujuk.AsalRujukan); ar != "" {
+			faskesParts = append(faskesParts, "Asal: "+ar)
+		}
+		if len(faskesParts) > 0 {
+			extraRows = append(extraRows, followUpA5ExtraRow{
+				Label: "Faskes / Rujukan",
+				Value: strings.Join(faskesParts, " | "),
+			})
+		}
+	}
+
+	var noteParts []string
+	if strings.TrimSpace(visitNotes) != "" {
+		noteParts = append(noteParts, strings.TrimSpace(visitNotes))
+	}
+	if bpjsDetail != nil {
+		var jnsParts []string
+		if strings.TrimSpace(bpjsDetail.JnsKontrol) != "" || strings.TrimSpace(bpjsDetail.NamaJnsKontrol) != "" {
+			jnsStr := strings.TrimSpace(bpjsDetail.JnsKontrol)
+			if strings.TrimSpace(bpjsDetail.NamaJnsKontrol) != "" {
+				if jnsStr != "" {
+					jnsStr += " (" + strings.TrimSpace(bpjsDetail.NamaJnsKontrol) + ")"
+				} else {
+					jnsStr = strings.TrimSpace(bpjsDetail.NamaJnsKontrol)
+				}
+			}
+			jnsParts = append(jnsParts, "Jenis: "+jnsStr)
+		}
+		if strings.TrimSpace(bpjsDetail.FlagKontrol) != "" {
+			jnsParts = append(jnsParts, "Flag Kontrol: "+strings.TrimSpace(bpjsDetail.FlagKontrol))
+		}
+		if len(jnsParts) > 0 {
+			noteParts = append(noteParts, strings.Join(jnsParts, " | "))
+		}
+	}
+
+	var prbParts []string
+	if isPRB {
+		prbLbl := strings.TrimSpace(namaStatusPRB)
+		if prbLbl == "" {
+			prbLbl = strings.TrimSpace(kdStatusPRB)
+		}
+		if prbLbl != "" {
+			prbParts = append(prbParts, prbLbl)
+		}
+	}
+	if bpjsDetail != nil && bpjsDetail.FormPRB != nil {
+		if kd := strings.TrimSpace(bpjsDetail.FormPRB.KdStatusPRB); kd != "" && (len(prbParts) == 0 || !strings.Contains(prbParts[0], kd)) {
+			prbParts = append(prbParts, "Kd:"+kd)
+		}
+		if len(bpjsDetail.FormPRB.Data) > 0 {
+			keys := make([]string, 0, len(bpjsDetail.FormPRB.Data))
+			for k, v := range bpjsDetail.FormPRB.Data {
+				if v != nil {
+					keys = append(keys, k)
+				}
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				prbParts = append(prbParts, fmt.Sprintf("%s=%v", k, bpjsDetail.FormPRB.Data[k]))
+			}
+		}
+	}
+	if len(prbParts) > 0 {
+		noteParts = append(noteParts, "PRB: "+strings.Join(prbParts, ", "))
+	}
+
+	return extraRows, strings.Join(noteParts, " | ")
+}
+
 func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([]byte, error) {
 	// A5 Landscape: 210mm x 148mm
 	pdf := gofpdf.New("L", "mm", "A5", "")
@@ -383,18 +510,11 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	pdf.SetXY(titleX, y+5.5)
 	pdf.CellFormat(titleW, 5.2, data.HeaderTitle, "", 1, "L", false, 0, "")
 
-	// Top-Right Number + Source Tag
+	// Top-Right Number
 	rightX := pageW - rightM - rightColW
 	pdf.SetFont("Arial", "B", 10)
-	pdf.SetXY(rightX, y+0.5)
+	pdf.SetXY(rightX, y+2.5)
 	pdf.CellFormat(rightColW, 5.2, fmt.Sprintf("%s : %s", data.DocNumberLabel, data.DocNumber), "", 1, "R", false, 0, "")
-	if data.SourceLabel != "" {
-		pdf.SetFont("Arial", "", 7.5)
-		pdf.SetTextColor(90, 90, 90)
-		pdf.SetXY(rightX, y+5.8)
-		pdf.CellFormat(rightColW, 4, data.SourceLabel, "", 1, "R", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-	}
 
 	// Subtle divider under header
 	y = 20.5
@@ -402,33 +522,15 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	pdf.SetLineWidth(0.25)
 	pdf.Line(leftM, y, pageW-rightM, y)
 
-	// === QR CODE + ANTRIAN BLOCK ON RIGHT ===
-	qrBoxW := 34.0
-	qrX := pageW - rightM - qrBoxW
-	qrSize := 21.0
-	qrImgBytes := generateQRCode(data.QRPayload)
-	if qrImgBytes != nil {
-		imgName := fmt.Sprintf("qr_a5_%s_%d", strings.ReplaceAll(data.DocNumber, "/", "_"), time.Now().UnixNano())
-		pdf.RegisterImageReader(imgName, "PNG", bytes.NewReader(qrImgBytes))
-		imgX := qrX + (qrBoxW-qrSize)/2
-		pdf.Image(imgName, imgX, y+2, qrSize, qrSize, false, "PNG", 0, "")
-		addLogoOverlayOnQR(pdf, imgX, y+2, qrSize)
-	}
-	pdf.SetFont("Arial", "B", 8)
-	pdf.SetXY(qrX, y+24)
-	antrianText := "Antrian : " + strings.TrimSpace(data.AntrianDisplay)
-	pdf.CellFormat(qrBoxW, 4.2, antrianText, "", 1, "C", false, 0, "")
-
-	// === LEFT MAIN BLOCK ===
-	y += 2.0
-	leftBlockW := contentW - qrBoxW - 3 // ~153mm beside QR
+	// === MAIN CONTENT BLOCK ===
+	y += 2.5
 	labelW := 34.0
 	colonW := 3.0
 
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(leftBlockW, 4.5, data.IntroText, "", 1, "L", false, 0, "")
-	y += 4.6
+	pdf.CellFormat(contentW, 4.5, data.IntroText, "", 1, "L", false, 0, "")
+	y += 4.8
 
 	// Highlighted Tanggal row (e.g. 07-12-2026 & 06:30:00)
 	tanggalLine := data.TanggalDisplay
@@ -439,40 +541,35 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	pdf.SetXY(leftM, y)
 	pdf.CellFormat(labelW, 4.8, "Tanggal", "", 0, "L", false, 0, "")
 	pdf.CellFormat(colonW, 4.8, ":", "", 0, "L", false, 0, "")
-	pdf.CellFormat(leftBlockW-labelW-colonW, 4.8, tanggalLine, "", 1, "L", false, 0, "")
+	pdf.CellFormat(contentW-labelW-colonW, 4.8, tanggalLine, "", 1, "L", false, 0, "")
 	y += 5.5
 
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(leftBlockW, 4.5, "Untuk Pasien dengan :", "", 1, "L", false, 0, "")
-	y += 4.6
+	pdf.CellFormat(contentW, 4.5, "Untuk Pasien dengan :", "", 1, "L", false, 0, "")
+	y += 4.8
 
 	drawKV := func(label, val string, maxValChars int) {
 		if val == "" {
 			val = "-"
 		}
-		// Once past QR block, expand width cleanly
-		rowW := contentW
-		if y < 49.0 {
-			rowW = leftBlockW
-		}
-		valW := rowW - labelW - colonW
+		valW := contentW - labelW - colonW
 		pdf.SetFont("Arial", "", 8.2)
 		pdf.SetXY(leftM, y)
-		pdf.CellFormat(labelW, 4.1, label, "", 0, "L", false, 0, "")
-		pdf.CellFormat(colonW, 4.1, ":", "", 0, "L", false, 0, "")
+		pdf.CellFormat(labelW, 4.2, label, "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "L", false, 0, "")
 		if maxValChars > 0 {
 			val = truncateText(val, maxValChars)
 		}
-		pdf.MultiCell(valW, 4.0, val, "", "L", false)
+		pdf.MultiCell(valW, 4.1, val, "", "L", false)
 		if pdf.GetY() <= y {
-			y += 4.1
+			y += 4.2
 		} else {
-			y = pdf.GetY()
+			y = pdf.GetY() + 0.3
 		}
 	}
 
-	drawKV("Nama", data.Nama, 65)
+	drawKV("Nama", data.Nama, 90)
 	rmAndCard := strings.TrimSpace(data.NoRM)
 	if rmAndCard == "" {
 		rmAndCard = "-"
@@ -483,7 +580,7 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 			rmAndCard += " (" + strings.TrimSpace(data.HakKelas) + ")"
 		}
 	}
-	drawKV("Nomor RM", rmAndCard, 85)
+	drawKV("Nomor RM", rmAndCard, 110)
 
 	dobVal := data.TanggalLahir
 	if dobVal == "" {
@@ -492,36 +589,38 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	if data.JenisKelamin != "" && data.JenisKelamin != "-" {
 		dobVal += "  (" + data.JenisKelamin + ")"
 	}
-	drawKV("Tanggal Lahir", dobVal, 65)
-	drawKV("Tujuan", data.Tujuan, 85)
-	drawKV("Diagnosa", data.Diagnosa, 95)
-	drawKV("Keterangan", data.Keterangan, 95)
+	drawKV("Tanggal Lahir", dobVal, 90)
+	drawKV("Tujuan", data.Tujuan, 115)
+	drawKV("Diagnosa", data.Diagnosa, 120)
+	for _, ex := range data.ExtraRows {
+		if strings.TrimSpace(ex.Value) != "" {
+			drawKV(ex.Label, ex.Value, 125)
+		}
+	}
+	drawKV("Keterangan", data.Keterangan, 130)
 
-	// Terapi (multi-line compact list, capped cleanly to avoid overflowing A5 height)
+	// Terapi (multi-line compact list, capped cleanly before bottom signature)
 	pdf.SetFont("Arial", "", 8.2)
 	pdf.SetXY(leftM, y)
-	pdf.CellFormat(labelW, 4.0, "Terapi", "", 0, "L", false, 0, "")
-	pdf.CellFormat(colonW, 4.0, ":", "", 0, "L", false, 0, "")
+	pdf.CellFormat(labelW, 4.1, "Terapi", "", 0, "L", false, 0, "")
+	pdf.CellFormat(colonW, 4.1, ":", "", 0, "L", false, 0, "")
 	if len(data.TerapiLines) == 0 {
-		pdf.CellFormat(contentW-labelW-colonW, 4.0, "-", "", 1, "L", false, 0, "")
-		y += 4.2
+		pdf.CellFormat(contentW-labelW-colonW, 4.1, "-", "", 1, "L", false, 0, "")
+		y += 4.4
 	} else {
-		maxLines := 3
-		if data.BPJSDetail == nil {
-			maxLines = 5
+		maxLines := 6
+		if y > 96 {
+			maxLines = 4
 		}
 		shown := data.TerapiLines
 		if len(shown) > maxLines {
 			shown = append(append([]string{}, shown[:maxLines-1]...), fmt.Sprintf("... (+%d item lainnya)", len(data.TerapiLines)-(maxLines-1)))
 		}
 		terapiValW := contentW - labelW - colonW
-		if y < 49.0 {
-			terapiValW = leftBlockW - labelW - colonW
-		}
 		for idx, line := range shown {
 			pdf.SetXY(leftM+labelW+colonW, y)
-			pdf.CellFormat(terapiValW, 3.8, truncateText(line, 92), "", 1, "L", false, 0, "")
-			y += 3.8
+			pdf.CellFormat(terapiValW, 4.0, truncateText(line, 110), "", 1, "L", false, 0, "")
+			y += 4.0
 			if idx >= maxLines-1 {
 				break
 			}
@@ -529,113 +628,12 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 		y += 0.6
 	}
 
-	// === BPJS VCLAIM DETAIL RESPONSE BLOCK (/RencanaKontrol/noSuratKontrol/{parameter}) ===
-	sigReserveY := 121.0
-	if data.BPJSDetail != nil {
-		d := data.BPJSDetail
-		boxY := y + 1.0
-		if boxY < 79.0 {
-			boxY = 79.0
-		}
-		maxBoxBottom := sigReserveY - 2.0 // 119mm max
-		if boxY < maxBoxBottom-12 {
-			pdf.SetDrawColor(195, 195, 195)
-			pdf.SetFillColor(248, 250, 252)
-			pdf.Rect(leftM, boxY, contentW, maxBoxBottom-boxY, "DF")
-
-			pdf.SetFont("Arial", "B", 6.8)
-			pdf.SetTextColor(40, 40, 40)
-			pdf.SetXY(leftM+2, boxY+1.0)
-			pdf.CellFormat(contentW-4, 3.4, "RESPONSE BPJS VCLAIM (/RencanaKontrol/noSuratKontrol)", "", 1, "L", false, 0, "")
-			pdf.SetTextColor(0, 0, 0)
-
-			colW := (contentW - 6) / 2
-			col1X := leftM + 2
-			col2X := leftM + 4 + colW
-			lblW := 27.0
-			valW := colW - lblW
-
-			drawMiniRow := func(x, cy float64, lbl, val string) float64 {
-				if cy > maxBoxBottom-3.2 {
-					return cy
-				}
-				if strings.TrimSpace(val) == "" {
-					val = "-"
-				}
-				pdf.SetFont("Arial", "", 6.5)
-				pdf.SetTextColor(70, 70, 70)
-				pdf.SetXY(x, cy)
-				pdf.CellFormat(lblW, 3.1, lbl, "", 0, "L", false, 0, "")
-				pdf.SetTextColor(0, 0, 0)
-				pdf.CellFormat(valW, 3.1, ": "+truncateText(val, 46), "", 0, "L", false, 0, "")
-				return cy + 3.2
-			}
-
-			c1Y := boxY + 4.8
-			c1Y = drawMiniRow(col1X, c1Y, "No. Surat Kontrol", d.NoSuratKontrol)
-			c1Y = drawMiniRow(col1X, c1Y, "Jenis Kontrol", fmt.Sprintf("%s - %s (Flag: %s)", d.JnsKontrol, d.NamaJnsKontrol, d.FlagKontrol))
-			c1Y = drawMiniRow(col1X, c1Y, "Tgl Terbit / Rencana", fmt.Sprintf("%s / %s", d.TglTerbit, d.TglRencanaKontrol))
-			c1Y = drawMiniRow(col1X, c1Y, "Poli Tujuan", fmt.Sprintf("%s - %s", d.PoliTujuan, d.NamaPoliTujuan))
-			c1Y = drawMiniRow(col1X, c1Y, "Dokter Tujuan", fmt.Sprintf("%s - %s", d.KodeDokter, d.NamaDokter))
-			c1Y = drawMiniRow(col1X, c1Y, "Dokter Pembuat", fmt.Sprintf("%s - %s", d.KodeDokterPembuat, d.NamaDokterPembuat))
-
-			// Form PRB (non-null data entries)
-			prbSummary := "-"
-			if d.FormPRB != nil {
-				var prbParts []string
-				if strings.TrimSpace(d.FormPRB.KdStatusPRB) != "" {
-					prbParts = append(prbParts, "Kd:"+d.FormPRB.KdStatusPRB)
-				}
-				if len(d.FormPRB.Data) > 0 {
-					keys := make([]string, 0, len(d.FormPRB.Data))
-					for k, v := range d.FormPRB.Data {
-						if v != nil {
-							keys = append(keys, k)
-						}
-					}
-					sort.Strings(keys)
-					for _, k := range keys {
-						prbParts = append(prbParts, fmt.Sprintf("%s=%v", k, d.FormPRB.Data[k]))
-					}
-				}
-				if len(prbParts) > 0 {
-					prbSummary = strings.Join(prbParts, ", ")
-				}
-			}
-			c1Y = drawMiniRow(col1X, c1Y, "Form PRB", prbSummary)
-
-			c2Y := boxY + 4.8
-			if d.Sep != nil {
-				s := d.Sep
-				c2Y = drawMiniRow(col2X, c2Y, "No. SEP / Tgl SEP", fmt.Sprintf("%s (%s)", s.NoSep, s.TglSep))
-				c2Y = drawMiniRow(col2X, c2Y, "Pelayanan / Poli", fmt.Sprintf("%s | %s", s.JnsPelayanan, s.Poli))
-				c2Y = drawMiniRow(col2X, c2Y, "Diagnosa SEP", s.Diagnosa)
-				c2Y = drawMiniRow(col2X, c2Y, "Peserta BPJS", fmt.Sprintf("%s - %s (%s, %s, Kls:%s)", s.Peserta.NoKartu, s.Peserta.Nama, s.Peserta.Kelamin, s.Peserta.TglLahir, s.Peserta.HakKelas))
-				c2Y = drawMiniRow(col2X, c2Y, "Prov Umum", fmt.Sprintf("%s - %s", s.ProvUmum.KdProvider, s.ProvUmum.NmProvider))
-				c2Y = drawMiniRow(col2X, c2Y, "Prov Perujuk", fmt.Sprintf("%s - %s (Asal:%s)", s.ProvPerujuk.KdProviderPerujuk, s.ProvPerujuk.NmProviderPerujuk, s.ProvPerujuk.AsalRujukan))
-				c2Y = drawMiniRow(col2X, c2Y, "No / Tgl Rujukan", fmt.Sprintf("%s (%s)", s.ProvPerujuk.NoRujukan, s.ProvPerujuk.TglRujukan))
-			} else {
-				c2Y = drawMiniRow(col2X, c2Y, "SEP Asal", "- (Null untuk SPRI / jnsKontrol=1)")
-				c2Y = drawMiniRow(col2X, c2Y, "Peserta", fmt.Sprintf("%s - %s", data.NoKartu, data.Nama))
-				c2Y = drawMiniRow(col2X, c2Y, "Tgl Lahir / JK", fmt.Sprintf("%s (%s)", data.TanggalLahir, data.JenisKelamin))
-			}
-			_ = c1Y
-			_ = c2Y
-		}
-	} else if strings.TrimSpace(data.BPJSError) != "" {
-		pdf.SetFont("Arial", "I", 7)
-		pdf.SetTextColor(120, 120, 120)
-		pdf.SetXY(leftM, y+1)
-		pdf.CellFormat(contentW, 3.5, "Catatan BPJS: "+truncateText(data.BPJSError, 110)+" (menggunakan data tersimpan SIMRS)", "", 1, "L", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-	}
-
 	// === BOTTOM SIGNATURE (City, YYYY-MM-DD + Doctor Name) ===
 	sigX := 128.0
 	sigW := pageW - rightM - sigX
-	sigY := sigReserveY
-	if y+2 > sigY && data.BPJSDetail == nil {
-		sigY = y + 2
+	sigY := 116.0
+	if y+3 > sigY {
+		sigY = y + 3
 	}
 	if sigY > pageH-24.0 {
 		sigY = pageH - 24.0
@@ -700,17 +698,13 @@ func printSPRIImpl(c *gin.Context) {
 		return
 	}
 
+	isBPJS := spri.IsBPJS && strings.TrimSpace(spri.NoSPRI) != "" && !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(spri.NoSPRI)), "LOCAL-")
 	var bpjsDetail *bpjs.SuratKontrolDetailResponse
-	var bpjsErrMsg string
-	if spri.IsBPJS && strings.TrimSpace(spri.NoSPRI) != "" && !strings.HasPrefix(strings.ToUpper(spri.NoSPRI), "LOCAL-") {
+	if isBPJS {
 		if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 			if detail, dErr := client.GetSuratKontrolDetail(strings.TrimSpace(spri.NoSPRI)); dErr == nil && detail != nil {
 				bpjsDetail = detail
-			} else if dErr != nil {
-				bpjsErrMsg = dErr.Error()
 			}
-		} else {
-			bpjsErrMsg = cErr.Error()
 		}
 	}
 
@@ -753,41 +747,63 @@ func printSPRIImpl(c *gin.Context) {
 		hakKelas = strings.TrimSpace(s.Peserta.HakKelas)
 	}
 
+	kodePoli := strings.TrimSpace(spri.KodePoli)
 	poli := strings.TrimSpace(spri.NamaPoli)
-	if poli == "" {
-		poli = strings.TrimSpace(spri.KodePoli)
-	}
+	kodeDokter := strings.TrimSpace(spri.KodeDokter)
 	dokter := strings.TrimSpace(spri.NamaDokter)
 	if dokter == "" && spri.Visit != nil && spri.Visit.Doctor != nil {
 		dokter = resolveAssignedUserNameFromEmployee(spri.Visit.Doctor, "")
 	}
-	if dokter == "" {
-		dokter = strings.TrimSpace(spri.KodeDokter)
-	}
 	tglRencana := strings.TrimSpace(spri.TglRencanaKontrol)
 	tglTerbit := spri.CreatedAt.Format("2006-01-02")
+	var extraRows []followUpA5ExtraRow
 	if bpjsDetail != nil {
+		if strings.TrimSpace(bpjsDetail.PoliTujuan) != "" {
+			kodePoli = strings.TrimSpace(bpjsDetail.PoliTujuan)
+		}
 		if strings.TrimSpace(bpjsDetail.NamaPoliTujuan) != "" {
-			poli = bpjsDetail.NamaPoliTujuan
+			poli = strings.TrimSpace(bpjsDetail.NamaPoliTujuan)
+		}
+		if strings.TrimSpace(bpjsDetail.KodeDokter) != "" {
+			kodeDokter = strings.TrimSpace(bpjsDetail.KodeDokter)
 		}
 		if strings.TrimSpace(bpjsDetail.NamaDokter) != "" {
-			dokter = bpjsDetail.NamaDokter
+			dokter = strings.TrimSpace(bpjsDetail.NamaDokter)
 		}
 		if strings.TrimSpace(bpjsDetail.TglRencanaKontrol) != "" {
-			tglRencana = bpjsDetail.TglRencanaKontrol
+			tglRencana = strings.TrimSpace(bpjsDetail.TglRencanaKontrol)
 		}
 		if strings.TrimSpace(bpjsDetail.TglTerbit) != "" {
-			tglTerbit = bpjsDetail.TglTerbit
+			tglTerbit = strings.TrimSpace(bpjsDetail.TglTerbit)
 		}
 	}
 
-	tujuan := poli
-	if dokter != "" && !strings.Contains(strings.ToLower(poli), strings.ToLower(dokter)) {
+	poliDisplay := poli
+	if poliDisplay != "" && kodePoli != "" && !strings.EqualFold(poliDisplay, kodePoli) {
+		poliDisplay = fmt.Sprintf("%s (%s)", poliDisplay, kodePoli)
+	} else if poliDisplay == "" {
+		poliDisplay = kodePoli
+	}
+	dokterDisplay := dokter
+	if dokterDisplay != "" && kodeDokter != "" && !strings.EqualFold(dokterDisplay, kodeDokter) {
+		dokterDisplay = fmt.Sprintf("%s (%s)", dokterDisplay, kodeDokter)
+	} else if dokterDisplay == "" {
+		dokterDisplay = kodeDokter
+	}
+	tujuan := poliDisplay
+	if dokterDisplay != "" && !strings.Contains(strings.ToLower(tujuan), strings.ToLower(dokter)) {
 		if tujuan != "" {
-			tujuan += " (" + dokter + ")"
+			tujuan += " - " + dokterDisplay
 		} else {
-			tujuan = dokter
+			tujuan = dokterDisplay
 		}
+	}
+	if bpjsDetail != nil && strings.TrimSpace(bpjsDetail.NamaDokterPembuat) != "" && !strings.EqualFold(strings.TrimSpace(bpjsDetail.NamaDokterPembuat), dokter) {
+		pembuat := strings.TrimSpace(bpjsDetail.NamaDokterPembuat)
+		if strings.TrimSpace(bpjsDetail.KodeDokterPembuat) != "" {
+			pembuat += " (" + strings.TrimSpace(bpjsDetail.KodeDokterPembuat) + ")"
+		}
+		extraRows = append(extraRows, followUpA5ExtraRow{Label: "Dokter Pembuat", Value: pembuat})
 	}
 
 	diagnosa := ""
@@ -803,16 +819,12 @@ func printSPRIImpl(c *gin.Context) {
 		diagnosa = visitDiag
 	}
 
-	keterangan := visitNotes
-	if keterangan == "" && bpjsDetail != nil {
-		keterangan = fmt.Sprintf("Jenis: %s (%s) | Flag Kontrol: %s", bpjsDetail.JnsKontrol, bpjsDetail.NamaJnsKontrol, bpjsDetail.FlagKontrol)
-	}
+	extraRows, keterangan := appendBPJSDetailExtraRowsAndNotes(extraRows, visitNotes, bpjsDetail, false, "", "")
 
-	// Queue / time lookup
-	var antrian, jamPraktek string
+	// Jam praktek lookup
+	var jamPraktek string
 	var bpjsQ models.BPJSQueue
 	if database.DB.Where("nomor_referensi = ?", spri.NoSPRI).Order("created_at DESC").First(&bpjsQ).Error == nil {
-		antrian = bpjsQ.NomorAntrean
 		jamPraktek = bpjsQ.JamPraktek
 	} else if spri.Visit != nil && spri.Visit.DoctorID != nil {
 		jamPraktek = resolveDoctorStartTime(spri.Visit.DoctorID, tglRencana)
@@ -822,23 +834,29 @@ func printSPRIImpl(c *gin.Context) {
 	if city == "" {
 		city = "KEDUNGADEM"
 	}
-	sourceLabel := "SPRI BPJS VClaim"
-	if !spri.IsBPJS || strings.HasPrefix(strings.ToUpper(spri.NoSPRI), "LOCAL-") {
-		sourceLabel = "SPRI Lokal (Draft SIMRS)"
+
+	docNoLabel := "No. SPRI"
+	docNumber := strings.TrimSpace(spri.NoSPRI)
+	if isBPJS && bpjsDetail != nil && strings.TrimSpace(bpjsDetail.NoSuratKontrol) != "" {
+		docNumber = strings.TrimSpace(bpjsDetail.NoSuratKontrol)
+	} else if !isBPJS {
+		docNoLabel = "No. Surat"
+		if spri.Registration != nil && strings.TrimSpace(spri.Registration.RegistrationNumber) != "" {
+			docNumber = strings.TrimSpace(spri.Registration.RegistrationNumber)
+		} else if docNumber == "" {
+			docNumber = fmt.Sprintf("SPRI-%d", spri.ID)
+		}
 	}
 
 	pdfBytes, err := renderFollowUpA5PDF(hospitalInfo, followUpA5PrintData{
 		IsSPRI:         true,
-		IsBPJS:         spri.IsBPJS,
-		SourceLabel:    sourceLabel,
+		IsBPJS:         isBPJS,
 		HeaderTitle:    "SURAT PERINTAH RAWAT INAP (SPRI)",
-		DocNumberLabel: "No. SPRI",
-		DocNumber:      spri.NoSPRI,
+		DocNumberLabel: docNoLabel,
+		DocNumber:      docNumber,
 		IntroText:      "Surat Perintah Rawat Inap ini digunakan untuk rencana masuk rawat inap pada :",
 		TanggalDisplay: formatDateDDMMYYYY(tglRencana, spri.CreatedAt),
 		JamDisplay:     jamPraktek,
-		QRPayload:      fmt.Sprintf(`{"type":"spri","no_spri":"%s"}`, spri.NoSPRI),
-		AntrianDisplay: antrian,
 		Nama:           nama,
 		NoRM:           noRM,
 		NoKartu:        noKartu,
@@ -847,14 +865,13 @@ func printSPRIImpl(c *gin.Context) {
 		JenisKelamin:   kelamin,
 		Tujuan:         tujuan,
 		Diagnosa:       diagnosa,
+		ExtraRows:      extraRows,
 		Keterangan:     keterangan,
 		TerapiLines:    visitTerapi,
 		CityDate:       fmt.Sprintf("%s, %s", city, formatDateYYYYMMDD(tglTerbit, spri.CreatedAt)),
 		DoctorName:     dokter,
 		DocType:        models.DocTypeSPRI,
 		DocID:          spri.ID,
-		BPJSDetail:     bpjsDetail,
-		BPJSError:      bpjsErrMsg,
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate PDF"})
@@ -889,16 +906,11 @@ func printSuratKontrolImpl(c *gin.Context) {
 	isBPJS := upperNo != "" && !strings.Contains(upperNo, "LOKAL") && !strings.Contains(upperNo, "LOCAL") && !strings.HasPrefix(upperNo, "SK-")
 
 	var bpjsDetail *bpjs.SuratKontrolDetailResponse
-	var bpjsErrMsg string
 	if isBPJS {
 		if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 			if detail, dErr := client.GetSuratKontrolDetail(strings.TrimSpace(sk.NoSuratKontrol)); dErr == nil && detail != nil {
 				bpjsDetail = detail
-			} else if dErr != nil {
-				bpjsErrMsg = dErr.Error()
 			}
-		} else {
-			bpjsErrMsg = cErr.Error()
 		}
 	}
 
@@ -940,41 +952,63 @@ func printSuratKontrolImpl(c *gin.Context) {
 		hakKelas = strings.TrimSpace(s.Peserta.HakKelas)
 	}
 
+	kodePoli := strings.TrimSpace(sk.KodePoli)
 	poli := strings.TrimSpace(sk.NamaPoli)
-	if poli == "" {
-		poli = strings.TrimSpace(sk.KodePoli)
-	}
+	kodeDokter := strings.TrimSpace(sk.KodeDokter)
 	dokter := strings.TrimSpace(sk.NamaDokter)
 	if dokter == "" && sk.Visit != nil && sk.Visit.Doctor != nil {
 		dokter = resolveAssignedUserNameFromEmployee(sk.Visit.Doctor, "")
 	}
-	if dokter == "" {
-		dokter = strings.TrimSpace(sk.KodeDokter)
-	}
 	tglRencana := strings.TrimSpace(sk.TglRencanaKontrol)
 	tglTerbit := sk.CreatedAt.Format("2006-01-02")
+	var extraRows []followUpA5ExtraRow
 	if bpjsDetail != nil {
+		if strings.TrimSpace(bpjsDetail.PoliTujuan) != "" {
+			kodePoli = strings.TrimSpace(bpjsDetail.PoliTujuan)
+		}
 		if strings.TrimSpace(bpjsDetail.NamaPoliTujuan) != "" {
-			poli = bpjsDetail.NamaPoliTujuan
+			poli = strings.TrimSpace(bpjsDetail.NamaPoliTujuan)
+		}
+		if strings.TrimSpace(bpjsDetail.KodeDokter) != "" {
+			kodeDokter = strings.TrimSpace(bpjsDetail.KodeDokter)
 		}
 		if strings.TrimSpace(bpjsDetail.NamaDokter) != "" {
-			dokter = bpjsDetail.NamaDokter
+			dokter = strings.TrimSpace(bpjsDetail.NamaDokter)
 		}
 		if strings.TrimSpace(bpjsDetail.TglRencanaKontrol) != "" {
-			tglRencana = bpjsDetail.TglRencanaKontrol
+			tglRencana = strings.TrimSpace(bpjsDetail.TglRencanaKontrol)
 		}
 		if strings.TrimSpace(bpjsDetail.TglTerbit) != "" {
-			tglTerbit = bpjsDetail.TglTerbit
+			tglTerbit = strings.TrimSpace(bpjsDetail.TglTerbit)
 		}
 	}
 
-	tujuan := poli
-	if dokter != "" && !strings.Contains(strings.ToLower(poli), strings.ToLower(dokter)) {
+	poliDisplay := poli
+	if poliDisplay != "" && kodePoli != "" && !strings.EqualFold(poliDisplay, kodePoli) {
+		poliDisplay = fmt.Sprintf("%s (%s)", poliDisplay, kodePoli)
+	} else if poliDisplay == "" {
+		poliDisplay = kodePoli
+	}
+	dokterDisplay := dokter
+	if dokterDisplay != "" && kodeDokter != "" && !strings.EqualFold(dokterDisplay, kodeDokter) {
+		dokterDisplay = fmt.Sprintf("%s (%s)", dokterDisplay, kodeDokter)
+	} else if dokterDisplay == "" {
+		dokterDisplay = kodeDokter
+	}
+	tujuan := poliDisplay
+	if dokterDisplay != "" && !strings.Contains(strings.ToLower(tujuan), strings.ToLower(dokter)) {
 		if tujuan != "" {
-			tujuan += " (" + dokter + ")"
+			tujuan += " - " + dokterDisplay
 		} else {
-			tujuan = dokter
+			tujuan = dokterDisplay
 		}
+	}
+	if bpjsDetail != nil && strings.TrimSpace(bpjsDetail.NamaDokterPembuat) != "" && !strings.EqualFold(strings.TrimSpace(bpjsDetail.NamaDokterPembuat), dokter) {
+		pembuat := strings.TrimSpace(bpjsDetail.NamaDokterPembuat)
+		if strings.TrimSpace(bpjsDetail.KodeDokterPembuat) != "" {
+			pembuat += " (" + strings.TrimSpace(bpjsDetail.KodeDokterPembuat) + ")"
+		}
+		extraRows = append(extraRows, followUpA5ExtraRow{Label: "Dokter Pembuat", Value: pembuat})
 	}
 
 	diagnosa := ""
@@ -986,28 +1020,11 @@ func printSuratKontrolImpl(c *gin.Context) {
 		diagnosa = visitDiag
 	}
 
-	keterangan := visitNotes
-	if sk.IsPRB {
-		prbLbl := strings.TrimSpace(sk.NamaStatusPRB)
-		if prbLbl == "" {
-			prbLbl = sk.KdStatusPRB
-		}
-		if prbLbl != "" {
-			if keterangan != "" {
-				keterangan += " | PRB: " + prbLbl
-			} else {
-				keterangan = "PRB: " + prbLbl
-			}
-		}
-	}
-	if keterangan == "" && bpjsDetail != nil {
-		keterangan = fmt.Sprintf("Jenis: %s (%s) | Flag Kontrol: %s", bpjsDetail.JnsKontrol, bpjsDetail.NamaJnsKontrol, bpjsDetail.FlagKontrol)
-	}
+	extraRows, keterangan := appendBPJSDetailExtraRowsAndNotes(extraRows, visitNotes, bpjsDetail, sk.IsPRB, sk.KdStatusPRB, sk.NamaStatusPRB)
 
-	var antrian, jamPraktek string
+	var jamPraktek string
 	var bpjsQ models.BPJSQueue
 	if database.DB.Where("nomor_referensi = ?", sk.NoSuratKontrol).Order("created_at DESC").First(&bpjsQ).Error == nil {
-		antrian = bpjsQ.NomorAntrean
 		jamPraktek = bpjsQ.JamPraktek
 	} else if sk.Visit != nil && sk.Visit.DoctorID != nil {
 		jamPraktek = resolveDoctorStartTime(sk.Visit.DoctorID, tglRencana)
@@ -1017,30 +1034,29 @@ func printSuratKontrolImpl(c *gin.Context) {
 	if city == "" {
 		city = "KEDUNGADEM"
 	}
-	sourceLabel := "BPJS VClaim"
-	if !isBPJS {
-		sourceLabel = "Surat Kontrol Lokal (SIMRS)"
-	} else if sk.IsPRB {
-		sourceLabel = "BPJS VClaim (PRB)"
-	}
 
 	docNoLabel := "No. Surat Kontrol"
+	docNumber := strings.TrimSpace(sk.NoSuratKontrol)
 	if !isBPJS {
-		docNoLabel = "No. Surat RS"
+		docNoLabel = "No. Surat"
+		if sk.Registration != nil && strings.TrimSpace(sk.Registration.RegistrationNumber) != "" {
+			docNumber = strings.TrimSpace(sk.Registration.RegistrationNumber)
+		} else if docNumber == "" {
+			docNumber = fmt.Sprintf("SK-%d", sk.ID)
+		}
+	} else if bpjsDetail != nil && strings.TrimSpace(bpjsDetail.NoSuratKontrol) != "" {
+		docNumber = strings.TrimSpace(bpjsDetail.NoSuratKontrol)
 	}
 
 	pdfBytes, err := renderFollowUpA5PDF(hospitalInfo, followUpA5PrintData{
 		IsSPRI:         false,
 		IsBPJS:         isBPJS,
-		SourceLabel:    sourceLabel,
 		HeaderTitle:    "SURAT RENCANA KONTROL",
 		DocNumberLabel: docNoLabel,
-		DocNumber:      sk.NoSuratKontrol,
+		DocNumber:      docNumber,
 		IntroText:      "Surat Keterangan Rencana Kontrol ini digunakan 1 (Satu) kali kunjungan pada :",
 		TanggalDisplay: formatDateDDMMYYYY(tglRencana, sk.CreatedAt),
 		JamDisplay:     jamPraktek,
-		QRPayload:      fmt.Sprintf(`{"type":"checkin","no_surat_kontrol":"%s"}`, sk.NoSuratKontrol),
-		AntrianDisplay: antrian,
 		Nama:           nama,
 		NoRM:           noRM,
 		NoKartu:        noKartu,
@@ -1049,14 +1065,13 @@ func printSuratKontrolImpl(c *gin.Context) {
 		JenisKelamin:   kelamin,
 		Tujuan:         tujuan,
 		Diagnosa:       diagnosa,
+		ExtraRows:      extraRows,
 		Keterangan:     keterangan,
 		TerapiLines:    visitTerapi,
 		CityDate:       fmt.Sprintf("%s, %s", city, formatDateYYYYMMDD(tglTerbit, sk.CreatedAt)),
 		DoctorName:     dokter,
 		DocType:        models.DocTypeSuratKontrol,
 		DocID:          sk.ID,
-		BPJSDetail:     bpjsDetail,
-		BPJSError:      bpjsErrMsg,
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate PDF"})
@@ -1126,10 +1141,6 @@ func printSuratKontrolSIMRSImpl(c *gin.Context) {
 		keterangan = strings.TrimSpace(reg.Complaint)
 	}
 
-	antrian := ""
-	if reg.Visit != nil && reg.Visit.RoomQueue != nil {
-		antrian = reg.Visit.RoomQueue.QueueNumber
-	}
 	jamPraktek := resolveDoctorStartTime(reg.DoctorID, tglKontrolRaw)
 
 	city := strings.ToUpper(strings.TrimSpace(hospitalInfo.City))
@@ -1137,18 +1148,20 @@ func printSuratKontrolSIMRSImpl(c *gin.Context) {
 		city = "KEDUNGADEM"
 	}
 
+	docNo := strings.TrimSpace(reg.RegistrationNumber)
+	if docNo == "" {
+		docNo = fmt.Sprintf("SK-%d", reg.ID)
+	}
+
 	pdfBytes, err := renderFollowUpA5PDF(hospitalInfo, followUpA5PrintData{
 		IsSPRI:         false,
 		IsBPJS:         false,
-		SourceLabel:    "Jadwal Kontrol SIMRS",
 		HeaderTitle:    "SURAT RENCANA KONTROL",
-		DocNumberLabel: "No. Surat RS",
-		DocNumber:      reg.RegistrationNumber,
+		DocNumberLabel: "No. Surat",
+		DocNumber:      docNo,
 		IntroText:      "Surat Keterangan Rencana Kontrol ini digunakan 1 (Satu) kali kunjungan pada :",
 		TanggalDisplay: formatDateDDMMYYYY(tglKontrolRaw, reg.CreatedAt),
 		JamDisplay:     jamPraktek,
-		QRPayload:      fmt.Sprintf(`{"type":"checkin","reg_id":%d,"reg_no":"%s"}`, reg.ID, reg.RegistrationNumber),
-		AntrianDisplay: antrian,
 		Nama:           reg.Patient.NamaLengkap,
 		NoRM:           reg.Patient.NoRM,
 		NoKartu:        reg.Patient.NoBPJS,

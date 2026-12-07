@@ -2343,16 +2343,11 @@ func printSEPImpl(c *gin.Context) {
 
 	// Hit live BPJS VClaim Cari SEP: GET {BASE URL}/SEP/{parameter}
 	var liveSEP *bpjs.GetSEPResponse
-	var bpjsErrMsg string
 	if strings.TrimSpace(sep.NoSEP) != "" {
 		if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 			if res, sErr := client.GetSEP(strings.TrimSpace(sep.NoSEP)); sErr == nil && res != nil {
 				liveSEP = res
-			} else if sErr != nil {
-				bpjsErrMsg = sErr.Error()
 			}
-		} else {
-			bpjsErrMsg = cErr.Error()
 		}
 	}
 
@@ -2394,62 +2389,50 @@ func printSEPImpl(c *gin.Context) {
 		}
 	}
 
-	titleW := pageWidth - margin - 38.0 - logoX
-	pdf.SetFont("Arial", "B", 11)
+	titleW := pageWidth - margin - logoX
+	pdf.SetFont("Arial", "B", 11.5)
 	pdf.SetTextColor(0, 0, 0)
 	pdf.SetXY(logoX, 6.2)
-	pdf.CellFormat(titleW, 4.8, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
+	pdf.CellFormat(titleW, 5.0, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
 
 	rsName := hospitalInfo.SubTitle
 	if rsName == "" {
 		rsName = hospitalInfo.Name
 	}
-	pdf.SetFont("Arial", "", 8.5)
-	pdf.SetXY(logoX, 11.2)
-	pdf.CellFormat(titleW, 4.2, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
-
-	// Top-right badge for eSEP / PRB status
-	topRightText := ""
-	if liveSEP != nil {
-		if strings.TrimSpace(liveSEP.ESEP) != "" {
-			topRightText = "eSEP: " + liveSEP.ESEP
-		}
-		if liveSEP.Peserta != nil && strings.TrimSpace(liveSEP.Peserta.PotensiPRB) != "" {
-			if topRightText != "" {
-				topRightText += " | "
-			}
-			topRightText += "PRB: " + liveSEP.Peserta.PotensiPRB
-		}
-	}
-	if topRightText != "" {
-		pdf.SetFont("Arial", "", 7)
-		pdf.SetTextColor(80, 80, 80)
-		pdf.SetXY(pageWidth-margin-46, 7)
-		pdf.CellFormat(46, 4, topRightText, "", 1, "R", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-	}
+	pdf.SetFont("Arial", "", 8.8)
+	pdf.SetXY(logoX, 11.4)
+	pdf.CellFormat(titleW, 4.4, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
 
 	// === 2 COLUMN MAIN LAYOUT ===
-	startY := 17.5
-	colWidth := contentWidth / 2 // 97mm
+	startY := 19.0
+	colWidth := (contentWidth - 4) / 2 // 95mm each
 	col1X := margin
-	col2X := margin + colWidth + 2
-	rowH := 3.9
-	fontSize := 8.0
-	labelW := 28.0
+	col2X := margin + colWidth + 4
+	rowH := 4.8
+	fontSize := 8.2
+	labelW := 27.5
 	valueW := colWidth - labelW - 1
 
 	addField := func(x, y, lw, vw float64, label, value string) float64 {
+		if strings.TrimSpace(value) == "" {
+			value = "-"
+		}
 		pdf.SetFont("Arial", "", fontSize)
 		pdf.SetXY(x, y)
 		pdf.CellFormat(lw, rowH, label, "", 0, "L", false, 0, "")
 		pdf.SetX(x + lw)
-		pdf.CellFormat(vw, rowH, ": "+truncateText(value, 54), "", 0, "L", false, 0, "")
-		return y + rowH
+		pdf.CellFormat(2.5, rowH, ":", "", 0, "L", false, 0, "")
+		pdf.MultiCell(vw-2.5, rowH-0.4, value, "", "L", false)
+		nextY := pdf.GetY()
+		if nextY < y+rowH {
+			return y + rowH
+		}
+		return nextY + 0.3
 	}
 
 	// Resolve primary values (live Cari SEP overrides / enriches local SEP)
 	noSEP := sep.NoSEP
+	eSEPTag := ""
 	tglSEPRaw := sep.TglSEP
 	noKartu := sep.NoKartu
 	noMR := sep.NoMR
@@ -2480,14 +2463,16 @@ func printSEPImpl(c *gin.Context) {
 	} else if sep.NamaDiagnosa != "" {
 		diagnosa = sep.NamaDiagnosa
 	}
-	pesertaJenis := "-"
-	jnsRawat := "-"
+	pesertaJenis := ""
+	prbInfo := ""
+	asuransiInfo := ""
+	jnsRawat := ""
 	if sep.JnsPelayanan == "1" {
 		jnsRawat = "Rawat Inap"
 	} else if sep.JnsPelayanan == "2" {
 		jnsRawat = "Rawat Jalan"
 	}
-	jnsKunjungan := "-"
+	jnsKunjungan := ""
 	switch sep.TujuanKunj {
 	case "0":
 		jnsKunjungan = "Normal"
@@ -2496,14 +2481,15 @@ func printSEPImpl(c *gin.Context) {
 	case "2":
 		jnsKunjungan = "Konsul Dokter"
 	}
-	prosedur := "-"
+	prosedur := ""
 	switch sep.FlagProcedure {
 	case "0":
 		prosedur = "Tidak Berkelanjutan"
 	case "1":
 		prosedur = "Berkelanjutan"
 	}
-	assessmentPlyn := "-"
+	penunjang := ""
+	assessmentPlyn := ""
 	switch sep.AssesmentPel {
 	case "1":
 		assessmentPlyn = "Poli tidak tersedia"
@@ -2556,19 +2542,34 @@ func printSEPImpl(c *gin.Context) {
 		penjamin = "Asuransi Kesehatan Tambahan"
 	}
 	catatanText := sep.Catatan
+	noRujukanVal := sep.NoRujukan
+	noKontrolVal := sep.NoSuratKontrol
+	poliEksekutif := ""
+	cobStr := ""
+	katarakStr := ""
+	kecelakaanStr := ""
+	lokasiKejadianStr := ""
+	informasiStr := ""
 
 	if liveSEP != nil {
 		if strings.TrimSpace(liveSEP.NoSep) != "" {
 			noSEP = liveSEP.NoSep
 		}
+		eSEPTag = strings.TrimSpace(liveSEP.ESEP)
 		if strings.TrimSpace(liveSEP.TglSep) != "" {
 			tglSEPRaw = liveSEP.TglSep
 		}
 		if strings.TrimSpace(liveSEP.Poli) != "" {
 			subSpesialis = liveSEP.Poli
 		}
+		if strings.TrimSpace(liveSEP.PoliEksekutif) == "1" {
+			poliEksekutif = "Eksekutif"
+		}
 		if liveSEP.Dpjp != nil && strings.TrimSpace(liveSEP.Dpjp.NmDPJP) != "" {
-			namaDokter = liveSEP.Dpjp.NmDPJP
+			namaDokter = strings.TrimSpace(liveSEP.Dpjp.NmDPJP)
+			if strings.TrimSpace(liveSEP.Dpjp.KdDPJP) != "" {
+				namaDokter += " (" + strings.TrimSpace(liveSEP.Dpjp.KdDPJP) + ")"
+			}
 		}
 		if strings.TrimSpace(liveSEP.Diagnosa) != "" {
 			diagnosa = liveSEP.Diagnosa
@@ -2579,8 +2580,36 @@ func printSEPImpl(c *gin.Context) {
 		if strings.TrimSpace(liveSEP.KelasRawat) != "" {
 			kelasRawat = liveSEP.KelasRawat
 		}
+		if liveSEP.KlsRawat != nil {
+			if strings.TrimSpace(liveSEP.KlsRawat.KlsRawatHak) != "" && kelasHak == "" {
+				kelasHak = liveSEP.KlsRawat.KlsRawatHak
+			}
+			if naik := sepAnyStr(liveSEP.KlsRawat.KlsRawatNaik); naik != "" {
+				kelasRawat += " (Naik: " + naik + ")"
+			}
+			var pjParts []string
+			if biaya := sepAnyStr(liveSEP.KlsRawat.Pembiayaan); biaya != "" {
+				pjParts = append(pjParts, biaya)
+			}
+			if pj := sepAnyStr(liveSEP.KlsRawat.PenanggungJawab); pj != "" {
+				pjParts = append(pjParts, pj)
+			}
+			if len(pjParts) > 0 {
+				penjamin = strings.Join(pjParts, " / ")
+			}
+		}
+		if pjm := sepAnyStr(liveSEP.Penjamin); pjm != "" {
+			if penjamin != "" && !strings.Contains(penjamin, pjm) {
+				penjamin += " / " + pjm
+			} else if penjamin == "" {
+				penjamin = pjm
+			}
+		}
 		if strings.TrimSpace(liveSEP.Catatan) != "" {
 			catatanText = liveSEP.Catatan
+		}
+		if strings.TrimSpace(liveSEP.NoRujukan) != "" {
+			noRujukanVal = liveSEP.NoRujukan
 		}
 		if liveSEP.Peserta != nil {
 			p := liveSEP.Peserta
@@ -2605,24 +2634,89 @@ func printSEPImpl(c *gin.Context) {
 			if strings.TrimSpace(p.HakKelas) != "" {
 				kelasHak = p.HakKelas
 			}
+			asuransiInfo = sepAnyStr(p.Asuransi)
+			var prbParts []string
+			if sPRB := sepAnyStr(p.StatusPRB); sPRB != "" {
+				prbParts = append(prbParts, sPRB)
+			}
+			if potPRB := strings.TrimSpace(p.PotensiPRB); potPRB != "" {
+				prbParts = append(prbParts, potPRB)
+			}
+			if kdPRB := sepAnyStr(p.KdStatusPRB); kdPRB != "" {
+				prbParts = append(prbParts, "Kd:"+kdPRB)
+			}
+			if len(prbParts) > 0 {
+				prbInfo = strings.Join(prbParts, " - ")
+			}
 		}
-		if liveSEP.TujuanKunj != nil && strings.TrimSpace(liveSEP.TujuanKunj.Nama) != "" {
-			jnsKunjungan = liveSEP.TujuanKunj.Nama
+		if liveSEP.TujuanKunj != nil && (strings.TrimSpace(liveSEP.TujuanKunj.Nama) != "" || strings.TrimSpace(liveSEP.TujuanKunj.Kode) != "") {
+			if strings.TrimSpace(liveSEP.TujuanKunj.Nama) != "" {
+				jnsKunjungan = liveSEP.TujuanKunj.Nama
+			} else {
+				jnsKunjungan = liveSEP.TujuanKunj.Kode
+			}
 		}
-		if liveSEP.FlagProcedure != nil && strings.TrimSpace(liveSEP.FlagProcedure.Nama) != "" {
-			prosedur = liveSEP.FlagProcedure.Nama
+		if liveSEP.FlagProcedure != nil && (strings.TrimSpace(liveSEP.FlagProcedure.Nama) != "" || strings.TrimSpace(liveSEP.FlagProcedure.Kode) != "") {
+			if strings.TrimSpace(liveSEP.FlagProcedure.Nama) != "" {
+				prosedur = liveSEP.FlagProcedure.Nama
+			} else {
+				prosedur = liveSEP.FlagProcedure.Kode
+			}
 		}
-		if liveSEP.AssestmenPel != nil && strings.TrimSpace(liveSEP.AssestmenPel.Nama) != "" {
-			assessmentPlyn = liveSEP.AssestmenPel.Nama
+		if liveSEP.KdPenunjang != nil && (strings.TrimSpace(liveSEP.KdPenunjang.Nama) != "" || strings.TrimSpace(liveSEP.KdPenunjang.Kode) != "") {
+			if strings.TrimSpace(liveSEP.KdPenunjang.Nama) != "" {
+				penunjang = liveSEP.KdPenunjang.Nama
+			} else {
+				penunjang = liveSEP.KdPenunjang.Kode
+			}
 		}
-		if faskesPerujuk == "" && strings.TrimSpace(liveSEP.NoRujukan) != "" {
-			faskesPerujuk = "No. Rujukan: " + liveSEP.NoRujukan
+		if liveSEP.AssestmenPel != nil && (strings.TrimSpace(liveSEP.AssestmenPel.Nama) != "" || strings.TrimSpace(liveSEP.AssestmenPel.Kode) != "") {
+			if strings.TrimSpace(liveSEP.AssestmenPel.Nama) != "" {
+				assessmentPlyn = liveSEP.AssestmenPel.Nama
+			} else {
+				assessmentPlyn = liveSEP.AssestmenPel.Kode
+			}
 		}
+		if liveSEP.Kontrol != nil && sepAnyStr(liveSEP.Kontrol.NoSurat) != "" {
+			noKontrolVal = sepAnyStr(liveSEP.Kontrol.NoSurat)
+			if nmDok := sepAnyStr(liveSEP.Kontrol.NmDokter); nmDok != "" {
+				noKontrolVal += " (" + nmDok + ")"
+			}
+		}
+		if strings.TrimSpace(liveSEP.Cob) == "1" {
+			cobStr = "Ya"
+		}
+		if strings.TrimSpace(liveSEP.Katarak) == "1" {
+			katarakStr = "Ya"
+		}
+		if (strings.TrimSpace(liveSEP.KdStatusKecelakaan) != "" && strings.TrimSpace(liveSEP.KdStatusKecelakaan) != "0") ||
+			(strings.TrimSpace(liveSEP.NmstatusKecelakaan) != "" && !strings.EqualFold(strings.TrimSpace(liveSEP.NmstatusKecelakaan), "Bukan Kecelakaan")) {
+			kecelakaanStr = sepNonEmpty(liveSEP.NmstatusKecelakaan, liveSEP.KdStatusKecelakaan)
+			if liveSEP.LokasiKejadian != nil {
+				lk := liveSEP.LokasiKejadian
+				var lp []string
+				if t := sepAnyStr(lk.TglKejadian); t != "" {
+					lp = append(lp, "Tgl:"+t)
+				}
+				if l := sepAnyStr(lk.Lokasi); l != "" {
+					lp = append(lp, l)
+				}
+				if k := sepAnyStr(lk.KetKejadian); k != "" {
+					lp = append(lp, k)
+				}
+				lokasiKejadianStr = strings.Join(lp, " | ")
+			}
+		}
+		informasiStr = sepAnyStr(liveSEP.Informasi)
 	}
 
 	tglSEPFormatted := tglSEPRaw
 	if t, err := ParseLocalDate(tglSEPRaw); err == nil {
 		tglSEPFormatted = t.Format("02-01-2006")
+	}
+	noSEPDisplay := sepNonEmpty(noSEP)
+	if eSEPTag != "" {
+		noSEPDisplay += " (eSEP: " + eSEPTag + ")"
 	}
 	noKartuDisplay := sepNonEmpty(noKartu)
 	if noMR != "" {
@@ -2643,10 +2737,17 @@ func printSEPImpl(c *gin.Context) {
 	if noTelp == "" && sep.Patient != nil {
 		noTelp = sep.Patient.NoTelepon
 	}
+	if poliEksekutif != "" && subSpesialis != "" {
+		subSpesialis += " (" + poliEksekutif + ")"
+	}
+	pesertaDisplay := sepNonEmpty(pesertaJenis)
+	if asuransiInfo != "" {
+		pesertaDisplay += " | Asuransi: " + asuransiInfo
+	}
 
 	// LEFT COLUMN
 	currentY := startY
-	currentY = addField(col1X, currentY, labelW, valueW, "No. SEP", sepNonEmpty(noSEP))
+	currentY = addField(col1X, currentY, labelW, valueW, "No. SEP", noSEPDisplay)
 	currentY = addField(col1X, currentY, labelW, valueW, "Tgl. SEP", sepNonEmpty(tglSEPFormatted))
 	currentY = addField(col1X, currentY, labelW, valueW, "No. Kartu", noKartuDisplay)
 	currentY = addField(col1X, currentY, labelW, valueW, "Nama Peserta", sepNonEmpty(namaPasien))
@@ -2657,33 +2758,45 @@ func printSEPImpl(c *gin.Context) {
 	currentY = addField(col1X, currentY, labelW, valueW, "Faskes Perujuk", sepNonEmpty(faskesPerujuk))
 	currentY = addField(col1X, currentY, labelW, valueW, "Diagnosa Awal", sepNonEmpty(diagnosa))
 	currentY = addField(col1X, currentY, labelW, valueW, "Catatan", sepNonEmpty(catatanText))
+	if prbInfo != "" {
+		currentY = addField(col1X, currentY, labelW, valueW, "Status PRB", prbInfo)
+	}
+	if informasiStr != "" {
+		currentY = addField(col1X, currentY, labelW, valueW, "Informasi", informasiStr)
+	}
 
 	// RIGHT COLUMN
 	currentYRight := startY
-	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Peserta", sepNonEmpty(pesertaJenis))
-	currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Rujukan", sepNonEmpty(func() string {
-		if liveSEP != nil && strings.TrimSpace(liveSEP.NoRujukan) != "" {
-			return liveSEP.NoRujukan
-		}
-		return sep.NoRujukan
-	}()))
+	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Peserta", pesertaDisplay)
+	currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Rujukan", sepNonEmpty(noRujukanVal))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Jns. Rawat", sepNonEmpty(jnsRawat))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Jns. Kunjungan", sepNonEmpty(jnsKunjungan))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Prosedur", sepNonEmpty(prosedur))
+	if penunjang != "" {
+		currentYRight = addField(col2X, currentYRight, labelW, valueW, "Penunjang", penunjang)
+	}
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Assesment plyn", sepNonEmpty(assessmentPlyn))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Poli Perujuk", sepNonEmpty(sep.KodePoli))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Kelas Hak", sepNonEmpty(kelasHak))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Kelas Rawat", sepNonEmpty(kelasRawat))
-	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Penjamin", sepNonEmpty(penjamin, func() string {
-		if liveSEP != nil {
-			return sepAnyStr(liveSEP.Penjamin)
+	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Penjamin", sepNonEmpty(penjamin))
+	currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Kontrol", sepNonEmpty(noKontrolVal))
+	if cobStr != "" || katarakStr != "" {
+		ckParts := []string{}
+		if cobStr != "" {
+			ckParts = append(ckParts, "COB: "+cobStr)
 		}
-		return ""
-	}()))
-	if liveSEP != nil && liveSEP.Kontrol != nil && sepAnyStr(liveSEP.Kontrol.NoSurat) != "" {
-		currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Kontrol", fmt.Sprintf("%s (%s)", sepAnyStr(liveSEP.Kontrol.NoSurat), sepAnyStr(liveSEP.Kontrol.NmDokter)))
-	} else {
-		currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Kontrol", sepNonEmpty(sep.NoSuratKontrol))
+		if katarakStr != "" {
+			ckParts = append(ckParts, "Katarak: "+katarakStr)
+		}
+		currentYRight = addField(col2X, currentYRight, labelW, valueW, "COB / Katarak", strings.Join(ckParts, " | "))
+	}
+	if kecelakaanStr != "" {
+		kVal := kecelakaanStr
+		if lokasiKejadianStr != "" {
+			kVal += " (" + lokasiKejadianStr + ")"
+		}
+		currentYRight = addField(col2X, currentYRight, labelW, valueW, "Kecelakaan", kVal)
 	}
 
 	sectionEndY := currentY
@@ -2691,114 +2804,11 @@ func printSEPImpl(c *gin.Context) {
 		sectionEndY = currentYRight
 	}
 
-	// === FULL RESPONSE CARI SEP (/SEP/{parameter}) BOX ===
 	footerStartY := 117.5
-	boxY := sectionEndY + 1.5
-	if boxY < footerStartY-12 {
-		pdf.SetDrawColor(195, 195, 195)
-		pdf.SetFillColor(248, 250, 252)
-		pdf.Rect(margin, boxY, contentWidth, footerStartY-1.5-boxY, "DF")
-
-		pdf.SetFont("Arial", "B", 6.6)
-		pdf.SetTextColor(40, 40, 40)
-		pdf.SetXY(margin+2, boxY+0.8)
-		pdf.CellFormat(contentWidth-4, 3.2, "DETAIL RESPONSE CARI SEP BPJS (/SEP/{parameter})", "", 1, "L", false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
-
-		bColW := (contentWidth - 6) / 2
-		bCol1X := margin + 2
-		bCol2X := margin + 4 + bColW
-		bLblW := 27.0
-		bValW := bColW - bLblW
-
-		drawSepRespRow := func(x, cy float64, lbl, val string) float64 {
-			if cy > footerStartY-4.8 {
-				return cy
-			}
-			if strings.TrimSpace(val) == "" {
-				val = "-"
-			}
-			pdf.SetFont("Arial", "", 6.3)
-			pdf.SetTextColor(70, 70, 70)
-			pdf.SetXY(x, cy)
-			pdf.CellFormat(bLblW, 3.0, lbl, "", 0, "L", false, 0, "")
-			pdf.SetTextColor(0, 0, 0)
-			pdf.CellFormat(bValW, 3.0, ": "+truncateText(val, 49), "", 0, "L", false, 0, "")
-			return cy + 3.1
-		}
-
-		if liveSEP != nil {
-			r := liveSEP
-			c1Y := boxY + 4.3
-			c1Y = drawSepRespRow(bCol1X, c1Y, "noSep / tglSep", fmt.Sprintf("%s | %s (eSEP: %s)", sepNonEmpty(r.NoSep), sepNonEmpty(r.TglSep), sepNonEmpty(r.ESEP)))
-			c1Y = drawSepRespRow(bCol1X, c1Y, "jnsPelayanan / poli", fmt.Sprintf("%s | %s (Eksekutif: %s)", sepNonEmpty(r.JnsPelayanan), sepNonEmpty(r.Poli), sepNonEmpty(r.PoliEksekutif)))
-			c1Y = drawSepRespRow(bCol1X, c1Y, "diagnosa / noRujukan", fmt.Sprintf("%s | Rjk: %s", sepNonEmpty(r.Diagnosa), sepNonEmpty(r.NoRujukan)))
-
-			dpjpStr := "-"
-			if r.Dpjp != nil {
-				dpjpStr = fmt.Sprintf("%s - %s", sepNonEmpty(r.Dpjp.KdDPJP), sepNonEmpty(r.Dpjp.NmDPJP))
-			}
-			c1Y = drawSepRespRow(bCol1X, c1Y, "dpjp", dpjpStr)
-
-			kontrolStr := "-"
-			if r.Kontrol != nil {
-				kontrolStr = fmt.Sprintf("No: %s | Dok: %s - %s", sepNonEmpty(sepAnyStr(r.Kontrol.NoSurat)), sepNonEmpty(sepAnyStr(r.Kontrol.KdDokter)), sepNonEmpty(sepAnyStr(r.Kontrol.NmDokter)))
-			}
-			c1Y = drawSepRespRow(bCol1X, c1Y, "kontrol", kontrolStr)
-
-			tjStr := "-"
-			if r.TujuanKunj != nil {
-				tjStr = fmt.Sprintf("%s - %s", r.TujuanKunj.Kode, r.TujuanKunj.Nama)
-			}
-			fpStr := "-"
-			if r.FlagProcedure != nil {
-				fpStr = fmt.Sprintf("%s - %s", r.FlagProcedure.Kode, r.FlagProcedure.Nama)
-			}
-			c1Y = drawSepRespRow(bCol1X, c1Y, "tujuan / procedure", fmt.Sprintf("%s | %s", tjStr, fpStr))
-
-			kpStr := "-"
-			if r.KdPenunjang != nil {
-				kpStr = fmt.Sprintf("%s - %s", r.KdPenunjang.Kode, r.KdPenunjang.Nama)
-			}
-			apStr := "-"
-			if r.AssestmenPel != nil {
-				apStr = fmt.Sprintf("%s - %s", r.AssestmenPel.Kode, r.AssestmenPel.Nama)
-			}
-			c1Y = drawSepRespRow(bCol1X, c1Y, "penunjang / assesmen", fmt.Sprintf("%s | %s", kpStr, apStr))
-			c1Y = drawSepRespRow(bCol1X, c1Y, "cob/katarak/info", fmt.Sprintf("COB:%s | Kat:%s | Info:%s | Pjm:%s", sepNonEmpty(r.Cob), sepNonEmpty(r.Katarak), sepNonEmpty(sepAnyStr(r.Informasi)), sepNonEmpty(sepAnyStr(r.Penjamin))))
-
-			c2Y := boxY + 4.3
-			pesertaStr1, pesertaStr2, prbStr := "-", "-", "-"
-			if r.Peserta != nil {
-				p := r.Peserta
-				pesertaStr1 = fmt.Sprintf("%s - %s (MR:%s, JK:%s, Lhr:%s)", sepNonEmpty(p.NoKartu), sepNonEmpty(p.Nama), sepNonEmpty(p.NoMr), sepNonEmpty(p.Kelamin), sepNonEmpty(p.TglLahir))
-				pesertaStr2 = fmt.Sprintf("%s | Hak:%s | Asuransi:%s", sepNonEmpty(p.JnsPeserta), sepNonEmpty(p.HakKelas), sepNonEmpty(sepAnyStr(p.Asuransi)))
-				prbStr = fmt.Sprintf("Kd:%s | Status:%s | Potensi:%s", sepNonEmpty(sepAnyStr(p.KdStatusPRB)), sepNonEmpty(sepAnyStr(p.StatusPRB)), sepNonEmpty(p.PotensiPRB))
-			}
-			c2Y = drawSepRespRow(bCol2X, c2Y, "peserta (1)", pesertaStr1)
-			c2Y = drawSepRespRow(bCol2X, c2Y, "peserta (2)", pesertaStr2)
-			c2Y = drawSepRespRow(bCol2X, c2Y, "status PRB", prbStr)
-
-			klsStr := sepNonEmpty(r.KelasRawat)
-			if r.KlsRawat != nil {
-				klsStr = fmt.Sprintf("%s | Hak:%s | Naik:%s | Biaya:%s | PJ:%s", sepNonEmpty(r.KelasRawat), sepNonEmpty(r.KlsRawat.KlsRawatHak), sepNonEmpty(sepAnyStr(r.KlsRawat.KlsRawatNaik)), sepNonEmpty(sepAnyStr(r.KlsRawat.Pembiayaan)), sepNonEmpty(sepAnyStr(r.KlsRawat.PenanggungJawab)))
-			}
-			c2Y = drawSepRespRow(bCol2X, c2Y, "kelas / klsRawat", klsStr)
-			c2Y = drawSepRespRow(bCol2X, c2Y, "kecelakaan", fmt.Sprintf("Kd:%s | %s", sepNonEmpty(r.KdStatusKecelakaan), sepNonEmpty(r.NmstatusKecelakaan)))
-
-			lokStr := "-"
-			if r.LokasiKejadian != nil {
-				lk := r.LokasiKejadian
-				lokStr = fmt.Sprintf("Tgl:%s | %s/%s/%s | Lok:%s | Ket:%s", sepNonEmpty(sepAnyStr(lk.TglKejadian)), sepNonEmpty(sepAnyStr(lk.KdProp)), sepNonEmpty(sepAnyStr(lk.KdKab)), sepNonEmpty(sepAnyStr(lk.KdKec)), sepNonEmpty(sepAnyStr(lk.Lokasi)), sepNonEmpty(sepAnyStr(lk.KetKejadian)))
-			}
-			c2Y = drawSepRespRow(bCol2X, c2Y, "lokasiKejadian", lokStr)
-			c2Y = drawSepRespRow(bCol2X, c2Y, "catatan", sepNonEmpty(r.Catatan))
-			_ = c1Y
-			_ = c2Y
-		} else {
-			c1Y := boxY + 4.5
-			c1Y = drawSepRespRow(bCol1X, c1Y, "Status Lookup", "Menggunakan data lokal SIMRS ("+sepNonEmpty(bpjsErrMsg)+")")
-			_ = c1Y
+	if sectionEndY+4 > footerStartY {
+		footerStartY = sectionEndY + 4
+		if footerStartY > pageHeight-26 {
+			footerStartY = pageHeight - 26
 		}
 	}
 
