@@ -730,7 +730,7 @@ func VClaimDeleteRujukanKhusus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Rujukan khusus BPJS berhasil dihapus", "data": gin.H{"id_rujukan": deletedID}})
 }
 
-// VClaimGetRujukanByVisit returns latest active local BPJS referral linked to a visit (or its registration).
+// VClaimGetRujukanByVisit returns latest active local BPJS referral linked to a visit (with registration, SEP, and BPJS VClaim fallback).
 func VClaimGetRujukanByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -742,10 +742,105 @@ func VClaimGetRujukanByVisit(c *gin.Context) {
 	err := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&referral).Error
 	if err != nil {
 		var visit models.Visit
-		if vErr := database.DB.Select("id", "registration_id").First(&visit, visitID).Error; vErr == nil && visit.RegistrationID > 0 {
-			err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
-				Order("created_at DESC").
-				First(&referral).Error
+		if vErr := database.DB.Select("id", "registration_id", "created_at").First(&visit, visitID).Error; vErr == nil {
+			if visit.RegistrationID > 0 {
+				err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
+					Order("created_at DESC").
+					First(&referral).Error
+			}
+			var activeSEP models.SEP
+			sepFound := false
+			if visit.ID > 0 {
+				sepFound = database.DB.Where("visit_id = ? AND status != ?", visit.ID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
+			}
+			if !sepFound && visit.RegistrationID > 0 {
+				sepFound = database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
+			}
+			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+				err = database.DB.Where("no_sep = ? AND status = ?", strings.TrimSpace(activeSEP.NoSEP), "active").
+					Order("created_at DESC").
+					First(&referral).Error
+			}
+			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
+					tglMulai := visit.CreatedAt.Add(-24 * time.Hour).Format("2006-01-02")
+					tglAkhir := time.Now().Format("2006-01-02")
+					if tglMulai > tglAkhir {
+						tglMulai = tglAkhir
+					}
+					if list, lErr := client.GetListRujukanKeluar(tglMulai, tglAkhir); lErr == nil {
+						for _, item := range list {
+							if !strings.EqualFold(strings.TrimSpace(item.NoSep), strings.TrimSpace(activeSEP.NoSEP)) {
+								continue
+							}
+							var cancelCnt int64
+							database.DB.Unscoped().Model(&models.BPJSReferral{}).
+								Where("no_rujukan = ? AND status = ?", item.NoRujukan, "cancelled").
+								Count(&cancelCnt)
+							if cancelCnt > 0 {
+								continue
+							}
+							version := "v2"
+							detail, dErr := client.GetRujukanKeluarByNomor(item.NoRujukan)
+							if dErr == nil && detail != nil && strings.TrimSpace(detail.TglRencanaKunjungan) == "" {
+								version = "v1"
+							}
+							var patientID uint
+							if visit.RegistrationID > 0 {
+								var reg models.Registration
+								if rErr := database.DB.Select("id", "patient_id").First(&reg, visit.RegistrationID).Error; rErr == nil {
+									patientID = reg.PatientID
+								}
+							}
+							var existing models.BPJSReferral
+							_ = database.DB.Unscoped().Where("no_rujukan = ?", item.NoRujukan).First(&existing).Error
+							referral = existing
+							referral.DeletedAt = gorm.DeletedAt{}
+							referral.NoRujukan = item.NoRujukan
+							referral.NoSEP = strings.TrimSpace(activeSEP.NoSEP)
+							referral.Version = version
+							referral.Status = "active"
+							referral.VisitID = &visit.ID
+							if visit.RegistrationID > 0 {
+								referral.RegistrationID = &visit.RegistrationID
+							}
+							if patientID > 0 {
+								referral.PatientID = &patientID
+							}
+							if activeSEP.ID > 0 {
+								referral.SEPID = &activeSEP.ID
+							}
+							referral.NoKartu = item.NoKartu
+							referral.NamaPeserta = item.Nama
+							referral.TglRujukan = item.TglRujukan
+							referral.PPKDirujuk = item.PPKDirujuk
+							referral.NamaPPKDirujuk = item.NamaPPKDirujuk
+							referral.JnsPelayanan = item.JnsPelayanan
+							if detail != nil {
+								if detail.TglRujukan != "" {
+									referral.TglRujukan = detail.TglRujukan
+								}
+								referral.TglRencanaKunjungan = detail.TglRencanaKunjungan
+								referral.DiagRujukan = detail.DiagRujukan
+								referral.DiagRujukanNama = detail.NamaDiagRujukan
+								referral.PoliRujukan = detail.PoliRujukan
+								referral.PoliRujukanNama = detail.NamaPoliRujukan
+								referral.TipeRujukan = detail.TipeRujukan
+								referral.Catatan = detail.Catatan
+								if detail.NamaPPKDirujuk != "" {
+									referral.NamaPPKDirujuk = detail.NamaPPKDirujuk
+								}
+							}
+							if referral.ID == 0 {
+								err = database.DB.Create(&referral).Error
+							} else {
+								err = database.DB.Unscoped().Save(&referral).Error
+							}
+							break
+						}
+					}
+				}
+			}
 		}
 	}
 	if err != nil {
@@ -2026,7 +2121,7 @@ func VClaimCreateSPRI(c *gin.Context) {
 		return
 	}
 
-	// Get patient ID (and registration_id fallback) from visit or registration
+	// Get patient ID (and registration_id fallback) from visit, registration, or no_kartu
 	var patientID uint
 	if input.VisitID > 0 {
 		var visit models.Visit
@@ -2047,31 +2142,50 @@ func VClaimCreateSPRI(c *gin.Context) {
 			patientID = reg.PatientID
 		}
 	}
+	if patientID == 0 {
+		cardNo := strings.TrimSpace(input.NoKartu)
+		if cardNo == "" {
+			cardNo = strings.TrimSpace(result.NoKartu)
+		}
+		if cardNo != "" {
+			var patient models.Patient
+			if err := database.DB.Select("id").Where("no_bpjs = ?", cardNo).First(&patient).Error; err == nil {
+				patientID = patient.ID
+			}
+		}
+	}
 
 	namaDiagnosa := strings.TrimSpace(input.NamaDiagnosa)
 	if namaDiagnosa == "" {
 		namaDiagnosa = result.NamaDiagnosa
 	}
-
-	// Save SPRI to local database
-	spri := models.SPRI{
-		NoSPRI:            result.NoSPRI,
-		IsBPJS:            true,
-		NoKartu:           result.NoKartu,
-		Nama:              result.Nama,
-		Kelamin:           result.Kelamin,
-		TglLahir:          result.TglLahir,
-		TglRencanaKontrol: result.TglRencanaKontrol,
-		KodePoli:          input.PoliKontrol,
-		NamaPoli:          input.NamaPoli,
-		KodeDokter:        input.KodeDokter,
-		NamaDokter:        input.NamaDokter,
-		KodeDiagnosa:      strings.TrimSpace(input.KodeDiagnosa),
-		NamaDiagnosa:      namaDiagnosa,
-		UserBuat:          user.Username,
-		PatientID:         patientID,
-		Status:            "active",
+	tglLahir := strings.TrimSpace(result.TglLahir)
+	if len(tglLahir) > 10 {
+		tglLahir = tglLahir[:10]
 	}
+
+	// Upsert SPRI to local database (handles previously soft-deleted no_spri cleanly)
+	var spri models.SPRI
+	_ = database.DB.Unscoped().Where("no_spri = ?", result.NoSPRI).First(&spri).Error
+	spri.DeletedAt = gorm.DeletedAt{}
+	spri.NoSPRI = result.NoSPRI
+	spri.IsBPJS = true
+	spri.NoKartu = result.NoKartu
+	spri.Nama = result.Nama
+	spri.Kelamin = result.Kelamin
+	spri.TglLahir = tglLahir
+	spri.TglRencanaKontrol = result.TglRencanaKontrol
+	spri.KodePoli = input.PoliKontrol
+	spri.NamaPoli = input.NamaPoli
+	spri.KodeDokter = input.KodeDokter
+	spri.NamaDokter = input.NamaDokter
+	spri.KodeDiagnosa = strings.TrimSpace(input.KodeDiagnosa)
+	spri.NamaDiagnosa = namaDiagnosa
+	spri.UserBuat = user.Username
+	if patientID > 0 {
+		spri.PatientID = patientID
+	}
+	spri.Status = "active"
 
 	// Set optional foreign keys
 	if input.VisitID > 0 {
@@ -2084,10 +2198,14 @@ func VClaimCreateSPRI(c *gin.Context) {
 		spri.SEPID = &input.SEPID
 	}
 
-	// Save to database (ignore error if already exists)
-	if err := database.DB.Create(&spri).Error; err != nil {
-		// Log but don't fail - SPRI already created in BPJS
-		fmt.Printf("Warning: Failed to save SPRI to database: %v\n", err)
+	if spri.ID == 0 {
+		if err := database.DB.Create(&spri).Error; err != nil {
+			fmt.Printf("Warning: Failed to save SPRI to database: %v\n", err)
+		}
+	} else {
+		if err := database.DB.Unscoped().Save(&spri).Error; err != nil {
+			fmt.Printf("Warning: Failed to update SPRI in database: %v\n", err)
+		}
 	}
 
 	// Update old SEP status to 'pulang' (closed) after successful SPRI creation
@@ -2324,7 +2442,43 @@ func CreateLocalSuratKontrol(c *gin.Context) {
 	})
 }
 
-// GetSPRIByVisit mendapatkan SPRI berdasarkan visit ID (dengan fallback registration / admission request / patient aktif)
+func fetchBPJSRencanaKontrolByNoKartu(client *bpjs.VClaimClient, noKartu string, refTime time.Time) []bpjs.ListRencanaKontrolItem {
+	noKartu = strings.TrimSpace(noKartu)
+	if client == nil || noKartu == "" {
+		return nil
+	}
+	type monthYear struct {
+		month string
+		year  string
+	}
+	now := time.Now()
+	targets := []monthYear{{month: now.Format("01"), year: now.Format("2006")}}
+	if !refTime.IsZero() && (refTime.Format("01") != now.Format("01") || refTime.Format("2006") != now.Format("2006")) {
+		targets = append(targets, monthYear{month: refTime.Format("01"), year: refTime.Format("2006")})
+	}
+
+	seen := make(map[string]bool)
+	var items []bpjs.ListRencanaKontrolItem
+	for _, target := range targets {
+		for _, filter := range []string{"2", "1"} {
+			list, lErr := client.GetListRencanaKontrolByNoKartu(noKartu, target.month, target.year, filter)
+			if lErr != nil || len(list) == 0 {
+				continue
+			}
+			for _, item := range list {
+				key := strings.TrimSpace(item.NoSuratKontrol)
+				if key == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				items = append(items, item)
+			}
+		}
+	}
+	return items
+}
+
+// GetSPRIByVisit mendapatkan SPRI berdasarkan visit ID (dengan fallback registration / admission request / patient / no_kartu / BPJS VClaim)
 func GetSPRIByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -2362,16 +2516,122 @@ func GetSPRIByVisit(c *gin.Context) {
 						First(&spri).Error
 				}
 			}
-			// Fallback via patient_id untuk SPRI aktif yang dibuat sejak kunjungan ini atau tanggal kontrol >= tanggal kunjungan
-			if err != nil && visit.RegistrationID > 0 {
-				var reg models.Registration
+
+			var reg models.Registration
+			var patient models.Patient
+			var noKartu string
+			if visit.RegistrationID > 0 {
 				if rErr := database.DB.Select("id", "patient_id").First(&reg, visit.RegistrationID).Error; rErr == nil && reg.PatientID > 0 {
-					visitWindowStart := visit.CreatedAt.Add(-24 * time.Hour)
-					visitDate := visit.CreatedAt.Format("2006-01-02")
-					err = database.DB.Where("patient_id = ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
-						reg.PatientID, "active", visitWindowStart, visitDate).
-						Order("created_at DESC").
-						First(&spri).Error
+					_ = database.DB.Select("id", "no_bpjs", "nama_lengkap", "jenis_kelamin", "tanggal_lahir").First(&patient, reg.PatientID).Error
+					noKartu = strings.TrimSpace(patient.NoBPJS)
+				}
+			}
+			if noKartu == "" {
+				var sep models.SEP
+				if database.DB.Where("visit_id = ? AND status != ?", visit.ID, "batal").Order("created_at DESC").First(&sep).Error == nil {
+					noKartu = strings.TrimSpace(sep.NoKartu)
+				} else if visit.RegistrationID > 0 && database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&sep).Error == nil {
+					noKartu = strings.TrimSpace(sep.NoKartu)
+				}
+			}
+
+			visitWindowStart := visit.CreatedAt.Add(-24 * time.Hour)
+			visitDate := visitWindowStart.Format("2006-01-02")
+
+			// Fallback via patient_id untuk SPRI aktif yang dibuat sejak kunjungan ini atau tanggal kontrol >= tanggal kunjungan
+			if err != nil && reg.PatientID > 0 {
+				err = database.DB.Where("patient_id = ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
+					reg.PatientID, "active", visitWindowStart, visitDate).
+					Order("created_at DESC").
+					First(&spri).Error
+			}
+
+			// Fallback via no_kartu di database lokal
+			if err != nil && noKartu != "" {
+				err = database.DB.Where("no_kartu = ? AND status = ? AND (created_at >= ? OR tgl_rencana_kontrol >= ? OR visit_id IS NULL)",
+					noKartu, "active", visitWindowStart, visitDate).
+					Order("created_at DESC").
+					First(&spri).Error
+			}
+
+			// Auto-sync dari BPJS VClaim bila SPRI sudah terbit di BPJS namun belum tersimpan/tertaut di lokal
+			if err != nil && noKartu != "" && reg.PatientID > 0 {
+				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
+					items := fetchBPJSRencanaKontrolByNoKartu(client, noKartu, visit.CreatedAt)
+					var matched *bpjs.ListRencanaKontrolItem
+					for i := range items {
+						item := &items[i]
+						isSPRI := strings.TrimSpace(item.JnsKontrol) == "1" || strings.EqualFold(strings.TrimSpace(item.NamaJnsKontrol), "SPRI")
+						if !isSPRI {
+							continue
+						}
+						if strings.EqualFold(strings.TrimSpace(item.TerbitSEP), "Sudah") {
+							continue
+						}
+						if item.TglRencanaKontrol < visitDate && item.TglTerbitKontrol < visitDate {
+							continue
+						}
+						var cancelCnt int64
+						database.DB.Unscoped().Model(&models.SPRI{}).
+							Where("no_spri = ? AND status = ?", item.NoSuratKontrol, "cancelled").
+							Count(&cancelCnt)
+						if cancelCnt > 0 {
+							continue
+						}
+						if matched == nil || item.NoSuratKontrol > matched.NoSuratKontrol {
+							matched = item
+						}
+					}
+					if matched != nil {
+						var existing models.SPRI
+						_ = database.DB.Unscoped().Where("no_spri = ?", matched.NoSuratKontrol).First(&existing).Error
+						spri = existing
+						spri.DeletedAt = gorm.DeletedAt{}
+						spri.NoSPRI = matched.NoSuratKontrol
+						spri.IsBPJS = true
+						spri.NoKartu = noKartu
+						if matched.Nama != "" {
+							spri.Nama = matched.Nama
+						} else if patient.NamaLengkap != "" {
+							spri.Nama = patient.NamaLengkap
+						}
+						if patient.JenisKelamin != "" {
+							spri.Kelamin = string(patient.JenisKelamin)
+						}
+						if patient.TanggalLahir != nil {
+							spri.TglLahir = patient.TanggalLahir.Time.Format("2006-01-02")
+						}
+						spri.TglRencanaKontrol = matched.TglRencanaKontrol
+						spri.KodePoli = matched.PoliTujuan
+						spri.NamaPoli = matched.NamaPoliTujuan
+						spri.KodeDokter = matched.KodeDokter
+						spri.NamaDokter = matched.NamaDokter
+						spri.PatientID = reg.PatientID
+						spri.VisitID = &visit.ID
+						if visit.RegistrationID > 0 {
+							spri.RegistrationID = &visit.RegistrationID
+						}
+						spri.Status = "active"
+						if spri.ID == 0 {
+							err = database.DB.Create(&spri).Error
+						} else {
+							err = database.DB.Unscoped().Save(&spri).Error
+						}
+						if err == nil {
+							if rawUID, ok := c.Get("userID"); ok {
+								var uid uint
+								switch v := rawUID.(type) {
+								case uint:
+									uid = v
+								case float64:
+									uid = uint(v)
+								}
+								if uid > 0 {
+									ensureAdmissionRequestForSPRI(visit.ID, uid, &spri)
+								}
+							}
+						}
+					}
 				}
 			}
 		}
@@ -3489,7 +3749,7 @@ func generateKodeBookingSuratKontrol(tanggal time.Time, kodePoli string) string 
 	return fmt.Sprintf("SK%s%s%s", dateStr, kodePoli, timeSuffix)
 }
 
-// GetSuratKontrolByVisit mendapatkan surat kontrol berdasarkan visit ID (dengan fallback registration ID)
+// GetSuratKontrolByVisit mendapatkan surat kontrol berdasarkan visit ID (dengan fallback registration, no_sep, dan BPJS VClaim)
 func GetSuratKontrolByVisit(c *gin.Context) {
 	visitID := c.Param("visitId")
 	if visitID == "" {
@@ -3503,10 +3763,87 @@ func GetSuratKontrolByVisit(c *gin.Context) {
 		First(&suratKontrol).Error
 	if err != nil {
 		var visit models.Visit
-		if vErr := database.DB.Select("id", "registration_id").First(&visit, visitID).Error; vErr == nil && visit.RegistrationID > 0 {
-			err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
-				Order("created_at DESC").
-				First(&suratKontrol).Error
+		if vErr := database.DB.Select("id", "registration_id", "created_at").First(&visit, visitID).Error; vErr == nil {
+			if visit.RegistrationID > 0 {
+				err = database.DB.Where("registration_id = ? AND status = ?", visit.RegistrationID, "active").
+					Order("created_at DESC").
+					First(&suratKontrol).Error
+			}
+			var activeSEP models.SEP
+			sepFound := database.DB.Where("visit_id = ? AND status != ?", visit.ID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
+			if !sepFound && visit.RegistrationID > 0 {
+				sepFound = database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
+			}
+			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+				err = database.DB.Where("no_sep = ? AND status = ?", strings.TrimSpace(activeSEP.NoSEP), "active").
+					Order("created_at DESC").
+					First(&suratKontrol).Error
+			}
+			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" && strings.TrimSpace(activeSEP.NoKartu) != "" {
+				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
+					items := fetchBPJSRencanaKontrolByNoKartu(client, activeSEP.NoKartu, visit.CreatedAt)
+					var matched *bpjs.ListRencanaKontrolItem
+					for i := range items {
+						item := &items[i]
+						if strings.TrimSpace(item.JnsKontrol) != "2" {
+							continue
+						}
+						if !strings.EqualFold(strings.TrimSpace(item.NoSepAsalKontrol), strings.TrimSpace(activeSEP.NoSEP)) {
+							continue
+						}
+						var cancelCnt int64
+						database.DB.Unscoped().Model(&models.SuratKontrol{}).
+							Where("no_surat_kontrol = ? AND status = ?", item.NoSuratKontrol, "cancelled").
+							Count(&cancelCnt)
+						if cancelCnt > 0 {
+							continue
+						}
+						if matched == nil || item.NoSuratKontrol > matched.NoSuratKontrol {
+							matched = item
+						}
+					}
+					if matched != nil {
+						var patientID uint
+						if visit.RegistrationID > 0 {
+							var reg models.Registration
+							if rErr := database.DB.Select("id", "patient_id").First(&reg, visit.RegistrationID).Error; rErr == nil {
+								patientID = reg.PatientID
+							}
+						}
+						var existing models.SuratKontrol
+						_ = database.DB.Unscoped().Where("no_surat_kontrol = ?", matched.NoSuratKontrol).First(&existing).Error
+						suratKontrol = existing
+						suratKontrol.DeletedAt = gorm.DeletedAt{}
+						suratKontrol.NoSuratKontrol = matched.NoSuratKontrol
+						suratKontrol.NoSEP = strings.TrimSpace(activeSEP.NoSEP)
+						suratKontrol.NoKartu = strings.TrimSpace(activeSEP.NoKartu)
+						if matched.Nama != "" {
+							suratKontrol.Nama = matched.Nama
+						}
+						suratKontrol.TglRencanaKontrol = matched.TglRencanaKontrol
+						suratKontrol.KodePoli = matched.PoliTujuan
+						suratKontrol.NamaPoli = matched.NamaPoliTujuan
+						suratKontrol.KodeDokter = matched.KodeDokter
+						suratKontrol.NamaDokter = matched.NamaDokter
+						suratKontrol.VisitID = &visit.ID
+						if visit.RegistrationID > 0 {
+							suratKontrol.RegistrationID = &visit.RegistrationID
+						}
+						if activeSEP.ID > 0 {
+							suratKontrol.SEPID = &activeSEP.ID
+						}
+						if patientID > 0 {
+							suratKontrol.PatientID = patientID
+						}
+						suratKontrol.Status = "active"
+						if suratKontrol.ID == 0 {
+							err = database.DB.Create(&suratKontrol).Error
+						} else {
+							err = database.DB.Unscoped().Save(&suratKontrol).Error
+						}
+					}
+				}
+			}
 		}
 	}
 	if err != nil {
