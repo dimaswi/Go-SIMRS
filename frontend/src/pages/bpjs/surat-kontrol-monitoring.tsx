@@ -69,7 +69,6 @@ import { id as idLocale } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { BPJSPageFrame } from "./shared-page-chrome";
 import { PageToolbar } from "@/components/layout/page-shell";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
   active: { label: "Aktif", className: "bg-green-50 text-green-700 border-green-200" },
@@ -82,7 +81,6 @@ export default function SuratKontrolMonitoringPage() {
 
   const [loading, setLoading] = useState(false);
   const [sourceMode, setSourceMode] = useState<"simrs" | "bpjs">("simrs");
-  const [bpjsFilter, setBpjsFilter] = useState<"1" | "2">("1");
   const [list, setList] = useState<SuratKontrolLocal[]>([]);
   const [bpjsList, setBpjsList] = useState<VClaimListRencanaKontrolItem[]>([]);
   const [bpjsDetail, setBpjsDetail] = useState<VClaimSuratKontrolDetail | null>(null);
@@ -92,10 +90,9 @@ export default function SuratKontrolMonitoringPage() {
 
   // Filters
   const today = format(new Date(), "yyyy-MM-dd");
-  const [tglTerbitFrom, setTglTerbitFrom] = useState(today);
-  const [tglTerbitTo, setTglTerbitTo] = useState(today);
-  const [tglKontrolFrom, setTglKontrolFrom] = useState("");
-  const [tglKontrolTo, setTglKontrolTo] = useState("");
+  const [dateType, setDateType] = useState<"kontrol" | "terbit">("kontrol");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -138,18 +135,30 @@ export default function SuratKontrolMonitoringPage() {
     setPageTitle("Kontrol");
   }, []);
 
+  const handleSourceModeChange = (mode: "simrs" | "bpjs") => {
+    setSourceMode(mode);
+    if (mode === "bpjs") {
+      setDateFrom((prev) => prev || today);
+      setDateTo((prev) => prev || today);
+    }
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       if (sourceMode === "simrs") {
-        const params: Record<string, string | number> = {};
-        if (tglTerbitFrom) params.tgl_terbit_from = tglTerbitFrom;
-        if (tglTerbitTo) params.tgl_terbit_to = tglTerbitTo;
-        if (tglKontrolFrom) params.tgl_kontrol_from = tglKontrolFrom;
-        if (tglKontrolTo) params.tgl_kontrol_to = tglKontrolTo;
-        if (statusFilter !== "all") params.status = statusFilter;
+        const params: Record<string, string | number> = {
+          status: statusFilter,
+          limit: 500,
+        };
+        if (dateType === "kontrol") {
+          if (dateFrom) params.tgl_kontrol_from = dateFrom;
+          if (dateTo) params.tgl_kontrol_to = dateTo;
+        } else {
+          if (dateFrom) params.tgl_terbit_from = dateFrom;
+          if (dateTo) params.tgl_terbit_to = dateTo;
+        }
         if (search.trim()) params.search = search.trim();
-        params.limit = 500;
 
         const resp = await vclaimApi.getSuratKontrolList(params as any);
         const items = resp.data.data || [];
@@ -173,20 +182,21 @@ export default function SuratKontrolMonitoringPage() {
       } else {
         const trimmedSearch = search.trim();
         const isNoKartu = /^\d{13}$/.test(trimmedSearch);
-        const refDate = (bpjsFilter === "2" ? tglKontrolFrom : tglTerbitFrom) || today;
+        const bpjsFilterParam = dateType === "kontrol" ? "2" : "1";
+        const refDate = dateFrom || today;
         let items: VClaimListRencanaKontrolItem[] = [];
         if (isNoKartu) {
           const [tahun, bulan] = refDate.split("-");
           const resp = await vclaimApi.getListRencanaKontrol(trimmedSearch, {
             bulan: bulan || format(new Date(), "MM"),
             tahun: tahun || format(new Date(), "yyyy"),
-            filter: bpjsFilter,
+            filter: bpjsFilterParam,
           });
           items = resp.data.data || [];
         } else {
-          const tglAwal = (bpjsFilter === "2" ? tglKontrolFrom : tglTerbitFrom) || today;
-          const tglAkhir = (bpjsFilter === "2" ? tglKontrolTo : tglTerbitTo) || tglAwal;
-          const resp = await vclaimApi.getListRencanaKontrolByTanggal(tglAwal, tglAkhir, bpjsFilter);
+          const tglAwal = dateFrom || today;
+          const tglAkhir = dateTo || tglAwal;
+          const resp = await vclaimApi.getListRencanaKontrolByTanggal(tglAwal, tglAkhir, bpjsFilterParam);
           items = resp.data.data || [];
         }
         setBpjsList(items.filter((i) => String(i.jnsKontrol) === "2"));
@@ -205,18 +215,17 @@ export default function SuratKontrolMonitoringPage() {
     } finally {
       setLoading(false);
     }
-  }, [sourceMode, bpjsFilter, tglTerbitFrom, tglTerbitTo, tglKontrolFrom, tglKontrolTo, statusFilter, search, today, toast]);
+  }, [sourceMode, dateType, dateFrom, dateTo, statusFilter, search, today, toast]);
 
   useEffect(() => {
     loadData();
-  }, [sourceMode]);
+  }, [sourceMode, dateType, dateFrom, dateTo, statusFilter]);
 
   const handleSearch = () => loadData();
   const handleReset = () => {
-    setTglTerbitFrom(today);
-    setTglTerbitTo(today);
-    setTglKontrolFrom("");
-    setTglKontrolTo("");
+    setDateType("kontrol");
+    setDateFrom(sourceMode === "bpjs" ? today : "");
+    setDateTo(sourceMode === "bpjs" ? today : "");
     setStatusFilter("all");
     setSearch("");
   };
@@ -267,9 +276,7 @@ export default function SuratKontrolMonitoringPage() {
     setPoliOptions(item.kode_poli ? [{ kode: item.kode_poli, nama: item.nama_poli || item.kode_poli }] : []);
     setDokterOptions(item.kode_dokter ? [{ kode: item.kode_dokter, nama: item.nama_dokter || item.kode_dokter }] : []);
     if (item.source_type !== "simrs") {
-      if (item.nama_poli) {
-        searchPoli(item.nama_poli.substring(0, 3));
-      }
+      searchPoli("", item.no_sep, item.tgl_rencana_kontrol);
       if (item.kode_poli) {
         searchDokter(item.kode_poli, item.tgl_rencana_kontrol);
       }
@@ -313,21 +320,25 @@ export default function SuratKontrolMonitoringPage() {
     });
     setPoliOptions(item.poliTujuan ? [{ kode: item.poliTujuan, nama: item.namaPoliTujuan || item.poliTujuan }] : []);
     setDokterOptions(item.kodeDokter ? [{ kode: item.kodeDokter, nama: item.namaDokter || item.kodeDokter }] : []);
-    if (item.namaPoliTujuan) {
-      searchPoli(item.namaPoliTujuan.substring(0, 3));
-    }
+    searchPoli("", item.noSepAsalKontrol || "", item.tglRencanaKontrol);
     if (item.poliTujuan) {
       searchDokter(item.poliTujuan, item.tglRencanaKontrol);
     }
     setEditOpen(true);
   };
 
-  const searchPoli = async (nama: string) => {
-    if (nama.length < 2) return;
+  const searchPoli = async (nama: string, overrideNoSep?: string, overrideTgl?: string) => {
+    const nomorSep = overrideNoSep ?? editingItem?.no_sep ?? "";
+    const tglKontrol = overrideTgl ?? editForm.tgl_rencana_kontrol ?? "";
+    if (!nomorSep && nama.length < 2) return;
     setLoadingPoli(true);
     try {
-      const res = await vclaimApi.searchPoliSuratKontrol(nama);
-      setPoliOptions(res.data.data || []);
+      const res = await vclaimApi.searchPoliSuratKontrol(nama, {
+        nomor: nomorSep || undefined,
+        tgl_pelayanan: tglKontrol || undefined,
+      });
+      const fetched = res.data.data || [];
+      setPoliOptions(fetched);
     } catch {
       setPoliOptions([]);
     } finally {
@@ -431,12 +442,13 @@ export default function SuratKontrolMonitoringPage() {
         toast({ title: "Berhasil", description: "Jadwal kontrol SIMRS berhasil di-reschedule" });
       } else {
         const dokterHariItu = await vclaimApi.searchDokterSuratKontrol(editForm.kode_poli, editForm.tgl_rencana_kontrol);
-        const tersedia = (dokterHariItu.data?.data || []).some((d) => d.kode === editForm.kode_dokter);
+        const listDokter = dokterHariItu.data?.data || [];
+        const tersedia = listDokter.length === 0 || listDokter.some((d) => (d.kode || d.kodeDokter) === editForm.kode_dokter);
         if (!tersedia) {
           toast({
             variant: "destructive",
             title: "Dokter Tidak Tersedia",
-            description: "Dokter DPJP tidak memiliki jadwal pada tanggal rencana kontrol yang dipilih",
+            description: `Dokter DPJP (${editForm.kode_dokter}) tidak memiliki jadwal praktek BPJS pada tanggal kontrol yang dipilih`,
           });
           return;
         }
@@ -799,8 +811,8 @@ export default function SuratKontrolMonitoringPage() {
     >
       <PageToolbar className="justify-between">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <Select value={sourceMode} onValueChange={(v) => setSourceMode(v as "simrs" | "bpjs")}>
-            <SelectTrigger className="w-[145px] h-8 rounded-none text-xs font-medium bg-white dark:bg-neutral-950">
+          <Select value={sourceMode} onValueChange={(v) => handleSourceModeChange(v as "simrs" | "bpjs")}>
+            <SelectTrigger className="w-[140px] h-8 rounded-none text-xs font-medium bg-white dark:bg-neutral-950">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-none">
@@ -820,9 +832,9 @@ export default function SuratKontrolMonitoringPage() {
             />
           </div>
 
-          {sourceMode === "simrs" ? (
+          {sourceMode === "simrs" && (
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+              <SelectTrigger className="w-[135px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-none">
@@ -832,56 +844,34 @@ export default function SuratKontrolMonitoringPage() {
                 <SelectItem value="cancelled">Dibatalkan</SelectItem>
               </SelectContent>
             </Select>
-          ) : (
-            <Select value={bpjsFilter} onValueChange={(v) => setBpjsFilter(v as "1" | "2")}>
-              <SelectTrigger className="w-[165px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-none">
-                <SelectItem value="1">Filter: Tgl Entri</SelectItem>
-                <SelectItem value="2">Filter: Tgl Rencana</SelectItem>
-              </SelectContent>
-            </Select>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 rounded-none text-xs bg-white dark:bg-neutral-950 gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Periode Tanggal</span>
-                {(tglTerbitFrom || tglTerbitTo || tglKontrolFrom || tglKontrolTo) && (
-                  <Badge variant="secondary" className="h-4 px-1 text-[10px] rounded-none">Aktif</Badge>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 rounded-none p-3 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider border-b pb-1.5">Filter Tanggal</div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Terbit Dari</Label>
-                  <Input type="date" value={tglTerbitFrom} onChange={e => setTglTerbitFrom(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Terbit Sampai</Label>
-                  <Input type="date" value={tglTerbitTo} onChange={e => setTglTerbitTo(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Kontrol Dari</Label>
-                  <Input type="date" value={tglKontrolFrom} onChange={e => setTglKontrolFrom(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Kontrol Sampai</Label>
-                  <Input type="date" value={tglKontrolTo} onChange={e => setTglKontrolTo(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-              </div>
-              <div className="flex justify-end gap-1.5 pt-2 border-t">
-                <Button variant="ghost" size="sm" className="h-7 rounded-none text-xs" onClick={handleReset}>Reset</Button>
-                <Button size="sm" className="h-7 rounded-none text-xs" onClick={handleSearch}>Terapkan</Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <Select value={dateType} onValueChange={(v) => setDateType(v as "kontrol" | "terbit")}>
+            <SelectTrigger className="w-[165px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-none">
+              <SelectItem value="kontrol">Tgl Rencana Kontrol</SelectItem>
+              <SelectItem value="terbit">Tgl Terbit / Entri</SelectItem>
+            </SelectContent>
+          </Select>
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="h-8 w-[140px] rounded-none text-xs bg-white dark:bg-neutral-950"
+            title="Dari Tanggal"
+          />
+          <span className="text-xs text-muted-foreground">s/d</span>
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="h-8 w-[140px] rounded-none text-xs bg-white dark:bg-neutral-950"
+            title="Sampai Tanggal"
+          />
 
           <Button onClick={handleSearch} disabled={loading} size="sm" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 h-8 rounded-none text-xs px-3 shadow-none">
             {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
@@ -1168,8 +1158,12 @@ export default function SuratKontrolMonitoringPage() {
                       type="date"
                       value={editForm.tgl_rencana_kontrol}
                       onChange={(e) => {
-                        setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: e.target.value }));
-                        if (editForm.kode_poli) searchDokter(editForm.kode_poli, e.target.value);
+                        const newDate = e.target.value;
+                        setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: newDate }));
+                        if (!isEditingSIMRS) {
+                          searchPoli("", editingItem.no_sep, newDate);
+                          if (editForm.kode_poli) searchDokter(editForm.kode_poli, newDate);
+                        }
                       }}
                       className="h-8 w-full text-xs rounded-md"
                     />
@@ -1180,34 +1174,41 @@ export default function SuratKontrolMonitoringPage() {
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="space-y-1">
                       <Label className="text-xs font-medium">
-                        Poli Tujuan <span className="text-destructive">*</span>
+                        Poli Tujuan (BPJS) <span className="text-destructive">*</span>
                       </Label>
                       <Combobox
-                        options={poliOptions.map(p => ({ value: p.kode, label: p.nama }))}
+                        options={poliOptions.map(p => ({ value: p.kode, label: `${p.kode} - ${p.nama}` }))}
                         value={editForm.kode_poli}
                         onValueChange={handlePoliChange}
                         onSearchChange={handlePoliSearchChange}
-                        placeholder={loadingPoli ? "Mencari poli..." : "Ketik nama poli untuk mencari..."}
+                        placeholder={loadingPoli ? "Memuat poli BPJS..." : "Pilih atau cari poli BPJS..."}
                         className="h-8 text-xs"
                       />
-                      {editForm.nama_poli && (
-                        <p className="text-[11px] text-muted-foreground">Terpilih: {editForm.nama_poli}</p>
+                      {editForm.kode_poli && (
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          Terpilih: {editForm.kode_poli} — {editForm.nama_poli || editForm.kode_poli}
+                        </p>
                       )}
                     </div>
 
                     <div className="space-y-1">
                       <Label className="text-xs font-medium">
-                        Dokter DPJP <span className="text-destructive">*</span>
+                        Dokter DPJP (BPJS) <span className="text-destructive">*</span>
                       </Label>
                       <Combobox
-                        options={dokterOptions.map(d => ({ value: d.kode, label: d.nama }))}
+                        options={dokterOptions.map(d => ({
+                          value: d.kode,
+                          label: `${d.kode} - ${d.nama}${d.jadwalPraktek ? ` (${d.jadwalPraktek})` : ""}`,
+                        }))}
                         value={editForm.kode_dokter}
                         onValueChange={handleDokterChange}
-                        placeholder={loadingDokter ? "Memuat dokter..." : editForm.kode_poli ? "Pilih dokter..." : "Pilih poli terlebih dahulu"}
+                        placeholder={loadingDokter ? "Memuat dokter BPJS..." : editForm.kode_poli ? "Pilih dokter BPJS..." : "Pilih poli terlebih dahulu"}
                         className="h-8 text-xs"
                       />
-                      {editForm.nama_dokter && (
-                        <p className="text-[11px] text-muted-foreground">Terpilih: {editForm.nama_dokter}</p>
+                      {editForm.kode_dokter && (
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          Terpilih: {editForm.kode_dokter} — {editForm.nama_dokter || editForm.kode_dokter}
+                        </p>
                       )}
                     </div>
                   </div>

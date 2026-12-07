@@ -43,7 +43,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import {
@@ -57,7 +56,6 @@ import {
   Eye,
   Save,
   X,
-  Calendar,
 } from "lucide-react";
 import {
   vclaimApi,
@@ -99,8 +97,9 @@ export default function RujukanMonitoringPage() {
   const [bpjsList, setBpjsList] = useState<VClaimRujukanKeluarListItem[]>([]);
 
   // Shared filters
-  const [tglFrom, setTglFrom] = useState(today);
-  const [tglTo, setTglTo] = useState(today);
+  const [dateType, setDateType] = useState<"rujukan" | "rencana">("rujukan");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -154,21 +153,34 @@ export default function RujukanMonitoringPage() {
     setPageTitle("Rujukan");
   }, []);
 
+  const handleSourceModeChange = (mode: SourceMode) => {
+    setSourceMode(mode);
+    if (mode === "bpjs") {
+      setDateType("rujukan");
+      setDateFrom((prev) => prev || today);
+      setDateTo((prev) => prev || today);
+    }
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       if (sourceMode === "simrs") {
-        const params: Record<string, string | number> = { limit: 500 };
-        if (tglFrom) params.tgl_terbit_from = tglFrom;
-        if (tglTo) params.tgl_terbit_to = tglTo;
-        if (statusFilter !== "all") params.status = statusFilter;
+        const params: Record<string, string | number> = { status: statusFilter, limit: 500 };
+        if (dateType === "rencana") {
+          if (dateFrom) params.tgl_rencana_from = dateFrom;
+          if (dateTo) params.tgl_rencana_to = dateTo;
+        } else {
+          if (dateFrom) params.tgl_terbit_from = dateFrom;
+          if (dateTo) params.tgl_terbit_to = dateTo;
+        }
         if (search.trim()) params.search = search.trim();
 
         const resp = await vclaimApi.getRujukanList(params as any);
         setSimrsList(resp.data.data || []);
       } else {
-        const start = tglFrom || today;
-        const end = tglTo || today;
+        const start = dateFrom || today;
+        const end = dateTo || start;
         const resp = await vclaimApi.getListRujukanKeluar(start, end);
         setBpjsList(resp.data.data || []);
       }
@@ -187,17 +199,18 @@ export default function RujukanMonitoringPage() {
     } finally {
       setLoading(false);
     }
-  }, [sourceMode, tglFrom, tglTo, statusFilter, search, today, toast]);
+  }, [sourceMode, dateType, dateFrom, dateTo, statusFilter, search, today, toast]);
 
   useEffect(() => {
     loadData();
-  }, [sourceMode]);
+  }, [sourceMode, dateType, dateFrom, dateTo, statusFilter]);
 
   const handleSearch = () => loadData();
 
   const handleReset = () => {
-    setTglFrom(today);
-    setTglTo(today);
+    setDateType("rujukan");
+    setDateFrom(sourceMode === "bpjs" ? today : "");
+    setDateTo(sourceMode === "bpjs" ? today : "");
     setStatusFilter("all");
     setSearch("");
   };
@@ -791,8 +804,8 @@ export default function RujukanMonitoringPage() {
     >
       <PageToolbar className="justify-between">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <Select value={sourceMode} onValueChange={(v) => setSourceMode(v as SourceMode)}>
-            <SelectTrigger className="w-[155px] h-8 rounded-none text-xs font-medium bg-white dark:bg-neutral-950">
+          <Select value={sourceMode} onValueChange={(v) => handleSourceModeChange(v as SourceMode)}>
+            <SelectTrigger className="w-[145px] h-8 rounded-none text-xs font-medium bg-white dark:bg-neutral-950">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-none">
@@ -814,7 +827,7 @@ export default function RujukanMonitoringPage() {
 
           {sourceMode === "simrs" && (
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+              <SelectTrigger className="w-[135px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-none">
@@ -827,34 +840,32 @@ export default function RujukanMonitoringPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 rounded-none text-xs bg-white dark:bg-neutral-950 gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Periode Tanggal</span>
-                {(tglFrom || tglTo) && <Badge variant="secondary" className="h-4 px-1 text-[10px] rounded-none">Aktif</Badge>}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 rounded-none p-3 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider border-b pb-1.5">
-                {sourceMode === "bpjs" ? "Tanggal Rujukan BPJS" : "Filter Tanggal Rujukan"}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Dari</Label>
-                  <Input type="date" value={tglFrom} onChange={(e) => setTglFrom(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Sampai</Label>
-                  <Input type="date" value={tglTo} onChange={(e) => setTglTo(e.target.value)} className="h-8 rounded-none text-xs" />
-                </div>
-              </div>
-              <div className="flex justify-end gap-1.5 pt-2 border-t">
-                <Button variant="ghost" size="sm" className="h-7 rounded-none text-xs" onClick={handleReset}>Reset</Button>
-                <Button size="sm" className="h-7 rounded-none text-xs" onClick={handleSearch}>Terapkan</Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+          {sourceMode === "simrs" && (
+            <Select value={dateType} onValueChange={(v) => setDateType(v as "rujukan" | "rencana")}>
+              <SelectTrigger className="w-[175px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-none">
+                <SelectItem value="rujukan">Tgl Rujukan</SelectItem>
+                <SelectItem value="rencana">Tgl Rencana Kunjungan</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="h-8 w-[140px] rounded-none text-xs bg-white dark:bg-neutral-950"
+            title="Dari Tanggal"
+          />
+          <span className="text-xs text-muted-foreground">s/d</span>
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="h-8 w-[140px] rounded-none text-xs bg-white dark:bg-neutral-950"
+            title="Sampai Tanggal"
+          />
 
           <Button onClick={handleSearch} disabled={loading} size="sm" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 h-8 rounded-none text-xs px-3 shadow-none">
             {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}

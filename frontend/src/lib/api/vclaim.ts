@@ -308,10 +308,14 @@ export interface VClaimRefPoli {
   nama: string;
 }
 
-// Referensi Dokter DPJP
+// Referensi Dokter DPJP / Jadwal Praktek Dokter Rencana Kontrol
 export interface VClaimRefDokter {
   kode: string;
   nama: string;
+  kodeDokter?: string;
+  namaDokter?: string;
+  jadwalPraktek?: string;
+  kapasitas?: string;
 }
 
 // Referensi Diagnosa
@@ -801,7 +805,7 @@ export const vclaimApi = {
   getRujukanByVisit: (visitId: number) =>
     api.get<{ data: VClaimReferralLocal }>(`/bpjs/vclaim/rujukan/visit/${visitId}`),
 
-  getRujukanList: (params?: { status?: string; tgl_terbit_from?: string; tgl_terbit_to?: string; search?: string; limit?: number }) =>
+  getRujukanList: (params?: { status?: string; tgl_terbit_from?: string; tgl_terbit_to?: string; tgl_rencana_from?: string; tgl_rencana_to?: string; search?: string; limit?: number }) =>
     api.get<{ data: VClaimReferralLocal[] }>('/bpjs/vclaim/rujukan/list', { params }),
 
   createRujukanV1: (payload: VClaimCreateRujukanV1Request) =>
@@ -960,9 +964,9 @@ export const vclaimApi = {
   updateSPRI: (noSPRI: string, data: { no_kartu?: string; kode_dokter: string; nama_dokter: string; poli_kontrol: string; nama_poli: string; tgl_rencana_kontrol: string }) =>
     api.put<{ data: VClaimSPRIResponse; message: string }>(`/bpjs/vclaim/spri/${noSPRI}`, data),
 
-  searchPoliSPRI: (nama: string) =>
+  searchPoliSPRI: (nama: string, extra?: { nomor?: string; tgl_pelayanan?: string }) =>
     api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/spri/poli', {
-      params: { nama }
+      params: { nama, ...extra }
     }),
 
   searchDokterSPRI: (kodePoli: string, tglPelayanan?: string) =>
@@ -1077,9 +1081,9 @@ export const vclaimApi = {
       jns_pelayanan: data.jnsPelayanan,
     }),
 
-  searchPoliSuratKontrol: (nama: string) =>
+  searchPoliSuratKontrol: (nama: string, extra?: { nomor?: string; tgl_pelayanan?: string }) =>
     api.get<{ data: VClaimRefPoli[] }>('/bpjs/vclaim/surat-kontrol/poli', {
-      params: { nama }
+      params: { nama, ...extra }
     }),
 
   searchDokterSuratKontrol: (kodePoli: string, tglPelayanan?: string) =>

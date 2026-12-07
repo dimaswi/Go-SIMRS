@@ -765,6 +765,8 @@ func GetRujukanList(c *gin.Context) {
 	search := strings.TrimSpace(c.Query("search"))
 	tglTerbitFrom := strings.TrimSpace(c.Query("tgl_terbit_from"))
 	tglTerbitTo := strings.TrimSpace(c.Query("tgl_terbit_to"))
+	tglRencanaFrom := strings.TrimSpace(c.Query("tgl_rencana_from"))
+	tglRencanaTo := strings.TrimSpace(c.Query("tgl_rencana_to"))
 
 	limit := 200
 	if l := c.Query("limit"); l != "" {
@@ -784,6 +786,12 @@ func GetRujukanList(c *gin.Context) {
 	}
 	if tglTerbitTo != "" {
 		query = query.Where("tgl_rujukan <= ?", tglTerbitTo)
+	}
+	if tglRencanaFrom != "" {
+		query = query.Where("tgl_rencana_kunjungan >= ?", tglRencanaFrom)
+	}
+	if tglRencanaTo != "" {
+		query = query.Where("tgl_rencana_kunjungan <= ?", tglRencanaTo)
 	}
 	if search != "" {
 		like := "%" + search + "%"
@@ -2727,11 +2735,65 @@ func VClaimDeleteSPRI(c *gin.Context) {
 	})
 }
 
+func normalizeRencanaKontrolPoliList(raw []map[string]interface{}, keyword string) []map[string]interface{} {
+	kw := strings.ToLower(strings.TrimSpace(keyword))
+	out := make([]map[string]interface{}, 0, len(raw))
+	for _, item := range raw {
+		kode, _ := item["kodePoli"].(string)
+		if kode == "" {
+			kode, _ = item["kode"].(string)
+		}
+		nama, _ := item["namaPoli"].(string)
+		if nama == "" {
+			nama, _ = item["nama"].(string)
+		}
+		if kw != "" && !strings.Contains(strings.ToLower(kode), kw) && !strings.Contains(strings.ToLower(nama), kw) {
+			continue
+		}
+		normalized := map[string]interface{}{
+			"kode":       kode,
+			"nama":       nama,
+			"kodePoli":   kode,
+			"namaPoli":   nama,
+			"kapasitas":  item["kapasitas"],
+			"persentase": item["persentase"],
+		}
+		out = append(out, normalized)
+	}
+	return out
+}
+
+func normalizeRencanaKontrolDokterList(raw []map[string]interface{}) []map[string]interface{} {
+	out := make([]map[string]interface{}, 0, len(raw))
+	for _, item := range raw {
+		kode, _ := item["kodeDokter"].(string)
+		if kode == "" {
+			kode, _ = item["kode"].(string)
+		}
+		nama, _ := item["namaDokter"].(string)
+		if nama == "" {
+			nama, _ = item["nama"].(string)
+		}
+		normalized := map[string]interface{}{
+			"kode":          kode,
+			"nama":          nama,
+			"kodeDokter":    kode,
+			"namaDokter":    nama,
+			"jadwalPraktek": item["jadwalPraktek"],
+			"kapasitas":     item["kapasitas"],
+		}
+		out = append(out, normalized)
+	}
+	return out
+}
+
 // VClaimSearchPoliSPRI mencari poli untuk SPRI (rawat inap)
 func VClaimSearchPoliSPRI(c *gin.Context) {
-	nama := c.Query("nama")
-	if nama == "" {
-		nama = "bed" // Default untuk rawat inap (Bedah, Bed, dll)
+	nama := strings.TrimSpace(c.Query("nama"))
+	nomor := strings.TrimSpace(c.Query("nomor"))
+	tglPelayanan := strings.TrimSpace(c.Query("tgl_pelayanan"))
+	if tglPelayanan == "" {
+		tglPelayanan = time.Now().Format("2006-01-02")
 	}
 
 	client, err := bpjs.NewVClaimClient()
@@ -2740,6 +2802,19 @@ func VClaimSearchPoliSPRI(c *gin.Context) {
 		return
 	}
 
+	if nomor != "" {
+		if spesialistik, err := client.GetListSpesialistikRencanaKontrol("1", nomor, tglPelayanan); err == nil && len(spesialistik) > 0 {
+			filtered := normalizeRencanaKontrolPoliList(spesialistik, nama)
+			if len(filtered) > 0 || nama == "" {
+				c.JSON(http.StatusOK, gin.H{"data": filtered})
+				return
+			}
+		}
+	}
+
+	if nama == "" {
+		nama = "bed" // Default untuk referensi poli umum
+	}
 	poli, err := client.GetPoliKontrolSPRI(nama, "1") // 1 = rawat inap
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -2749,10 +2824,10 @@ func VClaimSearchPoliSPRI(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": poli})
 }
 
-// VClaimSearchDokterSPRI mencari dokter untuk SPRI
+// VClaimSearchDokterSPRI mencari dokter untuk SPRI dari BPJS Rencana Kontrol (fallback ke Referensi DPJP)
 func VClaimSearchDokterSPRI(c *gin.Context) {
-	kodePoli := c.Query("kode_poli")
-	tglPelayanan := c.Query("tgl_pelayanan")
+	kodePoli := strings.TrimSpace(c.Query("kode_poli"))
+	tglPelayanan := strings.TrimSpace(c.Query("tgl_pelayanan"))
 
 	if kodePoli == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode poli wajib diisi"})
@@ -2766,6 +2841,11 @@ func VClaimSearchDokterSPRI(c *gin.Context) {
 	client, err := bpjs.NewVClaimClient()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat VClaim client: " + err.Error()})
+		return
+	}
+
+	if jadwalDokter, err := client.GetJadwalPraktekDokterRencanaKontrol("1", kodePoli, tglPelayanan); err == nil && len(jadwalDokter) > 0 {
+		c.JSON(http.StatusOK, gin.H{"data": normalizeRencanaKontrolDokterList(jadwalDokter)})
 		return
 	}
 
@@ -3562,9 +3642,11 @@ func VClaimGetPRBOptions(c *gin.Context) {
 
 // VClaimSearchPoliSuratKontrol mencari poli untuk surat kontrol (rawat jalan)
 func VClaimSearchPoliSuratKontrol(c *gin.Context) {
-	nama := c.Query("nama")
-	if nama == "" {
-		nama = "umum" // Default untuk rawat jalan
+	nama := strings.TrimSpace(c.Query("nama"))
+	nomor := strings.TrimSpace(c.Query("nomor"))
+	tglPelayanan := strings.TrimSpace(c.Query("tgl_pelayanan"))
+	if tglPelayanan == "" {
+		tglPelayanan = time.Now().Format("2006-01-02")
 	}
 
 	client, err := bpjs.NewVClaimClient()
@@ -3573,6 +3655,19 @@ func VClaimSearchPoliSuratKontrol(c *gin.Context) {
 		return
 	}
 
+	if nomor != "" {
+		if spesialistik, err := client.GetListSpesialistikRencanaKontrol("2", nomor, tglPelayanan); err == nil && len(spesialistik) > 0 {
+			filtered := normalizeRencanaKontrolPoliList(spesialistik, nama)
+			if len(filtered) > 0 || nama == "" {
+				c.JSON(http.StatusOK, gin.H{"data": filtered})
+				return
+			}
+		}
+	}
+
+	if nama == "" {
+		nama = "umum" // Default untuk referensi poli umum
+	}
 	poli, err := client.GetReferensiPoli(nama)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -3582,10 +3677,10 @@ func VClaimSearchPoliSuratKontrol(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": poli})
 }
 
-// VClaimSearchDokterSuratKontrol mencari dokter untuk surat kontrol (rawat jalan)
+// VClaimSearchDokterSuratKontrol mencari dokter untuk surat kontrol dari BPJS Rencana Kontrol (fallback ke Referensi DPJP)
 func VClaimSearchDokterSuratKontrol(c *gin.Context) {
-	kodePoli := c.Query("kode_poli")
-	tglPelayanan := c.Query("tgl_pelayanan")
+	kodePoli := strings.TrimSpace(c.Query("kode_poli"))
+	tglPelayanan := strings.TrimSpace(c.Query("tgl_pelayanan"))
 
 	if kodePoli == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Kode poli wajib diisi"})
@@ -3602,7 +3697,12 @@ func VClaimSearchDokterSuratKontrol(c *gin.Context) {
 		return
 	}
 
-	// Use jnsPelayanan = 2 for rawat jalan
+	if jadwalDokter, err := client.GetJadwalPraktekDokterRencanaKontrol("2", kodePoli, tglPelayanan); err == nil && len(jadwalDokter) > 0 {
+		c.JSON(http.StatusOK, gin.H{"data": normalizeRencanaKontrolDokterList(jadwalDokter)})
+		return
+	}
+
+	// Fallback ke referensi dokter DPJP rawat jalan
 	dokter, err := client.GetReferensiDokterDPJP("2", tglPelayanan, kodePoli)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
