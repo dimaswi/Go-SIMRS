@@ -260,9 +260,12 @@ export default function SPRIMonitoringPage() {
       kode_dokter: item.kodeDokter || "",
       nama_dokter: item.namaDokter || "",
       nama_diagnosa: "",
+      patient_id: 0,
+      user_buat: "",
       status: "active",
       is_bpjs: true,
       created_at: item.tglTerbitKontrol || "",
+      updated_at: item.tglTerbitKontrol || "",
     });
     setEditForm({
       tgl_rencana_kontrol: item.tglRencanaKontrol || "",

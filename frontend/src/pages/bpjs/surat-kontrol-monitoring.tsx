@@ -275,6 +275,7 @@ export default function SuratKontrolMonitoringPage() {
       source_type: "bpjs",
       no_surat_kontrol: item.noSuratKontrol,
       no_sep: item.noSepAsalKontrol || "",
+      patient_id: 0,
       no_kartu: item.noKartu || "",
       nama: item.nama || "",
       kelamin: "",
@@ -286,8 +287,13 @@ export default function SuratKontrolMonitoringPage() {
       nama_dokter: item.namaDokter || "",
       nama_diagnosa: "",
       is_prb: false,
+      kd_status_prb: "",
+      nama_status_prb: "",
+      data_prb: "{}",
+      user_buat: "",
       status: "active",
       created_at: item.tglTerbitKontrol || "",
+      updated_at: item.tglTerbitKontrol || "",
     });
     setEditForm({
       tgl_rencana_kontrol: item.tglRencanaKontrol || "",
