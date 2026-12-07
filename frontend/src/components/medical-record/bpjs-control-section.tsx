@@ -491,9 +491,12 @@ export function BPJSControlSection({
             };
             setSPRIResult(mappedResult);
             onSPRICreated?.(mappedResult);
+            const admNo = res.data.admission_request_number;
             toast({
               title: "SPRI Lokal Berhasil Dibuat",
-              description: `No. SPRI: ${mappedResult.noSPRI}`,
+              description: admNo
+                ? `No. SPRI: ${mappedResult.noSPRI} • Permintaan Rawat Inap ${admNo} otomatis dibuat`
+                : `No. SPRI: ${mappedResult.noSPRI}`,
             });
           }
         } else {
@@ -519,9 +522,12 @@ export function BPJSControlSection({
             };
             setSPRIResult(createdSPRI);
             onSPRICreated?.(createdSPRI);
+            const admNo = res.data.admission_request_number;
             toast({
               title: "SPRI BPJS Berhasil Dibuat",
-              description: `No. SPRI: ${res.data.data.noSPRI}`,
+              description: admNo
+                ? `No. SPRI: ${res.data.data.noSPRI} • Permintaan Rawat Inap ${admNo} otomatis dibuat`
+                : `No. SPRI: ${res.data.data.noSPRI}`,
             });
           }
         }

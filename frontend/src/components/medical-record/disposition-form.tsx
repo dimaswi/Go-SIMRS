@@ -397,21 +397,44 @@ export function DispositionForm({
 
     setSaving(true);
     try {
+      const ensureAdmissionRequestIfNeeded = async () => {
+        const existingRes = await admissionRequestApi.getAll({
+          source_visit_id: visitId,
+          limit: 5,
+        } as { source_visit_id?: number; limit?: number });
+        const activeExisting = (existingRes.data?.data || []).find(
+          (item) => item.status === "pending" || item.status === "approved"
+        );
+        if (activeExisting) {
+          return activeExisting.request_number;
+        }
+        const admissionResponse = await admissionRequestApi.create({
+          source_visit_id: visitId,
+          admission_type: formData.admission_type || "elektif",
+          admission_reason:
+            formData.admission_reason ||
+            (formData.disposition_type === "rawat_inap"
+              ? "Lanjut Rawat Inap"
+              : `Tindak Lanjut Rawat Inap (${formData.disposition_type.toUpperCase()})`),
+          priority: formData.admission_priority,
+          preferred_class: formData.preferred_class,
+          special_notes: spriResult
+            ? `${formData.special_notes ? `${formData.special_notes}\n` : ""}SPRI: ${spriResult.noSPRI}`
+            : formData.special_notes,
+          suggested_bed_id: (formData as any).suggested_bed_id,
+        });
+        return admissionResponse.data.data.request_number;
+      };
+
       if (formData.disposition_type === "rawat_inap") {
         let admissionMsg = "";
-        if (formData.admission_reason || (formData as any).suggested_bed_id) {
-          const admissionResponse = await admissionRequestApi.create({
-            source_visit_id: visitId,
-            admission_type: formData.admission_type || "elektif",
-            admission_reason: formData.admission_reason,
-            priority: formData.admission_priority,
-            preferred_class: formData.preferred_class,
-            special_notes: spriResult
-              ? `${formData.special_notes ? `${formData.special_notes}\n` : ""}SPRI: ${spriResult.noSPRI}`
-              : formData.special_notes,
-            suggested_bed_id: (formData as any).suggested_bed_id,
-          });
-          admissionMsg = ` (${admissionResponse.data.data.request_number})`;
+        try {
+          const reqNo = await ensureAdmissionRequestIfNeeded();
+          if (reqNo) admissionMsg = ` (${reqNo})`;
+        } catch (err) {
+          if (formData.admission_reason || (formData as any).suggested_bed_id) {
+            throw err;
+          }
         }
 
         const payload = {
@@ -439,6 +462,12 @@ export function DispositionForm({
         return;
       }
 
+      let dischargeAdmissionMsg = "";
+      if (formData.discharge_status === "rawat_inap") {
+        const reqNo = await ensureAdmissionRequestIfNeeded();
+        if (reqNo) dischargeAdmissionMsg = ` • Permintaan Rawat Inap ${reqNo}`;
+      }
+
       const payload = {
         disposition_type: formData.disposition_type,
         disposition_note: formData.disposition_note,
@@ -454,7 +483,7 @@ export function DispositionForm({
 
       toast({
         title: "Berhasil",
-        description: "Status pemulangan pasien berhasil disimpan",
+        description: `Status pemulangan pasien berhasil disimpan${dischargeAdmissionMsg}`,
       });
 
       window.dispatchEvent(new CustomEvent("refresh-print-options"));

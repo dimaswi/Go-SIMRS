@@ -916,7 +916,7 @@ export const vclaimApi = {
 
   // SPRI (Surat Perintah Rawat Inap)
   createSPRI: (data: VClaimSPRIRequest) =>
-    api.post<{ data: VClaimSPRIResponse; message: string }>('/bpjs/vclaim/spri', data),
+    api.post<{ data: VClaimSPRIResponse; message: string; spri_id?: number; admission_request_number?: string }>('/bpjs/vclaim/spri', data),
 
   createLocalSPRI: (data: {
     no_kartu: string;
@@ -934,7 +934,7 @@ export const vclaimApi = {
     registration_id?: number;
     sep_id?: number;
   }) =>
-    api.post<{ data: SPRILocal; message: string }>('/bpjs/vclaim/spri/local', data),
+    api.post<{ data: SPRILocal; message: string; admission_request_number?: string }>('/bpjs/vclaim/spri/local', data),
 
   importSPRI: (data: {
     no_spri: string;

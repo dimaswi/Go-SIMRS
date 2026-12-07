@@ -1865,6 +1865,107 @@ func VClaimPengajuanSEP(c *gin.Context) {
 
 // ==================== SPRI (Surat Perintah Rawat Inap) ====================
 
+func ensureAdmissionRequestForSPRI(visitID uint, userID uint, spri *models.SPRI) *models.AdmissionRequest {
+	if visitID == 0 || spri == nil {
+		return nil
+	}
+
+	var sourceVisit models.Visit
+	if err := database.DB.Preload("Room").Preload("Registration").Preload("Registration.Patient").First(&sourceVisit, visitID).Error; err != nil {
+		return nil
+	}
+	if sourceVisit.VisitType == "inpatient" {
+		return nil
+	}
+
+	// Anti-duplikat: jika sudah ada permintaan rawat inap pending/approved untuk kunjungan ini, pakai yang ada
+	var existing models.AdmissionRequest
+	if err := database.DB.Where("source_visit_id = ? AND status IN ?", visitID, []models.AdmissionRequestStatus{models.AdmissionRequestStatusPending, models.AdmissionRequestStatusApproved}).
+		Order("created_at DESC").
+		First(&existing).Error; err == nil {
+		return &existing
+	}
+
+	isEmergency := sourceVisit.VisitType == "emergency" || (sourceVisit.Room != nil && sourceVisit.Room.ServiceType == "gawat_darurat")
+	admissionType := "elektif"
+	priority := "normal"
+	if isEmergency {
+		admissionType = "emergency"
+		priority = "urgent"
+	}
+
+	diagText := strings.TrimSpace(spri.NamaDiagnosa)
+	if spri.KodeDiagnosa != "" {
+		if diagText != "" && !strings.Contains(diagText, spri.KodeDiagnosa) {
+			diagText = fmt.Sprintf("%s - %s", spri.KodeDiagnosa, diagText)
+		} else if diagText == "" {
+			diagText = spri.KodeDiagnosa
+		}
+	}
+
+	reason := fmt.Sprintf("Rencana Rawat Inap sesuai SPRI %s", spri.NoSPRI)
+	if diagText != "" {
+		reason = fmt.Sprintf("Rencana Rawat Inap (%s)", diagText)
+	}
+
+	notesParts := []string{fmt.Sprintf("Otomatis dari SPRI: %s", spri.NoSPRI)}
+	if spri.NamaPoli != "" || spri.KodePoli != "" {
+		poliLabel := spri.NamaPoli
+		if poliLabel == "" {
+			poliLabel = spri.KodePoli
+		}
+		notesParts = append(notesParts, "Poli: "+poliLabel)
+	}
+	if spri.NamaDokter != "" {
+		notesParts = append(notesParts, "DPJP: "+spri.NamaDokter)
+	}
+
+	now := time.Now()
+	req := models.AdmissionRequest{
+		RequestNumber:   generateAdmissionRequestNumber(),
+		SourceVisitID:   visitID,
+		RegistrationID:  sourceVisit.RegistrationID,
+		AdmissionType:   admissionType,
+		AdmissionReason: reason,
+		Diagnosis:       diagText,
+		Priority:        priority,
+		SpecialNotes:    strings.Join(notesParts, " • "),
+		Status:          models.AdmissionRequestStatusPending,
+		RequestedByID:   userID,
+		RequestedAt:     now,
+	}
+
+	if err := database.DB.Create(&req).Error; err != nil {
+		fmt.Printf("Warning: Failed to auto-create AdmissionRequest from SPRI %s: %v\n", spri.NoSPRI, err)
+		return nil
+	}
+
+	if NotifService != nil {
+		patientName := ""
+		if sourceVisit.Registration != nil && sourceVisit.Registration.Patient != nil {
+			patientName = sourceVisit.Registration.Patient.NamaLengkap
+		}
+		roomName := "N/A"
+		if sourceVisit.Room != nil {
+			roomName = sourceVisit.Room.Name
+		}
+		go NotifService.NotifyAdmins(
+			models.NotificationTypeAdmissionRequest,
+			"Permintaan Rawat Inap Baru",
+			fmt.Sprintf("Pasien %s dari %s membutuhkan rawat inap (%s)", patientName, roomName, priority),
+			map[string]interface{}{
+				"request_id":     req.ID,
+				"request_number": req.RequestNumber,
+				"patient_name":   patientName,
+				"priority":       priority,
+				"admission_type": admissionType,
+			},
+		)
+	}
+
+	return &req
+}
+
 // SPRIInput adalah input untuk membuat SPRI
 type SPRIInput struct {
 	NoKartu           string `json:"no_kartu" binding:"required"`
@@ -1993,10 +2094,17 @@ func VClaimCreateSPRI(c *gin.Context) {
 		}
 	}
 
+	// Auto-generate Permintaan Rawat Inap (AdmissionRequest) bila belum ada untuk source visit ini
+	var admissionReqNumber string
+	if admReq := ensureAdmissionRequestForSPRI(input.VisitID, user.ID, &spri); admReq != nil {
+		admissionReqNumber = admReq.RequestNumber
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message": "SPRI berhasil dibuat",
-		"data":    result,
-		"spri_id": spri.ID,
+		"message":                  "SPRI berhasil dibuat",
+		"data":                     result,
+		"spri_id":                  spri.ID,
+		"admission_request_number": admissionReqNumber,
 	})
 }
 
@@ -2096,9 +2204,16 @@ func CreateLocalSPRI(c *gin.Context) {
 		return
 	}
 
+	// Auto-generate Permintaan Rawat Inap (AdmissionRequest) bila belum ada untuk source visit ini
+	var admissionReqNumber string
+	if admReq := ensureAdmissionRequestForSPRI(input.VisitID, user.ID, &spri); admReq != nil {
+		admissionReqNumber = admReq.RequestNumber
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message": "SPRI lokal berhasil dibuat (belum terkirim ke BPJS)",
-		"data":    spri,
+		"message":                  "SPRI lokal berhasil dibuat (belum terkirim ke BPJS)",
+		"data":                     spri,
+		"admission_request_number": admissionReqNumber,
 	})
 }
 
