@@ -860,13 +860,19 @@ export default function AdmissionRequestShowPage() {
               )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Asal Unit</span>
-                <Link
-                  to={`/visits/${request.source_visit?.id}`}
-                  className="font-medium hover:underline hover:text-primary flex items-center gap-1"
-                >
-                  {request.source_visit?.room?.name || "N/A"}
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
+                {request.source_visit?.id || request.source_visit_id ? (
+                  <Link
+                    to={`/visits/${request.source_visit?.id || request.source_visit_id}`}
+                    className="font-medium hover:underline hover:text-primary flex items-center gap-1"
+                  >
+                    {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                ) : (
+                  <span className="font-medium">
+                    {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
+                  </span>
+                )}
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Tanggal Request</span>

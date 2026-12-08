@@ -164,16 +164,18 @@ export default function AdmissionRequestsIndexPage() {
       header: "Asal Unit",
       cell: ({ row }) => {
         const visit = row.original.source_visit;
-        return visit?.id ? (
+        const unitName = visit?.room?.name || row.original.registration?.destination_room?.name || "N/A";
+        const visitId = visit?.id || row.original.source_visit_id;
+        return visitId ? (
           <Link
-            to={`/visits/${visit.id}`}
+            to={`/visits/${visitId}`}
             className="hover:underline hover:text-primary flex items-center gap-1"
           >
-            {visit?.room?.name || "N/A"}
+            {unitName}
             <ExternalLink className="h-3 w-3" />
           </Link>
         ) : (
-          <span>{visit?.room?.name || "N/A"}</span>
+          <span>{unitName}</span>
         );
       },
     },

@@ -30,6 +30,10 @@ export interface AdmissionRequest {
     id: number;
     payment_method?: string;
     bpjs_number?: string;
+    destination_room?: {
+      id: number;
+      name: string;
+    };
     patient?: AdmissionRequestPatient;
   };
   patient?: AdmissionRequestPatient; // Preloaded from registration

@@ -24,12 +24,13 @@ func GetAdmissionRequests(c *gin.Context) {
 	var requests []models.AdmissionRequest
 
 	query := database.DB.
-		Preload("SourceVisit").
-		Preload("SourceVisit.Room").
+		Preload("SourceVisit", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+		Preload("SourceVisit.Room", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("SourceVisit.Doctor").
-		Preload("SourceVisit.Registration").
+		Preload("SourceVisit.Registration", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("SourceVisit.Registration.Patient").
-		Preload("Registration").
+		Preload("Registration", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+		Preload("Registration.DestinationRoom", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("Registration.Patient").
 		Preload("RequestedBy").
 		Preload("SuggestedBed").
@@ -110,10 +111,11 @@ func GetAdmissionRequest(c *gin.Context) {
 	var request models.AdmissionRequest
 
 	if err := database.DB.
-		Preload("SourceVisit").
-		Preload("SourceVisit.Room").
+		Preload("SourceVisit", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+		Preload("SourceVisit.Room", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("SourceVisit.Doctor").
-		Preload("Registration").
+		Preload("Registration", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+		Preload("Registration.DestinationRoom", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("Registration.Patient").
 		Preload("RequestedBy").
 		Preload("SuggestedBed").
