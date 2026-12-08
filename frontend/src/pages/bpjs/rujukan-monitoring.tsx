@@ -113,6 +113,7 @@ export default function RujukanMonitoringPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingNoRujukan, setDeletingNoRujukan] = useState<string>("");
   const [deleting, setDeleting] = useState(false);
+  const [printingVisitId, setPrintingVisitId] = useState<number | null>(null);
 
   // Edit sheet
   const [editOpen, setEditOpen] = useState(false);
@@ -228,6 +229,21 @@ export default function RujukanMonitoringPage() {
         item.namaPpkDirujuk?.toLowerCase().includes(q)
     );
   }, [bpjsList, search]);
+
+  const handlePrintRujukan = async (visitId: number) => {
+    setPrintingVisitId(visitId);
+    try {
+      await printApi.referralLetter(visitId);
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mencetak",
+        description: err?.response?.data?.error || "Gagal memuat cetakan Surat Rujukan.",
+      });
+    } finally {
+      setPrintingVisitId(null);
+    }
+  };
 
   const handleOpenDetailLocal = (item: VClaimReferralLocal) => {
     setSelectedLocal(item);
@@ -628,8 +644,14 @@ export default function RujukanMonitoringPage() {
                 {item.visit_id && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => printApi.referralLetter(item.visit_id!)}>
-                        <Printer className="h-3.5 w-3.5" />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 rounded-none"
+                        disabled={printingVisitId === item.visit_id}
+                        onClick={() => handlePrintRujukan(item.visit_id!)}
+                      >
+                        {printingVisitId === item.visit_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>Cetak Surat Rujukan</TooltipContent>
@@ -674,7 +696,7 @@ export default function RujukanMonitoringPage() {
         },
       },
     ],
-    []
+    [printingVisitId]
   );
 
   const bpjsColumns = useMemo<ColumnDef<VClaimRujukanKeluarListItem>[]>(

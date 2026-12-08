@@ -166,6 +166,25 @@ export function FollowUpLettersForm({
   // Signature modal state
   const [showSignDialog, setShowSignDialog] = useState(false);
   const [signDoc, setSignDoc] = useState<{ type: string; id: number; title: string } | null>(null);
+  const [printingDoc, setPrintingDoc] = useState<"spri" | "skdp" | "skdp_simrs" | "rujuk" | null>(null);
+
+  const handlePrintDoc = async (
+    type: "spri" | "skdp" | "skdp_simrs" | "rujuk",
+    fn: () => Promise<unknown>
+  ) => {
+    setPrintingDoc(type);
+    try {
+      await fn();
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mencetak",
+        description: err?.response?.data?.error || "Gagal memuat cetakan PDF",
+      });
+    } finally {
+      setPrintingDoc(null);
+    }
+  };
 
   // Service-type availability rules:
   // - UGD (gawat_darurat): Surat Kontrol disabled
@@ -1070,9 +1089,10 @@ export function FollowUpLettersForm({
                       size="sm"
                       variant="outline"
                       className="h-8 rounded-none text-xs gap-1.5"
-                      onClick={() => printApi.spri(spriDoc.id)}
+                      disabled={printingDoc === "spri"}
+                      onClick={() => handlePrintDoc("spri", () => printApi.spri(spriDoc.id))}
                     >
-                      <Printer className="h-3.5 w-3.5" />
+                      {printingDoc === "spri" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                       Cetak SPRI
                     </Button>
                   </div>
@@ -1187,9 +1207,10 @@ export function FollowUpLettersForm({
                       size="sm"
                       variant="outline"
                       className="h-8 rounded-none text-xs gap-1.5"
-                      onClick={() => printApi.suratKontrol(suratKontrolDoc.id)}
+                      disabled={printingDoc === "skdp"}
+                      onClick={() => handlePrintDoc("skdp", () => printApi.suratKontrol(suratKontrolDoc.id))}
                     >
-                      <Printer className="h-3.5 w-3.5" />
+                      {printingDoc === "skdp" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                       Cetak SKDP
                     </Button>
                   </>
@@ -1262,9 +1283,10 @@ export function FollowUpLettersForm({
                       size="sm"
                       variant="outline"
                       className="h-8 rounded-none text-xs gap-1.5"
-                      onClick={() => printApi.suratKontrolSimrs(followUpRegInfo.id)}
+                      disabled={printingDoc === "skdp_simrs"}
+                      onClick={() => handlePrintDoc("skdp_simrs", () => printApi.suratKontrolSimrs(followUpRegInfo.id))}
                     >
-                      <Printer className="h-3.5 w-3.5" />
+                      {printingDoc === "skdp_simrs" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                       Cetak Surat Kontrol
                     </Button>
                     {!readOnly && (
@@ -1414,9 +1436,10 @@ export function FollowUpLettersForm({
                     size="sm"
                     variant="outline"
                     className="h-8 rounded-none text-xs gap-1.5"
-                    onClick={() => printApi.referralLetter(visitId)}
+                    disabled={printingDoc === "rujuk"}
+                    onClick={() => handlePrintDoc("rujuk", () => printApi.referralLetter(visitId))}
                   >
-                    <Printer className="h-3.5 w-3.5" />
+                    {printingDoc === "rujuk" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                     Cetak Surat Rujukan
                   </Button>
                   {!readOnly && !isEditingReferral && (
@@ -1930,10 +1953,11 @@ export function FollowUpLettersForm({
                         type="button"
                         variant="destructive"
                         size="sm"
-                        className="h-8 rounded-none text-xs"
+                        className="h-8 rounded-none text-xs gap-1.5"
                         onClick={deleteBPJSReferral}
                         disabled={bpjsSubmitting}
                       >
+                        {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         Hapus Rujukan BPJS
                       </Button>
                     )}
@@ -2004,10 +2028,11 @@ export function FollowUpLettersForm({
                         type="button"
                         variant="destructive"
                         size="sm"
-                        className="h-8 rounded-none text-xs"
+                        className="h-8 rounded-none text-xs gap-1.5"
                         onClick={deleteRujukanKhusus}
                         disabled={bpjsSubmitting}
                       >
+                        {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         Hapus Rujukan Khusus
                       </Button>
                     )}

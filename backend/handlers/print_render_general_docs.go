@@ -2403,8 +2403,14 @@ func printSEPImpl(c *gin.Context) {
 	pdf.SetXY(logoX, 11.8)
 	pdf.CellFormat(titleW, 4.6, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
 
+	// Subtle divider under header
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetLineWidth(0.3)
+	pdf.Line(margin, 17.6, pageWidth-margin, 17.6)
+
 	// === 2 COLUMN MAIN LAYOUT ===
-	startY := 20.0
+	topRowY := 19.4
+	startY := 25.8
 	colWidth := (contentWidth - 4) / 2 // 95mm each
 	col1X := margin
 	col2X := margin + colWidth + 4
@@ -2565,11 +2571,15 @@ func printSEPImpl(c *gin.Context) {
 		if strings.TrimSpace(liveSEP.PoliEksekutif) == "1" {
 			poliEksekutif = "Eksekutif"
 		}
-		if liveSEP.Dpjp != nil && strings.TrimSpace(liveSEP.Dpjp.NmDPJP) != "" {
-			namaDokter = strings.TrimSpace(liveSEP.Dpjp.NmDPJP)
-			if strings.TrimSpace(liveSEP.Dpjp.KdDPJP) != "" {
-				namaDokter += " (" + strings.TrimSpace(liveSEP.Dpjp.KdDPJP) + ")"
+		if liveSEP.Dpjp != nil && (strings.TrimSpace(liveSEP.Dpjp.NmDPJP) != "" || strings.TrimSpace(liveSEP.Dpjp.KdDPJP) != "") {
+			kdDPJP := strings.TrimSpace(liveSEP.Dpjp.KdDPJP)
+			nmDPJP := resolveEmployeeDoctorName(kdDPJP, nil, liveSEP.Dpjp.NmDPJP)
+			namaDokter = nmDPJP
+			if kdDPJP != "" && !strings.Contains(namaDokter, kdDPJP) {
+				namaDokter += " (" + kdDPJP + ")"
 			}
+		} else if strings.TrimSpace(sep.KodeDPJP) != "" {
+			namaDokter = resolveEmployeeDoctorName(sep.KodeDPJP, nil, namaDokter)
 		}
 		if strings.TrimSpace(liveSEP.Diagnosa) != "" {
 			diagnosa = liveSEP.Diagnosa
@@ -2715,9 +2725,6 @@ func printSEPImpl(c *gin.Context) {
 		tglSEPFormatted = t.Format("02-01-2006")
 	}
 	noSEPDisplay := sepNonEmpty(noSEP)
-	if eSEPTag != "" {
-		noSEPDisplay += " (eSEP: " + eSEPTag + ")"
-	}
 	noKartuDisplay := sepNonEmpty(noKartu)
 	if noMR != "" {
 		noKartuDisplay += " ( MR. " + noMR + " )"
@@ -2745,10 +2752,17 @@ func printSEPImpl(c *gin.Context) {
 		pesertaDisplay += " | Asuransi: " + asuransiInfo
 	}
 
+	// TOP ROW BELOW KOP: Tgl. SEP on left, SEP Number (number only) aligned right on same line
+	pdf.SetFont("Arial", "B", 9.6)
+	pdf.SetXY(col1X, topRowY)
+	pdf.CellFormat(labelW, 5.2, "Tgl. SEP", "", 0, "L", false, 0, "")
+	pdf.CellFormat(2.5, 5.2, ":", "", 0, "L", false, 0, "")
+	pdf.CellFormat(65.0, 5.2, sepNonEmpty(tglSEPFormatted), "", 0, "L", false, 0, "")
+	pdf.SetXY(pageWidth-margin-75.0, topRowY)
+	pdf.CellFormat(75.0, 5.2, noSEPDisplay, "", 1, "R", false, 0, "")
+
 	// LEFT COLUMN
 	currentY := startY
-	currentY = addField(col1X, currentY, labelW, valueW, "No. SEP", noSEPDisplay)
-	currentY = addField(col1X, currentY, labelW, valueW, "Tgl. SEP", sepNonEmpty(tglSEPFormatted))
 	currentY = addField(col1X, currentY, labelW, valueW, "No. Kartu", noKartuDisplay)
 	currentY = addField(col1X, currentY, labelW, valueW, "Nama Peserta", sepNonEmpty(namaPasien))
 	currentY = addField(col1X, currentY, labelW, valueW, "Tgl. Lahir", fmt.Sprintf("%s  Kelamin : %s", sepNonEmpty(tglLahirFmt), sepNonEmpty(jkDisplay)))
@@ -2758,6 +2772,9 @@ func printSEPImpl(c *gin.Context) {
 	currentY = addField(col1X, currentY, labelW, valueW, "Faskes Perujuk", sepNonEmpty(faskesPerujuk))
 	currentY = addField(col1X, currentY, labelW, valueW, "Diagnosa Awal", sepNonEmpty(diagnosa))
 	currentY = addField(col1X, currentY, labelW, valueW, "Catatan", sepNonEmpty(catatanText))
+	if eSEPTag != "" {
+		currentY = addField(col1X, currentY, labelW, valueW, "eSEP", eSEPTag)
+	}
 	if prbInfo != "" {
 		currentY = addField(col1X, currentY, labelW, valueW, "Status PRB", prbInfo)
 	}

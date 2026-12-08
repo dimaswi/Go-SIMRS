@@ -306,6 +306,52 @@ func formatFollowUpGender(raw string) string {
 	}
 }
 
+func resolveEmployeeDoctorName(kodeDokterBPJS string, visitDoctor *models.Employee, fallback string) string {
+	kode := strings.TrimSpace(kodeDokterBPJS)
+	if kode != "" {
+		var mapping models.BPJSDoctorMapping
+		if err := database.DB.Preload("Employee").
+			Where("kode_dokter_bpjs = ?", kode).
+			Order("is_active DESC, id ASC").
+			First(&mapping).Error; err == nil {
+			if mapping.Employee != nil && strings.TrimSpace(mapping.Employee.NamaLengkap) != "" {
+				return strings.TrimSpace(mapping.Employee.NamaLengkap)
+			}
+			if strings.TrimSpace(mapping.EmployeeName) != "" {
+				return strings.TrimSpace(mapping.EmployeeName)
+			}
+		}
+	}
+
+	fb := strings.TrimSpace(fallback)
+	if fb != "" {
+		cleanName := fb
+		for _, prefix := range []string{"DRG. ", "DR. ", "DR ", "PROF. "} {
+			if strings.HasPrefix(strings.ToUpper(cleanName), prefix) {
+				cleanName = strings.TrimSpace(cleanName[len(prefix):])
+			}
+		}
+		if commaIdx := strings.Index(cleanName, ","); commaIdx > 0 {
+			cleanName = strings.TrimSpace(cleanName[:commaIdx])
+		}
+		if len(cleanName) >= 3 {
+			var emp models.Employee
+			if err := database.DB.
+				Where("tipe_karyawan = ? AND LOWER(nama_lengkap) LIKE ?", models.EmployeeTypeDokter, "%"+strings.ToLower(cleanName)+"%").
+				Order("is_active DESC, id ASC").
+				First(&emp).Error; err == nil && strings.TrimSpace(emp.NamaLengkap) != "" {
+				return strings.TrimSpace(emp.NamaLengkap)
+			}
+		}
+		return fb
+	}
+
+	if visitDoctor != nil && strings.TrimSpace(visitDoctor.NamaLengkap) != "" {
+		return strings.TrimSpace(visitDoctor.NamaLengkap)
+	}
+	return kode
+}
+
 func appendBPJSDetailExtraRowsAndNotes(
 	extraRows []followUpA5ExtraRow,
 	visitNotes string,
@@ -472,8 +518,7 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	if hasLogo {
 		titleX = leftM + logoSize + 3.5
 	}
-	rightColW := 66.0
-	titleW := pageW - rightM - rightColW - titleX - 2
+	titleW := pageW - rightM - titleX
 
 	hospName := strings.TrimSpace(strings.ToUpper(hospitalInfo.Name))
 	if hospName == "" {
@@ -481,17 +526,11 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	}
 	pdf.SetFont("Arial", "B", 11.5)
 	pdf.SetXY(titleX, y+1.0)
-	pdf.CellFormat(titleW, 6.0, truncateText(hospName, 50), "", 1, "L", false, 0, "")
+	pdf.CellFormat(titleW, 6.0, truncateText(hospName, 64), "", 1, "L", false, 0, "")
 
 	pdf.SetFont("Arial", "B", 11.5)
 	pdf.SetXY(titleX, y+7.5)
 	pdf.CellFormat(titleW, 6.0, data.HeaderTitle, "", 1, "L", false, 0, "")
-
-	// Top-Right Number
-	rightX := pageW - rightM - rightColW
-	pdf.SetFont("Arial", "B", 11)
-	pdf.SetXY(rightX, y+4.0)
-	pdf.CellFormat(rightColW, 6.0, fmt.Sprintf("%s : %s", data.DocNumberLabel, data.DocNumber), "", 1, "R", false, 0, "")
 
 	// Subtle divider under header
 	y = 25.0
@@ -527,16 +566,20 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	pdf.CellFormat(contentW, rowH, data.IntroText, "", 1, "L", false, 0, "")
 	y += rowH + 0.5
 
-	// Highlighted Tanggal row (e.g. 07-12-2026 & 06:30:00)
+	// Highlighted Tanggal row on left + Document Number (number only) aligned right on same row
 	tanggalLine := data.TanggalDisplay
 	if strings.TrimSpace(data.JamDisplay) != "" {
 		tanggalLine += " & " + strings.TrimSpace(data.JamDisplay)
 	}
+	docNoDisplay := strings.TrimSpace(data.DocNumber)
+	numColW := 62.0
+	tanggalValW := contentW - labelW - colonW - numColW
 	pdf.SetFont("Arial", "B", tanggalFont)
 	pdf.SetXY(leftM, y)
 	pdf.CellFormat(labelW, rowH+0.4, "Tanggal", "", 0, "L", false, 0, "")
 	pdf.CellFormat(colonW, rowH+0.4, ":", "", 0, "L", false, 0, "")
-	pdf.CellFormat(contentW-labelW-colonW, rowH+0.4, tanggalLine, "", 1, "L", false, 0, "")
+	pdf.CellFormat(tanggalValW, rowH+0.4, tanggalLine, "", 0, "L", false, 0, "")
+	pdf.CellFormat(numColW, rowH+0.4, docNoDisplay, "", 1, "R", false, 0, "")
 	y += rowH + 1.4
 
 	pdf.SetFont("Arial", "", bodyFont)
@@ -626,40 +669,49 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	// === BOTTOM SIGNATURE (compact right below content, no empty gap) ===
 	sigX := 124.0
 	sigW := pageW - rightM - sigX
-	sigY := y + 6.0
-	if sigY < 86.0 {
-		sigY = 86.0
+	sigY := y + 5.0
+	if sigY < 84.0 {
+		sigY = 84.0
 	}
-	if sigY > pageH-26.0 {
-		sigY = pageH - 26.0
+	if sigY > pageH-42.0 {
+		sigY = pageH - 42.0
 	}
 
 	pdf.SetFont("Arial", "", 9.8)
 	pdf.SetXY(sigX, sigY)
 	pdf.CellFormat(sigW, 4.8, data.CityDate, "", 1, "L", false, 0, "")
 
-	// Optional digital signature QR if signed
+	// Optional digital signature QR if signed (enlarged 20mm x 20mm for clarity)
 	hasSigQR := false
+	resolvedDoctorName := strings.TrimSpace(data.DoctorName)
+	qrSize := 20.0
 	if data.DocID > 0 && data.DocType != "" {
-		if sigLog, ok := findSignatureLogBySlot("right", signatureLookup{data.DocType, data.DocID}); ok {
-			addSignatureQR(pdf, sigLog, sigX+22, sigY+11.0, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
+		sigLog, ok := findSignatureLogBySlot("right", signatureLookup{data.DocType, data.DocID})
+		if !ok {
+			sigLog, ok = findSignatureLog(signatureLookup{data.DocType, data.DocID})
+		}
+		if ok {
+			addSignatureQR(pdf, sigLog, sigX+20.0, sigY+6.0+qrSize/2, qrSize, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
 			hasSigQR = true
-		} else if sigLog, ok := findSignatureLog(signatureLookup{data.DocType, data.DocID}); ok {
-			addSignatureQR(pdf, sigLog, sigX+22, sigY+11.0, 11.0, fmt.Sprintf("a5_%s_%d", data.DocType, data.DocID))
-			hasSigQR = true
+			if sigLog.SignerEmployeeID != nil && *sigLog.SignerEmployeeID > 0 {
+				var signerEmp models.Employee
+				if err := database.DB.Select("id", "nama_lengkap").First(&signerEmp, *sigLog.SignerEmployeeID).Error; err == nil && strings.TrimSpace(signerEmp.NamaLengkap) != "" {
+					resolvedDoctorName = strings.TrimSpace(signerEmp.NamaLengkap)
+				}
+			}
 		}
 	}
 
-	docNameY := sigY + 14.0
+	docNameY := sigY + 19.0
 	if hasSigQR {
-		docNameY = sigY + 17.5
+		docNameY = sigY + 6.0 + qrSize + 2.0
 	}
 	if docNameY > pageH-9.0 {
 		docNameY = pageH - 9.0
 	}
 	pdf.SetFont("Arial", "", 9.8)
 	pdf.SetXY(sigX, docNameY)
-	pdf.CellFormat(sigW, 4.8, truncateText(data.DoctorName, 40), "", 1, "L", false, 0, "")
+	pdf.CellFormat(sigW, 4.8, truncateText(resolvedDoctorName, 44), "", 1, "L", false, 0, "")
 
 	// Bottom-left print timestamp
 	pdf.SetFont("Arial", "I", 6.5)
@@ -772,6 +824,11 @@ func printSPRIImpl(c *gin.Context) {
 			tglTerbit = strings.TrimSpace(bpjsDetail.TglTerbit)
 		}
 	}
+	var visitDoctorEmp *models.Employee
+	if spri.Visit != nil {
+		visitDoctorEmp = spri.Visit.Doctor
+	}
+	dokter = resolveEmployeeDoctorName(kodeDokter, visitDoctorEmp, dokter)
 
 	poliDisplay := poli
 	if poliDisplay != "" && kodePoli != "" && !strings.EqualFold(poliDisplay, kodePoli) {
@@ -977,6 +1034,11 @@ func printSuratKontrolImpl(c *gin.Context) {
 			tglTerbit = strings.TrimSpace(bpjsDetail.TglTerbit)
 		}
 	}
+	var skVisitDoctorEmp *models.Employee
+	if sk.Visit != nil {
+		skVisitDoctorEmp = sk.Visit.Doctor
+	}
+	dokter = resolveEmployeeDoctorName(kodeDokter, skVisitDoctorEmp, dokter)
 
 	poliDisplay := poli
 	if poliDisplay != "" && kodePoli != "" && !strings.EqualFold(poliDisplay, kodePoli) {

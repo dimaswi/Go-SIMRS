@@ -1765,11 +1765,13 @@ export default function BPJSToolsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 text-xs">Batal</AlertDialogCancel>
+            <AlertDialogCancel className="h-8 text-xs" disabled={!!skDeleting}>Batal</AlertDialogCancel>
             <AlertDialogAction
               className="h-8 text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={!!skDeleting}
               onClick={() => skDeleteConfirm && handleDeleteSuratKontrol(skDeleteConfirm)}
             >
+              {skDeleting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               Hapus
             </AlertDialogAction>
           </AlertDialogFooter>

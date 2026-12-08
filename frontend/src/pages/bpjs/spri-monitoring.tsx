@@ -114,6 +114,7 @@ export default function SPRIMonitoringPage() {
   const [editingSPRI, setEditingSPRI] = useState<SPRILocal | null>(null);
   const [editForm, setEditForm] = useState({ tgl_rencana_kontrol: "", kode_poli: "", nama_poli: "", kode_dokter: "", nama_dokter: "" });
   const [saving, setSaving] = useState(false);
+  const [printingId, setPrintingId] = useState<number | null>(null);
 
   // Sign on behalf
   const [showSignDialog, setShowSignDialog] = useState(false);
@@ -217,8 +218,19 @@ export default function SPRIMonitoringPage() {
     setDetailOpen(true);
   };
 
-  const handlePrint = (spri: SPRILocal) => {
-    printApi.spri(spri.id);
+  const handlePrint = async (spri: SPRILocal) => {
+    setPrintingId(spri.id);
+    try {
+      await printApi.spri(spri.id);
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mencetak",
+        description: err?.response?.data?.error || "Gagal memuat cetakan SPRI",
+      });
+    } finally {
+      setPrintingId(null);
+    }
   };
 
   const handleSign = (spri: SPRILocal) => {
@@ -551,8 +563,8 @@ export default function SPRIMonitoringPage() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handlePrint(spri)}>
-                    <Printer className="h-3.5 w-3.5" />
+                  <Button variant="outline" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handlePrint(spri)} disabled={printingId === spri.id}>
+                    {printingId === spri.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Cetak SPRI</TooltipContent>
@@ -574,7 +586,7 @@ export default function SPRIMonitoringPage() {
         );
       }
     }
-  ], []);
+  ], [printingId, signatureStatuses]);
 
   const bpjsColumns = useMemo<ColumnDef<VClaimListRencanaKontrolItem>[]>(() => [
     {
@@ -907,8 +919,16 @@ export default function SPRIMonitoringPage() {
               )}
 
               <div className="flex gap-2 pt-2">
-                <Button className="flex-1" variant="outline" onClick={() => { handlePrint(selectedSPRI); setDetailOpen(false); }}>
-                  <Printer className="mr-2 h-4 w-4" />
+                <Button
+                  className="flex-1"
+                  variant="outline"
+                  disabled={printingId === selectedSPRI.id}
+                  onClick={async () => {
+                    await handlePrint(selectedSPRI);
+                    setDetailOpen(false);
+                  }}
+                >
+                  {printingId === selectedSPRI.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
                   Cetak SPRI
                 </Button>
                 {selectedSPRI.status === "active" && (

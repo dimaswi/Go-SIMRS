@@ -118,6 +118,7 @@ export default function SuratKontrolMonitoringPage() {
   });
   const isEditingSIMRS = editingItem?.source_type === "simrs";
   const [saving, setSaving] = useState(false);
+  const [printingKey, setPrintingKey] = useState<string>("");
 
   // TTD Dialog
   const [signDoc, setSignDoc] = useState<{ id: number; type: string; title: string } | null>(null);
@@ -235,16 +236,30 @@ export default function SuratKontrolMonitoringPage() {
     setDetailOpen(true);
   };
 
-  const handlePrint = (item: SuratKontrolLocal) => {
-    if (item.source_type === "simrs") {
-      if (!item.registration_id) {
-        toast({ variant: "destructive", title: "Error", description: "Data registrasi kontrol SIMRS tidak ditemukan" });
+  const getPrintKey = (item: SuratKontrolLocal) => `${item.source_type || "bpjs"}:${item.id}`;
+
+  const handlePrint = async (item: SuratKontrolLocal) => {
+    const key = getPrintKey(item);
+    setPrintingKey(key);
+    try {
+      if (item.source_type === "simrs") {
+        if (!item.registration_id) {
+          toast({ variant: "destructive", title: "Error", description: "Data registrasi kontrol SIMRS tidak ditemukan" });
+          return;
+        }
+        await printApi.suratKontrolSimrs(item.registration_id);
         return;
       }
-      printApi.suratKontrolSimrs(item.registration_id);
-      return;
+      await printApi.suratKontrol(item.id);
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mencetak",
+        description: err?.response?.data?.error || "Gagal memuat cetakan Surat Kontrol",
+      });
+    } finally {
+      setPrintingKey("");
     }
-    printApi.suratKontrol(item.id);
   };
 
   const handleSign = (item: SuratKontrolLocal) => {
@@ -645,8 +660,14 @@ export default function SuratKontrolMonitoringPage() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handlePrint(item)}>
-                    <Printer className="h-3.5 w-3.5" />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                    onClick={() => handlePrint(item)}
+                    disabled={printingKey === getPrintKey(item)}
+                  >
+                    {printingKey === getPrintKey(item) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{item.source_type === "simrs" ? "Cetak Kontrol SIMRS" : "Cetak Surat Kontrol"}</TooltipContent>
@@ -668,7 +689,7 @@ export default function SuratKontrolMonitoringPage() {
         );
       }
     }
-  ], [signatureStatuses, handleOpenDetail, handleOpenEdit, handleSign, handlePrint, handleConfirmDelete]);
+  ], [signatureStatuses, printingKey, handleOpenDetail, handleOpenEdit, handleSign, handlePrint, handleConfirmDelete]);
 
   const handleOpenBPJSDetail = async (noSuratKontrol: string) => {
     setBpjsDetail(null);
@@ -1020,8 +1041,16 @@ export default function SuratKontrolMonitoringPage() {
               </div>
 
               <div className="flex gap-2 pt-2">
-                <Button className="flex-1" variant="outline" onClick={() => { handlePrint(selected); setDetailOpen(false); }}>
-                  <Printer className="mr-2 h-4 w-4" />
+                <Button
+                  className="flex-1"
+                  variant="outline"
+                  disabled={printingKey === getPrintKey(selected)}
+                  onClick={async () => {
+                    await handlePrint(selected);
+                    setDetailOpen(false);
+                  }}
+                >
+                  {printingKey === getPrintKey(selected) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
                   {selected.source_type === "simrs" ? "Cetak Kontrol SIMRS" : "Cetak Surat Kontrol"}
                 </Button>
                 {selected.status === "active" && (
@@ -1061,6 +1090,7 @@ export default function SuratKontrolMonitoringPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {deleting ? "Menghapus..." : "Hapus"}
             </AlertDialogAction>
           </AlertDialogFooter>
