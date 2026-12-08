@@ -34,6 +34,7 @@ import type { EKlaimLocal, OriginalRM } from '@/lib/api/eklaim-local';
 import { Plus, Trash2, RefreshCw, Send, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
+import { useToast } from '@/hooks/use-toast';
 
 // ========= Types =========
 interface DeliveryEntry {
@@ -133,6 +134,7 @@ function fromDatetimeLocal(val: string): string {
 }
 
 export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRefresh, disabled, onSubmitClaimData, submitting }: ClaimDataTabProps) {
+  const { toast } = useToast();
   // ========= State: Data Umum =========
   const [tglMasuk, setTglMasuk] = useState('');
   const [tglPulang, setTglPulang] = useState('');
@@ -628,7 +630,7 @@ export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRef
                 onClick={async (e) => {
                   e.stopPropagation();
                   try { await eklaimLocalApi.syncBillingTarif(detail.id); onRefresh?.(); }
-                  catch (err: any) { alert(err?.response?.data?.error || 'Gagal sync tarif dari billing'); }
+                  catch (err: any) { toast({ variant: 'destructive', title: 'Gagal', description: err?.response?.data?.error || 'Gagal sync tarif dari billing' }); }
                 }}>
                 <RefreshCw className="h-3 w-3" /> Sync dari Billing
               </Button>

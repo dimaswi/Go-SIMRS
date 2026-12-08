@@ -37,6 +37,7 @@ import {
 } from "@/lib/api/vclaim";
 import { PoliDokterSelector } from "@/components/sep/poli-dokter-selector";
 import { SearchModal } from "@/components/sep/search-modal";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 // PRB status options
 const PRB_STATUS_OPTIONS = [
@@ -344,9 +345,15 @@ export function BPJSControlSection({
     }
   };
 
-  const handleDeleteSPRI = async () => {
+  const [confirmAction, setConfirmAction] = useState<"delete-spri" | "delete-kontrol" | "unlink-kontrol" | null>(null);
+
+  const handleDeleteSPRI = () => {
     if (!spriResult?.noSPRI) return;
-    if (!window.confirm(`Hapus / batalkan SPRI ${spriResult.noSPRI}?`)) return;
+    setConfirmAction("delete-spri");
+  };
+
+  const executeDeleteSPRI = async () => {
+    if (!spriResult?.noSPRI) return;
 
     setDeletingExisting(true);
     try {
@@ -354,6 +361,7 @@ export function BPJSControlSection({
       setSPRIResult(null);
       setIsEditingExisting(false);
       setWantsBPJSControl(true);
+      setConfirmAction(null);
       onSPRICleared?.();
       toast({
         title: "Berhasil",
@@ -370,9 +378,13 @@ export function BPJSControlSection({
     }
   };
 
-  const handleDeleteSuratKontrol = async () => {
+  const handleDeleteSuratKontrol = () => {
     if (!suratKontrolResult?.noSuratKontrol) return;
-    if (!window.confirm(`Hapus Surat Kontrol ${suratKontrolResult.noSuratKontrol}?`)) return;
+    setConfirmAction("delete-kontrol");
+  };
+
+  const executeDeleteSuratKontrol = async () => {
+    if (!suratKontrolResult?.noSuratKontrol) return;
 
     setDeletingExisting(true);
     try {
@@ -380,6 +392,7 @@ export function BPJSControlSection({
       setSuratKontrolResult(null);
       setIsEditingExisting(false);
       setWantsBPJSControl(true);
+      setConfirmAction(null);
       onSuratKontrolCleared?.();
       toast({
         title: "Berhasil",
@@ -396,9 +409,13 @@ export function BPJSControlSection({
     }
   };
 
-  const handleUnlinkSuratKontrol = async () => {
+  const handleUnlinkSuratKontrol = () => {
     if (!suratKontrolResult?.noSuratKontrol) return;
-    if (!window.confirm(`Unlink Surat Kontrol lokal ${suratKontrolResult.noSuratKontrol}? Data BPJS tidak akan dihapus.`)) return;
+    setConfirmAction("unlink-kontrol");
+  };
+
+  const executeUnlinkSuratKontrol = async () => {
+    if (!suratKontrolResult?.noSuratKontrol) return;
 
     setUnlinkingExisting(true);
     try {
@@ -406,6 +423,7 @@ export function BPJSControlSection({
       setSuratKontrolResult(null);
       setIsEditingExisting(false);
       setWantsBPJSControl(true);
+      setConfirmAction(null);
       onSuratKontrolCleared?.();
       toast({
         title: "Berhasil",
@@ -1113,6 +1131,48 @@ export function BPJSControlSection({
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        onConfirm={() => {
+          if (confirmAction === "delete-spri") {
+            executeDeleteSPRI();
+          } else if (confirmAction === "delete-kontrol") {
+            executeDeleteSuratKontrol();
+          } else if (confirmAction === "unlink-kontrol") {
+            executeUnlinkSuratKontrol();
+          }
+        }}
+        title={
+          confirmAction === "delete-spri"
+            ? "Hapus / Batalkan SPRI?"
+            : confirmAction === "delete-kontrol"
+              ? "Hapus Surat Kontrol?"
+              : "Unlink Surat Kontrol Lokal?"
+        }
+        description={
+          confirmAction === "delete-spri" ? (
+            <>
+              Hapus / batalkan SPRI <strong className="font-mono">{spriResult?.noSPRI}</strong>?
+            </>
+          ) : confirmAction === "delete-kontrol" ? (
+            <>
+              Hapus Surat Kontrol <strong className="font-mono">{suratKontrolResult?.noSuratKontrol}</strong>?
+            </>
+          ) : (
+            <>
+              Unlink Surat Kontrol lokal <strong className="font-mono">{suratKontrolResult?.noSuratKontrol}</strong>? Data BPJS tidak akan dihapus.
+            </>
+          )
+        }
+        confirmText={confirmAction === "unlink-kontrol" ? "Unlink" : "Hapus"}
+        cancelText="Batal"
+        variant="destructive"
+        loading={confirmAction === "unlink-kontrol" ? unlinkingExisting : deletingExisting}
+      />
     </div>
   );
 }

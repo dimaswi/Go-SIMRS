@@ -13,6 +13,7 @@ import { SequentialSignatureWizard } from "@/components/signature/sequential-sig
 import { DOCUMENT_TYPES, signatureApi, type DocumentSignatureStatus } from "@/lib/api/signature";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConsentKopHeader } from "./consent-kop-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 interface GeneralConsentInpatientFormProps {
   visitId: number;
@@ -23,6 +24,7 @@ export function GeneralConsentInpatientForm({ visitId }: GeneralConsentInpatient
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [signDialogOpen, setSignDialogOpen] = useState(false);
+  const [resetSignConfirmOpen, setResetSignConfirmOpen] = useState(false);
   const [signatureStatus, setSignatureStatus] = useState<DocumentSignatureStatus | null>(null);
   const [consentId, setConsentId] = useState<number | null>(null);
 
@@ -387,23 +389,7 @@ export function GeneralConsentInpatientForm({ visitId }: GeneralConsentInpatient
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={async () => {
-                  if (!confirm("Apakah Anda yakin ingin menghapus semua tanda tangan untuk dokumen ini?")) return;
-                  setSaving(true);
-                  try {
-                    await signatureApi.resetDocumentSignatures(
-                      DOCUMENT_TYPES.GENERAL_CONSENT_INPATIENT,
-                      Number(visitId)
-                    );
-                    toast({ variant: "success", title: "Tanda tangan berhasil dihapus" });
-                    setSignatureStatus(null);
-                    setSignDialogOpen(true);
-                  } catch {
-                    toast({ variant: "destructive", title: "Gagal menghapus tanda tangan" });
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
+                onClick={() => setResetSignConfirmOpen(true)}
                 className="h-9 rounded-none border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700"
                 disabled={saving}
               >
@@ -442,6 +428,34 @@ export function GeneralConsentInpatientForm({ visitId }: GeneralConsentInpatient
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={resetSignConfirmOpen}
+        onOpenChange={setResetSignConfirmOpen}
+        onConfirm={async () => {
+          setSaving(true);
+          try {
+            await signatureApi.resetDocumentSignatures(
+              DOCUMENT_TYPES.GENERAL_CONSENT_INPATIENT,
+              Number(visitId)
+            );
+            toast({ variant: "success", title: "Tanda tangan berhasil dihapus" });
+            setSignatureStatus(null);
+            setResetSignConfirmOpen(false);
+            setSignDialogOpen(true);
+          } catch {
+            toast({ variant: "destructive", title: "Gagal menghapus tanda tangan" });
+          } finally {
+            setSaving(false);
+          }
+        }}
+        title="Hapus Tanda Tangan?"
+        description="Apakah Anda yakin ingin menghapus semua tanda tangan untuk dokumen ini?"
+        confirmText="Hapus TTD"
+        cancelText="Batal"
+        variant="destructive"
+        loading={saving}
+      />
     </form>
   );
 }

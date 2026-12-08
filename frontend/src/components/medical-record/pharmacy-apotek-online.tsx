@@ -33,6 +33,7 @@ import {
 import { medicineOrdersApi, visitsApi } from "@/lib/api";
 import { bpjsApi } from "@/lib/api/bpjs";
 import type { MedicineOrder } from "@/lib/api";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 interface PharmacyApotekOnlineProps {
   visitId: number;
@@ -460,10 +461,15 @@ export function PharmacyApotekOnline({
     }
   };
 
-  const handleHapusResep = async () => {
+  const [confirmHapusResepOpen, setConfirmHapusResepOpen] = useState(false);
+
+  const handleHapusResep = () => {
     if (!sjpNo) return;
-    const isConfirmed = window.confirm(`Hapus resep BPJS untuk SJP ${sjpNo}?`);
-    if (!isConfirmed) return;
+    setConfirmHapusResepOpen(true);
+  };
+
+  const executeHapusResep = async () => {
+    if (!sjpNo) return;
 
     setDeletingResep(true);
     try {
@@ -473,6 +479,7 @@ export function PharmacyApotekOnline({
         noresep: formatNoResep5Digit(noResep.trim()),
       });
 
+      setConfirmHapusResepOpen(false);
       setSjpNo("");
       setDispenseItems((prev) =>
         prev.map((item) => ({
@@ -1203,6 +1210,22 @@ export function PharmacyApotekOnline({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmHapusResepOpen}
+        onOpenChange={setConfirmHapusResepOpen}
+        onConfirm={executeHapusResep}
+        title="Hapus Resep BPJS?"
+        description={
+          <>
+            Hapus resep BPJS untuk SJP <strong className="font-mono">{sjpNo}</strong>?
+          </>
+        }
+        confirmText="Hapus Resep"
+        cancelText="Batal"
+        variant="destructive"
+        loading={deletingResep}
+      />
     </div>
   );
 }

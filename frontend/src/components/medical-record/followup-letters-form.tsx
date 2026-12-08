@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { medicalRecordsApi, type Disposition } from "@/lib/api/medical-records";
 import { visitsApi } from "@/lib/api/visits";
 import { registrationApi } from "@/lib/api/queue";
@@ -505,11 +506,17 @@ export function FollowUpLettersForm({
     }
   };
 
-  const handleCancelFollowUpSIMRS = async () => {
-    if (!window.confirm("Batalkan jadwal kontrol SIMRS ini?")) return;
+  const [confirmAction, setConfirmAction] = useState<"cancel-followup" | "delete-manual-referral" | "delete-bpjs-referral" | null>(null);
+
+  const handleCancelFollowUpSIMRS = () => {
+    setConfirmAction("cancel-followup");
+  };
+
+  const executeCancelFollowUpSIMRS = async () => {
     setCancelingFollowUp(true);
     try {
       await medicalRecordsApi.cancelFollowUpRegistration(visitId);
+      setConfirmAction(null);
       toast({
         title: "Berhasil",
         description: "Jadwal kontrol SIMRS berhasil dibatalkan.",
@@ -639,11 +646,15 @@ export function FollowUpLettersForm({
     }
   };
 
-  const handleDeleteManualReferral = async () => {
-    if (!window.confirm("Hapus data surat rujukan manual untuk kunjungan ini?")) return;
+  const handleDeleteManualReferral = () => {
+    setConfirmAction("delete-manual-referral");
+  };
+
+  const executeDeleteManualReferral = async () => {
     setDeletingManualReferral(true);
     try {
       await medicalRecordsApi.deleteVisitReferral(visitId);
+      setConfirmAction(null);
       setReferralForm((prev) => ({
         ...prev,
         referral_facility: "",
@@ -777,16 +788,22 @@ export function FollowUpLettersForm({
     }
   };
 
-  const deleteBPJSReferral = async () => {
+  const deleteBPJSReferral = () => {
     const targetNoRujukan = referralForm.referral_no_rujukan || bpjsReferral?.no_rujukan;
     if (!targetNoRujukan) return;
-    if (!window.confirm(`Hapus rujukan BPJS ${targetNoRujukan}?`)) return;
+    setConfirmAction("delete-bpjs-referral");
+  };
+
+  const executeDeleteBPJSReferral = async () => {
+    const targetNoRujukan = referralForm.referral_no_rujukan || bpjsReferral?.no_rujukan;
+    if (!targetNoRujukan) return;
     setBpjsSubmitting(true);
     try {
       await vclaimApi.deleteRujukan(targetNoRujukan);
       if (hasSavedManualReferral) {
         await medicalRecordsApi.deleteVisitReferral(visitId).catch(() => { });
       }
+      setConfirmAction(null);
       setRefField("referral_no_rujukan", "");
       setRefField("referral_khusus_id", "");
       setBpjsReferral(null);
@@ -2170,6 +2187,50 @@ export function FollowUpLettersForm({
           onSuccess={() => { }}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        onConfirm={() => {
+          if (confirmAction === "cancel-followup") {
+            executeCancelFollowUpSIMRS();
+          } else if (confirmAction === "delete-manual-referral") {
+            executeDeleteManualReferral();
+          } else if (confirmAction === "delete-bpjs-referral") {
+            executeDeleteBPJSReferral();
+          }
+        }}
+        title={
+          confirmAction === "cancel-followup"
+            ? "Batalkan Jadwal Kontrol?"
+            : confirmAction === "delete-manual-referral"
+              ? "Hapus Surat Rujukan Manual?"
+              : "Hapus Rujukan BPJS?"
+        }
+        description={
+          confirmAction === "cancel-followup" ? (
+            "Batalkan jadwal kontrol SIMRS ini?"
+          ) : confirmAction === "delete-manual-referral" ? (
+            "Hapus data surat rujukan manual untuk kunjungan ini?"
+          ) : (
+            <>
+              Hapus rujukan BPJS <strong className="font-mono">{referralForm.referral_no_rujukan || bpjsReferral?.no_rujukan}</strong>?
+            </>
+          )
+        }
+        confirmText={confirmAction === "cancel-followup" ? "Ya, Batalkan" : "Hapus"}
+        cancelText="Batal"
+        variant="destructive"
+        loading={
+          confirmAction === "cancel-followup"
+            ? cancelingFollowUp
+            : confirmAction === "delete-manual-referral"
+              ? deletingManualReferral
+              : bpjsSubmitting
+        }
+      />
     </>
   );
 }

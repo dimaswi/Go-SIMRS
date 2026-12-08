@@ -60,6 +60,7 @@ import {
 import { employeesApi } from "@/lib/api/employees";
 import { patientsApi, type Patient, api } from "@/lib/api";
 import { vclaimApi, type SEPLocal, type SPRILocal, type VClaimSEP } from "@/lib/api/vclaim";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SEPInapFormSheet } from "@/components/sep/sep-inap-form-sheet";
 import { SPRIFormSheet } from "@/components/sep/spri-form-sheet";
 import { EditPaymentDialog } from "@/pages/registrations/edit-payment-dialog";
@@ -123,6 +124,8 @@ export default function AdmissionRequestShowPage() {
   // SEP Form
   const [sepSheetOpen, setSepSheetOpen] = useState(false);
   const [sepNumber, setSepNumber] = useState("");
+  const [deleteSEPOpen, setDeleteSEPOpen] = useState(false);
+  const [deletingSEP, setDeletingSEP] = useState(false);
   const [patientDetail, setPatientDetail] = useState<Patient | null>(null);
   const [_loadingPatient, setLoadingPatient] = useState(false);
   const [inpatientVisitId, setInpatientVisitId] = useState<number | null>(null);
@@ -561,12 +564,14 @@ export default function AdmissionRequestShowPage() {
 
   const handleRemoveSEP = async () => {
     if (!sepNumber) return;
+    setDeletingSEP(true);
     try {
-      await api.delete(`/bpjs/vclaim/sep/${encodeURIComponent(sepNumber)}/local`);
+      await vclaimApi.deleteSEP(sepNumber, "");
       setSepNumber("");
+      setDeleteSEPOpen(false);
       toast({
         title: "Berhasil",
-        description: "SEP berhasil dihapus dari kunjungan ini",
+        description: "SEP berhasil dihapus dari BPJS VClaim dan kunjungan ini",
       });
     } catch (error: any) {
       toast({
@@ -574,6 +579,8 @@ export default function AdmissionRequestShowPage() {
         title: "Gagal",
         description: error.response?.data?.error || "Gagal menghapus SEP",
       });
+    } finally {
+      setDeletingSEP(false);
     }
   };
 
@@ -936,7 +943,7 @@ export default function AdmissionRequestShowPage() {
                       {isPending && (
                         <button
                           type="button"
-                          onClick={handleRemoveSEP}
+                          onClick={() => setDeleteSEPOpen(true)}
                           className="text-muted-foreground hover:text-destructive transition-colors"
                           title="Hapus SEP"
                         >
@@ -1772,6 +1779,22 @@ export default function AdmissionRequestShowPage() {
         open={fpBridgeOpen}
         onOpenChange={setFpBridgeOpen}
         payload={fpBridgePayload}
+      />
+
+      <ConfirmDialog
+        open={deleteSEPOpen}
+        onOpenChange={setDeleteSEPOpen}
+        onConfirm={handleRemoveSEP}
+        title="Hapus SEP?"
+        description={
+          <>
+            SEP <strong className="font-mono">{sepNumber}</strong> akan dihapus dari BPJS VClaim dan dilepas dari permintaan rawat inap ini. Tindakan ini tidak dapat dibatalkan.
+          </>
+        }
+        confirmText="Hapus SEP"
+        cancelText="Batal"
+        variant="destructive"
+        loading={deletingSEP}
       />
     </PageShell>
   );

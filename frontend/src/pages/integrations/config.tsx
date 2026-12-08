@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   Save,
   Loader2,
@@ -464,9 +465,15 @@ export default function IntegrationsConfigPage() {
     }
   };
 
-  const handleReset = async () => {
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  const handleReset = () => {
     if (!editingIntegration) return;
-    if (!confirm("Reset konfigurasi ke default? Semua nilai yang tersimpan akan dihapus.")) return;
+    setResetConfirmOpen(true);
+  };
+
+  const executeReset = async () => {
+    if (!editingIntegration) return;
 
     setLoading(true);
     try {
@@ -475,6 +482,7 @@ export default function IntegrationsConfigPage() {
         title: "Berhasil",
         description: "Konfigurasi berhasil direset ke default.",
       });
+      setResetConfirmOpen(false);
       setConfigDialogOpen(false);
       // Reload configs
       await loadAllBPJSConfigs();
@@ -2208,6 +2216,18 @@ export default function IntegrationsConfigPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        onOpenChange={setResetConfirmOpen}
+        onConfirm={executeReset}
+        title="Reset Konfigurasi?"
+        description="Reset konfigurasi ke default? Semua nilai yang tersimpan akan dihapus."
+        confirmText="Ya, Reset"
+        cancelText="Batal"
+        variant="destructive"
+        loading={loading}
+      />
     </PageShell>
   );
 }

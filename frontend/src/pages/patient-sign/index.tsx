@@ -6,6 +6,15 @@ import { jwtDecode } from "jwt-decode";
 import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Loader2, PenTool, CheckCircle2, RotateCcw, FileText, ChevronRight } from "lucide-react";
 
 export default function PatientSignPage() {
@@ -20,6 +29,7 @@ export default function PatientSignPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [signatureImage, setSignatureImage] = useState("");
   const sigPad = useRef<SignatureCanvas>(null);
   const webcamRef = useRef<Webcam>(null);
@@ -100,13 +110,13 @@ export default function PatientSignPage() {
 
   const handleNextFromSignature = () => {
     if (sigPad.current?.isEmpty()) {
-      alert("Harap gambar tanda tangan Anda terlebih dahulu.");
+      setNoticeMessage("Harap gambar tanda tangan Anda terlebih dahulu.");
       return;
     }
 
     const rawCanvas = sigPad.current?.getCanvas();
     if (!rawCanvas) {
-      alert("Gagal memproses gambar kanvas.");
+      setNoticeMessage("Gagal memproses gambar kanvas.");
       return;
     }
 
@@ -117,13 +127,13 @@ export default function PatientSignPage() {
   const handleSubmit = async () => {
     try {
       if (!signatureImage) {
-        alert("Harap gambar tanda tangan Anda terlebih dahulu.");
+        setNoticeMessage("Harap gambar tanda tangan Anda terlebih dahulu.");
         return;
       }
 
       const photoImage = webcamRef.current?.getScreenshot();
       if (!photoImage) {
-        alert("Gagal mengambil foto wajah. Pastikan kamera diizinkan dan menyala.");
+        setNoticeMessage("Gagal mengambil foto wajah. Pastikan kamera diizinkan dan menyala.");
         return;
       }
 
@@ -137,7 +147,8 @@ export default function PatientSignPage() {
       setSuccess(true);
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.error || err.message || "Gagal menyimpan tanda tangan. Pastikan koneksi lancar.");
+      const msg = err.response?.data?.error || err.message || "Gagal menyimpan tanda tangan. Pastikan koneksi lancar.";
+      setNoticeMessage(msg);
       setErrorMsg(err.response?.data?.error || err.message || "Gagal menyimpan tanda tangan.");
     } finally {
       setLoading(false);
@@ -329,6 +340,18 @@ export default function PatientSignPage() {
 
         </div>
       </div>
+
+      <AlertDialog open={noticeMessage !== null} onOpenChange={(open) => { if (!open) setNoticeMessage(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Perhatian</AlertDialogTitle>
+            <AlertDialogDescription>{noticeMessage}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setNoticeMessage(null)}>Mengerti</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
