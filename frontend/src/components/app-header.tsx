@@ -96,6 +96,7 @@ const routeLabels: Record<string, string> = {
   'tools': 'Tools',
   'aplicare': 'Aplicare',
   'queue-monitoring': 'Monitoring Antrean',
+  'sep-monitoring': 'Monitoring SEP',
   'spri-monitoring': 'Monitoring SPRI',
   'surat-kontrol-monitoring': 'Monitoring Kontrol',
   'rujukan-monitoring': 'Monitoring Rujukan',

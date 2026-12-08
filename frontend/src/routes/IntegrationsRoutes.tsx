@@ -13,6 +13,7 @@ const BPJSAPITester = lazy(() => import('@/pages/bpjs/api-tester'));
 const BPJSQueueMonitoring = lazy(() => import('@/pages/bpjs/queue-monitoring'));
 const BPJSTools = lazy(() => import('@/pages/bpjs/tools'));
 const BPJSAplicare = lazy(() => import('@/pages/bpjs/aplicare'));
+const BPJSSEPMonitoring = lazy(() => import('@/pages/bpjs/sep-monitoring'));
 const BPJSSPRIMonitoring = lazy(() => import('@/pages/bpjs/spri-monitoring'));
 const BPJSSuratKontrolMonitoring = lazy(() => import('@/pages/bpjs/surat-kontrol-monitoring'));
 const BPJSRujukanMonitoring = lazy(() => import('@/pages/bpjs/rujukan-monitoring'));
@@ -78,6 +79,13 @@ export function IntegrationsRoutes(ProtectedRoute: React.ComponentType<{ childre
         <ProtectedRoute>
           <PermissionGuard permission="integrations.view">
             <BPJSAplicare />
+          </PermissionGuard>
+        </ProtectedRoute>
+      } />
+      <Route path="/bpjs/sep-monitoring" element={
+        <ProtectedRoute>
+          <PermissionGuard permission="integrations.view">
+            <BPJSSEPMonitoring />
           </PermissionGuard>
         </ProtectedRoute>
       } />

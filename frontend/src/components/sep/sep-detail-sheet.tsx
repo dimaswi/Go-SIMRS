@@ -48,6 +48,7 @@ interface SEPDetailSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sep: SEPLocal | null;
+  initialEditMode?: boolean;
   onUpdate?: () => void;
   onDelete?: () => void;
 }
@@ -56,6 +57,7 @@ export function SEPDetailSheet({
   open,
   onOpenChange,
   sep,
+  initialEditMode = false,
   onUpdate,
   onDelete,
 }: SEPDetailSheetProps) {
@@ -112,9 +114,9 @@ export function SEPDetailSheet({
         dpjp_layan: sep.kode_dpjp || "",
         nama_dpjp: sep.nama_dpjp || "",
       });
-      setIsEditing(false);
+      setIsEditing(Boolean(initialEditMode));
     }
-  }, [sep, open]);
+  }, [sep, open, initialEditMode]);
 
   // Search handlers - sama seperti create SEP
   const handleSearchPoli = async (keyword: string) => {
@@ -156,8 +158,8 @@ export function SEPDetailSheet({
   const handleUpdate = async () => {
     if (!sep?.no_sep) return;
 
-    // Validasi field wajib
-    if (!editForm.poli_tujuan) {
+    // Validasi field wajib (poli tidak wajib untuk Rawat Inap jns_pelayanan = "1")
+    if (!editForm.poli_tujuan && sep.jns_pelayanan !== "1") {
       toast({ variant: "destructive", title: "Error", description: "Pilih poli tujuan" });
       return;
     }

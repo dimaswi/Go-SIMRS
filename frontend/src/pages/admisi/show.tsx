@@ -60,7 +60,7 @@ import {
 import { employeesApi } from "@/lib/api/employees";
 import { patientsApi, type Patient, api } from "@/lib/api";
 import { vclaimApi, type SEPLocal, type SPRILocal, type VClaimSEP } from "@/lib/api/vclaim";
-import { SEPFormSheet } from "@/components/sep/sep-form-sheet";
+import { SEPInapFormSheet } from "@/components/sep/sep-inap-form-sheet";
 import { SPRIFormSheet } from "@/components/sep/spri-form-sheet";
 import { EditPaymentDialog } from "@/pages/registrations/edit-payment-dialog";
 import { formatPatientName } from "@/lib/print-utils";
@@ -1544,9 +1544,9 @@ export default function AdmissionRequestShowPage() {
         </DialogContent>
       </Dialog>
 
-      {/* SEP Form Sheet */}
+      {/* SEP Rawat Inap Form Sheet */}
       {patientDetail && (
-        <SEPFormSheet
+        <SEPInapFormSheet
           open={sepSheetOpen}
           onOpenChange={setSepSheetOpen}
           patient={{
@@ -1562,14 +1562,8 @@ export default function AdmissionRequestShowPage() {
           }}
           visitId={inpatientVisitId || request?.source_visit_id || undefined}
           registrationId={request?.registration_id}
-          initialValues={{
-            jenisPelayanan: "1", // Rawat Inap
-            noSuratKontrol: existingSPRI?.is_bpjs ? existingSPRI.no_spri : undefined,
-            diagAwal: existingSPRI?.kode_diagnosa || existingOutpatientSEP?.diag_awal || undefined,
-            namaDiagnosa: existingSPRI?.nama_diagnosa || existingOutpatientSEP?.nama_diagnosa || undefined,
-            kodeDokter: existingSPRI?.kode_dokter || undefined,
-            namaDokter: existingSPRI?.nama_dokter || undefined,
-          }}
+          spri={existingSPRI}
+          outpatientSEP={existingOutpatientSEP}
           onSEPCreated={(noSEP) => {
             setSepNumber(noSEP);
             toast({

@@ -321,6 +321,23 @@ export function DispositionForm({
     loadData();
   }, [visitId, useExternalData, externalData]);
 
+  // Refresh pending orders when returning from another tab (e.g. Farmasi / Diagnostik)
+  useEffect(() => {
+    if (useExternalData || !visitId) return;
+    const handleFocus = async () => {
+      try {
+        const res = await medicalRecordsApi.checkPendingOrders(visitId);
+        if (res?.data) {
+          setPendingOrdersInfo(res.data);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [visitId, useExternalData]);
+
   const handleCancelDisposition = async () => {
     setCanceling(true);
     try {

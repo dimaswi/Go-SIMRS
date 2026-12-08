@@ -1178,10 +1178,34 @@ func CheckPendingOrders(c *gin.Context) {
 		// For clinical visits (poli, ugd, rawat_inap):
 		// First, recalculate status for all orders from this visit to ensure consistency
 		var ordersToRecalculate []models.MedicineOrder
-		database.DB.Where("source_visit_id = ?", visitID).Preload("Items").Find(&ordersToRecalculate)
+		database.DB.Where("source_visit_id = ? AND is_casemix = ?", visitID, false).Preload("Items").Find(&ordersToRecalculate)
+
+		// Collect linked pharmacy visit IDs to check if any target visit was cancelled
+		cancelledPharmacyVisitIDs := map[uint]bool{}
+		var checkPharmVisitIDs []uint
+		for _, order := range ordersToRecalculate {
+			if order.PharmacyVisitID != nil && *order.PharmacyVisitID > 0 {
+				checkPharmVisitIDs = append(checkPharmVisitIDs, *order.PharmacyVisitID)
+			}
+		}
+		if len(checkPharmVisitIDs) > 0 {
+			var cancelledIDs []uint
+			database.DB.Model(&models.Visit{}).
+				Where("id IN ? AND status = ?", checkPharmVisitIDs, models.VisitStatusCancelled).
+				Pluck("id", &cancelledIDs)
+			for _, id := range cancelledIDs {
+				cancelledPharmacyVisitIDs[id] = true
+			}
+		}
 
 		for _, order := range ordersToRecalculate {
 			if order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled {
+				continue
+			}
+
+			// If linked pharmacy visit was cancelled, mark order as cancelled
+			if order.PharmacyVisitID != nil && cancelledPharmacyVisitIDs[*order.PharmacyVisitID] {
+				database.DB.Model(&order).Update("status", models.OrderStatusCancelled)
 				continue
 			}
 
@@ -1218,10 +1242,33 @@ func CheckPendingOrders(c *gin.Context) {
 
 		// Also recalculate procedure orders status
 		var procedureOrdersToRecalculate []models.ProcedureOrder
-		database.DB.Where("source_visit_id = ?", visitID).Preload("Items").Find(&procedureOrdersToRecalculate)
+		database.DB.Where("source_visit_id = ? AND is_casemix = ?", visitID, false).Preload("Items").Find(&procedureOrdersToRecalculate)
+
+		cancelledTargetVisitIDs := map[uint]bool{}
+		var checkTargetVisitIDs []uint
+		for _, order := range procedureOrdersToRecalculate {
+			if order.TargetVisitID != nil && *order.TargetVisitID > 0 {
+				checkTargetVisitIDs = append(checkTargetVisitIDs, *order.TargetVisitID)
+			}
+		}
+		if len(checkTargetVisitIDs) > 0 {
+			var cancelledIDs []uint
+			database.DB.Model(&models.Visit{}).
+				Where("id IN ? AND status = ?", checkTargetVisitIDs, models.VisitStatusCancelled).
+				Pluck("id", &cancelledIDs)
+			for _, id := range cancelledIDs {
+				cancelledTargetVisitIDs[id] = true
+			}
+		}
 
 		for _, order := range procedureOrdersToRecalculate {
 			if order.Status == models.ProcedureOrderStatusCompleted || order.Status == models.ProcedureOrderStatusCancelled {
+				continue
+			}
+
+			// If linked target visit (lab/radiology) was cancelled, mark order as cancelled
+			if order.TargetVisitID != nil && cancelledTargetVisitIDs[*order.TargetVisitID] {
+				database.DB.Model(&order).Update("status", models.ProcedureOrderStatusCancelled)
 				continue
 			}
 
@@ -1260,19 +1307,18 @@ func CheckPendingOrders(c *gin.Context) {
 
 		// 1. Check procedure orders (lab/radiology) that should be completed
 		database.DB.Model(&models.ProcedureOrder{}).
-			Where("source_visit_id = ? AND status NOT IN ('completed', 'cancelled')", visitID).
+			Where("source_visit_id = ? AND is_casemix = ? AND status NOT IN ('completed', 'cancelled')", visitID, false).
 			Count(&pendingProcedureOrders)
 
 		// 2. Check medicine orders - must be delivered (not just sent to pharmacy)
 		database.DB.Model(&models.MedicineOrder{}).
-			Where("source_visit_id = ? AND status NOT IN ('delivered', 'cancelled')", visitID).
+			Where("source_visit_id = ? AND is_casemix = ? AND status NOT IN ('delivered', 'cancelled')", visitID, false).
 			Count(&pendingMedicineOrders)
 
-		// 3. Also check if pharmacy visits are completed
-		// Get all medicine orders for this source visit and check their pharmacy visits
+		// 3. Also check if pharmacy visits are completed (ignore cancelled orders)
 		var pharmacyVisitIDs []uint
 		database.DB.Model(&models.MedicineOrder{}).
-			Where("source_visit_id = ? AND pharmacy_visit_id IS NOT NULL", visitID).
+			Where("source_visit_id = ? AND is_casemix = ? AND status <> ? AND pharmacy_visit_id IS NOT NULL", visitID, false, models.OrderStatusCancelled).
 			Pluck("pharmacy_visit_id", &pharmacyVisitIDs)
 
 		if len(pharmacyVisitIDs) > 0 {
@@ -1393,12 +1439,12 @@ func SaveDisposition(c *gin.Context) {
 	if !isCasemix && (input.DispositionType == "pulang" || input.DispositionType == "kontrol") {
 		var pendingMedicineOrders int64
 		database.DB.Model(&models.MedicineOrder{}).
-			Where("source_visit_id = ? AND status NOT IN ('delivered', 'cancelled')", visitID).
+			Where("source_visit_id = ? AND is_casemix = ? AND status NOT IN ('delivered', 'cancelled') AND (pharmacy_visit_id IS NULL OR pharmacy_visit_id NOT IN (SELECT id FROM visits WHERE status = 'cancelled'))", visitID, false).
 			Count(&pendingMedicineOrders)
 
 		var pendingProcedureOrders int64
 		database.DB.Model(&models.ProcedureOrder{}).
-			Where("source_visit_id = ? AND status NOT IN ('completed', 'cancelled')", visitID).
+			Where("source_visit_id = ? AND is_casemix = ? AND status NOT IN ('completed', 'cancelled') AND (target_visit_id IS NULL OR target_visit_id NOT IN (SELECT id FROM visits WHERE status = 'cancelled'))", visitID, false).
 			Count(&pendingProcedureOrders)
 
 		if pendingMedicineOrders > 0 || pendingProcedureOrders > 0 {

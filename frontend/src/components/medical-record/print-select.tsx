@@ -74,7 +74,7 @@ export function MedicalRecordPrintSelect({
 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [printingKey, setPrintingKey] = useState<string | null>(null);
   const [visit, setVisit] = useState<any>(null);
   const [medicalRecord, setMedicalRecord] = useState<any>(null);
   const [medicineOrders, setMedicineOrders] = useState<any[]>([]);
@@ -455,8 +455,8 @@ export function MedicalRecordPrintSelect({
     return signEligibility[`${docType}-${docId}`]?.reason;
   };
 
-  const handlePrint = async (printFn: () => Promise<void>, description: string) => {
-    setPrinting(true);
+  const handlePrint = async (printFn: () => Promise<void>, description: string, key: string) => {
+    setPrintingKey(key);
     try {
       await printFn();
       toast({
@@ -470,7 +470,7 @@ export function MedicalRecordPrintSelect({
         description: error.response?.data?.error || `Gagal mencetak ${description}`,
       });
     } finally {
-      setPrinting(false);
+      setPrintingKey(null);
     }
   };
 
@@ -714,7 +714,7 @@ export function MedicalRecordPrintSelect({
 
   const handleItemClick = async (option: MRPrintEntry) => {
     if (!option.handler) return;
-    await handlePrint(option.handler, option.title);
+    await handlePrint(option.handler, option.title, option.key);
   };
 
   if (loading) {
@@ -744,7 +744,7 @@ export function MedicalRecordPrintSelect({
           <Button
             variant="outline"
             size="sm"
-            disabled={loading || printing}
+            disabled={loading || Boolean(printingKey)}
             className={cn(
               "text-xs whitespace-nowrap shrink-0",
               iconOnly ? "relative h-8 w-8 rounded-none p-0" : "h-7 gap-1 px-2.5",
@@ -753,7 +753,7 @@ export function MedicalRecordPrintSelect({
             aria-label="Cetak rekam medis"
             title="Cetak rekam medis"
           >
-            {loading || printing ? (
+            {loading || Boolean(printingKey) ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Printer className="h-3.5 w-3.5" />
@@ -927,10 +927,10 @@ export function MedicalRecordPrintSelect({
                                     <Button
                                       size="sm"
                                       className="h-8 px-3 text-xs"
-                                      disabled={printing}
+                                      disabled={Boolean(printingKey)}
                                       onClick={() => handleItemClick(option)}
                                     >
-                                      {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                                      {printingKey === option.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                                       Cetak
                                     </Button>
                                   ) : (

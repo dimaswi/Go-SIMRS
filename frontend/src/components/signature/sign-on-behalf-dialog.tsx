@@ -289,8 +289,12 @@ export function SignOnBehalfDialog({
     if (step === "form" && signedSlots[slot] && slotDetails[slot]) {
       const detail = slotDetails[slot];
       if (detail.signer_role) {
-        const roleLower = detail.signer_role.toLowerCase();
-        if (roleLower.includes("dpjp") || roleLower.includes("dokter")) setRole("dpjp");
+        const roleLower = detail.signer_role.toLowerCase().trim();
+        const exactMatch = ROLE_OPTIONS.find(
+          (r) => r.value === roleLower || r.label.toLowerCase() === roleLower
+        );
+        if (exactMatch) setRole(exactMatch.value);
+        else if (roleLower.includes("dpjp") || roleLower.includes("dokter")) setRole("dpjp");
         else if (roleLower.includes("perawat") || roleLower.includes("nurse")) setRole("perawat");
         else if (roleLower.includes("pasien") || roleLower.includes("patient")) setRole("pasien");
         else setRole("kosong");
@@ -522,11 +526,24 @@ export function SignOnBehalfDialog({
         description: `Dokumen ditandatangani atas nama ${role === "pasien" ? signatureName : (emp?.nama_lengkap || "")}`,
       });
       setSignedSlots((prev) => ({ ...prev, [slot]: true }));
-      setSelectedEmployeeId("");
+      try {
+        const refreshed = await signatureApi.getDocumentSignature(documentType, documentId);
+        if (refreshed.data?.slot_details) {
+          setSlotDetails(refreshed.data.slot_details);
+        }
+        if (refreshed.data?.signed_slots) {
+          setSignedSlots({
+            left: !!refreshed.data.signed_slots.left,
+            right: !!refreshed.data.signed_slots.right,
+          });
+        }
+      } catch {
+        // ignore refresh failure
+      }
       setPin(["", "", "", "", "", ""]);
       setPatientToken("");
       setIsRevoking(false);
-      setStep("pick");
+      setStep("form");
       onSuccess?.();
     } catch (err: any) {
       const emp = employees.find((e) => e.id.toString() === selectedEmployeeId);
@@ -579,9 +596,17 @@ export function SignOnBehalfDialog({
                       setStep("form");
                     }}
                   >
-                    <span className="flex flex-col items-center gap-2">
+                    <span className="flex flex-col items-center gap-1 px-2 text-center">
                       {signedSlots.left ? (
-                        <CheckCircle2 className="h-12 w-12 text-green-600" />
+                        <>
+                          <CheckCircle2 className="h-6 w-6 text-green-600" />
+                          <span className="text-sm font-semibold text-green-800">{leftSlotLabel}</span>
+                          {slotDetails.left?.signer_name && (
+                            <span className="text-[11px] font-normal text-green-700 truncate max-w-[160px]">
+                              {slotDetails.left.signer_name}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <>
                           <ShieldCheck className="h-7 w-7" />
@@ -605,9 +630,17 @@ export function SignOnBehalfDialog({
                       setStep("form");
                     }}
                   >
-                    <span className="flex flex-col items-center gap-2">
+                    <span className="flex flex-col items-center gap-1 px-2 text-center">
                       {signedSlots.right ? (
-                        <CheckCircle2 className="h-12 w-12 text-green-600" />
+                        <>
+                          <CheckCircle2 className="h-6 w-6 text-green-600" />
+                          <span className="text-sm font-semibold text-green-800">{rightSlotLabel}</span>
+                          {slotDetails.right?.signer_name && (
+                            <span className="text-[11px] font-normal text-green-700 truncate max-w-[160px]">
+                              {slotDetails.right.signer_name}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <>
                           <ShieldCheck className="h-7 w-7" />

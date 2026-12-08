@@ -847,10 +847,20 @@ func CancelVisit(c *gin.Context) {
 		Where("source_visit_id = ? AND status = ?", visit.ID, models.OrderStatusPending).
 		Update("status", models.OrderStatusCancelled)
 
+	// Cancel any active medicine orders targeting this pharmacy visit
+	tx.Model(&models.MedicineOrder{}).
+		Where("pharmacy_visit_id = ? AND status NOT IN (?, ?)", visit.ID, models.OrderStatusDelivered, models.OrderStatusCancelled).
+		Update("status", models.OrderStatusCancelled)
+
 	// Cancel any pending procedure orders from this visit
 	tx.Model(&models.ProcedureOrder{}).
 		Where("source_visit_id = ? AND status = ?", visit.ID, models.OrderStatusPending).
 		Update("status", models.OrderStatusCancelled)
+
+	// Cancel any active procedure orders targeting this visit (lab/radiology/etc.)
+	tx.Model(&models.ProcedureOrder{}).
+		Where("target_visit_id = ? AND status NOT IN (?, ?)", visit.ID, models.ProcedureOrderStatusCompleted, models.ProcedureOrderStatusCancelled).
+		Update("status", models.ProcedureOrderStatusCancelled)
 
 	// Check if this visit was created from an AdmissionRequest (rawat inap dari UGD/Rajal)
 	var admissionRequest models.AdmissionRequest
