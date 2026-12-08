@@ -25,6 +25,7 @@ import type { Patient, PatientAllergy } from "@/lib/api";
 import { MedicalRecordPrintSelect } from "./print-select";
 import { EditDoctorDialog } from "./edit-doctor-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { formatVisitRoomBed } from "@/lib/api/visits";
 import { formatPatientName } from "@/lib/print-utils";
 
 interface SEPInfo {
@@ -329,6 +330,11 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
     visit.registration?.status === "discharged" ||
     visit.status === "completed";
 
+  const isOutpatientPoli =
+    !isInpatient &&
+    !isEmergency &&
+    (visit.visit_type === "outpatient" || visit.room?.service_type === "rawat_jalan");
+
   // I-Care state
   const [icareOpen, setIcareOpen] = useState(false);
   const [icareUrl, setIcareUrl] = useState<string | null>(null);
@@ -614,7 +620,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
                   </Button>
                 )}
               </div>
-              {renderCompactRow("Ruangan", visit.room?.name || sepInfo?.nama_poli)}
+              {renderCompactRow("Ruangan", formatVisitRoomBed(visit, sepInfo?.nama_poli).full)}
               {renderCompactRow(
                 "Dokter DPJP",
                 <button
@@ -780,7 +786,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
               <AlertTriangle className="h-4 w-4" />
             </Badge>
           )}
-          {sepInfo && (
+          {sepInfo && isOutpatientPoli && (
             <Button
               type="button"
               variant="outline"
@@ -843,7 +849,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
 
             <div className="mt-2.5 grid grid-cols-[62px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-t border-neutral-200 dark:border-neutral-800 pt-2 text-[11px]">
               <span className="text-muted-foreground">Ruangan</span>
-              <span className="truncate text-right font-medium">{visit.room?.name || "-"}</span>
+              <span className="truncate text-right font-medium">{formatVisitRoomBed(visit).full}</span>
               <span className="text-muted-foreground">Dokter</span>
               <span className="truncate text-right font-medium">{visit.doctor?.nama_lengkap || "-"}</span>
               <span className="text-muted-foreground">Status</span>
@@ -934,8 +940,8 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
               <span className="sm:hidden">OK</span>
             </Badge>
           )}
-          {/* I-Care Button (only for BPJS patients with SEP) */}
-          {sepInfo && (
+          {/* I-Care Button (only for BPJS outpatient/poli patients with SEP) */}
+          {sepInfo && isOutpatientPoli && (
             <div onClick={(e) => e.stopPropagation()}>
               <Button
                 variant="outline"

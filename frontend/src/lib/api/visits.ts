@@ -23,6 +23,8 @@ export interface Visit {
   sep?: any;
   SEP?: any;
   room?: any;
+  bed?: any;
+  bed_id?: number;
   doctor?: any;
   room_queue?: any;
   referral_visit?: any;
@@ -51,6 +53,40 @@ export interface UpdateVisitRequest {
   diagnosis?: string;
   treatment?: string;
   notes?: string;
+}
+
+export function formatRoomClassLabel(raw?: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  const lower = s.toLowerCase();
+  const map: Record<string, string> = {
+    kelas_1: 'Kelas 1',
+    kelas_2: 'Kelas 2',
+    kelas_3: 'Kelas 3',
+    vip: 'VIP',
+    vvip: 'VVIP',
+    non_kelas: 'Non Kelas',
+    icu: 'ICU',
+    nicu: 'NICU',
+    picu: 'PICU',
+    isolasi: 'Isolasi',
+  };
+  if (map[lower]) return map[lower];
+  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function formatVisitRoomBed(
+  visit?: { room?: any; bed?: any } | null,
+  fallbackRoom?: string
+): { location: string; roomClass: string; full: string } {
+  const roomName = visit?.room?.name || fallbackRoom || '';
+  const unitName = visit?.bed?.room_unit?.name || visit?.bed?.room_unit?.code || '';
+  const bedNumber = visit?.bed?.bed_number || '';
+  const parts = [roomName, unitName, bedNumber].filter((p) => Boolean(p && String(p).trim()));
+  const location = parts.join(' / ');
+  const roomClass = formatRoomClassLabel(visit?.bed?.room_unit?.class || visit?.room?.room_class);
+  const full = location && roomClass ? `${location} (${roomClass})` : location || roomClass || '-';
+  return { location: location || '-', roomClass, full };
 }
 
 export const visitsApi = {

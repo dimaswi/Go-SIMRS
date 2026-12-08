@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Eye, PhoneCall, Loader2, UserCheck, XCircle } from "lucide-react";
 import { formatPatientName } from "@/lib/print-utils";
+import { formatVisitRoomBed } from "@/lib/api/visits";
 
 interface Visit {
   id: number;
@@ -22,6 +23,12 @@ interface Visit {
     id: number;
     bed_number: string;
     status: string;
+    room_unit?: {
+      id: number;
+      code?: string;
+      name?: string;
+      class?: string;
+    };
   };
   // SEP linked to this visit (by visit_id)
   sep?: {
@@ -262,15 +269,15 @@ export const createVisitColumns = ({
     },
     {
       id: "room_bed",
-      header: "Ruangan / Bed",
+      header: "Ruangan / Kamar / Bed",
       cell: ({ row }) => {
         const visit = row.original;
-        const isInpatient = visit.room?.service_type === "rawat_inap" || visit.visit_type === "inpatient";
+        const { location, roomClass } = formatVisitRoomBed(visit);
         return (
-          <div className="gap-0.5">
-            <span className="text-sm">{visit.room?.name || "-"}</span>
-            {isInpatient && visit.bed && (
-              <span className="text-sm">{' / ' + visit.bed.bed_number}</span>
+          <div className="space-y-0.5">
+            <div className="text-sm">{location}</div>
+            {roomClass && (
+              <div className="text-[11px] text-muted-foreground">{roomClass}</div>
             )}
           </div>
         );

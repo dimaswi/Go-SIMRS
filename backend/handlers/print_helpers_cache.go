@@ -21,6 +21,20 @@ func getCachedPDF(docType string, docID uint) ([]byte, string, bool) {
 		return nil, "", false
 	}
 
+	// Ensure cache isn't stale vs current signature count or latest signature/revoke timestamp
+	sigCount, _ := getSignatureCounts(docType, docID)
+	if cache.SignatureCount != sigCount {
+		return nil, "", false
+	}
+	var latestLog models.SignatureLog
+	if err := database.DB.Select("signed_at").
+		Where("document_type = ? AND document_id = ?", docType, docID).
+		Order("signed_at DESC").First(&latestLog).Error; err == nil {
+		if latestLog.SignedAt.After(cache.GeneratedAt) {
+			return nil, "", false
+		}
+	}
+
 	// Prefer file-based cache when path is available.
 	if strings.TrimSpace(cache.FilePath) != "" {
 		if b, err := os.ReadFile(cache.FilePath); err == nil && len(b) > 0 {

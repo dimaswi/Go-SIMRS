@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatPatientName } from "@/lib/print-utils";
+import { formatVisitRoomBed } from "@/lib/api/visits";
 import {
   Tooltip,
   TooltipContent,
@@ -2124,7 +2125,7 @@ export default function VisitShow() {
     patientName ||
     "Rekam Medis";
   const patientNoRm = patient?.no_rm || "-";
-  const roomName = visit.room?.name || "-";
+  const roomName = formatVisitRoomBed(visit).full;
   const doctorName = visit.doctor?.nama_lengkap || "-";
   const genderLabel =
     patient?.jenis_kelamin === "L"

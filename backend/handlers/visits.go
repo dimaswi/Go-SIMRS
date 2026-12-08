@@ -97,7 +97,7 @@ func GetVisits(c *gin.Context) {
 
 	query := database.DB.Preload("Registration").Preload("Registration.Patient").Preload("Registration.Queue").
 		Preload("SEP"). // Preload SEP by visit_id (not registration_id)
-		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed")
+		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed").Preload("Bed.RoomUnit")
 
 	if !requestUsesCasemix(c) {
 		query = query.Where("(visits.is_casemix = ? OR visits.is_casemix IS NULL)", false)
@@ -202,7 +202,7 @@ func GetVisit(c *gin.Context) {
 
 	if err := database.DB.Preload("Registration").Preload("Registration.Patient").Preload("Registration.Queue").
 		Preload("SEP"). // Preload SEP by visit_id
-		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed").
+		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed").Preload("Bed.RoomUnit").
 		First(&visit, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
 		return
