@@ -662,6 +662,8 @@ function SickLetterSubForm({ visitId, readOnly = false, onCountChange }: SubForm
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Sakit"
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -931,6 +933,8 @@ function HealthCertificateSubForm({ visitId, readOnly = false, onCountChange }: 
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Sehat"
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -1363,6 +1367,8 @@ function BirthCertificateSubForm({ visitId, readOnly = false, onCountChange }: S
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Kelahiran"
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -1706,6 +1712,8 @@ function LeaveCertificateSubForm({ visitId, readOnly = false, onCountChange }: S
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Cuti"
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -2001,6 +2009,8 @@ function MCUCertificateSubForm({ visitId, readOnly = false, onCountChange }: Sub
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat MCU"
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}

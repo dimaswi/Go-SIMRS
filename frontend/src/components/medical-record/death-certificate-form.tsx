@@ -36,8 +36,11 @@ import {
   MapPin,
   Stethoscope,
   AlertTriangle,
+  PenTool,
+  CheckCircle2,
 } from "lucide-react";
-import { medicalRecordsApi, printApi } from "@/lib/api";
+import { medicalRecordsApi, printApi, signatureApi, DOCUMENT_TYPES } from "@/lib/api";
+import { SignaturePINDialog } from "@/components/signature/signature-pin-dialog";
 import { icd10Api, type ICD10 } from "@/lib/api/icd";
 import type { DeathCertificate } from "@/lib/api/medical-records";
 import { useToast } from "@/hooks/use-toast";
@@ -136,6 +139,27 @@ export function DeathCertificateForm({ visitId, deathType, onSave, onCountChange
 
   // Active tab
   const [activeTab, setActiveTab] = useState<"form" | "history">("form");
+
+  // Signature (TTD DPJP)
+  const [signatureCertId, setSignatureCertId] = useState<number | null>(null);
+  const [showSignatureDialog, setShowSignatureDialog] = useState(false);
+  const [signatureStatuses, setSignatureStatuses] = useState<Record<number, { is_signed: boolean }>>({});
+
+  const checkSignature = async (id: number) => {
+    try {
+      const res = await signatureApi.getDocumentSignature(DOCUMENT_TYPES.DEATH_CERTIFICATE, id);
+      setSignatureStatuses((prev) => ({ ...prev, [id]: res.data }));
+    } catch {
+      setSignatureStatuses((prev) => ({ ...prev, [id]: { is_signed: false } }));
+    }
+  };
+
+  useEffect(() => {
+    certificates.forEach((cert) => {
+      if (signatureStatuses[cert.id] === undefined) checkSignature(cert.id);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [certificates]);
 
   // ICD-10 search for causes
   const [searchOpen, setSearchOpen] = useState(false);
@@ -845,6 +869,27 @@ export function DeathCertificateForm({ visitId, deathType, onSave, onCountChange
                       </td>
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         <div className="flex justify-end gap-1">
+                          {signatureStatuses[cert.id]?.is_signed ? (
+                            <span title="Sudah ditandatangani DPJP" className="flex h-7 w-7 items-center justify-center text-emerald-600">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            </span>
+                          ) : (
+                            !readOnly && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 rounded-none text-purple-600 hover:text-purple-700"
+                                onClick={() => {
+                                  setSignatureCertId(cert.id);
+                                  setShowSignatureDialog(true);
+                                }}
+                                title="TTD DPJP"
+                              >
+                                <PenTool className="h-3.5 w-3.5" />
+                              </Button>
+                            )
+                          )}
                           <Button
                             type="button"
                             size="icon"
@@ -902,6 +947,24 @@ export function DeathCertificateForm({ visitId, deathType, onSave, onCountChange
             </div>
           )}
         </div>
+      )}
+
+      {signatureCertId && (
+        <SignaturePINDialog
+          open={showSignatureDialog}
+          onOpenChange={setShowSignatureDialog}
+          documentType={DOCUMENT_TYPES.DEATH_CERTIFICATE}
+          documentId={signatureCertId}
+          visitId={visitId}
+          documentTitle="Surat Kematian"
+          signatureSlot="right"
+          signatureRole="dpjp"
+          onSuccess={() => {
+            checkSignature(signatureCertId);
+            setSignatureCertId(null);
+            toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" });
+          }}
+        />
       )}
 
       {/* Delete Confirmation Dialog */}

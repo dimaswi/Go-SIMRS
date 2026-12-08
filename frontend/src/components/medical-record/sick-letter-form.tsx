@@ -618,6 +618,8 @@ export function SickLetterForm({ visitId, onSave, readOnly = false }: SickLetter
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle={sickLetters.find(l => l.id === signatureLetterId)?.letter_number || "Surat Sakit"}
+          signatureSlot="right"
+          signatureRole="dpjp"
           onSuccess={handleSignatureSuccess}
         />
       )}

@@ -22,7 +22,7 @@ import (
 // then falls back to signer snapshot in signature log.
 func resolveSignedUserName(sig models.SignatureLog, fallback string) string {
 	meta := parseSignatureMeta(sig.Notes)
-	if meta.role == "kosong" {
+	if meta.role == "kosong" && meta.slot != "" {
 		return fallback
 	}
 	if meta.role == "pasien" && strings.TrimSpace(meta.name) != "" {
@@ -46,6 +46,7 @@ func resolveSignedUserName(sig models.SignatureLog, fallback string) string {
 }
 
 type signatureMetaInfo struct {
+	slot     string
 	role     string
 	location string
 	date     string
@@ -74,6 +75,8 @@ func parseSignatureMeta(notes string) signatureMetaInfo {
 		k := strings.ToLower(strings.TrimSpace(kv[0]))
 		v := strings.TrimSpace(kv[1])
 		switch k {
+		case "slot":
+			out.slot = strings.ToLower(v)
 		case "role":
 			out.role = strings.ToLower(v)
 		case "location":
@@ -249,7 +252,7 @@ func addSignature(pdf *gofpdf.Fpdf, city, doctorName, patientLabel, docType stri
 	addDigitalSignatureFooter(pdf, signatureLog, docType, docID)
 }
 
-func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, docType string, docID uint, lookups ...signatureLookup) {
+func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, doctorName, docType string, docID uint, lookups ...signatureLookup) {
 	leftX := marginLeft + 10
 	slotW := 70.0
 	gap := 30.0
@@ -259,6 +262,12 @@ func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, docType str
 	leftLog, leftSigned := findSignatureLogBySlot("left", lookups...)
 	rightLog, rightSigned := findSignatureLogBySlot("right", lookups...)
 	rmDuplicateSignature := hasRMDuplicateSignatureLookup(lookups...)
+	if !rmDuplicateSignature && !leftSigned && !rightSigned {
+		if fallbackLog, hasFallback := findSignatureLog(lookups...); hasFallback {
+			rightLog = fallbackLog
+			rightSigned = true
+		}
+	}
 
 	drawSlot := func(x float64, title, fallbackName, slot string, sig models.SignatureLog, signed bool) {
 		meta := parseSignatureMeta(sig.Notes)
@@ -328,6 +337,9 @@ func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, docType str
 
 	leftName := "(............................)"
 	rightName := "(............................)"
+	if strings.TrimSpace(doctorName) != "" && strings.TrimSpace(doctorName) != "-" {
+		rightName = strings.TrimSpace(doctorName)
+	}
 	if leftSigned {
 		if t := signatureLabelFromMeta(leftLog); t != "" {
 			leftTitle = t
@@ -424,7 +436,7 @@ func addDualSignature(pdf *gofpdf.Fpdf, city, doctorName, docType string, docID 
 
 	pdf.SetY(pdf.GetY() + 10)
 	if rmDuplicateSignature {
-		drawUniversalTwoSignatureSlots(pdf, city, dateStr, docType, docID, lookups...)
+		drawUniversalTwoSignatureSlots(pdf, city, dateStr, doctorName, docType, docID, lookups...)
 		if isSigned {
 			addDigitalSignatureFooter(pdf, signatureLog, docType, docID)
 		}
@@ -432,7 +444,7 @@ func addDualSignature(pdf *gofpdf.Fpdf, city, doctorName, docType string, docID 
 	}
 
 	// For standard dual signatures, use the universal slots method which respects the empty-when-unsigned rule.
-	drawUniversalTwoSignatureSlots(pdf, city, dateStr, docType, docID, lookups...)
+	drawUniversalTwoSignatureSlots(pdf, city, dateStr, doctorName, docType, docID, lookups...)
 	if isSigned {
 		addDigitalSignatureFooter(pdf, signatureLog, docType, docID)
 	}
@@ -597,7 +609,7 @@ func canonicalSignatureSlot(slot string) string {
 // addSignatureQR renders a QR code at the given position for a signed document.
 func addSignatureQR(pdf *gofpdf.Fpdf, sigLog models.SignatureLog, centerX, centerY, qrSize float64, imgSuffix string) {
 	meta := parseSignatureMeta(sigLog.Notes)
-	if meta.role == "pasien" || meta.role == "kosong" {
+	if meta.role == "pasien" || (meta.role == "kosong" && meta.slot != "") {
 		return
 	}
 

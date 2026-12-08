@@ -1969,7 +1969,7 @@ func printInformedConsentReceiptImpl(c *gin.Context) {
 	pdf.SetLineWidth(0.2)
 	pdf.SetFillColor(245, 245, 245)
 
-	// Dokter & Pemberi Informasi
+	// Pemberi Informasi
 	col1W := 65.0
 	col2W := contentWidth - col1W
 
@@ -1979,11 +1979,6 @@ func printInformedConsentReceiptImpl(c *gin.Context) {
 	}
 
 	rowHeightPI := 6.0
-
-	pdf.SetFont("Arial", "", 9)
-	pdf.CellFormat(col1W, rowHeightPI, " Dokter", "1", 0, "L", true, 0, "")
-	pdf.SetFont("Arial", "B", 9)
-	pdf.CellFormat(col2W, rowHeightPI, " "+truncateText(dpjpName, 60), "1", 1, "L", false, 0, "")
 
 	pdf.SetFont("Arial", "", 9)
 	pdf.CellFormat(col1W, rowHeightPI, " Pemberi Informasi", "1", 0, "L", true, 0, "")
@@ -2241,25 +2236,39 @@ func printInformedConsentReceiptImpl(c *gin.Context) {
 
 	pdf.SetY(pdf.GetY() + 2)
 
-	// Bottom 5 Signatures
+	// Bottom 4 Signatures (Yang menyatakan, Saksi 1 [Dokter], Saksi 2 [Perawat], Saksi 3 [Saksi I])
 	if pdf.GetY()+35 > 275 {
 		pdf.AddPage()
 	}
 
-	signColWidth := contentWidth / 5.0
+	signColWidth := contentWidth / 4.0
 	signY := pdf.GetY()
 
-	labels := []string{"Yang menyatakan", "Dokter", "Perawat", "Saksi I", "Saksi II"}
-	names := []string{
-		truncateText(ic.SignerNamePasien, 60),
-		truncateText(ic.SignerNameDokter, 60),
-		truncateText(ic.SignerNamePerawat, 60),
-		truncateText(ic.SignerNameSaksi1, 60),
-		truncateText(ic.SignerNameSaksi2, 60),
+	pasienSignName := strings.TrimSpace(ic.SignerNamePasien)
+	if pasienSignName == "" {
+		pasienSignName = strings.TrimSpace(ic.PenerimaInformasiNama)
 	}
-	slots := []string{"pasien", "dokter", "perawat", "saksi1", "saksi2"}
+	dokterSignName := strings.TrimSpace(ic.SignerNameDokter)
+	if dokterSignName == "" {
+		if strings.TrimSpace(dokterPemberi) != "" && strings.TrimSpace(dokterPemberi) != "-" {
+			dokterSignName = strings.TrimSpace(dokterPemberi)
+		} else if strings.TrimSpace(dpjpName) != "" && strings.TrimSpace(dpjpName) != "-" {
+			dokterSignName = strings.TrimSpace(dpjpName)
+		}
+	}
+	perawatSignName := strings.TrimSpace(ic.SignerNamePerawat)
+	saksiSignName := strings.TrimSpace(ic.SignerNameSaksi1)
 
-	for i := 0; i < 5; i++ {
+	labels := []string{"Yang menyatakan", "Saksi 1", "Saksi 2", "Saksi 3"}
+	names := []string{
+		pasienSignName,
+		dokterSignName,
+		perawatSignName,
+		saksiSignName,
+	}
+	slots := []string{"pasien", "dokter", "perawat", "saksi1"}
+
+	for i := 0; i < 4; i++ {
 		pdf.SetXY(marginLeft+float64(i)*signColWidth, signY)
 		pdf.SetFont("Arial", "", 9)
 		pdf.CellFormat(signColWidth, 5, labels[i], "", 1, "C", false, 0, "")
@@ -2274,13 +2283,17 @@ func printInformedConsentReceiptImpl(c *gin.Context) {
 					pdf.Image(imgPath, marginLeft+float64(i)*signColWidth+(signColWidth-imgW)/2, signY+6.5, imgW, imgH, false, "PNG", 0, "")
 				}
 			} else {
-				addSignatureQR(pdf, sigLog, marginLeft+float64(i)*signColWidth+signColWidth/2, signY+13, 15, fmt.Sprintf("ic_%s_%d", slots[i], ic.ID))
+				addSignatureQR(pdf, sigLog, marginLeft+float64(i)*signColWidth+signColWidth/2, signY+13.5, 16, fmt.Sprintf("ic_%s_%d", slots[i], ic.ID))
+			}
+
+			if resolved := strings.TrimSpace(resolveSignedUserName(sigLog, names[i])); resolved != "" {
+				names[i] = resolved
 			}
 		}
 
-		pdf.SetXY(marginLeft+float64(i)*signColWidth, signY+22)
+		pdf.SetXY(marginLeft+float64(i)*signColWidth, signY+23)
 		pdf.SetFont("Arial", "B", 8)
-		pdf.MultiCell(signColWidth, 3.5, names[i], "", "C", false)
+		pdf.MultiCell(signColWidth, 3.5, truncateText(names[i], 60), "", "C", false)
 	}
 
 	pdf.SetY(signY + 34)

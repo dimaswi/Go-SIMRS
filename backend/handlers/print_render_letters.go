@@ -25,14 +25,6 @@ func printSickLetterImpl(c *gin.Context) {
 	var letterID uint
 
 	if letterIDStr := c.Query("letter_id"); letterIDStr != "" {
-		lid, _ := strconv.ParseUint(letterIDStr, 10, 32)
-		if pdfData, fileName, found := getCachedPDF(models.DocTypeSickLetter, uint(lid)); found {
-			c.Header("Content-Type", "application/pdf")
-			c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-			c.Data(http.StatusOK, "application/pdf", pdfData)
-			return
-		}
-
 		var sickLetter models.SickLetter
 		if err := database.DB.Preload("IssuedBy").First(&sickLetter, letterIDStr).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Sick letter not found"})
@@ -182,14 +174,6 @@ func printDeathCertificateImpl(c *gin.Context) {
 	certificateIDStr := c.Query("certificate_id")
 	if certificateIDStr == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "certificate_id is required"})
-		return
-	}
-
-	cid, _ := strconv.ParseUint(certificateIDStr, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeDeathCertificate, uint(cid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
 		return
 	}
 
@@ -399,14 +383,6 @@ func printHealthCertificateImpl(c *gin.Context) {
 		return
 	}
 
-	cid, _ := strconv.ParseUint(certificateIDStr, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeHealthCertificate, uint(cid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
-		return
-	}
-
 	var certificate models.HealthCertificate
 	if err := database.DB.Preload("IssuedBy").First(&certificate, certificateIDStr).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Health certificate not found"})
@@ -534,14 +510,6 @@ func printBirthCertificateImpl(c *gin.Context) {
 	certificateIDStr := c.Query("certificate_id")
 	if certificateIDStr == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "certificate_id is required"})
-		return
-	}
-
-	cid, _ := strconv.ParseUint(certificateIDStr, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeBirthCertificate, uint(cid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
 		return
 	}
 
@@ -707,14 +675,6 @@ func printLeaveCertificateImpl(c *gin.Context) {
 		return
 	}
 
-	cid, _ := strconv.ParseUint(certificateIDStr, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeLeaveCertificate, uint(cid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
-		return
-	}
-
 	var certificate models.LeaveCertificate
 	if err := database.DB.Preload("IssuedBy").First(&certificate, certificateIDStr).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Leave certificate not found"})
@@ -858,14 +818,6 @@ func printMCUCertificateImpl(c *gin.Context) {
 	certificateIDStr := c.Query("certificate_id")
 	if certificateIDStr == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "certificate_id is required"})
-		return
-	}
-
-	cid, _ := strconv.ParseUint(certificateIDStr, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeMCUCertificate, uint(cid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
 		return
 	}
 

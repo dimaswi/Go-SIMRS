@@ -213,8 +213,8 @@ export function FollowUpLettersForm({
     const hasSKDP = Boolean((sk && sk.status !== "cancelled") || disp?.follow_up_registration_id);
     const hasRujuk = Boolean(
       (refBpjs && refBpjs.status !== "cancelled") ||
-        disp?.referral_facility ||
-        disp?.referral_reason
+      disp?.referral_facility ||
+      disp?.referral_reason
     );
     const activeCount = (hasSPRI ? 1 : 0) + (hasSKDP ? 1 : 0) + (hasRujuk ? 1 : 0);
     emitMedicalRecordTabIndicator("followup-letters", String(activeCount));
@@ -236,8 +236,8 @@ export function FollowUpLettersForm({
         (visit?.visit_type === "inpatient"
           ? "rawat_inap"
           : visit?.visit_type === "emergency"
-          ? "gawat_darurat"
-          : "");
+            ? "gawat_darurat"
+            : "");
       setVisitServiceType(serviceType);
 
       const regId = visit?.registration_id || visit?.registration?.id;
@@ -474,7 +474,7 @@ export function FollowUpLettersForm({
       toast({
         variant: "destructive",
         title: "Data belum lengkap",
-        description: "Tanggal kontrol dan poli tujuan wajib dipilih.",
+        description: "Tanggal kontrol dan Spesialis wajib dipilih.",
       });
       return;
     }
@@ -755,7 +755,7 @@ export function FollowUpLettersForm({
             referral_lab_result: referralForm.referral_lab_result,
             referral_notes: referralForm.referral_notes,
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       toast({
@@ -785,7 +785,7 @@ export function FollowUpLettersForm({
     try {
       await vclaimApi.deleteRujukan(targetNoRujukan);
       if (hasSavedManualReferral) {
-        await medicalRecordsApi.deleteVisitReferral(visitId).catch(() => {});
+        await medicalRecordsApi.deleteVisitReferral(visitId).catch(() => { });
       }
       setRefField("referral_no_rujukan", "");
       setRefField("referral_khusus_id", "");
@@ -868,33 +868,33 @@ export function FollowUpLettersForm({
 
   const spriForControl: VClaimSPRIResponse | null = spriDoc
     ? {
-        noSPRI: spriDoc.no_spri,
-        tglRencanaKontrol: spriDoc.tgl_rencana_kontrol,
-        namaDokter: spriDoc.nama_dokter,
-        kodeDokter: spriDoc.kode_dokter,
-        kodePoli: spriDoc.kode_poli,
-        namaPoli: spriDoc.nama_poli,
-        isBPJS: spriDoc.is_bpjs,
-        noKartu: spriDoc.no_kartu,
-        nama: spriDoc.nama,
-        kelamin: spriDoc.kelamin,
-        tglLahir: spriDoc.tgl_lahir,
-        kodeDiagnosa: spriDoc.kode_diagnosa,
-        namaDiagnosa: spriDoc.nama_diagnosa,
-      }
+      noSPRI: spriDoc.no_spri,
+      tglRencanaKontrol: spriDoc.tgl_rencana_kontrol,
+      namaDokter: spriDoc.nama_dokter,
+      kodeDokter: spriDoc.kode_dokter,
+      kodePoli: spriDoc.kode_poli,
+      namaPoli: spriDoc.nama_poli,
+      isBPJS: spriDoc.is_bpjs,
+      noKartu: spriDoc.no_kartu,
+      nama: spriDoc.nama,
+      kelamin: spriDoc.kelamin,
+      tglLahir: spriDoc.tgl_lahir,
+      kodeDiagnosa: spriDoc.kode_diagnosa,
+      namaDiagnosa: spriDoc.nama_diagnosa,
+    }
     : null;
 
   const skForControl: SuratKontrolResponse | null = suratKontrolDoc
     ? {
-        noSuratKontrol: suratKontrolDoc.no_surat_kontrol,
-        tglRencanaKontrol: suratKontrolDoc.tgl_rencana_kontrol,
-        namaDokter: suratKontrolDoc.nama_dokter,
-        noKartu: suratKontrolDoc.no_kartu,
-        nama: suratKontrolDoc.nama,
-        kelamin: suratKontrolDoc.kelamin,
-        tglLahir: suratKontrolDoc.tgl_lahir,
-        namaDiagnosa: suratKontrolDoc.nama_diagnosa,
-      }
+      noSuratKontrol: suratKontrolDoc.no_surat_kontrol,
+      tglRencanaKontrol: suratKontrolDoc.tgl_rencana_kontrol,
+      namaDokter: suratKontrolDoc.nama_dokter,
+      noKartu: suratKontrolDoc.no_kartu,
+      nama: suratKontrolDoc.nama,
+      kelamin: suratKontrolDoc.kelamin,
+      tglLahir: suratKontrolDoc.tgl_lahir,
+      namaDiagnosa: suratKontrolDoc.nama_diagnosa,
+    }
     : null;
 
   const hasSavedSPRI = Boolean(spriDoc && spriDoc.status !== "cancelled");
@@ -988,8 +988,8 @@ export function FollowUpLettersForm({
                     card.disabled
                       ? "border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 opacity-50 cursor-not-allowed"
                       : isSelected
-                      ? "border-neutral-900 dark:border-neutral-100 bg-neutral-900/[0.04] dark:bg-white/[0.06] ring-1 ring-neutral-900 dark:ring-neutral-100"
-                      : "border-neutral-200 dark:border-neutral-800 hover:border-neutral-900 dark:hover:border-neutral-100 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                        ? "border-neutral-900 dark:border-neutral-100 bg-neutral-900/[0.04] dark:bg-white/[0.06] ring-1 ring-neutral-900 dark:ring-neutral-100"
+                        : "border-neutral-200 dark:border-neutral-800 hover:border-neutral-900 dark:hover:border-neutral-100 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2 text-neutral-900 dark:text-neutral-100">
@@ -1000,8 +1000,8 @@ export function FollowUpLettersForm({
                           card.disabled
                             ? "text-muted-foreground"
                             : isSelected
-                            ? "text-neutral-900 dark:text-neutral-100"
-                            : "text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-neutral-100"
+                              ? "text-neutral-900 dark:text-neutral-100"
+                              : "text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-neutral-100"
                         )}
                       >
                         {card.icon}
@@ -1250,134 +1250,134 @@ export function FollowUpLettersForm({
             ) : (
               <div>
 
-              {followUpRegInfo ? (
-                <div className="border-l-4 border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1 text-xs">
-                    <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-200">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Jadwal Kontrol SIMRS Terdaftar
+                {followUpRegInfo ? (
+                  <div className="border-l-4 border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-200">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        Jadwal Kontrol SIMRS Terdaftar
+                      </div>
+                      <p className="text-muted-foreground">
+                        Tanggal: <span className="font-medium text-foreground">{followUpRegInfo.scheduled_date}</span> ·{" "}
+                        Poli: <span className="font-medium text-foreground">{followUpRegInfo.room_name || "-"}</span> ·{" "}
+                        Dokter: <span className="font-medium text-foreground">{followUpRegInfo.doctor_name || "-"}</span>
+                      </p>
+                      {disposition?.follow_up_instruction && (
+                        <p className="text-muted-foreground">Catatan: {disposition.follow_up_instruction}</p>
+                      )}
                     </div>
-                    <p className="text-muted-foreground">
-                      Tanggal: <span className="font-medium text-foreground">{followUpRegInfo.scheduled_date}</span> ·{" "}
-                      Poli: <span className="font-medium text-foreground">{followUpRegInfo.room_name || "-"}</span> ·{" "}
-                      Dokter: <span className="font-medium text-foreground">{followUpRegInfo.doctor_name || "-"}</span>
-                    </p>
-                    {disposition?.follow_up_instruction && (
-                      <p className="text-muted-foreground">Catatan: {disposition.follow_up_instruction}</p>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {patientData?.nama_lengkap && (
+                        <CheckInQRCode
+                          registrationId={followUpRegInfo.id}
+                          registrationNumber={followUpRegInfo.registration_number}
+                          patientName={patientData.nama_lengkap}
+                          scheduledDate={followUpRegInfo.scheduled_date}
+                          roomName={followUpRegInfo.room_name}
+                          doctorName={followUpRegInfo.doctor_name}
+                          queueNumber={followUpRegInfo.queue_number}
+                        />
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-none text-xs gap-1.5"
+                        disabled={printingDoc === "skdp_simrs"}
+                        onClick={() => handlePrintDoc("skdp_simrs", () => printApi.suratKontrolSimrs(followUpRegInfo.id))}
+                      >
+                        {printingDoc === "skdp_simrs" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                        Cetak Surat Kontrol
+                      </Button>
+                      {!readOnly && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          className="h-8 rounded-none text-xs gap-1.5"
+                          disabled={cancelingFollowUp}
+                          onClick={handleCancelFollowUpSIMRS}
+                        >
+                          {cancelingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                          Batalkan Jadwal
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {patientData?.nama_lengkap && (
-                      <CheckInQRCode
-                        registrationId={followUpRegInfo.id}
-                        registrationNumber={followUpRegInfo.registration_number}
-                        patientName={patientData.nama_lengkap}
-                        scheduledDate={followUpRegInfo.scheduled_date}
-                        roomName={followUpRegInfo.room_name}
-                        doctorName={followUpRegInfo.doctor_name}
-                        queueNumber={followUpRegInfo.queue_number}
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Tanggal Kontrol</Label>
+                        <Input
+                          type="date"
+                          value={followUpDate}
+                          onChange={(e) => setFollowUpDate(e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Spesialis</Label>
+                        <Combobox
+                          options={followUpRooms.map((r) => ({ value: String(r.id), label: r.name }))}
+                          value={followUpRoomId ? String(followUpRoomId) : ""}
+                          onValueChange={(val) => {
+                            setFollowUpRoomId(val ? Number(val) : undefined);
+                            setFollowUpDoctorId(undefined);
+                          }}
+                          placeholder="Pilih poli kontrol..."
+                          searchPlaceholder="Cari poli..."
+                          disabled={readOnly}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Dokter Tujuan</Label>
+                        <Combobox
+                          options={availableDoctors.map((d) => ({
+                            value: String(d.employee_id),
+                            label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
+                          }))}
+                          value={followUpDoctorId ? String(followUpDoctorId) : ""}
+                          onValueChange={(val) => setFollowUpDoctorId(val ? Number(val) : undefined)}
+                          placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
+                          searchPlaceholder="Cari dokter..."
+                          emptyText="Tidak ada jadwal praktik pada hari tersebut"
+                          disabled={readOnly || loadingDoctors}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs font-medium">Instruksi Kontrol</Label>
+                      <Textarea
+                        value={followUpInstruction}
+                        onChange={(e) => setFollowUpInstruction(e.target.value)}
+                        placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
+                        disabled={readOnly}
+                        className="min-h-[60px] text-xs"
                       />
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-8 rounded-none text-xs gap-1.5"
-                      disabled={printingDoc === "skdp_simrs"}
-                      onClick={() => handlePrintDoc("skdp_simrs", () => printApi.suratKontrolSimrs(followUpRegInfo.id))}
-                    >
-                      {printingDoc === "skdp_simrs" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                      Cetak Surat Kontrol
-                    </Button>
+                    </div>
+
                     {!readOnly && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        disabled={cancelingFollowUp}
-                        onClick={handleCancelFollowUpSIMRS}
-                      >
-                        {cancelingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                        Batalkan Jadwal
-                      </Button>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 rounded-none text-xs gap-1.5"
+                          onClick={handleSaveFollowUpSIMRS}
+                          disabled={savingFollowUp}
+                        >
+                          {savingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          Terbitkan Jadwal Kontrol SIMRS
+                        </Button>
+                      </div>
                     )}
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">Tanggal Kontrol</Label>
-                      <Input
-                        type="date"
-                        value={followUpDate}
-                        onChange={(e) => setFollowUpDate(e.target.value)}
-                        disabled={readOnly}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">Poli Tujuan</Label>
-                      <Combobox
-                        options={followUpRooms.map((r) => ({ value: String(r.id), label: r.name }))}
-                        value={followUpRoomId ? String(followUpRoomId) : ""}
-                        onValueChange={(val) => {
-                          setFollowUpRoomId(val ? Number(val) : undefined);
-                          setFollowUpDoctorId(undefined);
-                        }}
-                        placeholder="Pilih poli kontrol..."
-                        searchPlaceholder="Cari poli..."
-                        disabled={readOnly}
-                        className="h-8 rounded-none text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">Dokter Tujuan</Label>
-                      <Combobox
-                        options={availableDoctors.map((d) => ({
-                          value: String(d.employee_id),
-                          label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
-                        }))}
-                        value={followUpDoctorId ? String(followUpDoctorId) : ""}
-                        onValueChange={(val) => setFollowUpDoctorId(val ? Number(val) : undefined)}
-                        placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
-                        searchPlaceholder="Cari dokter..."
-                        emptyText="Tidak ada jadwal praktik pada hari tersebut"
-                        disabled={readOnly || loadingDoctors}
-                        className="h-8 rounded-none text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Instruksi Kontrol</Label>
-                    <Textarea
-                      value={followUpInstruction}
-                      onChange={(e) => setFollowUpInstruction(e.target.value)}
-                      placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
-                      disabled={readOnly}
-                      className="min-h-[60px] text-xs"
-                    />
-                  </div>
-
-                  {!readOnly && (
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        onClick={handleSaveFollowUpSIMRS}
-                        disabled={savingFollowUp}
-                      >
-                        {savingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                        Terbitkan Jadwal Kontrol SIMRS
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -1554,7 +1554,7 @@ export function FollowUpLettersForm({
                         </div>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Poli Tujuan</span>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Spesialis</span>
                         <div className="font-medium text-foreground">
                           {bpjsReferral.poli_rujukan_nama || bpjsReferral.poli_rujukan || "-"}
                         </div>
@@ -1622,434 +1622,434 @@ export function FollowUpLettersForm({
               </div>
             ) : (
               <>
-            {referralMode === "manual" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">
-                      Fasilitas Tujuan <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      placeholder="Nama fasilitas kesehatan tujuan"
-                      value={referralForm.referral_facility}
-                      onChange={(e) => setRefField("referral_facility", e.target.value)}
-                      disabled={readOnly}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Spesialis Tujuan</Label>
-                    <Input
-                      placeholder="Contoh: Sp.PD, Sp.JP, Sp.B, dll"
-                      value={referralForm.referral_specialist}
-                      onChange={(e) => setRefField("referral_specialist", e.target.value)}
-                      disabled={readOnly}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Urgensi Rujukan</Label>
-                    <Combobox
-                      options={[
-                        { value: "cito", label: "CITO" },
-                        { value: "urgent", label: "Urgent" },
-                        { value: "elektif", label: "Elektif" },
-                      ]}
-                      value={referralForm.referral_urgency}
-                      onValueChange={(value) => setRefField("referral_urgency", value)}
-                      placeholder="Pilih urgensi..."
-                      searchPlaceholder="Cari..."
-                      emptyText="Tidak ditemukan"
-                      disabled={readOnly}
-                      className="h-8 rounded-none text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <Label className="text-xs font-medium">Alamat Fasilitas</Label>
-                    <Input
-                      placeholder="Alamat lengkap fasilitas tujuan"
-                      value={referralForm.referral_address}
-                      onChange={(e) => setRefField("referral_address", e.target.value)}
-                      disabled={readOnly}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Telepon Fasilitas</Label>
-                    <Input
-                      placeholder="Nomor telepon fasilitas"
-                      value={referralForm.referral_phone}
-                      onChange={(e) => setRefField("referral_phone", e.target.value)}
-                      disabled={readOnly}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Alasan Rujukan</Label>
-                    <Textarea
-                      placeholder="Alasan pasien dirujuk ke fasilitas lain..."
-                      value={referralForm.referral_reason}
-                      onChange={(e) => setRefField("referral_reason", e.target.value)}
-                      disabled={readOnly}
-                      className="min-h-[68px] text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Diagnosis / Ringkasan Klinis</Label>
-                    <Textarea
-                      placeholder="Diagnosis sementara / ringkasan kondisi klinis..."
-                      value={referralForm.referral_diagnosis}
-                      onChange={(e) => setRefField("referral_diagnosis", e.target.value)}
-                      disabled={readOnly}
-                      className="min-h-[68px] text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Terapi yang Sudah Diberikan</Label>
-                    <Textarea
-                      placeholder="Terapi dan tindakan yang sudah dilakukan..."
-                      value={referralForm.referral_therapy}
-                      onChange={(e) => setRefField("referral_therapy", e.target.value)}
-                      disabled={readOnly}
-                      className="min-h-[68px] text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Hasil Pemeriksaan Penunjang</Label>
-                    <Textarea
-                      placeholder="Hasil lab, radiologi, atau penunjang lainnya..."
-                      value={referralForm.referral_lab_result}
-                      onChange={(e) => setRefField("referral_lab_result", e.target.value)}
-                      disabled={readOnly}
-                      className="min-h-[68px] text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <Label className="text-xs font-medium">Catatan Tambahan</Label>
-                    <Textarea
-                      placeholder="Catatan tambahan..."
-                      value={referralForm.referral_notes}
-                      onChange={(e) => setRefField("referral_notes", e.target.value)}
-                      disabled={readOnly}
-                      className="min-h-[56px] text-xs"
-                    />
-                  </div>
-                </div>
-
-                {!readOnly && (
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 rounded-none text-xs gap-1.5"
-                      onClick={handleSaveManualReferral}
-                      disabled={savingReferral}
-                    >
-                      {savingReferral ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                      Simpan Surat Rujukan
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {(referralMode === "bpjs_v1" || referralMode === "bpjs_v2") && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Nomor SEP</Label>
-                    <Input
-                      value={referralForm.referral_no_sep}
-                      onChange={(e) => setRefField("referral_no_sep", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="Nomor SEP"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Nomor Rujukan</Label>
-                    <Input
-                      value={referralForm.referral_no_rujukan}
-                      onChange={(e) => setRefField("referral_no_rujukan", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="Terisi setelah diterbitkan"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className={cn("space-y-1", referralMode !== "bpjs_v2" && "md:col-span-2")}>
-                    <Label className="text-xs font-medium">Tanggal Rujukan</Label>
-                    <Input
-                      type="date"
-                      value={referralForm.referral_tgl_rujukan}
-                      onChange={(e) => setRefField("referral_tgl_rujukan", e.target.value)}
-                      disabled={readOnly}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  {referralMode === "bpjs_v2" && (
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">Tgl Rencana Kunjungan</Label>
-                      <Input
-                        type="date"
-                        value={referralForm.referral_tgl_rencana_kunjungan}
-                        onChange={(e) => setRefField("referral_tgl_rencana_kunjungan", e.target.value)}
-                        disabled={readOnly}
-                        className="h-8 text-xs"
-                      />
+                {referralMode === "manual" && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">
+                          Fasilitas Tujuan <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          placeholder="Nama fasilitas kesehatan tujuan"
+                          value={referralForm.referral_facility}
+                          onChange={(e) => setRefField("referral_facility", e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Spesialis Tujuan</Label>
+                        <Input
+                          placeholder="Contoh: Sp.PD, Sp.JP, Sp.B, dll"
+                          value={referralForm.referral_specialist}
+                          onChange={(e) => setRefField("referral_specialist", e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Urgensi Rujukan</Label>
+                        <Combobox
+                          options={[
+                            { value: "cito", label: "CITO" },
+                            { value: "urgent", label: "Urgent" },
+                            { value: "elektif", label: "Elektif" },
+                          ]}
+                          value={referralForm.referral_urgency}
+                          onValueChange={(value) => setRefField("referral_urgency", value)}
+                          placeholder="Pilih urgensi..."
+                          searchPlaceholder="Cari..."
+                          emptyText="Tidak ditemukan"
+                          disabled={readOnly}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <Label className="text-xs font-medium">Alamat Fasilitas</Label>
+                        <Input
+                          placeholder="Alamat lengkap fasilitas tujuan"
+                          value={referralForm.referral_address}
+                          onChange={(e) => setRefField("referral_address", e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Telepon Fasilitas</Label>
+                        <Input
+                          placeholder="Nomor telepon fasilitas"
+                          value={referralForm.referral_phone}
+                          onChange={(e) => setRefField("referral_phone", e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
                     </div>
-                  )}
-                  <div className="space-y-1">
-                    <div className="flex h-5 items-center justify-between gap-2">
-                      <Label className="text-xs font-medium">Tingkat Faskes Tujuan</Label>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Alasan Rujukan</Label>
+                        <Textarea
+                          placeholder="Alasan pasien dirujuk ke fasilitas lain..."
+                          value={referralForm.referral_reason}
+                          onChange={(e) => setRefField("referral_reason", e.target.value)}
+                          disabled={readOnly}
+                          className="min-h-[68px] text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Diagnosis / Ringkasan Klinis</Label>
+                        <Textarea
+                          placeholder="Diagnosis sementara / ringkasan kondisi klinis..."
+                          value={referralForm.referral_diagnosis}
+                          onChange={(e) => setRefField("referral_diagnosis", e.target.value)}
+                          disabled={readOnly}
+                          className="min-h-[68px] text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Terapi yang Sudah Diberikan</Label>
+                        <Textarea
+                          placeholder="Terapi dan tindakan yang sudah dilakukan..."
+                          value={referralForm.referral_therapy}
+                          onChange={(e) => setRefField("referral_therapy", e.target.value)}
+                          disabled={readOnly}
+                          className="min-h-[68px] text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Hasil Pemeriksaan Penunjang</Label>
+                        <Textarea
+                          placeholder="Hasil lab, radiologi, atau penunjang lainnya..."
+                          value={referralForm.referral_lab_result}
+                          onChange={(e) => setRefField("referral_lab_result", e.target.value)}
+                          disabled={readOnly}
+                          className="min-h-[68px] text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <Label className="text-xs font-medium">Catatan Tambahan</Label>
+                        <Textarea
+                          placeholder="Catatan tambahan..."
+                          value={referralForm.referral_notes}
+                          onChange={(e) => setRefField("referral_notes", e.target.value)}
+                          disabled={readOnly}
+                          className="min-h-[56px] text-xs"
+                        />
+                      </div>
                     </div>
-                    <Combobox
-                      options={[
-                        { value: "1", label: "Faskes Tingkat 1 (Puskesmas/Klinik)" },
-                        { value: "2", label: "Faskes Tingkat 2 (Rumah Sakit)" },
-                      ]}
-                      value={referralForm.referral_faskes}
-                      onValueChange={(value) => {
-                        setRefField("referral_faskes", value);
-                        setRefField("referral_ppk_code", "");
-                        setRefField("referral_facility", "");
-                      }}
-                      placeholder="Pilih tingkat faskes"
-                      disabled={readOnly}
-                      className="h-8 rounded-none text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex h-5 items-center justify-between gap-2">
-                      <Label className="text-xs font-medium">PPK Dirujuk</Label>
-                      {!readOnly && (
+
+                    {!readOnly && (
+                      <div className="flex justify-end">
                         <Button
                           type="button"
-                          variant="ghost"
                           size="sm"
-                          className="h-5 px-1.5 text-[11px]"
-                          onClick={() => setPpkDialogOpen(true)}
+                          className="h-8 rounded-none text-xs gap-1.5"
+                          onClick={handleSaveManualReferral}
+                          disabled={savingReferral}
                         >
-                          <Plus className="h-3 w-3 mr-0.5" />
-                          PPK Baru
+                          {savingReferral ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          Simpan Surat Rujukan
                         </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(referralMode === "bpjs_v1" || referralMode === "bpjs_v2") && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Nomor SEP</Label>
+                        <Input
+                          value={referralForm.referral_no_sep}
+                          onChange={(e) => setRefField("referral_no_sep", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="Nomor SEP"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Nomor Rujukan</Label>
+                        <Input
+                          value={referralForm.referral_no_rujukan}
+                          onChange={(e) => setRefField("referral_no_rujukan", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="Terisi setelah diterbitkan"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className={cn("space-y-1", referralMode !== "bpjs_v2" && "md:col-span-2")}>
+                        <Label className="text-xs font-medium">Tanggal Rujukan</Label>
+                        <Input
+                          type="date"
+                          value={referralForm.referral_tgl_rujukan}
+                          onChange={(e) => setRefField("referral_tgl_rujukan", e.target.value)}
+                          disabled={readOnly}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      {referralMode === "bpjs_v2" && (
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Tgl Rencana Kunjungan</Label>
+                          <Input
+                            type="date"
+                            value={referralForm.referral_tgl_rencana_kunjungan}
+                            onChange={(e) => setRefField("referral_tgl_rencana_kunjungan", e.target.value)}
+                            disabled={readOnly}
+                            className="h-8 text-xs"
+                          />
+                        </div>
                       )}
-                    </div>
-                    <div className="relative w-full">
-                      <Input
-                        value={
-                          referralForm.referral_facility
-                            ? `${referralForm.referral_ppk_code || ""} - ${referralForm.referral_facility}`
-                            : referralForm.referral_ppk_code
-                        }
-                        readOnly
-                        disabled={readOnly}
-                        placeholder={`Pilih dari master BPJS (Faskes ${referralForm.referral_faskes})`}
-                        className={cn("h-8 pr-8 text-xs cursor-pointer", readOnly ? "bg-muted" : "bg-background")}
-                        onClick={() => {
-                          if (!readOnly) setPpkSearchModalOpen(true);
-                        }}
-                      />
-                      <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                    </div>
-                  </div>
+                      <div className="space-y-1">
+                        <div className="flex h-5 items-center justify-between gap-2">
+                          <Label className="text-xs font-medium">Tingkat Faskes Tujuan</Label>
+                        </div>
+                        <Combobox
+                          options={[
+                            { value: "1", label: "Faskes Tingkat 1 (Puskesmas/Klinik)" },
+                            { value: "2", label: "Faskes Tingkat 2 (Rumah Sakit)" },
+                          ]}
+                          value={referralForm.referral_faskes}
+                          onValueChange={(value) => {
+                            setRefField("referral_faskes", value);
+                            setRefField("referral_ppk_code", "");
+                            setRefField("referral_facility", "");
+                          }}
+                          placeholder="Pilih tingkat faskes"
+                          disabled={readOnly}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex h-5 items-center justify-between gap-2">
+                          <Label className="text-xs font-medium">PPK Dirujuk</Label>
+                          {!readOnly && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-5 px-1.5 text-[11px]"
+                              onClick={() => setPpkDialogOpen(true)}
+                            >
+                              <Plus className="h-3 w-3 mr-0.5" />
+                              PPK Baru
+                            </Button>
+                          )}
+                        </div>
+                        <div className="relative w-full">
+                          <Input
+                            value={
+                              referralForm.referral_facility
+                                ? `${referralForm.referral_ppk_code || ""} - ${referralForm.referral_facility}`
+                                : referralForm.referral_ppk_code
+                            }
+                            readOnly
+                            disabled={readOnly}
+                            placeholder={`Pilih dari master BPJS (Faskes ${referralForm.referral_faskes})`}
+                            className={cn("h-8 pr-8 text-xs cursor-pointer", readOnly ? "bg-muted" : "bg-background")}
+                            onClick={() => {
+                              if (!readOnly) setPpkSearchModalOpen(true);
+                            }}
+                          />
+                          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                      </div>
 
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Jenis Pelayanan</Label>
-                    <Combobox
-                      options={[
-                        { value: "1", label: "Rawat Inap" },
-                        { value: "2", label: "Rawat Jalan" },
-                      ]}
-                      value={referralForm.referral_jns_pelayanan}
-                      onValueChange={(value) => setRefField("referral_jns_pelayanan", value)}
-                      placeholder="Pilih jenis pelayanan"
-                      disabled={readOnly}
-                      className="h-8 rounded-none text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Tipe Rujukan</Label>
-                    <Combobox
-                      options={[
-                        { value: "0", label: "Penuh" },
-                        { value: "1", label: "Partial" },
-                        { value: "2", label: "Rujuk Balik" },
-                      ]}
-                      value={referralForm.referral_tipe_rujukan}
-                      onValueChange={(value) => setRefField("referral_tipe_rujukan", value)}
-                      placeholder="Pilih tipe"
-                      disabled={readOnly}
-                      className="h-8 rounded-none text-xs"
-                    />
-                  </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Jenis Pelayanan</Label>
+                        <Combobox
+                          options={[
+                            { value: "1", label: "Rawat Inap" },
+                            { value: "2", label: "Rawat Jalan" },
+                          ]}
+                          value={referralForm.referral_jns_pelayanan}
+                          onValueChange={(value) => setRefField("referral_jns_pelayanan", value)}
+                          placeholder="Pilih jenis pelayanan"
+                          disabled={readOnly}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Tipe Rujukan</Label>
+                        <Combobox
+                          options={[
+                            { value: "0", label: "Penuh" },
+                            { value: "1", label: "Partial" },
+                            { value: "2", label: "Rujuk Balik" },
+                          ]}
+                          value={referralForm.referral_tipe_rujukan}
+                          onValueChange={(value) => setRefField("referral_tipe_rujukan", value)}
+                          placeholder="Pilih tipe"
+                          disabled={readOnly}
+                          className="h-8 rounded-none text-xs"
+                        />
+                      </div>
 
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Kode Diagnosa Rujukan</Label>
-                    <div className="relative w-full">
-                      <Input
-                        value={
-                          selectedDiagnosaNama
-                            ? `${referralForm.referral_diag_code || ""} - ${selectedDiagnosaNama}`
-                            : referralForm.referral_diag_code
-                        }
-                        readOnly
-                        disabled={readOnly}
-                        placeholder="Pilih kode diagnosa dari master SIMRS"
-                        className={cn("h-8 pr-8 text-xs cursor-pointer", readOnly ? "bg-muted" : "bg-background")}
-                        onClick={() => {
-                          if (!readOnly) setDiagnosaModalOpen(true);
-                        }}
-                      />
-                      <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Kode Diagnosa Rujukan</Label>
+                        <div className="relative w-full">
+                          <Input
+                            value={
+                              selectedDiagnosaNama
+                                ? `${referralForm.referral_diag_code || ""} - ${selectedDiagnosaNama}`
+                                : referralForm.referral_diag_code
+                            }
+                            readOnly
+                            disabled={readOnly}
+                            placeholder="Pilih kode diagnosa dari master SIMRS"
+                            className={cn("h-8 pr-8 text-xs cursor-pointer", readOnly ? "bg-muted" : "bg-background")}
+                            onClick={() => {
+                              if (!readOnly) setDiagnosaModalOpen(true);
+                            }}
+                          />
+                          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Kode Poli Rujukan</Label>
+                        <div className="relative w-full">
+                          <Input
+                            value={
+                              selectedPoliNama
+                                ? `${referralForm.referral_poli_code || ""} - ${selectedPoliNama}`
+                                : referralForm.referral_poli_code
+                            }
+                            readOnly
+                            disabled={readOnly || referralForm.referral_tipe_rujukan === "2"}
+                            placeholder={
+                              referralForm.referral_tipe_rujukan === "2"
+                                ? "Kosong untuk tipe 2"
+                                : "Pilih dari list spesialistik BPJS"
+                            }
+                            className={cn(
+                              "h-8 pr-8 text-xs cursor-pointer",
+                              readOnly || referralForm.referral_tipe_rujukan === "2" ? "bg-muted" : "bg-background"
+                            )}
+                            onClick={() => {
+                              if (!(readOnly || referralForm.referral_tipe_rujukan === "2")) setPoliModalOpen(true);
+                            }}
+                          />
+                          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 md:col-span-2">
+                        <Label className="text-xs font-medium">Catatan Rujukan</Label>
+                        <Textarea
+                          value={referralForm.referral_reason}
+                          onChange={(e) => setRefField("referral_reason", e.target.value)}
+                          className="min-h-[60px] text-xs"
+                          placeholder="Catatan klinis rujukan"
+                          disabled={readOnly}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Kode Poli Rujukan</Label>
-                    <div className="relative w-full">
-                      <Input
-                        value={
-                          selectedPoliNama
-                            ? `${referralForm.referral_poli_code || ""} - ${selectedPoliNama}`
-                            : referralForm.referral_poli_code
-                        }
-                        readOnly
-                        disabled={readOnly || referralForm.referral_tipe_rujukan === "2"}
-                        placeholder={
-                          referralForm.referral_tipe_rujukan === "2"
-                            ? "Kosong untuk tipe 2"
-                            : "Pilih dari list spesialistik BPJS"
-                        }
-                        className={cn(
-                          "h-8 pr-8 text-xs cursor-pointer",
-                          readOnly || referralForm.referral_tipe_rujukan === "2" ? "bg-muted" : "bg-background"
+
+                    {!readOnly && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {referralForm.referral_no_rujukan && (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            className="h-8 rounded-none text-xs gap-1.5"
+                            onClick={deleteBPJSReferral}
+                            disabled={bpjsSubmitting}
+                          >
+                            {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                            Hapus Rujukan BPJS
+                          </Button>
                         )}
-                        onClick={() => {
-                          if (!(readOnly || referralForm.referral_tipe_rujukan === "2")) setPoliModalOpen(true);
-                        }}
-                      />
-                      <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 rounded-none text-xs gap-1.5"
+                          onClick={createOrUpdateBPJSReferral}
+                          disabled={bpjsSubmitting}
+                        >
+                          {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          {referralForm.referral_no_rujukan ? "Update Rujukan BPJS" : "Terbitkan Rujukan BPJS"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {referralMode === "bpjs_khusus" && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Nomor Rujukan Dasar</Label>
+                        <Input
+                          value={referralForm.referral_no_rujukan}
+                          onChange={(e) => setRefField("referral_no_rujukan", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="No rujukan dari V1/V2"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Kode Diagnosis Khusus</Label>
+                        <Input
+                          value={referralForm.referral_khusus_diagnosa_codes}
+                          onChange={(e) => setRefField("referral_khusus_diagnosa_codes", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="Contoh: primer;Z49.1,sekunder;I10"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">Kode Prosedur Khusus</Label>
+                        <Input
+                          value={referralForm.referral_khusus_procedure_codes}
+                          onChange={(e) => setRefField("referral_khusus_procedure_codes", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="Contoh: 95.04,89.12"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs font-medium">ID Rujukan Khusus</Label>
+                        <Input
+                          value={referralForm.referral_khusus_id || bpjsReferral?.khusus_id_rujukan || ""}
+                          onChange={(e) => setRefField("referral_khusus_id", e.target.value)}
+                          disabled={readOnly}
+                          placeholder="Terisi setelah diterbitkan"
+                          className="h-8 text-xs"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="space-y-1 md:col-span-2">
-                    <Label className="text-xs font-medium">Catatan Rujukan</Label>
-                    <Textarea
-                      value={referralForm.referral_reason}
-                      onChange={(e) => setRefField("referral_reason", e.target.value)}
-                      className="min-h-[60px] text-xs"
-                      placeholder="Catatan klinis rujukan"
-                      disabled={readOnly}
-                    />
-                  </div>
-                </div>
-
-                {!readOnly && (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {referralForm.referral_no_rujukan && (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        onClick={deleteBPJSReferral}
-                        disabled={bpjsSubmitting}
-                      >
-                        {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                        Hapus Rujukan BPJS
-                      </Button>
+                    {!readOnly && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {referralForm.referral_khusus_id && referralForm.referral_no_rujukan && (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            className="h-8 rounded-none text-xs gap-1.5"
+                            onClick={deleteRujukanKhusus}
+                            disabled={bpjsSubmitting}
+                          >
+                            {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                            Hapus Rujukan Khusus
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 rounded-none text-xs"
+                          onClick={createRujukanKhusus}
+                          disabled={bpjsSubmitting}
+                        >
+                          {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
+                          Terbitkan Rujukan Khusus
+                        </Button>
+                      </div>
                     )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 rounded-none text-xs gap-1.5"
-                      onClick={createOrUpdateBPJSReferral}
-                      disabled={bpjsSubmitting}
-                    >
-                      {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                      {referralForm.referral_no_rujukan ? "Update Rujukan BPJS" : "Terbitkan Rujukan BPJS"}
-                    </Button>
                   </div>
                 )}
-              </div>
-            )}
-
-            {referralMode === "bpjs_khusus" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Nomor Rujukan Dasar</Label>
-                    <Input
-                      value={referralForm.referral_no_rujukan}
-                      onChange={(e) => setRefField("referral_no_rujukan", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="No rujukan dari V1/V2"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Kode Diagnosis Khusus</Label>
-                    <Input
-                      value={referralForm.referral_khusus_diagnosa_codes}
-                      onChange={(e) => setRefField("referral_khusus_diagnosa_codes", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="Contoh: primer;Z49.1,sekunder;I10"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Kode Prosedur Khusus</Label>
-                    <Input
-                      value={referralForm.referral_khusus_procedure_codes}
-                      onChange={(e) => setRefField("referral_khusus_procedure_codes", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="Contoh: 95.04,89.12"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">ID Rujukan Khusus</Label>
-                    <Input
-                      value={referralForm.referral_khusus_id || bpjsReferral?.khusus_id_rujukan || ""}
-                      onChange={(e) => setRefField("referral_khusus_id", e.target.value)}
-                      disabled={readOnly}
-                      placeholder="Terisi setelah diterbitkan"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                </div>
-
-                {!readOnly && (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {referralForm.referral_khusus_id && referralForm.referral_no_rujukan && (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        onClick={deleteRujukanKhusus}
-                        disabled={bpjsSubmitting}
-                      >
-                        {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                        Hapus Rujukan Khusus
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 rounded-none text-xs"
-                      onClick={createRujukanKhusus}
-                      disabled={bpjsSubmitting}
-                    >
-                      {bpjsSubmitting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
-                      Terbitkan Rujukan Khusus
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
               </>
             )}
           </div>
@@ -2167,7 +2167,7 @@ export function FollowUpLettersForm({
           requiredSignatures={2}
           slotLabels={{ left: "Pasien / Keluarga", right: "Mengetahui DPJP" }}
           fixedRoles={{ left: "pasien", right: "dpjp" }}
-          onSuccess={() => {}}
+          onSuccess={() => { }}
         />
       )}
     </>

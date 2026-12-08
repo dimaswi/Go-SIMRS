@@ -16,7 +16,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, AlertCircle, Search, X, Plus, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Loader2, AlertCircle, Search, X, Plus, AlertTriangle, CheckCircle2, Save } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { medicalRecordsApi, patientAllergyApi, ALLERGY_CATEGORY_LABELS, ALLERGY_CRITICALITY_LABELS, ALLERGY_CRITICALITY_COLORS } from "@/lib/api";
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
 import { useEditMode, EditModeBanner, EditConfirmDialog, PINVerificationDialog } from "./edit-mode-controller";
@@ -85,6 +86,7 @@ export function AnamnesisForm({
   externalData,
   useExternalData = false,
 }: AnamnesisFormProps) {
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState(defaultFormData);
   const [anamnesisId, setAnamnesisId] = useState<number | undefined>();
@@ -258,7 +260,26 @@ export function AnamnesisForm({
   };
 
   const handleAddAllergy = async () => {
-    if (!patientId || !newAllergy.snomed_code || !newAllergy.snomed_display) {
+    const manualTerm = snomedQuery.trim();
+    const resolvedDisplay = newAllergy.snomed_display || manualTerm;
+    const resolvedCode =
+      newAllergy.snomed_code ||
+      (manualTerm.length >= 3 ? `LOKAL-${Date.now().toString(36).toUpperCase().slice(-8)}` : "");
+
+    if (!patientId) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Menyimpan Alergi",
+        description: "Data pasien tidak ditemukan.",
+      });
+      return;
+    }
+    if (!resolvedCode || !resolvedDisplay) {
+      toast({
+        variant: "destructive",
+        title: "Data Belum Lengkap",
+        description: "Ketik minimal 3 karakter atau pilih alergi dari hasil pencarian SNOMED CT.",
+      });
       return;
     }
 
@@ -267,8 +288,8 @@ export function AnamnesisForm({
       const response = await patientAllergyApi.create({
         patient_id: patientId,
         visit_id: visitId,
-        snomed_code: newAllergy.snomed_code,
-        snomed_display: newAllergy.snomed_display,
+        snomed_code: resolvedCode,
+        snomed_display: resolvedDisplay,
         category: newAllergy.category,
         criticality: newAllergy.criticality,
         notes: newAllergy.notes,
@@ -281,15 +302,26 @@ export function AnamnesisForm({
       // Reset form
       setNewAllergy(defaultNewAllergy);
       setSnomedQuery("");
+      setSnomedResults([]);
       setShowAllergyForm(false);
 
       // Update legacy allergies field summary
       updateAllergiesSummary(updatedAllergies);
+      emitMedicalRecordTabSaved("anamnesis", false);
+      toast({
+        title: "Alergi Disimpan",
+        description: `${resolvedDisplay} berhasil ditambahkan ke riwayat alergi pasien.`,
+      });
     } catch (error: any) {
       if (error.response?.status === 409) {
         setDuplicateAllergyAlert(true);
       } else {
         console.error("Failed to add allergy:", error);
+        toast({
+          variant: "destructive",
+          title: "Gagal Menyimpan Alergi",
+          description: error?.response?.data?.error || "Terjadi kesalahan saat menyimpan data alergi.",
+        });
       }
     } finally {
       setSavingAllergy(false);
@@ -579,6 +611,7 @@ export function AnamnesisForm({
                             ...prev,
                             allergies: checked ? "Tidak ada alergi" : "",
                           }));
+                          emitMedicalRecordTabSaved("anamnesis", false);
                         }}
                       />
                     </label>
@@ -645,7 +678,13 @@ export function AnamnesisForm({
                               <Input
                                 placeholder="Cari: penicillin, aspirin, seafood..."
                                 value={snomedQuery}
-                                onChange={(e) => setSnomedQuery(e.target.value)}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSnomedQuery(val);
+                                  if (newAllergy.snomed_code && val.trim() !== newAllergy.snomed_display) {
+                                    setNewAllergy((prev) => ({ ...prev, snomed_code: "", snomed_display: "" }));
+                                  }
+                                }}
                                 className="pl-8 text-xs"
                               />
                               {searchingSnomed && (
@@ -743,21 +782,25 @@ export function AnamnesisForm({
                             </div>
                           ) : (
                             <span className="text-[11px] text-muted-foreground">
-                              Pilih salah satu item alergi dari hasil pencarian SNOMED CT di atas.
+                              {snomedQuery.trim().length >= 3
+                                ? `Siap disimpan sebagai "${snomedQuery.trim()}" (atau pilih kode SNOMED CT dari daftar).`
+                                : "Ketik minimal 3 karakter atau pilih dari hasil pencarian SNOMED CT di atas."}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex gap-2 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 rounded-none text-xs"
+                            className="h-8 rounded-none px-3 text-xs"
+                            disabled={savingAllergy}
                             onClick={() => {
                               setShowAllergyForm(false);
                               setNewAllergy(defaultNewAllergy);
                               setSnomedQuery("");
+                              setSnomedResults([]);
                             }}
                           >
                             Batal
@@ -765,18 +808,18 @@ export function AnamnesisForm({
                           <Button
                             type="button"
                             size="sm"
-                            className="h-8 rounded-none text-xs"
+                            className="h-8 rounded-none px-3 text-xs gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
                             onClick={handleAddAllergy}
-                            disabled={!newAllergy.snomed_code || savingAllergy}
+                            disabled={savingAllergy || (!newAllergy.snomed_code && snomedQuery.trim().length < 3)}
                           >
                             {savingAllergy ? (
                               <>
-                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 Menyimpan...
                               </>
                             ) : (
                               <>
-                                <Plus className="h-3 w-3 mr-1" />
+                                <Save className="h-3.5 w-3.5" />
                                 Simpan Alergi
                               </>
                             )}

@@ -24,6 +24,7 @@ interface SignaturePINDialogProps {
   patientName?: string;
   requiredSignatures?: number;
   signatureSlot?: string;
+  signatureRole?: string;
   onSuccess?: (signatureHash: string) => void;
   onCancel?: () => void;
 }
@@ -38,6 +39,7 @@ export function SignaturePINDialog({
   patientName,
   requiredSignatures,
   signatureSlot,
+  signatureRole,
   onSuccess,
   onCancel,
 }: SignaturePINDialogProps) {
@@ -124,6 +126,7 @@ export function SignaturePINDialog({
         visit_id: visitId,
         required_signatures: requiredSignatures,
         signature_slot: signatureSlot,
+        signature_role: signatureRole || (signatureSlot === "right" ? "dpjp" : undefined),
         hide_date_place: !showDatePlace,
       });
 
