@@ -602,6 +602,54 @@ export default function RegistrationShow() {
     return statusColors[status] || "outline";
   };
 
+  const visitTypeLabels: Record<string, string> = {
+    inpatient: "Rawat Inap",
+    outpatient: "Rawat Jalan",
+    emergency: "UGD / IGD",
+    lab: "Laboratorium",
+    laboratory: "Laboratorium",
+    radiology: "Radiologi",
+    pharmacy: "Farmasi",
+    consultation: "Konsultasi",
+    surgery: "Operasi",
+  };
+
+  const visitStatusLabels: Record<string, string> = {
+    waiting: "Menunggu",
+    in_queue: "Dalam Antrean",
+    in_progress: "Sedang Dilayani",
+    completed: "Selesai",
+    discharged: "Pulang",
+    cancelled: "Dibatalkan",
+  };
+
+  type InpatientVisitInfo = {
+    id?: number;
+    ID?: number;
+    visit_type?: string;
+    status?: string;
+    room?: { id?: number; ID?: number; name?: string; code?: string };
+    doctor?: { nama_lengkap?: string; nama?: string; name?: string; spesialisasi?: string; specialization?: string };
+  };
+  const regAny = registration as typeof registration & {
+    visits?: InpatientVisitInfo[];
+  };
+  const activeInpatientVisit: InpatientVisitInfo | undefined =
+    registration.registration_type === "inpatient"
+      ? registration.visit?.visit_type === "inpatient"
+        ? (registration.visit as InpatientVisitInfo)
+        : regAny.visits?.find((v) => v.visit_type === "inpatient" && v.status !== "cancelled")
+      : undefined;
+  const displayRoom = activeInpatientVisit?.room || registration.destination_room;
+  const originRoom =
+    activeInpatientVisit?.room &&
+    registration.destination_room &&
+    (activeInpatientVisit.room.id || activeInpatientVisit.room.ID) !==
+      (registration.destination_room.id || registration.destination_room.ID)
+      ? registration.destination_room
+      : null;
+  const displayDoctor = activeInpatientVisit?.doctor || registration.doctor;
+
   return (
     <PageShell>
       <PageHeader
@@ -667,7 +715,7 @@ export default function RegistrationShow() {
         <div className="flex flex-wrap gap-2">
           <Badge variant="outline" className="rounded-none">{paymentMethodLabels[registration.payment_method]}</Badge>
           <Badge variant="outline" className="rounded-none">{registrationTypeLabels[registration.registration_type]}</Badge>
-          {registration.destination_room?.name && <Badge variant="outline" className="rounded-none">{registration.destination_room.name}</Badge>}
+          {displayRoom?.name && <Badge variant="outline" className="rounded-none">{displayRoom.name}</Badge>}
           {registration.visit?.room_queue?.queue_number && (
             <Badge variant="outline" className="rounded-none font-mono">Antrian {registration.visit.room_queue.queue_number}</Badge>
           )}
@@ -718,28 +766,33 @@ export default function RegistrationShow() {
                 <DetailItem
                   label="Poli atau Ruangan"
                   value={
-                    registration.destination_room ? (
-                      <Button
-                        variant="link"
-                        className="h-auto p-0 text-sm font-medium text-primary"
-                        onClick={() => navigate(`/rooms/show/${registration.destination_room?.id || registration.destination_room?.ID}`)}
-                      >
-                        {registration.destination_room.name}
-                      </Button>
+                    displayRoom ? (
+                      <div>
+                        <Button
+                          variant="link"
+                          className="h-auto p-0 text-sm font-medium text-primary"
+                          onClick={() => navigate(`/rooms/show/${displayRoom?.id || displayRoom?.ID}`)}
+                        >
+                          {displayRoom.name}
+                        </Button>
+                        {originRoom && (
+                          <div className="text-xs text-muted-foreground">Asal: {originRoom.name}</div>
+                        )}
+                      </div>
                     ) : (
                       "-"
                     )
                   }
                 />
-                <DetailItem label="Kode Ruangan" value={registration.destination_room?.code || "-"} mono />
+                <DetailItem label="Kode Ruangan" value={displayRoom?.code || "-"} mono />
                 <DetailItem
                   label="Dokter"
                   value={
                     <div>
-                      <div>{registration.doctor?.nama_lengkap || registration.doctor?.nama || registration.doctor?.name || "-"}</div>
-                      {(registration.doctor?.spesialisasi || registration.doctor?.specialization) && (
+                      <div>{displayDoctor?.nama_lengkap || displayDoctor?.nama || displayDoctor?.name || "-"}</div>
+                      {(displayDoctor?.spesialisasi || displayDoctor?.specialization) && (
                         <div className="text-xs text-muted-foreground">
-                          {registration.doctor.spesialisasi || registration.doctor.specialization}
+                          {displayDoctor.spesialisasi || displayDoctor.specialization}
                         </div>
                       )}
                     </div>
@@ -782,8 +835,18 @@ export default function RegistrationShow() {
               <FlatSection title="Informasi Kunjungan" eyebrow="Visit Summary">
                 <div className="grid gap-3 lg:grid-cols-4">
                   <DetailItem label="Nomor Kunjungan" value={registration.visit.visit_number} mono />
-                  <DetailItem label="Jenis Kunjungan" value={registration.visit.visit_type} />
-                  <DetailItem label="Status Kunjungan" value={<Badge variant="outline">{registration.visit.status}</Badge>} />
+                  <DetailItem
+                    label="Jenis Kunjungan"
+                    value={visitTypeLabels[registration.visit.visit_type] || registration.visit.visit_type}
+                  />
+                  <DetailItem
+                    label="Status Kunjungan"
+                    value={
+                      <Badge variant="outline">
+                        {visitStatusLabels[registration.visit.status] || registration.visit.status}
+                      </Badge>
+                    }
+                  />
                 </div>
               </FlatSection>
             )}
@@ -819,16 +882,68 @@ export default function RegistrationShow() {
               {registration.payment_method === "bpjs" && sepData && (
                 <div className="mt-4 border border-blue-200 bg-blue-50/50 p-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-blue-900">
-                        <ShieldCheck className="h-4 w-4" />
-                        SEP Aktif
+                    <div className="space-y-2.5 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-blue-900">
+                        <ShieldCheck className="h-4 w-4 shrink-0" />
+                        <span>SEP Aktif</span>
+                        <Badge variant="outline" className="rounded-none text-[10px] bg-white">
+                          {sepData.jns_pelayanan === "1" || sepData.jns_pelayanan?.toLowerCase().includes("inap")
+                            ? "Rawat Inap"
+                            : "Rawat Jalan"}
+                        </Badge>
                       </div>
-                      <div className="grid gap-2 text-xs text-muted-foreground">
-                        <div>No. SEP: <span className="font-mono font-semibold text-foreground">{sepData.no_sep}</span></div>
-                        <div>Poli: <span className="font-medium text-foreground">{sepData.nama_poli || sepData.kode_poli}</span></div>
-                        <div>DPJP: <span className="font-medium text-foreground">{sepData.nama_dpjp || sepData.kode_dpjp}</span></div>
-                        <div>Diagnosa: <span className="font-medium text-foreground">{sepData.nama_diagnosa || sepData.diag_awal}</span></div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                        <div>
+                          No. SEP: <span className="font-mono font-semibold text-foreground">{sepData.no_sep}</span>
+                        </div>
+                        <div>
+                          Tanggal SEP: <span className="font-medium text-foreground">{sepData.tgl_sep || "-"}</span>
+                        </div>
+                        <div>
+                          No. Kartu: <span className="font-mono font-medium text-foreground">{sepData.no_kartu || "-"}</span>
+                        </div>
+                        <div>
+                          Kelas Rawat: <span className="font-medium text-foreground">{sepData.kls_rawat_hak ? `Kelas ${sepData.kls_rawat_hak}` : "-"}</span>
+                        </div>
+                        <div>
+                          Poli: <span className="font-medium text-foreground">{sepData.nama_poli || sepData.kode_poli || "-"}</span>
+                        </div>
+                        <div>
+                          DPJP:{" "}
+                          <span className="font-medium text-foreground">
+                            {sepData.nama_dpjp ||
+                              sepData.kode_dpjp ||
+                              spriData?.nama_dokter ||
+                              displayDoctor?.nama_lengkap ||
+                              "-"}
+                          </span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          Diagnosa:{" "}
+                          <span className="font-medium text-foreground">
+                            {sepData.diag_awal
+                              ? `${sepData.diag_awal}${sepData.nama_diagnosa ? ` - ${sepData.nama_diagnosa}` : ""}`
+                              : sepData.nama_diagnosa || "-"}
+                          </span>
+                        </div>
+                        {sepData.no_rujukan && (
+                          <div>
+                            No. Rujukan: <span className="font-mono font-medium text-foreground">{sepData.no_rujukan}</span>
+                          </div>
+                        )}
+                        {((sepData as any).no_surat_kontrol || (sepData as any).no_surat || spriData?.no_spri) && (
+                          <div>
+                            No. SPRI / Kontrol:{" "}
+                            <span className="font-mono font-medium text-foreground">
+                              {(sepData as any).no_surat_kontrol || (sepData as any).no_surat || spriData?.no_spri}
+                            </span>
+                          </div>
+                        )}
+                        {sepData.catatan && (
+                          <div className="sm:col-span-2">
+                            Catatan: <span className="font-medium text-foreground">{sepData.catatan}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1">

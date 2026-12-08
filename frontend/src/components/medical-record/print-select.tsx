@@ -47,13 +47,6 @@ interface PrintSelectProps {
 }
 
 
-const ORDER_DOC_TYPES = new Set<string>([
-  DOCUMENT_TYPES.LAB_RESULT,
-  DOCUMENT_TYPES.RADIOLOGY_RESULT,
-  DOCUMENT_TYPES.OPERATIVE_REPORT,
-  DOCUMENT_TYPES.CONSULTATION_RESULT,
-]);
-
 const ELIGIBILITY_DOC_TYPES = new Set<string>([
   DOCUMENT_TYPES.CONSULTATION_RESULT,
   DOCUMENT_TYPES.SPRI,
@@ -844,11 +837,9 @@ export function MedicalRecordPrintSelect({
                           const status = option.documentType && option.documentId ? signatureStatuses[`${option.documentType}-${option.documentId}`] : undefined;
                           const slotLeftSigned = !!status?.signed_slots?.left;
                           const slotRightSigned = !!status?.signed_slots?.right;
-                          const isOrderDoc = option.documentType ? ORDER_DOC_TYPES.has(option.documentType) : false;
-                          const isOrdererView = isOrderDoc && option.sourceVisitId === visitId;
                           const isRestrictedDoc = option.documentType ? ELIGIBILITY_DOC_TYPES.has(option.documentType) : false;
                           const canRevoke = option.documentType
-                            ? (!isOrdererView && (!isRestrictedDoc || canSign))
+                            ? (!isRestrictedDoc || canSign)
                             : false;
 
                           return (

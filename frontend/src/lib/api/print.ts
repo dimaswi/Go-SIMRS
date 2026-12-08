@@ -9,8 +9,13 @@ const BASE_URL = "/print";
 /**
  * Helper to open PDF in new tab from blob response
  */
-const openPdfInNewTab = (blob: Blob) => {
+const openPdfInNewTab = (blob: Blob, preOpenedWindow?: Window | null) => {
   const url = window.URL.createObjectURL(blob);
+  if (preOpenedWindow && !preOpenedWindow.closed) {
+    preOpenedWindow.location.replace(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    return;
+  }
   const link = document.createElement("a");
   link.href = url;
   link.target = "_blank";
@@ -18,18 +23,35 @@ const openPdfInNewTab = (blob: Blob) => {
   link.click();
   document.body.removeChild(link);
   // Don't revoke immediately to allow the tab to load
-  setTimeout(() => window.URL.revokeObjectURL(url), 5000);
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
 };
 
 /**
  * Helper for PDF API calls - opens in new tab
  */
 const fetchPdf = async (endpoint: string) => {
-  const response = await api.get(endpoint, {
-    responseType: "blob",
-  });
-  openPdfInNewTab(response.data);
-  return response.data;
+  const preOpened = window.open("", "_blank");
+  if (preOpened) {
+    try {
+      preOpened.document.title = "Memuat PDF...";
+      preOpened.document.body.innerHTML =
+        '<div style="font-family:sans-serif;padding:24px;color:#555;font-size:14px;">Memuat dokumen PDF...</div>';
+    } catch {
+      // ignore if browser restricts writing to new tab
+    }
+  }
+  try {
+    const response = await api.get(endpoint, {
+      responseType: "blob",
+    });
+    openPdfInNewTab(response.data, preOpened);
+    return response.data;
+  } catch (error) {
+    if (preOpened && !preOpened.closed) {
+      preOpened.close();
+    }
+    throw error;
+  }
 };
 
 /**

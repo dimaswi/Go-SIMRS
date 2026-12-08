@@ -440,6 +440,9 @@ func SignDocument(c *gin.Context) {
 		return
 	}
 
+	// Hapus cache PDF lama agar cetakan berikutnya langsung memuat tanda tangan terbaru
+	invalidatePDFCache(req.DocumentType, req.DocumentID)
+
 	// Create or update document signature
 	requiredSignatures := resolveRequiredSignatureCount(req.DocumentType, req.RequiredSignatures)
 	docSignature := models.DocumentSignature{

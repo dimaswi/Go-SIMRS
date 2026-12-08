@@ -483,7 +483,7 @@ export const registrationTypeLabels: Record<string, string> = {
 export const registrationSourceLabels: Record<string, string> = {
   mjkn: "MJKN",
   kiosk: "KIOSK",
-  manual: "Create Registration",
+  manual: "Loket / Manual",
 };
 
 export interface ParsedKioskNotes {

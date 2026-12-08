@@ -335,7 +335,7 @@ func buildRegistrationIndexItems(registrations []models.Registration) []Registra
 
 		var seps []models.SEP
 		sepQuery := database.DB.Select("registration_id, visit_id, no_sep, created_at").
-			Where("status = ? AND jns_pelayanan = ?", "active", "1")
+			Where("status = ? AND LOWER(jns_pelayanan) IN ?", "active", []string{"1", "rawat inap"})
 		condClauses := []string{"registration_id IN ?"}
 		condArgs := []interface{}{bpjsInpatientRegIDs}
 		if len(inpatientVisitIDs) > 0 {
@@ -425,11 +425,20 @@ func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Ti
 		Total       int64
 	}
 
+		// Also count active registrations by room, excluding already-inpatient registrations from outpatient/UGD room tabs
+	var totalActiveRegs int64
+	totalActiveQuery := database.DB.Table("registrations").
+		Where("registrations.deleted_at IS NULL AND registrations.status IN ?", activeStatuses)
+	if hasDateFilter {
+		totalActiveQuery = totalActiveQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+	}
+	totalActiveQuery.Count(&totalActiveRegs)
+
 	var rows []tabRoomCountRow
 	countQuery := database.DB.Table("registrations").
 		Select("COALESCE(LOWER(rooms.service_type), '') AS service_type, COALESCE(LOWER(rooms.room_type), '') AS room_type, COUNT(*) AS total").
 		Joins("LEFT JOIN rooms ON rooms.id = registrations.destination_room_id").
-		Where("registrations.deleted_at IS NULL AND registrations.status IN ?", activeStatuses)
+		Where("registrations.deleted_at IS NULL AND registrations.status IN ? AND registrations.registration_type <> ?", activeStatuses, "inpatient")
 
 	if hasDateFilter {
 		countQuery = countQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
@@ -449,7 +458,7 @@ func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Ti
 		Count(&scheduledTodayCount)
 
 	tabCounts := map[string]int64{
-		"__all__":            0,
+		"__all__":            totalActiveRegs,
 		"rawat_jalan":        0,
 		"gawat_darurat":      0,
 		"laboratory":         0,
@@ -469,7 +478,6 @@ func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Ti
 	}
 
 	for _, row := range rows {
-		tabCounts["__all__"] += row.Total
 		st, rt := row.ServiceType, row.RoomType
 		if st == "rawat_jalan" || rt == "rawat_jalan" {
 			tabCounts["rawat_jalan"] += row.Total

@@ -38,6 +38,12 @@ func printPrescriptionImpl(c *gin.Context) {
 		Preload("SourceVisit.Doctor").
 		Preload("SourceVisit.Room").
 		Preload("SourceVisit.Registration.DestinationRoom").
+		Preload("PharmacyVisit.Registration.Patient").
+		Preload("PharmacyVisit.Doctor").
+		Preload("PharmacyVisit.Room").
+		Preload("PharmacyVisit.Registration.DestinationRoom").
+		Preload("Registration.Patient").
+		Preload("Registration.DestinationRoom").
 		Preload("Prescriber").
 		Preload("SourceRoom").
 		First(&order, orderID).Error; err != nil {
@@ -45,13 +51,31 @@ func printPrescriptionImpl(c *gin.Context) {
 		return
 	}
 
-	if order.SourceVisit == nil || order.SourceVisit.Registration == nil {
+	visit := order.SourceVisit
+	if visit == nil {
+		visit = order.PharmacyVisit
+	}
+	var reg *models.Registration
+	if visit != nil && visit.Registration != nil {
+		reg = visit.Registration
+	} else if order.Registration != nil {
+		reg = order.Registration
+	}
+	if reg == nil || reg.Patient == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Visit data not found"})
 		return
 	}
+	if visit == nil {
+		visit = &models.Visit{
+			Registration: reg,
+			Room:         order.SourceRoom,
+			Doctor:       order.Prescriber,
+		}
+	} else if visit.Registration == nil {
+		visit.Registration = reg
+	}
 
-	patient := order.SourceVisit.Registration.Patient
-	visit := order.SourceVisit
+	patient := reg.Patient
 
 	// Fetch additional data
 	var medRecord models.Anamnesis
