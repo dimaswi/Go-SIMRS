@@ -1483,6 +1483,7 @@ type SEPImportInput struct {
 	PPKPelayanan   string `json:"ppk_pelayanan"`
 	DiagAwal       string `json:"diag_awal"`
 	NamaDiagnosa   string `json:"nama_diagnosa"`
+	NoSuratKontrol string `json:"no_surat_kontrol"`
 	Catatan        string `json:"catatan"`
 	PatientID      uint   `json:"patient_id"`
 	RegistrationID uint   `json:"registration_id"` // Optional - untuk link ke registration SIMRS
@@ -1495,6 +1496,28 @@ func VClaimImportSEP(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	// Enrich NoSuratKontrol (SPRI) & DPJP dari live VClaim GetSEP bila belum diisi caller
+	if input.NoSuratKontrol == "" || input.KodeDPJP == "" || input.NoRujukan == "" {
+		if client, err := bpjs.NewVClaimClient(); err == nil {
+			if liveSEP, err := client.GetSEP(input.NoSEP); err == nil && liveSEP != nil {
+				if input.NoSuratKontrol == "" && liveSEP.Kontrol != nil {
+					if noSurat := strings.TrimSpace(fmt.Sprint(liveSEP.Kontrol.NoSurat)); noSurat != "" && noSurat != "<nil>" {
+						input.NoSuratKontrol = noSurat
+					}
+				}
+				if input.KodeDPJP == "" && liveSEP.Dpjp != nil {
+					input.KodeDPJP = strings.TrimSpace(liveSEP.Dpjp.KdDPJP)
+					if input.NamaDPJP == "" {
+						input.NamaDPJP = strings.TrimSpace(liveSEP.Dpjp.NmDPJP)
+					}
+				}
+				if input.NoRujukan == "" && strings.TrimSpace(liveSEP.NoRujukan) != "" {
+					input.NoRujukan = strings.TrimSpace(liveSEP.NoRujukan)
+				}
+			}
+		}
 	}
 
 	// Cek apakah SEP sudah ada (termasuk yang sudah soft-deleted)
@@ -1513,6 +1536,15 @@ func VClaimImportSEP(c *gin.Context) {
 		}
 		if input.PatientID > 0 {
 			updates["patient_id"] = input.PatientID
+		}
+		if input.NoSuratKontrol != "" && existingSEP.NoSuratKontrol == "" {
+			updates["no_surat_kontrol"] = input.NoSuratKontrol
+		}
+		if input.KodeDPJP != "" && existingSEP.KodeDPJP == "" {
+			updates["kode_dpjp"] = input.KodeDPJP
+		}
+		if input.NamaDPJP != "" && existingSEP.NamaDPJP == "" {
+			updates["nama_dpjp"] = input.NamaDPJP
 		}
 		database.DB.Unscoped().Model(&existingSEP).Updates(updates)
 
@@ -1583,6 +1615,7 @@ func VClaimImportSEP(c *gin.Context) {
 		PPKPelayanan:   input.PPKPelayanan,
 		DiagAwal:       input.DiagAwal,
 		NamaDiagnosa:   input.NamaDiagnosa,
+		NoSuratKontrol: input.NoSuratKontrol,
 		Catatan:        input.Catatan,
 		Status:         "active",
 	}
@@ -2881,11 +2914,15 @@ func GetSPRIList(c *gin.Context) {
 	query.Order("created_at DESC").Limit(limit).Find(&spriList)
 
 	// === Enrichment: cari SEP & Registration terkait rawat inap ===
-	// Link via SEP.no_surat_kontrol = SPRI.no_spri (BPJS menggunakan SPRI sebagai surat kontrol)
+	// Link via SEP.no_surat_kontrol = SPRI.no_spri atau fallback via SEP.registration_id = SPRI.registration_id
 	var noSpriList []string
+	var regIDList []uint
 	for _, s := range spriList {
 		if s.IsBPJS && s.NoSPRI != "" {
 			noSpriList = append(noSpriList, s.NoSPRI)
+		}
+		if s.RegistrationID != nil && *s.RegistrationID > 0 {
+			regIDList = append(regIDList, *s.RegistrationID)
 		}
 	}
 
@@ -2897,16 +2934,34 @@ func GetSPRIList(c *gin.Context) {
 		RegistrationNumber string `gorm:"column:registration_number"`
 	}
 	admissionMap := make(map[string]admissionInfo)
+	admissionByRegMap := make(map[uint]admissionInfo)
 
 	if len(noSpriList) > 0 {
 		var admissions []admissionInfo
 		database.DB.Table("sep").
 			Select("sep.no_surat_kontrol, sep.id as sep_id, sep.no_sep, sep.registration_id, COALESCE(registrations.registration_number, '') as registration_number").
 			Joins("LEFT JOIN registrations ON registrations.id = sep.registration_id AND registrations.deleted_at IS NULL").
-			Where("sep.no_surat_kontrol IN ? AND sep.deleted_at IS NULL AND sep.status != ?", noSpriList, "batal").
+			Where("sep.no_surat_kontrol IN ? AND sep.deleted_at IS NULL AND sep.status NOT IN ?", noSpriList, []string{"batal", "deleted", "cancelled"}).
 			Find(&admissions)
 		for _, a := range admissions {
 			admissionMap[a.NoSuratKontrol] = a
+		}
+	}
+
+	if len(regIDList) > 0 {
+		var regAdmissions []admissionInfo
+		database.DB.Table("sep").
+			Select("sep.no_surat_kontrol, sep.id as sep_id, sep.no_sep, sep.registration_id, COALESCE(registrations.registration_number, '') as registration_number").
+			Joins("LEFT JOIN registrations ON registrations.id = sep.registration_id AND registrations.deleted_at IS NULL").
+			Where("sep.registration_id IN ? AND LOWER(sep.jns_pelayanan) IN ? AND sep.deleted_at IS NULL AND sep.status NOT IN ?", regIDList, []string{"1", "rawat inap"}, []string{"batal", "deleted", "cancelled"}).
+			Order("sep.created_at DESC").
+			Find(&regAdmissions)
+		for _, a := range regAdmissions {
+			if a.RegistrationID != nil && *a.RegistrationID > 0 {
+				if _, exists := admissionByRegMap[*a.RegistrationID]; !exists {
+					admissionByRegMap[*a.RegistrationID] = a
+				}
+			}
 		}
 	}
 
@@ -2914,7 +2969,11 @@ func GetSPRIList(c *gin.Context) {
 	result := make([]SPRIListResponse, 0, len(spriList))
 	for _, s := range spriList {
 		item := SPRIListResponse{SPRI: s}
-		if a, ok := admissionMap[s.NoSPRI]; ok {
+		a, ok := admissionMap[s.NoSPRI]
+		if !ok && s.RegistrationID != nil && *s.RegistrationID > 0 {
+			a, ok = admissionByRegMap[*s.RegistrationID]
+		}
+		if ok {
 			item.InpatientSEPID = &a.SEPID
 			item.InpatientSEPNumber = a.NoSEP
 			if a.RegistrationID != nil && *a.RegistrationID > 0 {

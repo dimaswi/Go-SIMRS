@@ -1106,6 +1106,75 @@ func printLabResultImpl(c *gin.Context) {
 // ===========================================================================
 
 // PrintTriageForm prints the emergency triage form (C1)
+func parseLabFloat(raw string) (float64, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, false
+	}
+	if strings.Contains(s, ",") && strings.Contains(s, ".") {
+		s = strings.ReplaceAll(s, ".", "")
+		s = strings.ReplaceAll(s, ",", ".")
+	} else if strings.Contains(s, ",") {
+		s = strings.ReplaceAll(s, ",", ".")
+	} else if strings.Count(s, ".") > 1 {
+		s = strings.ReplaceAll(s, ".", "")
+	} else if strings.Count(s, ".") == 1 {
+		parts := strings.Split(s, ".")
+		if len(parts) == 2 && len(parts[1]) == 3 {
+			s = parts[0] + parts[1]
+		}
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+func resolveLabResultRowStyle(result models.ProcedureOrderResult) (status string, fillR, fillG, fillB, textR, textG, textB int, hasFill bool) {
+	isCrit := result.IsCritical
+	isHigh := result.IsHigh
+	isLow := result.IsLow
+	isNormal := false
+
+	if !isCrit && !isHigh && !isLow && result.ProcedureParameter != nil {
+		param := result.ProcedureParameter
+		if param.NormalMin > 0 || param.NormalMax > 0 {
+			if val, ok := parseLabFloat(result.Value); ok {
+				if param.NormalMax > 0 && val > param.NormalMax {
+					isHigh = true
+				} else if param.NormalMin > 0 && val < param.NormalMin {
+					isLow = true
+				} else {
+					isNormal = true
+				}
+			}
+		} else if strings.TrimSpace(param.NormalText) != "" && strings.TrimSpace(result.Value) != "" {
+			valLower := strings.ToLower(strings.TrimSpace(result.Value))
+			normLower := strings.ToLower(strings.TrimSpace(param.NormalText))
+			if valLower == normLower {
+				isNormal = true
+			} else {
+				isHigh = true
+			}
+		}
+	}
+
+	if isCrit {
+		return "KRITIS", 254, 226, 226, 185, 28, 28, true
+	}
+	if isHigh {
+		return "H", 254, 226, 226, 185, 28, 28, true
+	}
+	if isLow {
+		return "L", 219, 234, 254, 29, 78, 216, true
+	}
+	if isNormal {
+		return "Normal", 220, 252, 231, 21, 128, 61, true
+	}
+	return "", 255, 255, 255, 0, 0, 0, false
+}
+
 // GET /api/print/triage/:visitId?rm_duplicate_id=xxx
 func printLaboratoryResultImpl(c *gin.Context) {
 	id := c.Param("id")
@@ -1202,34 +1271,22 @@ func printLaboratoryResultImpl(c *gin.Context) {
 				}
 			}
 
-			// Status indicator
-			status := ""
-			pdf.SetTextColor(0, 0, 0)
-			if result.IsCritical {
-				status = "KRITIS"
-				pdf.SetTextColor(255, 0, 0)
-			} else if result.IsHigh {
-				status = "H"
-				pdf.SetTextColor(255, 0, 0)
-			} else if result.IsLow {
-				status = "L"
-				pdf.SetTextColor(0, 0, 255)
+			// Status & row coloring (diatas / dibawah / normal)
+			status, fR, fG, fB, tR, tG, tB, hasFill := resolveLabResultRowStyle(result)
+			if hasFill {
+				pdf.SetFillColor(fR, fG, fB)
 			}
 
 			pdf.SetDashPattern([]float64{1, 1}, 0) // Dashed
-			pdf.CellFormat(60, 6, "  "+paramName, "B", 0, "L", false, 0, "")
-			pdf.CellFormat(35, 6, formatNumericString(result.Value), "B", 0, "C", false, 0, "")
 			pdf.SetTextColor(0, 0, 0)
-			pdf.CellFormat(20, 6, unit, "B", 0, "C", false, 0, "")
-			pdf.CellFormat(45, 6, formatNumericString(refRange), "B", 0, "C", false, 0, "")
-
-			// Status with color
-			if result.IsCritical || result.IsHigh {
-				pdf.SetTextColor(255, 0, 0)
-			} else if result.IsLow {
-				pdf.SetTextColor(0, 0, 255)
-			}
-			pdf.CellFormat(20, 6, status, "B", 1, "C", false, 0, "")
+			pdf.CellFormat(60, 6, "  "+paramName, "B", 0, "L", hasFill, 0, "")
+			pdf.SetTextColor(tR, tG, tB)
+			pdf.CellFormat(35, 6, formatNumericString(result.Value), "B", 0, "C", hasFill, 0, "")
+			pdf.SetTextColor(0, 0, 0)
+			pdf.CellFormat(20, 6, unit, "B", 0, "C", hasFill, 0, "")
+			pdf.CellFormat(45, 6, formatNumericString(refRange), "B", 0, "C", hasFill, 0, "")
+			pdf.SetTextColor(tR, tG, tB)
+			pdf.CellFormat(20, 6, status, "B", 1, "C", hasFill, 0, "")
 			pdf.SetTextColor(0, 0, 0)
 		}
 
@@ -1352,33 +1409,21 @@ func printLaboratoryResultItemImpl(c *gin.Context) {
 			}
 		}
 
-		// Status indicator
-		status := ""
-		pdf.SetTextColor(0, 0, 0)
-		if result.IsCritical {
-			status = "KRITIS"
-			pdf.SetTextColor(255, 0, 0)
-		} else if result.IsHigh {
-			status = "H"
-			pdf.SetTextColor(255, 0, 0)
-		} else if result.IsLow {
-			status = "L"
-			pdf.SetTextColor(0, 0, 255)
+		// Status & row coloring (diatas / dibawah / normal)
+		status, fR, fG, fB, tR, tG, tB, hasFill := resolveLabResultRowStyle(result)
+		if hasFill {
+			pdf.SetFillColor(fR, fG, fB)
 		}
 
-		pdf.CellFormat(60, 6, paramName, "1", 0, "L", false, 0, "")
-		pdf.CellFormat(35, 6, formatNumericString(result.Value), "1", 0, "C", false, 0, "")
 		pdf.SetTextColor(0, 0, 0)
-		pdf.CellFormat(20, 6, unit, "1", 0, "C", false, 0, "")
-		pdf.CellFormat(45, 6, formatNumericString(refRange), "1", 0, "C", false, 0, "")
-
-		// Status with color
-		if result.IsCritical || result.IsHigh {
-			pdf.SetTextColor(255, 0, 0)
-		} else if result.IsLow {
-			pdf.SetTextColor(0, 0, 255)
-		}
-		pdf.CellFormat(20, 6, status, "1", 1, "C", false, 0, "")
+		pdf.CellFormat(60, 6, paramName, "1", 0, "L", hasFill, 0, "")
+		pdf.SetTextColor(tR, tG, tB)
+		pdf.CellFormat(35, 6, formatNumericString(result.Value), "1", 0, "C", hasFill, 0, "")
+		pdf.SetTextColor(0, 0, 0)
+		pdf.CellFormat(20, 6, unit, "1", 0, "C", hasFill, 0, "")
+		pdf.CellFormat(45, 6, formatNumericString(refRange), "1", 0, "C", hasFill, 0, "")
+		pdf.SetTextColor(tR, tG, tB)
+		pdf.CellFormat(20, 6, status, "1", 1, "C", hasFill, 0, "")
 		pdf.SetTextColor(0, 0, 0)
 	}
 

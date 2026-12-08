@@ -2861,26 +2861,18 @@ func printSEPImpl(c *gin.Context) {
 		footerStartY = pageHeight - 32.0
 	}
 
-	// === FOOTER & SIGNATURE (Pasien / Keluarga Pasien + QR Code) ===
+	// === FOOTER (Tanpa TTD, hanya disclaimer & QR verifikasi dokumen) ===
 	pdf.SetFont("Arial", "", 6.8)
 	pdf.SetXY(margin, footerStartY)
-	pdf.MultiCell(contentWidth*0.64, 3.0,
+	pdf.MultiCell(contentWidth*0.76, 3.0,
 		"* Saya Menyetujui BPJS Kesehatan menggunakan Informasi Medis pasien jika diperlukan.\n"+
 			"* SEP bukan sebagai bukti penjamin peserta.\n"+
 			"** Dengan diterbitkannya SEP ini, Peserta rawat inap telah mendapatkan informasi dan menempati kelas rawat sesuai hak kelasnya (terkecuali kelas penuh atau naik kelas sesuai aturan yang berlaku).",
 		"", "L", false)
 
-	sigBoxX := pageWidth - margin - 58.0
-	pdf.SetFont("Arial", "", 8)
-	pdf.SetXY(sigBoxX, footerStartY)
-	pdf.CellFormat(58, 4.0, "Pasien/Keluarga Pasien", "", 0, "C", false, 0, "")
-
 	sepQRSize := 16.0
 	sepQRContent := fmt.Sprintf("SIMRS|SEP|%s|%s|%s|%s", sep.NoSEP, noKartu, namaPasien, tglSEPFormatted)
-	addPlainDocumentQR(pdf, sepQRContent, sigBoxX+29.0, footerStartY+4.5+sepQRSize/2, sepQRSize, fmt.Sprintf("sep_%d", sep.ID))
-
-	pdf.SetXY(sigBoxX, footerStartY+4.5+sepQRSize+1.0)
-	pdf.CellFormat(58, 4.0, "_______________________", "", 0, "C", false, 0, "")
+	addPlainDocumentQR(pdf, sepQRContent, pageWidth-margin-sepQRSize/2-2.0, footerStartY+sepQRSize/2, sepQRSize, fmt.Sprintf("sep_%d", sep.ID))
 
 	pdf.SetFont("Arial", "", 6.8)
 	pdf.SetTextColor(90, 90, 90)
