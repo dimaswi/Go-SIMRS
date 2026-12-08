@@ -2327,13 +2327,27 @@ func sepAnyStr(v any) string {
 	return s
 }
 
+func sepFormatPrintValue(val string) string {
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" || trimmed == "-" || trimmed == "0" {
+		return "Tidak Ada"
+	}
+	if strings.EqualFold(trimmed, "true") {
+		return "Ya"
+	}
+	if strings.EqualFold(trimmed, "false") {
+		return "Tidak"
+	}
+	return trimmed
+}
+
 func sepNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if trimmed := strings.TrimSpace(v); trimmed != "" {
-			return trimmed
+			return sepFormatPrintValue(trimmed)
 		}
 	}
-	return "-"
+	return "Tidak Ada"
 }
 
 // PrintSEP generates SEP (Surat Eligibilitas Peserta) PDF in A5 Landscape format with live BPJS Cari SEP details
@@ -2377,13 +2391,12 @@ func printSEPImpl(c *gin.Context) {
 
 	hospitalInfo := getHospitalInfo()
 
-	// === HEADER SECTION ===
-	logoHeight := 9.5
-	logoWidth := 46.0
-	logoX := margin
-	if hospitalInfo.BPJSLogo != "" {
-		logoFile := strings.TrimPrefix(hospitalInfo.BPJSLogo, "/")
-		logoFile = strings.TrimPrefix(logoFile, "uploads/")
+	// === HEADER SECTION (Seragam dengan SPRI & Surat Kontrol) ===
+	headerY := 7.5
+	logoSize := 15.0
+	hasLogo := false
+	if hospitalInfo.Logo != "" {
+		logoFile := strings.TrimPrefix(strings.TrimPrefix(hospitalInfo.Logo, "/"), "uploads/")
 		logoPath := filepath.Join("uploads", logoFile)
 
 		if _, err := os.Stat(logoPath); err == nil {
@@ -2396,46 +2409,48 @@ func printSEPImpl(c *gin.Context) {
 				imgType = "PNG"
 			}
 			if imgType != "" {
-				pdf.Image(logoPath, margin, 6, logoWidth, logoHeight, false, imgType, 0, "")
-				logoX = margin + logoWidth + 3
+				pdf.Image(logoPath, margin, headerY, logoSize, logoSize, false, imgType, 0, "")
+				hasLogo = true
 			}
 		}
 	}
 
-	titleW := pageWidth - margin - logoX
-	pdf.SetFont("Arial", "B", 12.5)
-	pdf.SetTextColor(0, 0, 0)
-	pdf.SetXY(logoX, 6.2)
-	pdf.CellFormat(titleW, 5.4, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
-
-	rsName := hospitalInfo.SubTitle
-	if rsName == "" {
-		rsName = hospitalInfo.Name
+	titleX := margin
+	if hasLogo {
+		titleX = margin + logoSize + 3.5
 	}
-	pdf.SetFont("Arial", "", 9.5)
-	pdf.SetXY(logoX, 11.8)
-	pdf.CellFormat(titleW, 4.6, strings.ToUpper(rsName), "", 1, "L", false, 0, "")
+	titleW := pageWidth - margin - titleX
+	hospName := strings.TrimSpace(strings.ToUpper(hospitalInfo.Name))
+	if hospName == "" {
+		hospName = "KLINIK RAWAT INAP UTAMA MUHAMMADIYAH"
+	}
+	pdf.SetFont("Arial", "B", 11.5)
+	pdf.SetTextColor(0, 0, 0)
+	pdf.SetXY(titleX, headerY+1.0)
+	pdf.CellFormat(titleW, 6.0, truncateText(hospName, 64), "", 1, "L", false, 0, "")
+
+	pdf.SetFont("Arial", "B", 11.5)
+	pdf.SetXY(titleX, headerY+7.5)
+	pdf.CellFormat(titleW, 6.0, "SURAT ELIGIBILITAS PESERTA", "", 1, "L", false, 0, "")
 
 	// Subtle divider under header
 	pdf.SetDrawColor(200, 200, 200)
 	pdf.SetLineWidth(0.3)
-	pdf.Line(margin, 17.6, pageWidth-margin, 17.6)
+	pdf.Line(margin, 25.0, pageWidth-margin, 25.0)
 
 	// === 2 COLUMN MAIN LAYOUT ===
-	topRowY := 19.4
-	startY := 25.8
+	topRowY := 27.0
+	startY := 33.0
 	colWidth := (contentWidth - 4) / 2 // 95mm each
 	col1X := margin
 	col2X := margin + colWidth + 4
-	rowH := 5.5
+	rowH := 5.0
 	fontSize := 9.0
 	labelW := 28.0
 	valueW := colWidth - labelW - 1
 
 	addField := func(x, y, lw, vw float64, label, value string) float64 {
-		if strings.TrimSpace(value) == "" {
-			value = "-"
-		}
+		value = sepFormatPrintValue(value)
 		pdf.SetFont("Arial", "", fontSize)
 		pdf.SetXY(x, y)
 		pdf.CellFormat(lw, rowH, label, "", 0, "L", false, 0, "")
@@ -2595,7 +2610,12 @@ func printSEPImpl(c *gin.Context) {
 			namaDokter = resolveEmployeeDoctorName(sep.KodeDPJP, nil, namaDokter)
 		}
 		if strings.TrimSpace(liveSEP.Diagnosa) != "" {
-			diagnosa = liveSEP.Diagnosa
+			liveDiag := strings.TrimSpace(liveSEP.Diagnosa)
+			if strings.TrimSpace(sep.DiagAwal) != "" && !strings.Contains(strings.ToLower(liveDiag), strings.ToLower(strings.TrimSpace(sep.DiagAwal))) {
+				diagnosa = strings.TrimSpace(sep.DiagAwal) + " - " + liveDiag
+			} else {
+				diagnosa = liveDiag
+			}
 		}
 		if strings.TrimSpace(liveSEP.JnsPelayanan) != "" {
 			jnsRawat = liveSEP.JnsPelayanan
@@ -2810,7 +2830,6 @@ func printSEPImpl(c *gin.Context) {
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Kelas Hak", sepNonEmpty(kelasHak))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Kelas Rawat", sepNonEmpty(kelasRawat))
 	currentYRight = addField(col2X, currentYRight, labelW, valueW, "Penjamin", sepNonEmpty(penjamin))
-	currentYRight = addField(col2X, currentYRight, labelW, valueW, "No. Kontrol", sepNonEmpty(noKontrolVal))
 	if cobStr != "" || katarakStr != "" {
 		ckParts := []string{}
 		if cobStr != "" {
@@ -2834,15 +2853,15 @@ func printSEPImpl(c *gin.Context) {
 		sectionEndY = currentYRight
 	}
 
-	footerStartY := sectionEndY + 6.0
-	if footerStartY < 100.0 {
-		footerStartY = 100.0
+	footerStartY := sectionEndY + 4.0
+	if footerStartY < 96.0 {
+		footerStartY = 96.0
 	}
-	if footerStartY > pageHeight-25.0 {
-		footerStartY = pageHeight - 25.0
+	if footerStartY > pageHeight-32.0 {
+		footerStartY = pageHeight - 32.0
 	}
 
-	// === FOOTER & SIGNATURE (Pasien / Keluarga Pasien) ===
+	// === FOOTER & SIGNATURE (Pasien / Keluarga Pasien + QR Code) ===
 	pdf.SetFont("Arial", "", 6.8)
 	pdf.SetXY(margin, footerStartY)
 	pdf.MultiCell(contentWidth*0.64, 3.0,
@@ -2851,11 +2870,16 @@ func printSEPImpl(c *gin.Context) {
 			"** Dengan diterbitkannya SEP ini, Peserta rawat inap telah mendapatkan informasi dan menempati kelas rawat sesuai hak kelasnya (terkecuali kelas penuh atau naik kelas sesuai aturan yang berlaku).",
 		"", "L", false)
 
+	sigBoxX := pageWidth - margin - 58.0
 	pdf.SetFont("Arial", "", 8)
-	pdf.SetXY(pageWidth-margin-58, footerStartY)
+	pdf.SetXY(sigBoxX, footerStartY)
 	pdf.CellFormat(58, 4.0, "Pasien/Keluarga Pasien", "", 0, "C", false, 0, "")
 
-	pdf.SetXY(pageWidth-margin-58, footerStartY+13)
+	sepQRSize := 16.0
+	sepQRContent := fmt.Sprintf("SIMRS|SEP|%s|%s|%s|%s", sep.NoSEP, noKartu, namaPasien, tglSEPFormatted)
+	addPlainDocumentQR(pdf, sepQRContent, sigBoxX+29.0, footerStartY+4.5+sepQRSize/2, sepQRSize, fmt.Sprintf("sep_%d", sep.ID))
+
+	pdf.SetXY(sigBoxX, footerStartY+4.5+sepQRSize+1.0)
 	pdf.CellFormat(58, 4.0, "_______________________", "", 0, "C", false, 0, "")
 
 	pdf.SetFont("Arial", "", 6.8)

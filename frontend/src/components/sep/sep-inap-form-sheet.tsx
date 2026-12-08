@@ -109,6 +109,10 @@ export function SEPInapFormSheet({
   const [diagAwal, setDiagAwal] = useState("");
   const [namaDiagnosa, setNamaDiagnosa] = useState("");
   const [lakaLantas, setLakaLantas] = useState("0");
+  const [tujuanKunj, setTujuanKunj] = useState("0");
+  const [flagProcedure, setFlagProcedure] = useState("");
+  const [kdPenunjang, setKdPenunjang] = useState("");
+  const [assesmentPel, setAssesmentPel] = useState("");
   const [noTelp, setNoTelp] = useState(patient.no_telepon || "");
   const [catatan, setCatatan] = useState("");
 
@@ -139,6 +143,10 @@ export function SEPInapFormSheet({
       setPembiayaan("");
       setNoTelp(patient.no_telepon || "");
       setLakaLantas("0");
+      setTujuanKunj("0");
+      setFlagProcedure("");
+      setKdPenunjang("");
+      setAssesmentPel("");
       setCatatan("");
 
       // Prefill dari SPRI / SEP Rajal sebelumnya
@@ -382,10 +390,10 @@ export function SEPInapFormSheet({
         kd_kecamatan: "",
         cob: "0",
         katarak: "0",
-        tujuan_kunj: "0",
-        flag_procedure: "",
-        kd_penunjang: "",
-        assesment_pel: "",
+        tujuan_kunj: tujuanKunj || "0",
+        flag_procedure: flagProcedure || "",
+        kd_penunjang: kdPenunjang || "",
+        assesment_pel: assesmentPel || "",
         no_surat_kontrol: noSuratKontrol,
         catatan: catatan,
       };
@@ -797,6 +805,48 @@ export function SEPInapFormSheet({
                 <div className="px-6 py-4 space-y-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Penjaminan &amp; Catatan
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">Tujuan Kunjungan</Label>
+                      <Combobox
+                        options={toComboOptions(SEP_OPTIONS.tujuanKunjungan)}
+                        value={tujuanKunj}
+                        onValueChange={setTujuanKunj}
+                        placeholder="Pilih"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">Flag Procedure</Label>
+                      <Combobox
+                        options={toComboOptions(SEP_OPTIONS.flagProcedure)}
+                        value={flagProcedure}
+                        onValueChange={setFlagProcedure}
+                        placeholder="Pilih"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">Penunjang</Label>
+                      <Combobox
+                        options={toComboOptions(SEP_OPTIONS.kdPenunjang)}
+                        value={kdPenunjang}
+                        onValueChange={setKdPenunjang}
+                        placeholder="Pilih"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">Assessment Pelayanan</Label>
+                      <Combobox
+                        options={toComboOptions(SEP_OPTIONS.assesmentPelayanan)}
+                        value={assesmentPel}
+                        onValueChange={setAssesmentPel}
+                        placeholder="Pilih"
+                        className="h-9 text-xs"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div className="space-y-1.5">

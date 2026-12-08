@@ -630,6 +630,23 @@ func addSignatureQR(pdf *gofpdf.Fpdf, sigLog models.SignatureLog, centerX, cente
 	}
 }
 
+// addPlainDocumentQR draws a QR code for document verification even before digital PIN signing.
+func addPlainDocumentQR(pdf *gofpdf.Fpdf, content string, centerX, centerY, qrSize float64, imgSuffix string) {
+	if strings.TrimSpace(content) == "" {
+		return
+	}
+	qrImgBytes := generateQRCode(content)
+	if qrImgBytes != nil {
+		imgName := fmt.Sprintf("qr_doc_%s", imgSuffix)
+		reader := bytes.NewReader(qrImgBytes)
+		pdf.RegisterImageReader(imgName, "PNG", reader)
+		qrX := centerX - qrSize/2
+		qrY := centerY - qrSize/2
+		pdf.Image(imgName, qrX, qrY, qrSize, qrSize, false, "PNG", 0, "")
+		addLogoOverlayOnQR(pdf, qrX, qrY, qrSize)
+	}
+}
+
 // addLogoOverlayOnQR overlays the hospital logo directly on the PDF, centered on the QR code.
 func addLogoOverlayOnQR(pdf *gofpdf.Fpdf, qrX, qrY, qrSize float64) {
 	var logoSetting models.Setting

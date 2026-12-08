@@ -681,7 +681,7 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 	pdf.SetXY(sigX, sigY)
 	pdf.CellFormat(sigW, 4.8, data.CityDate, "", 1, "L", false, 0, "")
 
-	// Optional digital signature QR if signed (enlarged 20mm x 20mm for clarity)
+	// Digital signature QR if signed, otherwise fallback document verification QR so QR always appears on download
 	hasSigQR := false
 	resolvedDoctorName := strings.TrimSpace(data.DoctorName)
 	qrSize := 20.0
@@ -700,6 +700,11 @@ func renderFollowUpA5PDF(hospitalInfo HospitalInfo, data followUpA5PrintData) ([
 				}
 			}
 		}
+	}
+	if !hasSigQR {
+		qrContent := fmt.Sprintf("SIMRS|%s|%s|%s|%s", data.HeaderTitle, data.DocNumber, data.Nama, resolvedDoctorName)
+		addPlainDocumentQR(pdf, qrContent, sigX+20.0, sigY+6.0+qrSize/2, qrSize, fmt.Sprintf("a5_%s_%d_%s", data.DocType, data.DocID, data.DocNumber))
+		hasSigQR = true
 	}
 
 	docNameY := sigY + 19.0

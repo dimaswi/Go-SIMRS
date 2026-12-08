@@ -1091,44 +1091,40 @@ export function SEPFormSheet({
                           className="h-9 text-xs"
                         />
                       </div>
-                      {(tujuanKunj === "2" || tujuanKunj === "0") && (
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-medium">Assessment Pelayanan</Label>
-                          <Combobox
-                            options={toComboOptions(SEP_OPTIONS.assesmentPelayanan)}
-                            value={assesmentPel}
-                            onValueChange={setAssesmentPel}
-                            placeholder="Pilih"
-                            className="h-9 text-xs"
-                          />
-                        </div>
-                      )}
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Assessment Pelayanan</Label>
+                        <Combobox
+                          options={toComboOptions(SEP_OPTIONS.assesmentPelayanan)}
+                          value={assesmentPel}
+                          onValueChange={setAssesmentPel}
+                          placeholder="Pilih"
+                          className="h-9 text-xs"
+                        />
+                      </div>
                     </div>
 
-                    {tujuanKunj === "1" && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-medium">Flag Procedure</Label>
-                          <Combobox
-                            options={toComboOptions(SEP_OPTIONS.flagProcedure)}
-                            value={flagProcedure}
-                            onValueChange={setFlagProcedure}
-                            placeholder="Pilih"
-                            className="h-9 text-xs"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-medium">Penunjang</Label>
-                          <Combobox
-                            options={toComboOptions(SEP_OPTIONS.kdPenunjang)}
-                            value={kdPenunjang}
-                            onValueChange={setKdPenunjang}
-                            placeholder="Pilih"
-                            className="h-9 text-xs"
-                          />
-                        </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Flag Procedure</Label>
+                        <Combobox
+                          options={toComboOptions(SEP_OPTIONS.flagProcedure)}
+                          value={flagProcedure}
+                          onValueChange={setFlagProcedure}
+                          placeholder="Pilih"
+                          className="h-9 text-xs"
+                        />
                       </div>
-                    )}
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Penunjang</Label>
+                        <Combobox
+                          options={toComboOptions(SEP_OPTIONS.kdPenunjang)}
+                          value={kdPenunjang}
+                          onValueChange={setKdPenunjang}
+                          placeholder="Pilih"
+                          className="h-9 text-xs"
+                        />
+                      </div>
+                    </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium">Catatan</Label>
