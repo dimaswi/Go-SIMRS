@@ -9,6 +9,7 @@ import (
 	"starter/backend/models"
 	"starter/backend/services/bpjs"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -1061,12 +1062,36 @@ type SEPInput struct {
 	Catatan string `json:"catatan"`
 }
 
+var (
+	vclaimSEPLocksMu sync.Mutex
+	vclaimSEPLocks   = make(map[string]*sync.Mutex)
+)
+
+func lockSEPByNoKartu(noKartu string) func() {
+	vclaimSEPLocksMu.Lock()
+	mu, ok := vclaimSEPLocks[noKartu]
+	if !ok {
+		mu = &sync.Mutex{}
+		vclaimSEPLocks[noKartu] = mu
+	}
+	vclaimSEPLocksMu.Unlock()
+
+	mu.Lock()
+	return mu.Unlock
+}
+
 // VClaimCreateSEP membuat SEP baru
 func VClaimCreateSEP(c *gin.Context) {
 	var input SEPInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	// Serialisasi pembuatan SEP per nomor kartu untuk mencegah error BPJS [201] "sedang berjalan"
+	if input.NoKartu != "" {
+		unlockSEP := lockSEPByNoKartu(input.NoKartu)
+		defer unlockSEP()
 	}
 
 	// Cek apakah poli IGD/UGD - tidak perlu rujukan
@@ -1143,12 +1168,29 @@ func VClaimCreateSEP(c *gin.Context) {
 		return
 	}
 
+	if input.TglSEP == "" {
+		input.TglSEP = time.Now().Format("2006-01-02")
+	}
+
 	// Untuk IGD: auto-fill rujukan fields sesuai format BPJS
 	if isIGD {
 		input.AsalRujukan = "2"           // Dari RS sendiri (Faskes 2)
 		input.TglRujukan = input.TglSEP   // Tanggal rujukan = tanggal SEP
 		input.NoRujukan = ""              // Kosong untuk IGD
 		input.PPKRujukan = client.KodePPK // PPK rujukan = RS sendiri
+	}
+
+	// Pastikan tglRujukan & noRujukan terisi untuk Rawat Inap / SKDP agar tidak ditolak BPJS ("valid DateTime")
+	if input.TglRujukan == "" && (input.JnsPelayanan == "1" || hasSuratKontrol) {
+		input.TglRujukan = input.TglSEP
+	}
+	if input.JnsPelayanan == "1" {
+		if input.NoRujukan == "" {
+			input.NoRujukan = time.Now().Format("20060102150405")
+		}
+		if input.AsalRujukan == "" {
+			input.AsalRujukan = "2"
+		}
 	}
 
 	// Set defaults
@@ -1261,10 +1303,23 @@ func VClaimCreateSEP(c *gin.Context) {
 		}
 	}
 
-	// Call VClaim API
-	sepResponse, err := client.InsertSEP(sepData)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal membuat SEP: " + err.Error()})
+	// Call VClaim API (retry singkat jika BPJS mengembalikan [201] "sedang berjalan")
+	var sepResponse *bpjs.SEPResponse
+	var sepErr error
+	const maxSEPRetries = 2
+	for attempt := 0; attempt <= maxSEPRetries; attempt++ {
+		sepResponse, sepErr = client.InsertSEP(sepData)
+		if sepErr == nil {
+			break
+		}
+		if strings.Contains(strings.ToLower(sepErr.Error()), "sedang berjalan") && attempt < maxSEPRetries {
+			time.Sleep(2500 * time.Millisecond)
+			continue
+		}
+		break
+	}
+	if sepErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal membuat SEP: " + sepErr.Error()})
 		return
 	}
 
@@ -5141,10 +5196,23 @@ func VClaimInsertSEPKontrol(c *gin.Context) {
 		User:      userName,
 	}
 
-	// Call VClaim API
-	sepResponse, err := client.InsertSEP(sepData)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal membuat SEP: " + err.Error()})
+	// Call VClaim API (retry singkat jika BPJS mengembalikan [201] "sedang berjalan")
+	var sepResponse *bpjs.SEPResponse
+	var sepErr error
+	const maxSEPRetries = 2
+	for attempt := 0; attempt <= maxSEPRetries; attempt++ {
+		sepResponse, sepErr = client.InsertSEP(sepData)
+		if sepErr == nil {
+			break
+		}
+		if strings.Contains(strings.ToLower(sepErr.Error()), "sedang berjalan") && attempt < maxSEPRetries {
+			time.Sleep(2500 * time.Millisecond)
+			continue
+		}
+		break
+	}
+	if sepErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Gagal membuat SEP: " + sepErr.Error()})
 		return
 	}
 

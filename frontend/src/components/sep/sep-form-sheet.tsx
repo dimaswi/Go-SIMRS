@@ -205,24 +205,28 @@ export function SEPFormSheet({
       if (initialValues.kodeDokter) setKodeDPJP(initialValues.kodeDokter);
       if (initialValues.namaDokter) setNamaDPJP(initialValues.namaDokter);
 
-      // Jika ini dari surat kontrol → paksa Rawat Jalan ("2")
-      const isKontrol = !!initialValues.noSuratKontrol;
+      const isInpatient = initialValues.jenisPelayanan === "1";
+      // Jika ini dari surat kontrol (bukan Rawat Inap / SPRI) → paksa Rawat Jalan ("2")
+      const isKontrol = !!initialValues.noSuratKontrol && !isInpatient;
       if (isKontrol || initialValues.jenisPelayanan) {
         setJnsPelayanan(isKontrol ? "2" : initialValues.jenisPelayanan!);
       }
 
-      // Assessment pelayanan: default "5" (Tujuan Kontrol) untuk kontrol
+      // Assessment pelayanan: default "5" (Tujuan Kontrol) untuk kontrol rawat jalan
       if (isKontrol) {
         setAssesmentPel("5");
       }
 
       // RAWAT INAP: Auto-generate noRujukan dengan format YYYYMMDDHHIISS
-      if (initialValues.jenisPelayanan === "1" && !isKontrol) {
+      if (isInpatient) {
         const now = new Date();
         const generated = format(now, "yyyyMMddHHmmss");
         setNoRujukan(generated);
         setTglRujukan(format(now, "yyyy-MM-dd"));
         setAsalRujukan("2"); // Faskes 2 (internal RS)
+        if (initialValues.noSuratKontrol) {
+          setNoSuratKontrol(initialValues.noSuratKontrol);
+        }
       } else {
         // KONTROL / RAWAT JALAN: gunakan SEP asal dari initialValues
         if (initialValues.noSuratKontrol) {
@@ -293,9 +297,9 @@ export function SEPFormSheet({
     }
   }, [open, patient.no_bpjs]);
 
-  // Auto-fetch SKDP detail dari initialValues.noSuratKontrol saat sheet terbuka
+  // Auto-fetch SKDP detail dari initialValues.noSuratKontrol saat sheet terbuka (khusus Rawat Jalan / Kontrol)
   useEffect(() => {
-    if (open && initialValues?.noSuratKontrol && noKartu && !skdpData) {
+    if (open && initialValues?.noSuratKontrol && initialValues?.jenisPelayanan !== "1" && noKartu && !skdpData) {
       const fetchSkdpFromInitial = async () => {
         try {
           const res = await vclaimApi.getSuratKontrolDetail(initialValues.noSuratKontrol!);
@@ -830,13 +834,38 @@ export function SEPFormSheet({
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Kepesertaan & Rujukan
                     </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium">Tanggal SEP *</Label>
+                        <Input
+                          type="date"
+                          value={tglSEP}
+                          onChange={(e) => {
+                            const newDate = e.target.value;
+                            setTglSEP(newDate);
+                            if (jnsPelayanan === "1" && newDate) {
+                              setTglRujukan(newDate);
+                            }
+                          }}
+                          className="h-9 text-xs"
+                        />
+                      </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium">Jenis Pelayanan *</Label>
                         <Combobox
                           options={toComboOptions(SEP_OPTIONS.jenisPelayanan)}
                           value={jnsPelayanan}
-                          onValueChange={setJnsPelayanan}
+                          onValueChange={(val) => {
+                            setJnsPelayanan(val);
+                            if (val === "1") {
+                              const now = new Date();
+                              if (!noRujukan) {
+                                setNoRujukan(format(now, "yyyyMMddHHmmss"));
+                              }
+                              setTglRujukan(tglSEP || format(now, "yyyy-MM-dd"));
+                              setAsalRujukan("2");
+                            }
+                          }}
                           placeholder="Pilih"
                           className="h-9 text-xs"
                         />
@@ -906,7 +935,7 @@ export function SEPFormSheet({
                           value={tglRujukan}
                           onChange={(e) => setTglRujukan(e.target.value)}
                           className="h-9 text-xs"
-                          disabled={isIGD || jnsPelayanan === "1"}
+                          disabled={isIGD}
                         />
                       </div>
                       <div className="space-y-1.5 md:col-span-2">
