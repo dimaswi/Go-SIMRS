@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +24,7 @@ export interface SearchModalProps {
   onSearch: (keyword: string) => Promise<any[]>;
   onSelect: (item: any) => void;
   minSearchLength?: number;
+  initialKeyword?: string;
 }
 
 export function SearchModal({
@@ -35,11 +36,46 @@ export function SearchModal({
   onSearch,
   onSelect,
   minSearchLength = 2,
+  initialKeyword = "",
 }: SearchModalProps) {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<any[]>([]);
   const [searched, setSearched] = useState(false);
+  const onSearchRef = useRef(onSearch);
+  onSearchRef.current = onSearch;
+
+  useEffect(() => {
+    if (!open) return;
+    const initKw = initialKeyword.trim();
+    setKeyword(initKw);
+
+    const shouldAutoSearch = initKw.length >= minSearchLength || minSearchLength === 0;
+    if (!shouldAutoSearch) {
+      setResults([]);
+      setSearched(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setSearched(true);
+    onSearchRef
+      .current(initKw)
+      .then((data) => {
+        if (!cancelled) setResults(data || []);
+      })
+      .catch(() => {
+        if (!cancelled) setResults([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, initialKeyword, minSearchLength]);
 
   const handleSearch = async () => {
     if (keyword.length < minSearchLength) return;

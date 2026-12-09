@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ import {
   SheetTitle,
   SheetFooter,
 } from "@/components/ui/sheet";
-import { Combobox } from "@/components/ui/combobox";
+import { PoliDokterSelector } from "@/components/sep/poli-dokter-selector";
 import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import {
@@ -58,7 +58,7 @@ import {
   Save,
   PenTool,
 } from "lucide-react";
-import { vclaimApi, type SuratKontrolLocal, type VClaimRefPoli, type VClaimRefDokter, type VClaimListRencanaKontrolItem, type VClaimSuratKontrolDetail } from "@/lib/api/vclaim";
+import { vclaimApi, type SuratKontrolLocal, type VClaimListRencanaKontrolItem, type VClaimSuratKontrolDetail } from "@/lib/api/vclaim";
 import { signatureApi } from "@/lib/api/signature";
 import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
 import { printApi } from "@/lib/api/print";
@@ -124,13 +124,6 @@ export default function SuratKontrolMonitoringPage() {
   const [signDoc, setSignDoc] = useState<{ id: number; type: string; title: string } | null>(null);
   const [showSignDialog, setShowSignDialog] = useState(false);
   const [signatureStatuses, setSignatureStatuses] = useState<Record<string, { is_signed: boolean; signed_signatures?: number; required_signatures?: number }>>({});
-
-  const [poliOptions, setPoliOptions] = useState<VClaimRefPoli[]>([]);
-  const [dokterOptions, setDokterOptions] = useState<VClaimRefDokter[]>([]);
-  const [_poliSearch, setPoliSearch] = useState("");
-  const [loadingPoli, setLoadingPoli] = useState(false);
-  const [loadingDokter, setLoadingDokter] = useState(false);
-  const poliTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setPageTitle("Kontrol");
@@ -288,14 +281,6 @@ export default function SuratKontrolMonitoringPage() {
       kode_dokter: item.kode_dokter || "",
       nama_dokter: item.nama_dokter || "",
     });
-    setPoliOptions(item.kode_poli ? [{ kode: item.kode_poli, nama: item.nama_poli || item.kode_poli }] : []);
-    setDokterOptions(item.kode_dokter ? [{ kode: item.kode_dokter, nama: item.nama_dokter || item.kode_dokter }] : []);
-    if (item.source_type !== "simrs") {
-      searchPoli("", item.no_sep, item.tgl_rencana_kontrol);
-      if (item.kode_poli) {
-        searchDokter(item.kode_poli, item.tgl_rencana_kontrol);
-      }
-    }
     setEditOpen(true);
   };
 
@@ -333,73 +318,36 @@ export default function SuratKontrolMonitoringPage() {
       kode_dokter: item.kodeDokter || "",
       nama_dokter: item.namaDokter || "",
     });
-    setPoliOptions(item.poliTujuan ? [{ kode: item.poliTujuan, nama: item.namaPoliTujuan || item.poliTujuan }] : []);
-    setDokterOptions(item.kodeDokter ? [{ kode: item.kodeDokter, nama: item.namaDokter || item.kodeDokter }] : []);
-    searchPoli("", item.noSepAsalKontrol || "", item.tglRencanaKontrol);
-    if (item.poliTujuan) {
-      searchDokter(item.poliTujuan, item.tglRencanaKontrol);
-    }
     setEditOpen(true);
   };
 
-  const searchPoli = async (nama: string, overrideNoSep?: string, overrideTgl?: string) => {
-    const nomorSep = overrideNoSep ?? editingItem?.no_sep ?? "";
-    const tglKontrol = overrideTgl ?? editForm.tgl_rencana_kontrol ?? "";
-    if (!nomorSep && nama.length < 2) return;
-    setLoadingPoli(true);
+  const handleSearchPoliBPJS = async (keyword: string) => {
     try {
-      const res = await vclaimApi.searchPoliSuratKontrol(nama, {
-        nomor: nomorSep || undefined,
-        tgl_pelayanan: tglKontrol || undefined,
+      const res = await vclaimApi.searchPoliSuratKontrol(keyword, {
+        nomor: editingItem?.no_sep || undefined,
+        tgl_pelayanan: editForm.tgl_rencana_kontrol || undefined,
       });
-      const fetched = res.data.data || [];
-      setPoliOptions(fetched);
+      return res.data.data || [];
     } catch {
-      setPoliOptions([]);
-    } finally {
-      setLoadingPoli(false);
+      return [];
     }
   };
 
-  const handlePoliSearchChange = (val: string) => {
-    setPoliSearch(val);
-    clearTimeout(poliTimer.current);
-    poliTimer.current = setTimeout(() => searchPoli(val), 400);
-  };
-
-  const searchDokter = async (kodePoli: string, tgl?: string) => {
-    if (!kodePoli) return;
-    setLoadingDokter(true);
+  const handleSearchDokterBPJS = async (keyword: string) => {
+    if (!editForm.kode_poli || !editForm.tgl_rencana_kontrol) {
+      toast({ variant: "destructive", title: "Error", description: "Pilih poli dan tanggal terlebih dahulu" });
+      return [];
+    }
     try {
-      const res = await vclaimApi.searchDokterSuratKontrol(kodePoli, tgl || editForm.tgl_rencana_kontrol || undefined);
-      setDokterOptions(res.data.data || []);
+      const res = await vclaimApi.searchDokterSuratKontrol(editForm.kode_poli, editForm.tgl_rencana_kontrol);
+      const doctors = res.data.data || [];
+      if (keyword) {
+        return doctors.filter((d) => d.nama.toLowerCase().includes(keyword.toLowerCase()));
+      }
+      return doctors;
     } catch {
-      setDokterOptions([]);
-    } finally {
-      setLoadingDokter(false);
+      return [];
     }
-  };
-
-  const handlePoliChange = (value: string) => {
-    const poli = poliOptions.find(p => p.kode === value);
-    setEditForm(prev => ({
-      ...prev,
-      kode_poli: value,
-      nama_poli: poli?.nama || value,
-      kode_dokter: "",
-      nama_dokter: "",
-    }));
-    setDokterOptions([]);
-    searchDokter(value);
-  };
-
-  const handleDokterChange = (value: string) => {
-    const dokter = dokterOptions.find(d => d.kode === value);
-    setEditForm(prev => ({
-      ...prev,
-      kode_dokter: value,
-      nama_dokter: dokter?.nama || value,
-    }));
   };
 
   const handleSaveEdit = async () => {
@@ -1122,9 +1070,9 @@ export default function SuratKontrolMonitoringPage() {
 
       {/* Edit Sheet */}
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-6 py-2.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[660px] sm:max-w-[660px]">
+          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
                   <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
@@ -1137,7 +1085,7 @@ export default function SuratKontrolMonitoringPage() {
                 </div>
                 {editingItem && (
                   <p className="text-xs text-muted-foreground">
-                    {editingItem.nama || "-"} • {editingItem.no_kartu}
+                    {editingItem.nama || "-"} • <span className="font-mono">{editingItem.no_kartu}</span>
                   </p>
                 )}
               </div>
@@ -1145,28 +1093,28 @@ export default function SuratKontrolMonitoringPage() {
           </div>
 
           {editingItem && (
-            <div className="flex-1 overflow-y-auto divide-y divide-border/70">
-              {/* Info peserta (flat) */}
-              <div className="px-6 py-3 space-y-2">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Info peserta */}
+              <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Data Peserta
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Surat Kontrol</span>
                     <p className="mt-0.5 font-mono font-semibold text-purple-700">{editingItem.no_surat_kontrol}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama</span>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
+                    <p className="mt-0.5 font-mono font-medium text-foreground">{editingItem.no_sep}</p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
                     <p className="mt-0.5 font-medium text-foreground">{editingItem.nama || "-"}</p>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu</span>
                     <p className="mt-0.5 font-mono font-medium text-foreground">{editingItem.no_kartu}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
-                    <p className="mt-0.5 font-mono font-medium text-foreground">{editingItem.no_sep}</p>
                   </div>
                   <div className="col-span-2">
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diagnosa</span>
@@ -1182,7 +1130,7 @@ export default function SuratKontrolMonitoringPage() {
               </div>
 
               {/* Editable fields */}
-              <div className="px-6 py-3 space-y-2.5">
+              <div className="rounded-lg border bg-background p-4 space-y-3">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Informasi Surat Kontrol
                 </div>
@@ -1214,10 +1162,6 @@ export default function SuratKontrolMonitoringPage() {
                       onChange={(e) => {
                         const newDate = e.target.value;
                         setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: newDate }));
-                        if (!isEditingSIMRS) {
-                          searchPoli("", editingItem.no_sep, newDate);
-                          if (editForm.kode_poli) searchDokter(editForm.kode_poli, newDate);
-                        }
                       }}
                       className="h-8 w-full text-xs rounded-md"
                     />
@@ -1225,53 +1169,42 @@ export default function SuratKontrolMonitoringPage() {
                 </div>
 
                 {!isEditingSIMRS && (
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">
-                        Poli Tujuan (BPJS) <span className="text-destructive">*</span>
-                      </Label>
-                      <Combobox
-                        options={poliOptions.map(p => ({ value: p.kode, label: `${p.kode} - ${p.nama}` }))}
-                        value={editForm.kode_poli}
-                        onValueChange={handlePoliChange}
-                        onSearchChange={handlePoliSearchChange}
-                        placeholder={loadingPoli ? "Memuat poli BPJS..." : "Pilih atau cari poli BPJS..."}
-                        className="h-8 text-xs"
-                      />
-                      {editForm.kode_poli && (
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          Terpilih: {editForm.kode_poli} — {editForm.nama_poli || editForm.kode_poli}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">
-                        Dokter DPJP (BPJS) <span className="text-destructive">*</span>
-                      </Label>
-                      <Combobox
-                        options={dokterOptions.map(d => ({
-                          value: d.kode,
-                          label: `${d.kode} - ${d.nama}${d.jadwalPraktek ? ` (${d.jadwalPraktek})` : ""}`,
-                        }))}
-                        value={editForm.kode_dokter}
-                        onValueChange={handleDokterChange}
-                        placeholder={loadingDokter ? "Memuat dokter BPJS..." : editForm.kode_poli ? "Pilih dokter BPJS..." : "Pilih poli terlebih dahulu"}
-                        className="h-8 text-xs"
-                      />
-                      {editForm.kode_dokter && (
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          Terpilih: {editForm.kode_dokter} — {editForm.nama_dokter || editForm.kode_dokter}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                  <PoliDokterSelector
+                    kodePoli={editForm.kode_poli}
+                    namaPoli={editForm.nama_poli}
+                    kodeDokter={editForm.kode_dokter}
+                    namaDokter={editForm.nama_dokter}
+                    tglRencanaKontrol={editForm.tgl_rencana_kontrol}
+                    onPoliChange={(kode, nama) => {
+                      setEditForm((prev) => ({
+                        ...prev,
+                        kode_poli: kode,
+                        nama_poli: nama,
+                        kode_dokter: "",
+                        nama_dokter: "",
+                      }));
+                    }}
+                    onDokterChange={(kode, nama) => {
+                      setEditForm((prev) => ({
+                        ...prev,
+                        kode_dokter: kode,
+                        nama_dokter: nama,
+                      }));
+                    }}
+                    searchPoliBPJS={handleSearchPoliBPJS}
+                    searchDokterBPJS={handleSearchDokterBPJS}
+                    poliModalTitle="Cari Poli Tujuan Kontrol BPJS"
+                    dokterModalTitle="Cari Dokter DPJP Kontrol BPJS"
+                    poliBPJSMinSearch={0}
+                    dokterBPJSMinSearch={0}
+                    compact
+                  />
                 )}
               </div>
             </div>
           )}
 
-          <SheetFooter className="border-t px-6 py-3 sm:justify-end gap-2">
+          <SheetFooter className="border-t bg-muted/20 px-5 py-3 sm:justify-end gap-2">
             <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditOpen(false)} disabled={saving}>
               Batal
             </Button>

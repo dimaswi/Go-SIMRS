@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -204,23 +205,15 @@ export function PoliDokterSelector({
           <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
           Poli Tujuan
         </Label>
-        <div className="flex gap-1.5">
+        <div className="relative">
           <Input
             value={namaPoli || kodePoli}
-            placeholder="Pilih poli..."
+            placeholder="Klik untuk cari poli..."
             readOnly
-            className="h-8 text-xs flex-1"
+            onClick={() => !disabled && setPoliModalOpen(true)}
+            className="h-8 pr-8 text-xs cursor-pointer bg-muted/20"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => setPoliModalOpen(true)}
-            disabled={disabled}
-            className="h-8 w-8 px-0 shrink-0"
-          >
-            <Search className="h-3.5 w-3.5" />
-          </Button>
+          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
         </div>
       </div>
       <div className="space-y-1">
@@ -228,23 +221,15 @@ export function PoliDokterSelector({
           <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
           Dokter
         </Label>
-        <div className="flex gap-1.5">
+        <div className="relative">
           <Input
             value={namaDokter || kodeDokter}
-            placeholder="Pilih dokter..."
+            placeholder={kodePoli ? "Klik untuk cari dokter..." : "Pilih poli terlebih dahulu"}
             readOnly
-            className="h-8 text-xs flex-1"
+            onClick={() => !disabled && kodePoli && setDokterModalOpen(true)}
+            className={cn("h-8 pr-8 text-xs", kodePoli && !disabled ? "cursor-pointer bg-muted/20" : "bg-muted")}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => setDokterModalOpen(true)}
-            disabled={disabled || !kodePoli}
-            className="h-8 w-8 px-0 shrink-0"
-          >
-            <Search className="h-3.5 w-3.5" />
-          </Button>
+          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
         </div>
         {!kodePoli && (
           <p className="text-[11px] text-muted-foreground">Pilih poli terlebih dahulu</p>
@@ -369,23 +354,15 @@ export function PoliDokterSelector({
                 <Building2 className="h-4 w-4 text-muted-foreground" />
                 {poliFieldLabel} <span className="text-destructive">*</span>
               </Label>
-              <div className="flex gap-2">
+              <div className="relative">
                 <Input
                   value={namaPoli ? `${kodePoli} - ${namaPoli}` : ""}
                   placeholder={poliInputPlaceholder}
                   readOnly
-                  className="h-9 bg-muted/20 cursor-pointer"
+                  className="h-9 pr-9 bg-muted/20 cursor-pointer"
                   onClick={() => !disabled && setPoliModalOpen(true)}
                 />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPoliModalOpen(true)}
-                  disabled={disabled}
-                  className="h-9 w-9 px-0"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
+                <Search className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               </div>
             </div>
 
@@ -395,23 +372,15 @@ export function PoliDokterSelector({
                 <Stethoscope className="h-4 w-4 text-muted-foreground" />
                 {dokterFieldLabel} <span className="text-destructive">*</span>
               </Label>
-              <div className="flex gap-2">
+              <div className="relative">
                 <Input
                   value={namaDokter ? `${kodeDokter} - ${namaDokter}` : ""}
                   placeholder={kodePoli && tglRencanaKontrol ? dokterInputPlaceholder : dokterInputPlaceholderDisabled}
                   readOnly
-                  className="h-9 bg-muted/20 cursor-pointer"
+                  className="h-9 pr-9 bg-muted/20 cursor-pointer"
                   onClick={() => !disabled && kodePoli && tglRencanaKontrol && setDokterModalOpen(true)}
                 />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setDokterModalOpen(true)}
-                  disabled={disabled || !kodePoli || !tglRencanaKontrol}
-                  className="h-9 w-9 px-0"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
+                <Search className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               </div>
               {(!kodePoli || !tglRencanaKontrol) && (
                 <p className="text-xs text-amber-600">

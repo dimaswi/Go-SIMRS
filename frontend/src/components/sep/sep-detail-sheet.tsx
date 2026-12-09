@@ -270,7 +270,7 @@ export function SEPDetailSheet({
   if (!sep) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-[80vw] max-w-[80vw] sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="w-full sm:w-[720px] sm:max-w-[720px]">
           <div className="flex items-center justify-center h-full">
             <p className="text-muted-foreground">Data SEP tidak tersedia</p>
           </div>
@@ -282,9 +282,9 @@ export function SEPDetailSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-6 py-2.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[720px] sm:max-w-[720px]">
+          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
                   <h4 className="text-base font-bold leading-tight">Detail SEP</h4>
@@ -311,11 +311,11 @@ export function SEPDetailSheet({
             {!isEditing ? (
               /* Detail View */
               <div className="divide-y divide-border/70">
-                <div className="px-6 py-3 space-y-2">
+                <div className="px-5 py-3.5 space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Informasi SEP
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-3">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
                       <p className="mt-0.5 font-mono font-medium text-foreground">{sep.no_sep}</p>
@@ -477,47 +477,44 @@ export function SEPDetailSheet({
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div className="space-y-1">
                       <Label className="text-xs font-medium">Poli Tujuan *</Label>
-                      <div className="flex gap-1.5">
+                      <div className="relative">
                         <Input
                           value={editForm.nama_poli ? `${editForm.nama_poli} (${editForm.poli_tujuan})` : editForm.poli_tujuan}
                           readOnly
-                          placeholder="Pilih poli tujuan"
-                          className="h-8 text-xs flex-1"
+                          placeholder="Klik untuk cari poli tujuan"
+                          onClick={() => setPoliModalOpen(true)}
+                          className="h-8 pr-8 text-xs cursor-pointer bg-muted/20"
                         />
-                        <Button type="button" variant="outline" size="icon" className="h-8 w-8 px-0 shrink-0" onClick={() => setPoliModalOpen(true)}>
-                          <Search className="h-3.5 w-3.5" />
-                        </Button>
+                        <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                     </div>
 
                     <div className="space-y-1">
                       <Label className="text-xs font-medium">Dokter DPJP</Label>
-                      <div className="flex gap-1.5">
+                      <div className="relative">
                         <Input
                           value={editForm.nama_dpjp ? `${editForm.nama_dpjp} (${editForm.dpjp_layan})` : editForm.dpjp_layan}
                           readOnly
-                          placeholder="Pilih dokter DPJP"
-                          className="h-8 text-xs flex-1"
+                          placeholder="Klik untuk cari dokter DPJP"
+                          onClick={() => setDokterModalOpen(true)}
+                          className="h-8 pr-8 text-xs cursor-pointer bg-muted/20"
                         />
-                        <Button type="button" variant="outline" size="icon" className="h-8 w-8 px-0 shrink-0" onClick={() => setDokterModalOpen(true)}>
-                          <Search className="h-3.5 w-3.5" />
-                        </Button>
+                        <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                       <p className="text-[11px] text-muted-foreground">Cari kode spesialis: INT, BED, ANA, dll</p>
                     </div>
 
                     <div className="space-y-1">
                       <Label className="text-xs font-medium">Diagnosa Awal *</Label>
-                      <div className="flex gap-1.5">
+                      <div className="relative">
                         <Input
                           value={editForm.nama_diagnosa ? `${editForm.diag_awal} - ${editForm.nama_diagnosa}` : editForm.diag_awal}
                           readOnly
-                          placeholder="Pilih diagnosa awal"
-                          className="h-8 text-xs flex-1"
+                          placeholder="Klik untuk cari diagnosa awal"
+                          onClick={() => setDiagnosaModalOpen(true)}
+                          className="h-8 pr-8 text-xs cursor-pointer bg-muted/20"
                         />
-                        <Button type="button" variant="outline" size="icon" className="h-8 w-8 px-0 shrink-0" onClick={() => setDiagnosaModalOpen(true)}>
-                          <Search className="h-3.5 w-3.5" />
-                        </Button>
+                        <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                       </div>
                     </div>
                   </div>
@@ -661,6 +658,7 @@ export function SEPDetailSheet({
         onOpenChange={setPoliModalOpen}
         title="Cari Poli"
         placeholder="Ketik nama poli..."
+        initialKeyword={editForm.poli_tujuan || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Poli" },
@@ -681,6 +679,7 @@ export function SEPDetailSheet({
         onOpenChange={setDokterModalOpen}
         title="Cari Dokter DPJP"
         placeholder="Ketik kode spesialis (INT, BED, ANA)..."
+        initialKeyword={editForm.poli_tujuan || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Dokter" },
@@ -701,6 +700,7 @@ export function SEPDetailSheet({
         onOpenChange={setDiagnosaModalOpen}
         title="Cari Diagnosa (ICD-10)"
         placeholder="Ketik kode atau nama diagnosa..."
+        initialKeyword={editForm.diag_awal || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Diagnosa" },

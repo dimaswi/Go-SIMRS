@@ -494,9 +494,9 @@ export function SEPInapFormSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex w-[80vw] max-w-[820px] flex-col p-0 sm:w-[80vw] sm:max-w-[820px]">
-          <div className="flex flex-col border-b bg-neutral-50/40 dark:bg-neutral-900/20 px-6 py-3.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[760px] sm:max-w-[760px]">
+          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
                   <h4 className="text-base font-bold tracking-tight">Form SEP Rawat Inap</h4>
@@ -930,6 +930,7 @@ export function SEPInapFormSheet({
         onOpenChange={setDokterModalOpen}
         title="Cari Dokter DPJP (Rawat Inap)"
         placeholder="Masukkan kode spesialis (contoh: INT, BED, ANA)..."
+        initialKeyword={outpatientSEP?.kode_poli || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Dokter" },
@@ -948,6 +949,7 @@ export function SEPInapFormSheet({
         onOpenChange={setDiagnosaModalOpen}
         title="Cari Diagnosa (ICD-10)"
         placeholder="Masukkan kode atau nama diagnosa..."
+        initialKeyword={diagAwal || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Diagnosa" },

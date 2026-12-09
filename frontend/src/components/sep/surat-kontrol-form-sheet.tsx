@@ -431,7 +431,7 @@ export function SuratKontrolFormSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex w-[80vw] max-w-[80vw] flex-col p-0 sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[700px] sm:max-w-[700px]">
           <BPJSSheetHero
             eyebrow="Bridging BPJS"
             title={editNoSuratKontrol ? "Edit Surat Kontrol" : "Form Surat Kontrol"}
@@ -445,7 +445,7 @@ export function SuratKontrolFormSheet({
           />
 
           <ScrollArea className="flex-1">
-            <div className="flex flex-col gap-4 p-4 pt-0 sm:p-4 sm:pt-0 lg:p-4 lg:pt-0">
+            <div className="flex flex-col gap-3 p-4 sm:p-5">
               {loadingDetail ? (
                 <div className="flex flex-col items-center justify-center py-2 text-muted-foreground">
                   <Loader2 className="mb-2 h-8 w-8 animate-spin" />

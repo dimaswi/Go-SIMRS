@@ -337,9 +337,9 @@ export function SPRIFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-        <div className="flex flex-col border-b px-6 py-2.5">
-          <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
+      <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
+        <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+          <SheetHeader className="flex flex-row items-center justify-between space-y-0">
             <div className="space-y-0.5 text-left">
               <div className="flex items-center gap-2">
                 <h4 className="text-base font-bold leading-tight">Form SPRI Rawat Inap</h4>
@@ -595,7 +595,7 @@ export function SPRIFormSheet({
           </div>
         </ScrollArea>
 
-        <SheetFooter className="px-6 py-3 border-t sm:justify-end gap-2">
+        <SheetFooter className="border-t bg-muted/20 px-5 py-3 sm:justify-end gap-2">
           <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
@@ -616,6 +616,7 @@ export function SPRIFormSheet({
         onOpenChange={setDiagnosaModalOpen}
         title="Cari Diagnosa Awal (ICD-10)"
         placeholder="Ketik kode atau nama diagnosa..."
+        initialKeyword={kodeDiagnosa || ""}
         columns={[
           { key: "kode", label: "Kode", width: "100px" },
           { key: "nama", label: "Nama Diagnosa" },

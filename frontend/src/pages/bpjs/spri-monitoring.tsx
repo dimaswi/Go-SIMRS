@@ -985,9 +985,9 @@ export default function SPRIMonitoringPage() {
 
       {/* Edit Sheet */}
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-6 py-2.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[640px] sm:max-w-[640px]">
+          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
                   <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
@@ -1009,7 +1009,7 @@ export default function SPRIMonitoringPage() {
                 </div>
                 {editingSPRI && (
                   <p className="text-xs text-muted-foreground">
-                    {editingSPRI.nama || "-"} • {editingSPRI.no_kartu}
+                    {editingSPRI.nama || "-"} • <span className="font-mono">{editingSPRI.no_kartu}</span>
                   </p>
                 )}
               </div>
@@ -1017,13 +1017,13 @@ export default function SPRIMonitoringPage() {
           </div>
 
           {editingSPRI && (
-            <div className="flex-1 overflow-y-auto divide-y divide-border/70">
-              {/* Info peserta (flat) */}
-              <div className="px-6 py-3 space-y-2">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Info peserta */}
+              <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Data Peserta
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SPRI</span>
                     {editingSPRI.is_bpjs ? (
@@ -1033,12 +1033,12 @@ export default function SPRIMonitoringPage() {
                     )}
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama</span>
-                    <p className="mt-0.5 font-medium text-foreground">{editingSPRI.nama || "-"}</p>
-                  </div>
-                  <div>
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu</span>
                     <p className="mt-0.5 font-mono font-medium text-foreground">{editingSPRI.no_kartu}</p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
+                    <p className="mt-0.5 font-medium text-foreground">{editingSPRI.nama || "-"}</p>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diagnosa</span>
@@ -1048,7 +1048,7 @@ export default function SPRIMonitoringPage() {
               </div>
 
               {/* Editable fields */}
-              <div className="px-6 py-3 space-y-2.5">
+              <div className="rounded-lg border bg-background p-4 space-y-3">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Informasi SPRI
                 </div>
@@ -1091,7 +1091,7 @@ export default function SPRIMonitoringPage() {
             </div>
           )}
 
-          <SheetFooter className="border-t px-6 py-3 sm:justify-end gap-2">
+          <SheetFooter className="border-t bg-muted/20 px-5 py-3 sm:justify-end gap-2">
             <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditOpen(false)} disabled={saving}>
               Batal
             </Button>
