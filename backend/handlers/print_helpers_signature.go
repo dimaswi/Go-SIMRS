@@ -110,12 +110,30 @@ func signatureLabelFromMeta(sig models.SignatureLog) string {
 		return "Wali"
 	case "perawat":
 		return "Perawat"
-	case "dpjp":
+	case "bidan":
+		return "Bidan"
+	case "dpjp", "dokter_dpjp":
 		return "Dokter DPJP"
-	case "dokter_dpjp":
-		return "Dokter DPJP"
+	case "dokter_ruangan":
+		return "Dokter Ruangan"
+	case "dokter_igd":
+		return "Dokter IGD"
 	case "dokter":
 		return "Dokter"
+	case "analis_laboratorium":
+		return "Analis Laboratorium"
+	case "radiografer":
+		return "Radiografer"
+	case "apoteker":
+		return "Apoteker"
+	case "asisten_apoteker":
+		return "Asisten Apoteker"
+	case "fisioterapis":
+		return "Fisioterapis"
+	case "ahli_gizi":
+		return "Ahli Gizi"
+	case "petugas_rm":
+		return "Petugas RM"
 	case "petugas":
 		return "Petugas"
 	case "kosong", "left", "right":
@@ -308,14 +326,17 @@ func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, doctorName,
 			pdf.SetTextColor(80, 80, 80)
 			pdf.SetXY(x, startY+12)
 			
-			if meta.image == "" {
-				addSignatureQR(pdf, sig, x+slotW/2, startY+24, 16.0, fmt.Sprintf("%s_%s_%d", slot, docType, docID))
-			} else {
+			drawnImg := false
+			if meta.image != "" {
 				imgPath := strings.TrimPrefix(meta.image, "/")
 				if _, err := os.Stat(imgPath); err == nil {
 					imgW, imgH := 30.0, 15.0
 					pdf.Image(imgPath, x+(slotW-imgW)/2, startY+20, imgW, imgH, false, "PNG", 0, "")
+					drawnImg = true
 				}
+			}
+			if !drawnImg {
+				addSignatureQR(pdf, sig, x+slotW/2, startY+24, 16.0, fmt.Sprintf("%s_%s_%d", slot, docType, docID))
 			}
 			pdf.SetTextColor(0, 0, 0)
 		}
@@ -341,12 +362,18 @@ func drawUniversalTwoSignatureSlots(pdf *gofpdf.Fpdf, city, dateStr, doctorName,
 		rightName = strings.TrimSpace(doctorName)
 	}
 	if leftSigned {
-		if t := signatureLabelFromMeta(leftLog); t != "" {
+		leftMeta := parseSignatureMeta(leftLog.Notes)
+		if leftMeta.role == "kosong" {
+			leftTitle = ""
+		} else if t := signatureLabelFromMeta(leftLog); t != "" {
 			leftTitle = t
 		}
 	}
 	if rightSigned {
-		if t := signatureLabelFromMeta(rightLog); t != "" {
+		rightMeta := parseSignatureMeta(rightLog.Notes)
+		if rightMeta.role == "kosong" {
+			rightTitle = ""
+		} else if t := signatureLabelFromMeta(rightLog); t != "" {
 			rightTitle = t
 		}
 	}
@@ -585,6 +612,7 @@ func findSignatureLogBySlot(slot string, lookups ...signatureLookup) (models.Sig
 		}
 
 		if err := sigDB.
+			Preload("SignedBy").
 			Where("signature_hash = ? AND action = ?", signerState.SignatureHash, models.SignActionSign).
 			Order("signed_at DESC").
 			First(&signatureLog).Error; err == nil {

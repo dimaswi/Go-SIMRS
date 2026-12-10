@@ -294,10 +294,15 @@ export function SignOnBehalfDialog({
           (r) => r.value === roleLower || r.label.toLowerCase() === roleLower
         );
         if (exactMatch) setRole(exactMatch.value);
+        else if (roleLower.includes("analis")) setRole("analis_laboratorium");
+        else if (roleLower.includes("radiograf")) setRole("radiografer");
+        else if (roleLower.includes("apoteker")) setRole(roleLower.includes("asisten") ? "asisten_apoteker" : "apoteker");
+        else if (roleLower.includes("bidan")) setRole("bidan");
+        else if (roleLower.includes("fisioterap")) setRole("fisioterapis");
+        else if (roleLower.includes("gizi")) setRole("ahli_gizi");
         else if (roleLower.includes("dpjp") || roleLower.includes("dokter")) setRole("dpjp");
         else if (roleLower.includes("perawat") || roleLower.includes("nurse")) setRole("perawat");
         else if (roleLower.includes("pasien") || roleLower.includes("patient")) setRole("pasien");
-        else setRole("kosong");
       }
       if (detail.signed_at) {
         setSignatureDate(detail.signed_at.substring(0, 10));

@@ -35,16 +35,12 @@ func getCachedPDF(docType string, docID uint) ([]byte, string, bool) {
 		}
 	}
 
-	// Prefer file-based cache when path is available.
-	if strings.TrimSpace(cache.FilePath) != "" {
-		if b, err := os.ReadFile(cache.FilePath); err == nil && len(b) > 0 {
-			return b, cache.FileName, true
-		}
+	// Reject legacy cache files generated before layout/signature fixes (_v2.pdf)
+	if !strings.HasSuffix(cache.FilePath, "_v2.pdf") {
+		return nil, "", false
 	}
-
-	// Backward compatibility for legacy DB blob cache.
-	if len(cache.PDFData) > 0 {
-		return cache.PDFData, cache.FileName, true
+	if b, err := os.ReadFile(cache.FilePath); err == nil && len(b) > 0 {
+		return b, cache.FileName, true
 	}
 	return nil, "", false
 }
@@ -127,8 +123,8 @@ func writePDFCacheToFile(docType string, docID uint, pdfData []byte) (string, er
 		return "", err
 	}
 
-	tmpPath := filepath.Join(docDir, fmt.Sprintf("%d.tmp", docID))
-	finalPath := filepath.Join(docDir, fmt.Sprintf("%d.pdf", docID))
+	tmpPath := filepath.Join(docDir, fmt.Sprintf("%d_v2.tmp", docID))
+	finalPath := filepath.Join(docDir, fmt.Sprintf("%d_v2.pdf", docID))
 	if err := os.WriteFile(tmpPath, pdfData, 0o644); err != nil {
 		return "", err
 	}
