@@ -275,7 +275,7 @@ func SignDocument(c *gin.Context) {
 		return
 	}
 	role := strings.ToLower(strings.TrimSpace(req.SignatureRole))
-	pinRequiredByRole := role != "pasien" && role != "kosong"
+	pinRequiredByRole := role != "pasien" && role != "wali" && role != "kosong"
 
 	// Check if signature PIN is required
 	var setting models.Setting
@@ -1390,9 +1390,8 @@ func normalizeSignatureSlot(slot string) string {
 func buildSignatureMetaNote(slot, role, location, date, name, hideDate string) string {
 	slot = normalizeSignatureSlot(slot)
 	role = strings.ToLower(strings.TrimSpace(role))
-	switch role {
-	case "dpjp", "perawat", "pasien", "petugas", "kosong", "left", "right", "dokter", "saksi1", "saksi2":
-	default:
+	role = strings.NewReplacer(";", "", "[", "", "]", "").Replace(role)
+	if role == "" {
 		role = "kosong"
 	}
 	location = strings.TrimSpace(location)

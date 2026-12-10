@@ -60,6 +60,7 @@ const ROLE_OPTIONS = [
   { value: "dpjp", label: "DPJP" },
   { value: "dokter_ruangan", label: "Dokter Ruangan" },
   { value: "dokter_igd", label: "Dokter IGD" },
+  { value: "dokter", label: "Dokter" },
   { value: "perawat", label: "Perawat" },
   { value: "bidan", label: "Bidan" },
   { value: "analis_laboratorium", label: "Analis Laboratorium" },
@@ -69,6 +70,15 @@ const ROLE_OPTIONS = [
   { value: "fisioterapis", label: "Fisioterapis" },
   { value: "ahli_gizi", label: "Ahli Gizi (Nutrisionis)" },
   { value: "petugas_rm", label: "Petugas Pendaftaran / Rekam Medis" },
+  { value: "administrasi", label: "Petugas Administrasi" },
+  { value: "keuangan", label: "Petugas Keuangan / Kasir" },
+  { value: "it", label: "Petugas IT" },
+  { value: "keamanan", label: "Petugas Keamanan" },
+  { value: "kebersihan", label: "Petugas Kebersihan" },
+  { value: "petugas", label: "Petugas" },
+  { value: "penanggung_jawab", label: "Penanggung Jawab" },
+  { value: "saksi1", label: "Saksi 1" },
+  { value: "saksi2", label: "Saksi 2" },
   { value: "pasien", label: "Pasien" },
   { value: "wali", label: "Wali" },
   { value: "kosong", label: "Kosong" },
@@ -288,8 +298,10 @@ export function SignOnBehalfDialog({
   useEffect(() => {
     if (step === "form" && signedSlots[slot] && slotDetails[slot]) {
       const detail = slotDetails[slot];
-      if (detail.signer_role) {
-        const roleLower = detail.signer_role.toLowerCase().trim();
+      const metaRoleMatch = detail.notes?.match(/role=([^;\]]+)/);
+      const rawRole = metaRoleMatch?.[1]?.trim() || detail.signer_role || "";
+      if (rawRole) {
+        const roleLower = rawRole.toLowerCase().trim();
         const exactMatch = ROLE_OPTIONS.find(
           (r) => r.value === roleLower || r.label.toLowerCase() === roleLower
         );
@@ -663,9 +675,10 @@ export function SignOnBehalfDialog({
                   {!fixedRoles?.[slot] && (
                     <div className="space-y-1">
                       <Label className="text-xs">Peran</Label>
-                      <Popover open={roleDropdownOpen} onOpenChange={setRoleDropdownOpen}>
+                      <Popover modal={true} open={roleDropdownOpen} onOpenChange={setRoleDropdownOpen}>
                         <PopoverTrigger asChild>
                           <Button
+                            type="button"
                             variant="outline"
                             role="combobox"
                             aria-expanded={roleDropdownOpen}
@@ -690,9 +703,9 @@ export function SignOnBehalfDialog({
                                 {ROLE_OPTIONS.map((opt) => (
                                   <CommandItem
                                     key={opt.value}
-                                    value={opt.value}
-                                    onSelect={(currentValue) => {
-                                      setRole(currentValue);
+                                    value={opt.label}
+                                    onSelect={() => {
+                                      setRole(opt.value);
                                       setRoleDropdownOpen(false);
                                     }}
                                   >
@@ -739,7 +752,7 @@ export function SignOnBehalfDialog({
                     Memuat data...
                   </div>
                 ) : (
-                  <Popover open={dropdownOpen} onOpenChange={setDropdownOpen}>
+                  <Popover modal={true} open={dropdownOpen} onOpenChange={setDropdownOpen}>
                     <PopoverTrigger asChild>
                       <Button
                         variant="outline"

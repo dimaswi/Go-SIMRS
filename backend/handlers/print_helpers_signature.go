@@ -120,7 +120,7 @@ func signatureLabelFromMeta(sig models.SignatureLog) string {
 		return "Dokter IGD"
 	case "dokter":
 		return "Dokter"
-	case "analis_laboratorium":
+	case "analis_laboratorium", "analis":
 		return "Analis Laboratorium"
 	case "radiografer":
 		return "Radiografer"
@@ -130,11 +130,27 @@ func signatureLabelFromMeta(sig models.SignatureLog) string {
 		return "Asisten Apoteker"
 	case "fisioterapis":
 		return "Fisioterapis"
-	case "ahli_gizi":
+	case "ahli_gizi", "nutrisionis":
 		return "Ahli Gizi"
 	case "petugas_rm":
 		return "Petugas RM"
-	case "petugas":
+	case "administrasi":
+		return "Petugas Administrasi"
+	case "keuangan", "kasir":
+		return "Petugas Keuangan / Kasir"
+	case "it":
+		return "Petugas IT"
+	case "keamanan":
+		return "Petugas Keamanan"
+	case "kebersihan":
+		return "Petugas Kebersihan"
+	case "penanggung_jawab":
+		return "Penanggung Jawab"
+	case "saksi1":
+		return "Saksi 1"
+	case "saksi2":
+		return "Saksi 2"
+	case "petugas", "lainnya":
 		return "Petugas"
 	case "kosong", "left", "right":
 		return ""
@@ -612,7 +628,7 @@ func findSignatureLogBySlot(slot string, lookups ...signatureLookup) (models.Sig
 		}
 
 		if err := sigDB.
-			Preload("SignedBy").
+			Preload("User").
 			Where("signature_hash = ? AND action = ?", signerState.SignatureHash, models.SignActionSign).
 			Order("signed_at DESC").
 			First(&signatureLog).Error; err == nil {
