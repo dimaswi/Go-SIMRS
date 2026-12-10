@@ -476,7 +476,9 @@ func GetCostCaseList(c *gin.Context) {
 		var billings []models.Billing
 		db.Where("registration_id IN ?", regIDs).Find(&billings)
 		for i := range billings {
-			billingMap[billings[i].RegistrationID] = &billings[i]
+			if billings[i].RegistrationID != nil {
+				billingMap[*billings[i].RegistrationID] = &billings[i]
+			}
 		}
 	}
 

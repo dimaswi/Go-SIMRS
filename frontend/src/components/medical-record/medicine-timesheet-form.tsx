@@ -24,13 +24,14 @@ import { cn } from "@/lib/utils";
 import { medicineOrdersApi, medicinesApi } from "@/lib/api";
 import type {
   Medicine,
+  MedicineOrderItem,
   MedicationTimesheetEntry,
   MedicationTimesheetItem,
   MedicationTimesheetReasonCode,
   MedicationTimesheetStatus,
 } from "@/lib/api";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock, Loader2, Pill, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock, Loader2, Lock, Pill, Plus, Trash2 } from "lucide-react";
 
 interface MedicineTimesheetFormProps {
   visitId: number;
@@ -71,6 +72,7 @@ const TIMESHEET_STATUS_OPTIONS: TimesheetStatusOption[] = [
   { value: "contraindicated", label: "Kontraindikasi", shortLabel: "KON" },
   { value: "patient_absent", label: "Pasien Tidak di Ruangan", shortLabel: "ABS" },
   { value: "scheduled", label: "Terjadwal", shortLabel: "SCH" },
+  { value: "stopped", label: "Stop Pemberian Obat", shortLabel: "STOP" },
 ];
 
 const TIMESHEET_REASON_OPTIONS: TimesheetReasonOption[] = [
@@ -144,7 +146,7 @@ const getTimesheetReasonLabel = (reasonCode?: MedicationTimesheetReasonCode) => 
 };
 
 const requiresReason = (status: MedicationTimesheetStatus | "") => {
-  return status !== "" && status !== "given" && status !== "scheduled";
+  return status !== "" && status !== "given" && status !== "scheduled" && status !== "stopped";
 };
 
 const getAllowedReasonOptions = (status: MedicationTimesheetStatus | "") => {
@@ -191,6 +193,8 @@ const getCellButtonClassName = (status: MedicationTimesheetStatus | undefined, s
         return "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-900/40 dark:bg-orange-950/30 dark:text-orange-300";
       case "scheduled":
         return "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-300";
+      case "stopped":
+        return "border-rose-400 bg-rose-100 text-rose-800 hover:bg-rose-200 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200";
       default:
         return "bg-background text-muted-foreground border-dashed border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-900/40";
     }
@@ -217,6 +221,8 @@ const getStatusLegendClass = (status: MedicationTimesheetStatus) => {
       return "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/40 dark:bg-orange-950/30 dark:text-orange-300";
     case "scheduled":
       return "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-300";
+    case "stopped":
+      return "border-rose-400 bg-rose-100 text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200";
     default:
       return "border-border bg-background text-foreground";
   }
@@ -236,6 +242,10 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
   const [editorState, setEditorState] = useState<TimesheetEditorState>(emptyEditorState);
 
   const [isItemDialogOpen, setIsItemDialogOpen] = useState(false);
+  const [itemSourceMode, setItemSourceMode] = useState<"order" | "master">("order");
+  const [selectedOrderItemKey, setSelectedOrderItemKey] = useState("");
+  const [orderItemRows, setOrderItemRows] = useState<Array<{ key: string; orderNumber: string; item: MedicineOrderItem }>>([]);
+  const [orderItemsLoading, setOrderItemsLoading] = useState(false);
   const [itemForm, setItemForm] = useState(emptyItemForm);
   const [itemSubmitting, setItemSubmitting] = useState(false);
   const [deletingItemId, setDeletingItemId] = useState<number | null>(null);
@@ -243,6 +253,14 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
   const [medicineResults, setMedicineResults] = useState<Medicine[]>([]);
   const [medicineSearch, setMedicineSearch] = useState("");
   const [medicineLoading, setMedicineLoading] = useState(false);
+
+  const isSlotLockedByStop = (item: MedicationTimesheetItem, hour: number) => {
+    if (!item.stopped_at) return false;
+    const stoppedMs = new Date(item.stopped_at).getTime();
+    if (Number.isNaN(stoppedMs)) return false;
+    const cellMs = new Date(`${timesheetDate}T${String(hour).padStart(2, "0")}:00:00`).getTime();
+    return cellMs > stoppedMs;
+  };
 
   const getCellKey = (itemId: number, hour: number) => `${itemId}-${hour}`;
 
@@ -275,7 +293,38 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
 
   const resetItemForm = () => {
     setItemForm(emptyItemForm);
+    setSelectedOrderItemKey("");
     setMedicineSearch("");
+  };
+
+  const loadOrderMedicineItems = async () => {
+    setOrderItemsLoading(true);
+    try {
+      const res = await medicineOrdersApi.getAll({ source_visit_id: visitId });
+      const orders = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+      const flattened: Array<{ key: string; orderNumber: string; item: MedicineOrderItem }> = [];
+      for (const order of orders) {
+        if (order?.status === "cancelled") continue;
+        const orderNumber = order?.order_number || `RX-${order?.id || ""}`;
+        for (const item of order?.items || []) {
+          if (item?.status === "cancelled" || !item?.medicine_id) continue;
+          flattened.push({
+            key: `${order.id}-${item.id || flattened.length}`,
+            orderNumber,
+            item,
+          });
+        }
+      }
+      setOrderItemRows(flattened);
+      if (flattened.length === 0) {
+        setItemSourceMode("master");
+      }
+    } catch {
+      setOrderItemRows([]);
+      setItemSourceMode("master");
+    } finally {
+      setOrderItemsLoading(false);
+    }
   };
 
   const loadMedicineOptions = async (search: string) => {
@@ -465,6 +514,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
     setTimesheetSavingKey(key);
 
     try {
+      const existingEntry = getCellEntry(selectedCell.itemId, selectedCell.hour);
       const response = await medicineOrdersApi.upsertTimesheetEntry({
         visit_id: visitId,
         timesheet_item_id: selectedCell.itemId,
@@ -491,6 +541,9 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
       }
 
       closeEditor();
+      if (nextStatus === "stopped" || existingEntry?.status === "stopped") {
+        await loadTimesheet();
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -510,6 +563,11 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
   useEffect(() => {
     void loadTimesheet();
   }, [visitId, timesheetDate]);
+
+  useEffect(() => {
+    if (!isItemDialogOpen) return;
+    void loadOrderMedicineItems();
+  }, [isItemDialogOpen, visitId]);
 
   useEffect(() => {
     if (!isItemDialogOpen) return;
@@ -539,6 +597,9 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2 py-1 text-[11px] font-mono text-muted-foreground">
+              Slot tercatat: {loggedSlotCount}
+            </span>
             <div className="flex items-center gap-2">
               <Label htmlFor="timesheet-date" className="text-xs text-muted-foreground">
                 Tanggal
@@ -565,19 +626,6 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
               </Button>
             )}
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2 py-0.5 font-mono text-muted-foreground">
-            Slot tercatat: {loggedSlotCount}
-          </span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("given"))}>OK: Diberikan</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("held"))}>HLD: Ditahan</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("skipped"))}>SKP: Dilewati</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("refused"))}>RFS: Ditolak</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("not_available"))}>N/A: Tidak tersedia</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("contraindicated"))}>KON: Kontraindikasi</span>
-          <span className={cn("inline-flex items-center rounded-none border px-1.5 py-0.5", getStatusLegendClass("patient_absent"))}>ABS: Pasien tidak di ruangan</span>
         </div>
       </div>
 
@@ -618,8 +666,20 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                     <tr key={`timesheet-row-${item.item_id}`} className="align-middle hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
                       <td className="py-2.5 px-3 align-middle border-r border-neutral-200 dark:border-neutral-800 sticky left-0 bg-background z-10 min-w-[300px] w-[300px]">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-medium text-xs leading-snug truncate">{item.medicine_name}</p>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-medium text-xs leading-snug truncate">{item.medicine_name}</p>
+                              {item.stopped_at && (
+                                <span className="inline-flex items-center border border-rose-400 bg-rose-100 text-rose-800 px-1 py-0 text-[9px] font-semibold uppercase shrink-0">
+                                  STOP
+                                </span>
+                              )}
+                            </div>
+                            {(item.dosage || item.instructions || item.frequency) && (
+                              <p className="text-[11px] text-muted-foreground leading-tight truncate">
+                                {[item.dosage ? `Dosis: ${item.dosage}` : "", item.instructions || item.frequency].filter(Boolean).join(" • ")}
+                              </p>
+                            )}
                           </div>
                           {!readOnly && (
                             <Button
@@ -644,18 +704,31 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                         const entry = getCellEntry(item.item_id, hour);
                         const status = entry?.status;
                         const isSelected = selectedCellKey === key;
+                        const isLocked = isSlotLockedByStop(item, hour);
 
                         return (
                           <td key={key} className="py-1 px-1 min-w-[54px] w-[54px]">
                             <Button
                               type="button"
                               variant="ghost"
-                              className={cn(getCellButtonClassName(status, isSelected), "flex flex-col items-center justify-center")}
-                              disabled={readOnly || timesheetSavingKey === key}
-                              onClick={() => openCellEditor(item.item_id, hour)}
+                              title={isLocked ? "Pemberian obat sudah dihentikan" : undefined}
+                              className={cn(
+                                getCellButtonClassName(status, isSelected),
+                                "flex flex-col items-center justify-center",
+                                isLocked && "opacity-45 cursor-not-allowed bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-100"
+                              )}
+                              disabled={readOnly || isLocked || timesheetSavingKey === key}
+                              onClick={() => {
+                                if (!isLocked) openCellEditor(item.item_id, hour);
+                              }}
                             >
                               {timesheetSavingKey === key ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : isLocked ? (
+                                <>
+                                  <span className="text-[10px] leading-none font-mono font-normal">{String(hour).padStart(2, "0")}</span>
+                                  <Lock className="h-3 w-3 mt-1 text-muted-foreground" />
+                                </>
                               ) : (
                                 <>
                                   <span className="text-[10px] leading-none font-mono font-normal">{String(hour).padStart(2, "0")}</span>
@@ -726,6 +799,11 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                         <p className="text-xs font-semibold text-foreground">
                           {selectedItem.medicine_name} • Jam {String(selectedCell.hour).padStart(2, "0")}:00
                         </p>
+                        {(selectedItem.dosage || selectedItem.instructions || selectedItem.frequency) && (
+                          <p className="text-[11px] text-muted-foreground">
+                            {[selectedItem.dosage ? `Dosis: ${selectedItem.dosage}` : "", selectedItem.instructions || selectedItem.frequency].filter(Boolean).join(" • ")}
+                          </p>
+                        )}
                         <p className="text-[11px] text-muted-foreground">
                           Status saat ini: {getTimesheetStatusLabel(getCellEntry(selectedCell.itemId, selectedCell.hour)?.status)}
                         </p>
@@ -756,7 +834,12 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                               <SelectItem value="none">Kosongkan slot</SelectItem>
                               {TIMESHEET_STATUS_OPTIONS.map((option) => (
                                 <SelectItem key={`status-${option.value}`} value={option.value}>
-                                  {option.label}
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span className={cn("inline-block border px-1 py-0 text-[10px] font-mono font-semibold leading-tight", getStatusLegendClass(option.value))}>
+                                      {option.shortLabel}
+                                    </span>
+                                    <span>{option.label}</span>
+                                  </span>
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -902,10 +985,39 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4 [&_input]:h-9 [&_[role=combobox]]:h-9 [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none [&_input]:text-xs [&_[role=combobox]]:text-xs">
+            <div className="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3">
+              <Button
+                type="button"
+                size="sm"
+                variant={itemSourceMode === "order" ? "default" : "outline"}
+                className="h-8 rounded-none text-xs"
+                onClick={() => {
+                  setItemSourceMode("order");
+                  resetItemForm();
+                }}
+              >
+                Obat Order Ruangan ({orderItemRows.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={itemSourceMode === "master" ? "default" : "outline"}
+                className="h-8 rounded-none text-xs"
+                onClick={() => {
+                  setItemSourceMode("master");
+                  resetItemForm();
+                }}
+              >
+                Master Data Obat
+              </Button>
+            </div>
+
             {(() => {
-              const selectedMedicine = medicineResults.find(
-                (medicine: Medicine) => String(medicine.id) === itemForm.medicineId,
-              );
+              const selectedOrderRow = orderItemRows.find((r) => r.key === selectedOrderItemKey);
+              const selectedMedicine =
+                itemSourceMode === "master"
+                  ? medicineResults.find((medicine: Medicine) => String(medicine.id) === itemForm.medicineId)
+                  : selectedOrderRow?.item.medicine;
               if (!selectedMedicine) return null;
               return (
                 <div className="border-l-4 border-l-neutral-900 dark:border-l-neutral-100 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -913,8 +1025,9 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                     <p className="font-semibold text-xs text-foreground truncate">{selectedMedicine.name}</p>
                     <p className="text-[11px] font-mono text-muted-foreground">
                       {selectedMedicine.code}
-                      {selectedMedicine.form ? ` • ${selectedMedicine.form}` : ""}
-                      {selectedMedicine.strength ? ` • ${selectedMedicine.strength}` : ""}
+                      {selectedOrderRow ? ` • ${selectedOrderRow.orderNumber}` : ""}
+                      {"form" in selectedMedicine && selectedMedicine.form ? ` • ${selectedMedicine.form}` : ""}
+                      {"strength" in selectedMedicine && selectedMedicine.strength ? ` • ${selectedMedicine.strength}` : ""}
                     </p>
                   </div>
                   {selectedMedicine.unit && (
@@ -928,26 +1041,58 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1.5 md:col-span-2">
-                <Label className="text-xs font-medium">Obat *</Label>
-                <Combobox
-                  options={medicineOptions}
-                  value={itemForm.medicineId}
-                  onValueChange={(value) => {
-                    const selectedMedicine = medicineResults.find((medicine: Medicine) => String(medicine.id) === value);
-                    setItemForm((prev) => ({
-                      ...prev,
-                      medicineId: value,
-                      unit: selectedMedicine?.unit || prev.unit,
-                      dosage: selectedMedicine?.strength || prev.dosage,
-                    }));
-                  }}
-                  onSearchChange={setMedicineSearch}
-                  placeholder="Pilih obat dari master obat..."
-                  searchPlaceholder="Cari master obat..."
-                  emptyText="Tidak ada obat yang cocok."
-                  loading={medicineLoading}
-                  className="w-full"
-                />
+                <Label className="text-xs font-medium">
+                  {itemSourceMode === "order" ? "Obat dari Order Ruangan *" : "Obat dari Master Data *"}
+                </Label>
+                {itemSourceMode === "order" ? (
+                  <Combobox
+                    options={orderItemRows.map((entry) => ({
+                      value: entry.key,
+                      label: `${entry.item.medicine?.name || "Obat"} (${entry.orderNumber}${entry.item.dosage ? ` • ${entry.item.dosage}` : ""}${entry.item.instructions || entry.item.frequency ? ` • ${entry.item.instructions || entry.item.frequency}` : ""})`,
+                    }))}
+                    value={selectedOrderItemKey}
+                    onValueChange={(value) => {
+                      setSelectedOrderItemKey(value);
+                      const picked = orderItemRows.find((r) => r.key === value);
+                      if (!picked) return;
+                      const it = picked.item;
+                      setItemForm({
+                        medicineId: String(it.medicine_id),
+                        quantity: String(it.quantity || 1),
+                        unit: it.unit || it.medicine?.unit || "",
+                        dosage: it.dosage || "",
+                        frequency: it.frequency || it.instructions || "",
+                        instructions: it.instructions || it.frequency || "",
+                        notes: it.notes || "",
+                      });
+                    }}
+                    placeholder={orderItemsLoading ? "Memuat obat order ruangan..." : "Pilih obat dari order ruangan..."}
+                    searchPlaceholder="Cari obat order ruangan..."
+                    emptyText="Belum ada obat order ruangan pada kunjungan ini."
+                    loading={orderItemsLoading}
+                    className="w-full"
+                  />
+                ) : (
+                  <Combobox
+                    options={medicineOptions}
+                    value={itemForm.medicineId}
+                    onValueChange={(value) => {
+                      const selectedMedicine = medicineResults.find((medicine: Medicine) => String(medicine.id) === value);
+                      setItemForm((prev) => ({
+                        ...prev,
+                        medicineId: value,
+                        unit: selectedMedicine?.unit || prev.unit,
+                        dosage: selectedMedicine?.strength || prev.dosage,
+                      }));
+                    }}
+                    onSearchChange={setMedicineSearch}
+                    placeholder="Pilih obat dari master obat..."
+                    searchPlaceholder="Cari master obat..."
+                    emptyText="Tidak ada obat yang cocok."
+                    loading={medicineLoading}
+                    className="w-full"
+                  />
+                )}
               </div>
 
               <div className="space-y-1.5">

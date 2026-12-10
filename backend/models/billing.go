@@ -47,13 +47,19 @@ type Billing struct {
 	// Billing Number
 	BillingNumber string `gorm:"not null;uniqueIndex;size:50" json:"billing_number"` // BILL-YYYYMMDD-XXXX
 
-	// Visit Reference (1 billing per visit)
-	VisitID uint   `gorm:"not null;uniqueIndex" json:"visit_id"`
+	// Visit Reference (1 billing per visit; nullable for pharmacy OTC sales)
+	VisitID *uint  `gorm:"uniqueIndex" json:"visit_id,omitempty"`
 	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 
-	// Registration Reference (for quick access)
-	RegistrationID uint          `gorm:"not null;index" json:"registration_id"`
+	// Registration Reference (for quick access; nullable for pharmacy OTC sales)
+	RegistrationID *uint         `gorm:"index" json:"registration_id,omitempty"`
 	Registration   *Registration `gorm:"foreignKey:RegistrationID" json:"registration,omitempty"`
+
+	// Source info (visit | pharmacy_otc)
+	BillingSource  string `gorm:"size:30;default:'visit';index" json:"billing_source"`
+	CustomerName   string `gorm:"size:150" json:"customer_name,omitempty"`
+	CustomerPhone  string `gorm:"size:30" json:"customer_phone,omitempty"`
+	PharmacySaleID *uint  `gorm:"index" json:"pharmacy_sale_id,omitempty"`
 
 	// Patient Class (determines tariff)
 	PatientClass string `gorm:"size:20;not null" json:"patient_class"` // non_kelas, kelas_3, kelas_2, kelas_1, vip, vvip

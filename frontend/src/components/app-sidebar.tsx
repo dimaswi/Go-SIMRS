@@ -126,6 +126,7 @@ const menuItems: MenuItem[] = [
       { path: '/registrations', label: 'Pendaftaran', icon: UserRound, permission: 'registrations.view' },
       { path: '/visits', label: 'Kunjungan', icon: Activity, permission: 'visits.view' },
       { path: '/billing', label: 'Kasir & Billing', icon: Receipt, permission: 'billing.view' },
+      { path: '/apotek', label: 'Apotek', icon: Pill, permission: 'pharmacy_otc.view' },
     ]
   },
   { path: '/patients', label: 'Pasien', icon: UserRound, permission: 'patients.view' },
@@ -315,6 +316,15 @@ function hasMenuItemAccess(item: MenuItem, hasPermission: (permission: string) =
 
   if (item.path === '/logistics') {
     return hasLogisticsMenuAccess(hasPermission);
+  }
+
+  if (item.path === '/apotek') {
+    return (
+      hasPermission('pharmacy_otc.view') ||
+      hasPermission('pharmacy.view') ||
+      hasPermission('registrations.view') ||
+      hasPermission('billing.view')
+    );
   }
 
   if (!item.permission) {

@@ -12,25 +12,25 @@ func KFARoutes(r *gin.RouterGroup) {
 	kfa := r.Group("/kfa")
 	kfa.Use(middleware.AuthMiddleware())
 	{
-		// KFA Master Data CRUD
+		// KFA Master Data CRUD (GET open for selects/autocomplete)
 		master := kfa.Group("/master")
 		{
-			master.GET("", middleware.RequirePermission("integrations.view"), handlers.GetKFAMasters)
-			master.GET("/:id", middleware.RequirePermission("integrations.view"), handlers.GetKFAMaster)
+			master.GET("", handlers.GetKFAMasters)
+			master.GET("/:id", handlers.GetKFAMaster)
 			master.POST("", middleware.RequirePermission("integrations.manage"), handlers.CreateKFAMaster)
 			master.PUT("/:id", middleware.RequirePermission("integrations.manage"), handlers.UpdateKFAMaster)
 			master.DELETE("/:id", middleware.RequirePermission("integrations.manage"), handlers.DeleteKFAMaster)
 
 			// Search for autocomplete
-			master.GET("/search", middleware.RequirePermission("integrations.view"), handlers.SearchKFAFromMaster)
+			master.GET("/search", handlers.SearchKFAFromMaster)
 		}
 
 		// Medicine to KFA Mapping CRUD
 		mapping := kfa.Group("/mapping")
 		{
-			mapping.GET("", middleware.RequirePermission("integrations.view"), handlers.GetMedicineKFAMappings)
-			mapping.GET("/:id", middleware.RequirePermission("integrations.view"), handlers.GetMedicineKFAMapping)
-			mapping.GET("/medicine/:medicine_id", middleware.RequirePermission("integrations.view"), handlers.GetMedicineKFAMappingByMedicine)
+			mapping.GET("", handlers.GetMedicineKFAMappings)
+			mapping.GET("/:id", handlers.GetMedicineKFAMapping)
+			mapping.GET("/medicine/:medicine_id", handlers.GetMedicineKFAMappingByMedicine)
 			mapping.POST("", middleware.RequirePermission("integrations.manage"), handlers.CreateMedicineKFAMapping)
 			mapping.PUT("/:id", middleware.RequirePermission("integrations.manage"), handlers.UpdateMedicineKFAMapping)
 			mapping.DELETE("/:id", middleware.RequirePermission("integrations.manage"), handlers.DeleteMedicineKFAMapping)

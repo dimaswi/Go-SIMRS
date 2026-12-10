@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -137,6 +137,8 @@ interface VisitDetail {
 
 export default function BillingShow() {
   const { id: visitId } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const isOtcBilling = searchParams.get('type') === 'otc';
   const navigate = useNavigate();
   const { toast } = useToast();
   const { hasPermission } = usePermission();
@@ -206,6 +208,11 @@ export default function BillingShow() {
 
   const loadVisit = useCallback(async () => {
     if (!visitId) return;
+    if (isOtcBilling) {
+      setVisit(null);
+      setLoadingVisit(false);
+      return;
+    }
     try {
       const response = await visitsApi.getById(parseInt(visitId));
       setVisit(response.data);
@@ -219,24 +226,40 @@ export default function BillingShow() {
     } finally {
       setLoadingVisit(false);
     }
-  }, [visitId, toast, navigate]);
+  }, [visitId, isOtcBilling, toast, navigate]);
 
   const loadBilling = useCallback(async () => {
     if (!visitId) return;
     setLoadingBilling(true);
     try {
-      const response = await billingApi.getByVisitId(parseInt(visitId));
-      if (response.data) {
-        const { billing: billingData, visits } = response.data;
-        setBilling(billingData);
-        setAllVisits(visits || []);
-        setDiscountAmount(billingData.discount_amount || 0);
-        setDiscountReason(billingData.discount_reason || '');
-        setAdjustAmount(billingData.adjust_amount || 0);
-        setAdjustReason(billingData.adjust_reason || '');
+      if (isOtcBilling) {
+        const response = await billingApi.getById(parseInt(visitId));
+        if (response.data) {
+          const billingData = response.data;
+          setBilling(billingData);
+          setAllVisits([]);
+          setDiscountAmount(billingData.discount_amount || 0);
+          setDiscountReason(billingData.discount_reason || '');
+          setAdjustAmount(billingData.adjust_amount || 0);
+          setAdjustReason(billingData.adjust_reason || '');
 
-        const paymentsResponse = await billingApi.getPayments(billingData.id);
-        setPayments(paymentsResponse.data || []);
+          const paymentsResponse = await billingApi.getPayments(billingData.id);
+          setPayments(paymentsResponse.data || []);
+        }
+      } else {
+        const response = await billingApi.getByVisitId(parseInt(visitId));
+        if (response.data) {
+          const { billing: billingData, visits } = response.data;
+          setBilling(billingData);
+          setAllVisits(visits || []);
+          setDiscountAmount(billingData.discount_amount || 0);
+          setDiscountReason(billingData.discount_reason || '');
+          setAdjustAmount(billingData.adjust_amount || 0);
+          setAdjustReason(billingData.adjust_reason || '');
+
+          const paymentsResponse = await billingApi.getPayments(billingData.id);
+          setPayments(paymentsResponse.data || []);
+        }
       }
     } catch {
       setBilling(null);
@@ -244,7 +267,7 @@ export default function BillingShow() {
     } finally {
       setLoadingBilling(false);
     }
-  }, [visitId]);
+  }, [visitId, isOtcBilling]);
 
   useEffect(() => {
     setPageTitle('Detail Tagihan');
@@ -409,12 +432,12 @@ export default function BillingShow() {
     }
   };
 
-  const handlePrintBilling = async (mode?: 'per_visit' | 'combined' | 'kwitansi', visitId?: number) => {
+  const handlePrintBilling = async (mode?: 'per_visit' | 'combined' | 'kwitansi' | 'thermal80', visitId?: number) => {
     if (!billing) return;
     setPrinting(true);
     try {
       const options: { mode?: string; visit_id?: number } = {};
-      if (mode === 'per_visit' || mode === 'kwitansi') options.mode = mode;
+      if (mode === 'per_visit' || mode === 'kwitansi' || mode === 'thermal80') options.mode = mode;
       if (visitId) options.visit_id = visitId;
       await printApi.billing(billing.id, Object.keys(options).length > 0 ? options : undefined);
     } catch (error: unknown) {
@@ -587,7 +610,13 @@ export default function BillingShow() {
   };
 
   // === HELPERS ===
-  const patient = visit?.registration?.patient;
+  const isOtcMode = isOtcBilling || (billing as any)?.billing_source === 'pharmacy_otc';
+  const patient = isOtcMode
+    ? ({
+      nama_lengkap: (billing as any)?.customer_name || 'Pembeli Umum',
+      no_rm: 'OTC',
+    } as any)
+    : visit?.registration?.patient;
   const reg = visit?.registration;
   const unifiedQueueNumber =
     visit?.room_queue?.queue_number ||
@@ -736,7 +765,7 @@ export default function BillingShow() {
   const canRegenerate = billing && billing.status !== 'paid' && hasPermission('billing.create');
 
   // RENDER: Loading
-  if (loadingVisit) {
+  if (loadingVisit || (isOtcBilling && loadingBilling)) {
     return (
       <div className="flex items-center justify-center h-full">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -744,11 +773,22 @@ export default function BillingShow() {
     );
   }
 
-  if (!visit) {
+  if (!isOtcBilling && !visit) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <p className="text-lg font-semibold">Kunjungan tidak ditemukan</p>
+          <Button onClick={() => navigate('/billing')} className="mt-4">Kembali</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isOtcBilling && !billing) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <p className="text-lg font-semibold">Tagihan Penjualan tidak ditemukan</p>
           <Button onClick={() => navigate('/billing')} className="mt-4">Kembali</Button>
         </div>
       </div>
@@ -760,8 +800,12 @@ export default function BillingShow() {
       {/* ========== HEADER ========== */}
       <PageHeader
         icon={Receipt}
-        title={formatPatientName(patient?.nama_lengkap, patient?.jenis_kelamin, undefined, patient?.tanggal_lahir) || '-'}
-        description={`${patient?.no_rm || '-'} • ${patient?.jenis_kelamin === 'L' ? 'Laki-laki' : patient?.jenis_kelamin === 'P' ? 'Perempuan' : '-'}${patient?.tanggal_lahir ? ` • ${calculateAge(patient.tanggal_lahir)}` : ''} • ${getPaymentLabel(reg?.payment_method)} • ${visit.room?.name || '-'}`}
+        title={isOtcMode ? (patient?.nama_lengkap || 'Pembeli Umum') : (formatPatientName(patient?.nama_lengkap, patient?.jenis_kelamin, undefined, patient?.tanggal_lahir) || '-')}
+        description={
+          isOtcMode
+            ? `Penjualan Apotek • ${billing?.billing_number || '-'} • ${(billing as any)?.customer_phone || 'Tanpa No. HP'}`
+            : `${patient?.no_rm || '-'} • ${patient?.jenis_kelamin === 'L' ? 'Laki-laki' : patient?.jenis_kelamin === 'P' ? 'Perempuan' : '-'}${patient?.tanggal_lahir ? ` • ${calculateAge(patient.tanggal_lahir)}` : ''} • ${getPaymentLabel(reg?.payment_method)} • ${visit?.room?.name || '-'}`
+        }
         onBack={() => navigate('/billing')}
         badges={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -839,6 +883,13 @@ export default function BillingShow() {
                     <div>
                       <p className="text-sm font-medium">Cetak Kwitansi</p>
                       <p className="text-xs text-muted-foreground">Bukti pembayaran (tanpa rincian item)</p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handlePrintBilling('thermal80')} disabled={printing}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    <div>
+                      <p className="text-sm font-medium">Cetak Struk Thermal 80mm</p>
+                      <p className="text-xs text-muted-foreground">Struk kasir ukuran kertas 80mm</p>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -1190,7 +1241,7 @@ export default function BillingShow() {
               Pembayaran
             </DialogTitle>
             <DialogDescription>
-            {billing?.billing_number} &mdash; {patient?.nama_lengkap}
+              {billing?.billing_number} &mdash; {patient?.nama_lengkap}
             </DialogDescription>
           </DialogHeader>
 
@@ -1260,10 +1311,10 @@ export default function BillingShow() {
               {paymentMethod === 'cash' ? (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-green-700">Uang Diterima (Dari Pasien)</Label>
-                  <Input 
-                    type="number" 
+                  <Input
+                    type="number"
                     className="border-green-300 bg-green-50 text-lg font-bold"
-                    value={receivedAmount || ''} 
+                    value={receivedAmount || ''}
                     onChange={(e) => {
                       const val = parseFloat(e.target.value) || 0;
                       setReceivedAmount(val);
@@ -1274,7 +1325,7 @@ export default function BillingShow() {
                       } else {
                         setPaymentAmount(val);
                       }
-                    }} 
+                    }}
                   />
                 </div>
               ) : (
@@ -1282,10 +1333,10 @@ export default function BillingShow() {
               )}
               <div className="space-y-1.5">
                 <Label className="text-xs">Masuk ke Tagihan (Potong Saldo)</Label>
-                <Input 
-                  type="number" 
-                  value={paymentAmount || ''} 
-                  onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)} 
+                <Input
+                  type="number"
+                  value={paymentAmount || ''}
+                  onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
                 />
                 <p className="text-[10px] text-muted-foreground">Maks: {formatCurrency(billing?.remaining_amount || 0)}</p>
               </div>

@@ -15,17 +15,18 @@ import (
 )
 
 type timesheetMedicineItem struct {
-	ItemID       uint   `json:"item_id"`
-	MedicineID   uint   `json:"medicine_id"`
-	MedicineName string `json:"medicine_name"`
-	MedicineCode string `json:"medicine_code"`
-	Quantity     int    `json:"quantity"`
-	Unit         string `json:"unit"`
-	Dosage       string `json:"dosage"`
-	Frequency    string `json:"frequency"`
-	Route        string `json:"route"`
-	Duration     string `json:"duration"`
-	Instructions string `json:"instructions"`
+	ItemID       uint       `json:"item_id"`
+	MedicineID   uint       `json:"medicine_id"`
+	MedicineName string     `json:"medicine_name"`
+	MedicineCode string     `json:"medicine_code"`
+	Quantity     int        `json:"quantity"`
+	Unit         string     `json:"unit"`
+	Dosage       string     `json:"dosage"`
+	Frequency    string     `json:"frequency"`
+	Route        string     `json:"route"`
+	Duration     string     `json:"duration"`
+	Instructions string     `json:"instructions"`
+	StoppedAt    *time.Time `json:"stopped_at,omitempty"`
 }
 
 type timesheetEntryResponse struct {
@@ -52,7 +53,8 @@ func normalizeTimesheetStatus(value string) (string, bool) {
 		models.TimesheetStatusRefused,
 		models.TimesheetStatusUnavailable,
 		models.TimesheetStatusContraindicated,
-		models.TimesheetStatusPatientAbsent:
+		models.TimesheetStatusPatientAbsent,
+		models.TimesheetStatusStopped:
 		return status, true
 	default:
 		return "", false
@@ -82,7 +84,7 @@ func isTimesheetReasonAllowed(status string, reason string) bool {
 	}
 
 	switch status {
-	case models.TimesheetStatusHeld, models.TimesheetStatusSkipped:
+	case models.TimesheetStatusHeld, models.TimesheetStatusSkipped, models.TimesheetStatusStopped:
 		return true
 	case models.TimesheetStatusRefused:
 		return reason == models.TimesheetReasonPatientRefused || reason == models.TimesheetReasonOther
@@ -98,7 +100,7 @@ func isTimesheetReasonAllowed(status string, reason string) bool {
 }
 
 func requiresReason(status string) bool {
-	return status != "" && status != models.TimesheetStatusScheduled && status != models.TimesheetStatusGiven
+	return status != "" && status != models.TimesheetStatusScheduled && status != models.TimesheetStatusGiven && status != models.TimesheetStatusStopped
 }
 
 func validateTimesheetClinicalInput(status string, reasonCode string, reasonDetail string, notes string) error {
@@ -192,8 +194,25 @@ func GetMedicationTimesheet(c *gin.Context) {
 		return
 	}
 
+	var stoppedEntries []models.MedicineAdministrationTimesheetEntry
+	database.DB.
+		Select("timesheet_item_id, MIN(scheduled_at) as scheduled_at").
+		Where("visit_id = ? AND status = ?", visitID, models.TimesheetStatusStopped).
+		Group("timesheet_item_id").
+		Find(&stoppedEntries)
+
+	stoppedAtMap := make(map[uint]time.Time, len(stoppedEntries))
+	for _, se := range stoppedEntries {
+		stoppedAtMap[se.TimesheetItemID] = se.ScheduledAt
+	}
+
 	items := make([]timesheetMedicineItem, 0)
 	for _, item := range itemRows {
+		var stoppedAtPtr *time.Time
+		if ts, ok := stoppedAtMap[item.ID]; ok {
+			t := ts
+			stoppedAtPtr = &t
+		}
 		items = append(items, timesheetMedicineItem{
 			ItemID:       item.ID,
 			MedicineID:   item.MedicineID,
@@ -206,6 +225,7 @@ func GetMedicationTimesheet(c *gin.Context) {
 			Route:        item.Route,
 			Duration:     item.Duration,
 			Instructions: item.Instructions,
+			StoppedAt:    stoppedAtPtr,
 		})
 	}
 
@@ -407,6 +427,15 @@ func UpsertMedicationTimesheetEntry(c *gin.Context) {
 
 	visit, err := loadTimesheetVisit(c, input.VisitID)
 	if err != nil {
+		return
+	}
+
+	var earlierStop models.MedicineAdministrationTimesheetEntry
+	if err := database.DB.
+		Where("timesheet_item_id = ? AND visit_id = ? AND status = ? AND scheduled_at < ?", input.TimesheetItemID, input.VisitID, models.TimesheetStatusStopped, slotTime).
+		Order("scheduled_at ASC").
+		First(&earlierStop).Error; err == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "pemberian obat sudah dihentikan pada slot sebelumnya"})
 		return
 	}
 

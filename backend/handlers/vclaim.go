@@ -757,12 +757,12 @@ func VClaimGetRujukanByVisit(c *gin.Context) {
 			if !sepFound && visit.RegistrationID > 0 {
 				sepFound = database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
 			}
-			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+			if err != nil && c.Query("sync") == "true" && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
 				err = database.DB.Where("no_sep = ? AND status = ?", strings.TrimSpace(activeSEP.NoSEP), "active").
 					Order("created_at DESC").
 					First(&referral).Error
 			}
-			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+			if err != nil && c.Query("sync") == "true" && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
 				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 					tglMulai := visit.CreatedAt.Add(-24 * time.Hour).Format("2006-01-02")
 					tglAkhir := time.Now().Format("2006-01-02")
@@ -2728,8 +2728,8 @@ func GetSPRIByVisit(c *gin.Context) {
 					First(&spri).Error
 			}
 
-			// Auto-sync dari BPJS VClaim bila SPRI sudah terbit di BPJS namun belum tersimpan/tertaut di lokal
-			if err != nil && len(cardCandidates) > 0 && reg.PatientID > 0 {
+			// Auto-sync dari BPJS VClaim hanya jika diminta secara eksplisit (?sync=true)
+			if err != nil && c.Query("sync") == "true" && len(cardCandidates) > 0 && reg.PatientID > 0 {
 				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 					var matched *bpjs.ListRencanaKontrolItem
 					var matchedCard string
@@ -3984,12 +3984,12 @@ func GetSuratKontrolByVisit(c *gin.Context) {
 			if !sepFound && visit.RegistrationID > 0 {
 				sepFound = database.DB.Where("registration_id = ? AND status != ?", visit.RegistrationID, "batal").Order("created_at DESC").First(&activeSEP).Error == nil
 			}
-			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
+			if err != nil && c.Query("sync") == "true" && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" {
 				err = database.DB.Where("no_sep = ? AND status = ?", strings.TrimSpace(activeSEP.NoSEP), "active").
 					Order("created_at DESC").
 					First(&suratKontrol).Error
 			}
-			if err != nil && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" && strings.TrimSpace(activeSEP.NoKartu) != "" {
+			if err != nil && c.Query("sync") == "true" && sepFound && strings.TrimSpace(activeSEP.NoSEP) != "" && strings.TrimSpace(activeSEP.NoKartu) != "" {
 				if client, cErr := bpjs.NewVClaimClient(); cErr == nil {
 					items := fetchBPJSRencanaKontrolByNoKartu(client, activeSEP.NoKartu, visit.CreatedAt)
 					var matched *bpjs.ListRencanaKontrolItem

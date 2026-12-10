@@ -49,9 +49,8 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			logs.GET("/stats", handlers.GetBPJSSyncStats)
 		}
 
-		// Poli mapping
+		// Poli & Doctor mapping (GET open for authenticated selects/lookups)
 		mapping := bpjs.Group("/mapping")
-		mapping.Use(middleware.RequirePermission("integrations.view"))
 		{
 			// Poli mapping
 			mapping.GET("/poli", handlers.GetBPJSPoliMappings)

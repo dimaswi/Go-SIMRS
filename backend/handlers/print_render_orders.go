@@ -37,10 +37,12 @@ func printPrescriptionImpl(c *gin.Context) {
 		Preload("SourceVisit.Registration.Patient").
 		Preload("SourceVisit.Doctor").
 		Preload("SourceVisit.Room").
+		Preload("SourceVisit.Bed.RoomUnit").
 		Preload("SourceVisit.Registration.DestinationRoom").
 		Preload("PharmacyVisit.Registration.Patient").
 		Preload("PharmacyVisit.Doctor").
 		Preload("PharmacyVisit.Room").
+		Preload("PharmacyVisit.Bed.RoomUnit").
 		Preload("PharmacyVisit.Registration.DestinationRoom").
 		Preload("Registration.Patient").
 		Preload("Registration.DestinationRoom").
@@ -301,6 +303,21 @@ func printPrescriptionImpl(c *gin.Context) {
 		roomName = visit.Room.Name
 	} else if visit.Registration != nil && visit.Registration.DestinationRoom != nil {
 		roomName = visit.Registration.DestinationRoom.Name
+	}
+	if visit.Bed != nil {
+		roomParts := []string{}
+		if roomName != "" && roomName != "-" {
+			roomParts = append(roomParts, roomName)
+		}
+		if visit.Bed.RoomUnit != nil && strings.TrimSpace(visit.Bed.RoomUnit.Name) != "" {
+			roomParts = append(roomParts, strings.TrimSpace(visit.Bed.RoomUnit.Name))
+		}
+		if strings.TrimSpace(visit.Bed.BedNumber) != "" {
+			roomParts = append(roomParts, "Bed "+strings.TrimSpace(visit.Bed.BedNumber))
+		}
+		if len(roomParts) > 0 {
+			roomName = strings.Join(roomParts, " / ")
+		}
 	}
 	pdf.SetXY(rightValX, y)
 	pdf.MultiCell(rightValW, lineH, roomName, "", "L", false)
@@ -1553,18 +1570,54 @@ func printRadiologyResultImpl(c *gin.Context) {
 				value = result.Value
 			}
 
+			if pdf.GetY() > 265 {
+				pdf.AddPage()
+			}
+			yStart := pdf.GetY()
+
+			// Measure & draw wrapped value in right column (120mm)
+			pdf.SetXY(marginLeft+60, yStart+0.5)
+			pdf.MultiCell(120, 5, value, "", "L", false)
+			yRightEnd := pdf.GetY()
+
+			// Measure & draw parameter name in left column (60mm)
+			pdf.SetXY(marginLeft, yStart+0.5)
+			pdf.MultiCell(60, 5, "  "+paramName, "", "L", false)
+			yLeftEnd := pdf.GetY()
+
+			rowEnd := yRightEnd
+			if yLeftEnd > rowEnd {
+				rowEnd = yLeftEnd
+			}
+			if rowEnd < yStart+6 {
+				rowEnd = yStart + 6
+			} else {
+				rowEnd += 0.5
+			}
+
 			pdf.SetDashPattern([]float64{1, 1}, 0) // Dashed
-			pdf.CellFormat(60, 6, "  "+paramName, "B", 0, "L", false, 0, "")
-			pdf.CellFormat(120, 6, value, "B", 1, "L", false, 0, "")
+			pdf.Line(marginLeft, rowEnd, marginLeft+180, rowEnd)
+			pdf.SetY(rowEnd)
 		}
 
 		if item.Notes != "" {
 			pdf.SetDashPattern([]float64{}, 0) // Solid
+			if pdf.GetY() > 265 {
+				pdf.AddPage()
+			}
+			yStart := pdf.GetY()
 			pdf.SetFont("Arial", "B", 9)
-			pdf.CellFormat(60, 5, "Catatan:", "", 0, "L", false, 0, "")
+			pdf.SetXY(marginLeft, yStart+0.5)
+			pdf.CellFormat(60, 5, "  Catatan:", "", 0, "L", false, 0, "")
 			pdf.SetFont("Arial", "", 9)
-			pdf.CellFormat(120, 5, item.Notes, "", 1, "L", false, 0, "")
-			pdf.CellFormat(180, 0, "", "T", 1, "L", false, 0, "")
+			pdf.SetXY(marginLeft+60, yStart+0.5)
+			pdf.MultiCell(120, 5, item.Notes, "", "L", false)
+			rowEnd := pdf.GetY() + 0.5
+			if rowEnd < yStart+6 {
+				rowEnd = yStart + 6
+			}
+			pdf.Line(marginLeft, rowEnd, marginLeft+180, rowEnd)
+			pdf.SetY(rowEnd)
 		}
 	}
 	pdf.SetDashPattern([]float64{}, 0) // Reset to solid

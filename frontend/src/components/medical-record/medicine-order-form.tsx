@@ -898,11 +898,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       toast({ variant: "destructive", title: "Nama racikan wajib diisi" });
       return;
     }
-    if (!editingRacikanMeta.dosage.trim() || !editingRacikanMeta.instructions.trim()) {
+    if (!editingRacikanMeta.instructions.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi dosis dan signa racikan.",
+        description: "Lengkapi signa / aturan pakai racikan.",
       });
       return;
     }
@@ -977,11 +977,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       });
       return;
     }
-    if (!racikanDraft.dosage.trim() || !racikanDraft.instructions.trim()) {
+    if (!racikanDraft.instructions.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi dosis dan signa racikan.",
+        description: "Lengkapi signa / aturan pakai racikan.",
       });
       return;
     }
@@ -2049,7 +2049,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   </div>
                                 </div>
 
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-2 gap-3">
                                   <div className="space-y-1.5">
                                     <Label className="text-xs font-medium">Jumlah Hasil</Label>
                                     <Input
@@ -2064,14 +2064,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                     <Input
                                       value={racikanDraft.unit}
                                       onChange={(e) => handleUpdateRacikanDraft("unit", e.target.value)}
-                                    />
-                                  </div>
-                                  <div className="space-y-1.5">
-                                    <Label className="text-xs font-medium">Dosis</Label>
-                                    <Input
-                                      value={racikanDraft.dosage}
-                                      onChange={(e) => handleUpdateRacikanDraft("dosage", e.target.value)}
-                                      placeholder="Contoh: 1 bungkus"
                                     />
                                   </div>
                                 </div>
@@ -2669,7 +2661,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-2 gap-3">
                               <div className="space-y-1.5">
                                 <Label className="text-xs font-medium">Jumlah Hasil</Label>
                                 <Input
@@ -2686,15 +2678,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                 <Input
                                   value={editingRacikanMeta.unit}
                                   onChange={(e) => setEditingRacikanMeta((prev) => ({ ...prev, unit: e.target.value }))}
-                                />
-                              </div>
-                              <div className="space-y-1.5">
-                                <Label className="text-xs font-medium">Dosis</Label>
-                                <Input
-                                  value={editingRacikanMeta.dosage}
-                                  onChange={(e) =>
-                                    setEditingRacikanMeta((prev) => ({ ...prev, dosage: e.target.value }))
-                                  }
                                 />
                               </div>
                             </div>
@@ -2875,7 +2858,12 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                     <Button
                       size="sm"
                       className="h-8 rounded-none text-xs w-full sm:w-auto"
-                      disabled={submitting || orderItems.length === 0 || !hasPermission("medicine_orders.create") || readOnly}
+                      disabled={
+                  submitting ||
+                  orderItems.length === 0 ||
+                  !(hasPermission("medicine_orders.create") || hasPermission("medical_records.medicine_order")) ||
+                  readOnly
+                }
                       onClick={handleSubmitOrder}
                     >
                       {submitting ? (

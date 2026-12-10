@@ -117,9 +117,24 @@ export function Combobox({
               setSearch(nextValue)
               onSearchChange?.(nextValue)
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && canUseCustomValue) {
+                const hasFilteredOptionMatch = options.some(
+                  (option) =>
+                    option.value.toLowerCase().includes(trimmedSearch.toLowerCase()) ||
+                    option.label.toLowerCase().includes(trimmedSearch.toLowerCase())
+                )
+                if (!hasFilteredOptionMatch) {
+                  e.preventDefault()
+                  onValueChange?.(trimmedSearch)
+                  setSearch("")
+                  setOpen(false)
+                }
+              }
+            }}
           />
           <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandEmpty>{canUseCustomValue ? null : emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
@@ -142,20 +157,24 @@ export function Combobox({
                   />
                 </CommandItem>
               ))}
-              {canUseCustomValue && (
-                <CommandItem
-                  value={trimmedSearch}
-                  onSelect={() => {
-                    onValueChange?.(trimmedSearch)
-                    setSearch("")
-                    setOpen(false)
-                  }}
-                >
-                  {customValueLabel ? customValueLabel(trimmedSearch) : `Gunakan "${trimmedSearch}"`}
-                </CommandItem>
-              )}
             </CommandGroup>
           </CommandList>
+          {canUseCustomValue && (
+            <div className="border-t p-1">
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onValueChange?.(trimmedSearch)
+                  setSearch("")
+                  setOpen(false)
+                }}
+              >
+                {customValueLabel ? customValueLabel(trimmedSearch) : `Gunakan "${trimmedSearch}"`}
+              </button>
+            </div>
+          )}
         </Command>
       </PopoverContent>
     </Popover>

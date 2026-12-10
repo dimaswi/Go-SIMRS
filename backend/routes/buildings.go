@@ -12,9 +12,9 @@ func SetupBuildingRoutes(r *gin.Engine) {
 	buildings := r.Group("/api/buildings")
 	buildings.Use(middleware.AuthMiddleware())
 	{
-		// Building CRUD
-		buildings.GET("", middleware.RequirePermission("buildings.view"), handlers.GetBuildings)
-		buildings.GET("/:id", middleware.RequirePermission("buildings.view"), handlers.GetBuilding)
+		// Building CRUD (GET open for selects/lookups)
+		buildings.GET("", handlers.GetBuildings)
+		buildings.GET("/:id", handlers.GetBuilding)
 		buildings.POST("", middleware.RequirePermission("buildings.create"), handlers.CreateBuilding)
 		buildings.PUT("/:id", middleware.RequirePermission("buildings.update"), handlers.UpdateBuilding)
 		buildings.DELETE("/:id", middleware.RequirePermission("buildings.delete"), handlers.DeleteBuilding)
@@ -22,14 +22,14 @@ func SetupBuildingRoutes(r *gin.Engine) {
 		// Building-Room assignment
 		buildings.POST("/:id/rooms", middleware.RequirePermission("buildings.update"), handlers.AssignRoomToBuilding)
 		buildings.DELETE("/:id/rooms/:room_id", middleware.RequirePermission("buildings.update"), handlers.UnassignRoomFromBuilding)
-		buildings.GET("/:id/rooms", middleware.RequirePermission("buildings.view"), handlers.GetBuildingRooms)
+		buildings.GET("/:id/rooms", handlers.GetBuildingRooms)
 	}
 
 	// Floor Plan Layout (shared across buildings)
 	floorPlan := r.Group("/api/floor-plan")
 	floorPlan.Use(middleware.AuthMiddleware())
 	{
-		floorPlan.GET("/layout", middleware.RequirePermission("buildings.view"), handlers.GetFloorPlanLayout)
+		floorPlan.GET("/layout", handlers.GetFloorPlanLayout)
 		floorPlan.PUT("/layout", middleware.RequirePermission("buildings.update"), handlers.SaveFloorPlanLayout)
 	}
 

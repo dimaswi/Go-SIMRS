@@ -13,9 +13,9 @@ func setupMedicineOrderRoutes(router *gin.RouterGroup) {
 	{
 		// Doctor private templates
 		orders.GET("/templates", handlers.GetDoctorMedicineTemplates)
-		orders.POST("/templates", middleware.RequirePermission("medicine_orders.create"), handlers.CreateDoctorMedicineTemplate)
-		orders.PUT("/templates/:id", middleware.RequirePermission("medicine_orders.update"), handlers.UpdateDoctorMedicineTemplate)
-		orders.DELETE("/templates/:id", middleware.RequirePermission("medicine_orders.cancel"), handlers.DeleteDoctorMedicineTemplate)
+		orders.POST("/templates", middleware.RequireAnyPermission("medicine_orders.create", "medical_records.medicine_order"), handlers.CreateDoctorMedicineTemplate)
+		orders.PUT("/templates/:id", middleware.RequireAnyPermission("medicine_orders.update", "medical_records.medicine_order"), handlers.UpdateDoctorMedicineTemplate)
+		orders.DELETE("/templates/:id", middleware.RequireAnyPermission("medicine_orders.cancel", "medical_records.medicine_order"), handlers.DeleteDoctorMedicineTemplate)
 
 		// Get all medicine orders (with filters) - accessible by doctors and pharmacists
 		orders.GET("", handlers.GetMedicineOrders)
@@ -30,13 +30,13 @@ func setupMedicineOrderRoutes(router *gin.RouterGroup) {
 		orders.GET("/:id", handlers.GetMedicineOrder)
 
 		// Create new medicine order (from doctor)
-		orders.POST("", middleware.RequirePermission("medicine_orders.create"), handlers.CreateMedicineOrder)
+		orders.POST("", middleware.RequireAnyPermission("medicine_orders.create", "medical_records.medicine_order"), handlers.CreateMedicineOrder)
 
 		// Update medicine order (only pending orders)
-		orders.PUT("/:id", middleware.RequirePermission("medicine_orders.update"), handlers.UpdateMedicineOrder)
+		orders.PUT("/:id", middleware.RequireAnyPermission("medicine_orders.update", "medical_records.medicine_order"), handlers.UpdateMedicineOrder)
 
 		// Cancel medicine order
-		orders.POST("/:id/cancel", middleware.RequirePermission("medicine_orders.cancel"), handlers.CancelMedicineOrder)
+		orders.POST("/:id/cancel", middleware.RequireAnyPermission("medicine_orders.cancel", "medical_records.medicine_order"), handlers.CancelMedicineOrder)
 
 		// Recalculate order status (fix inconsistent status)
 		orders.POST("/:id/recalculate", middleware.RequirePermission("pharmacy.edit"), handlers.RecalculateOrderStatus)

@@ -222,7 +222,7 @@ export function UnitTransferForm({
   }
 
   return (
-    <div className="-mx-4 sm:-mx-5 -my-4 sm:-my-5">
+    <div className="-mx-4 sm:-mx-5 -my-4 sm:-my-5 flex-1 flex flex-col">
       {/* Inline Sub-Tabs */}
       <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 px-4 sm:px-5">
         <div className="flex gap-6">
@@ -268,7 +268,7 @@ export function UnitTransferForm({
 
       {/* Form Tab */}
       {activeTab === "form" && !readOnly && (
-        <fieldset disabled={saving} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
+        <fieldset disabled={saving} className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {/* Room Selection */}
           <div className="p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -445,34 +445,36 @@ export function UnitTransferForm({
               </div>
             )}
           </div>
-
-          {/* Action Buttons */}
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/40 dark:bg-neutral-900/20 flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleReset}
-              disabled={saving}
-              className="h-8 rounded-none text-xs gap-1.5"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={saving || !selectedRoomId}
-              className="h-8 rounded-none text-xs gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              Simpan Mutasi
-            </Button>
-          </div>
         </fieldset>
+      )}
+
+      {activeTab === "form" && !readOnly && (
+        <div className="mt-auto sticky bottom-0 z-10 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 sm:px-5 py-2.5 flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleReset}
+            disabled={saving}
+            className="h-8 rounded-none text-xs gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </Button>
+          <Button
+            type="button"
+            data-exclude-footer-action="true"
+            onClick={handleSubmit}
+            disabled={saving || !selectedRoomId}
+            className="h-8 rounded-none text-xs gap-1.5"
+          >
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            Simpan Mutasi
+          </Button>
+        </div>
       )}
 
       {/* Form Tab - readOnly */}

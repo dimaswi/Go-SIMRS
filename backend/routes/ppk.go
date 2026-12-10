@@ -9,7 +9,6 @@ import (
 
 func setupPPKRoutes(rg *gin.RouterGroup) {
 	ppk := rg.Group("/ppk")
-	ppk.Use(middleware.RequirePermission("master_data.view"))
 	{
 		ppk.GET("", handlers.GetPPKList)
 		ppk.GET("/:id", handlers.GetPPKByID)

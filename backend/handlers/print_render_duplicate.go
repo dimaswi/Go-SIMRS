@@ -438,29 +438,59 @@ func printBillingImpl(c *gin.Context) {
 		billing.RemainingAmount = remaining
 	}
 
-	// Get patient data
-	if billing.Registration == nil || billing.Registration.Patient == nil {
+	// Get patient data (or synthetic buyer data for OTC pharmacy sales)
+	var patient *models.Patient
+	isOtc := billing.BillingSource == "pharmacy_otc"
+	if billing.Registration != nil && billing.Registration.Patient != nil {
+		patient = billing.Registration.Patient
+	} else if isOtc {
+		buyerName := strings.TrimSpace(billing.CustomerName)
+		if buyerName == "" {
+			buyerName = "Pembeli Umum"
+		}
+		patient = &models.Patient{
+			NamaLengkap: buyerName,
+			NoRM:        "OTC",
+			NIK:         "-",
+			AlamatKTP:   "-",
+		}
+	} else {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Patient data not found"})
 		return
 	}
-	patient := billing.Registration.Patient
 
 	// Get hospital info
 	hospitalInfo := getHospitalInfo()
 
-	// Create PDF
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.SetMargins(15, 15, 15)
-	pdf.SetAutoPageBreak(true, 15)
-	pdf.AddPage()
-
-	// Header
+	// Header metadata
 	queueNumber := ""
 	if billing.Registration != nil && billing.Registration.Queue != nil && billing.Registration.Queue.QueueNumber != "" {
 		queueNumber = billing.Registration.Queue.QueueNumber
 	} else if billing.Visit != nil && billing.Visit.RoomQueue != nil && billing.Visit.RoomQueue.QueueNumber != "" {
 		queueNumber = billing.Visit.RoomQueue.QueueNumber
 	}
+
+	// Thermal 80mm receipt mode
+	if printMode == "thermal80" {
+		thermalPDF := renderBillingThermal80PDF(billing, patient, hospitalInfo, queueNumber)
+		var buf bytes.Buffer
+		if err := thermalPDF.Output(&buf); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate PDF thermal"})
+			return
+		}
+		filename := fmt.Sprintf("Struk_Thermal_%s.pdf", billing.BillingNumber)
+		c.Header("Content-Type", "application/pdf")
+		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+		c.Data(http.StatusOK, "application/pdf", buf.Bytes())
+		return
+	}
+
+	// Create PDF (A4)
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(15, 15, 15)
+	pdf.SetAutoPageBreak(true, 15)
+	pdf.AddPage()
+
 	headerSubtitle := "No: " + billing.BillingNumber
 	if queueNumber != "" {
 		headerSubtitle += " | Antrian: " + queueNumber
@@ -516,9 +546,11 @@ func printBillingImpl(c *gin.Context) {
 	pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
 	pdf.CellFormat(rightColWidth, 5, nik, "", 0, "", false, 0, "")
 	pdf.CellFormat(gapWidth, 5, "", "", 0, "", false, 0, "")
-	regNumber := ""
+	regNumber := "-"
 	if billing.Registration != nil {
 		regNumber = billing.Registration.RegistrationNumber
+	} else if billing.BillingSource == "pharmacy_otc" {
+		regNumber = billing.BillingNumber
 	}
 	pdf.CellFormat(leftColWidth, 5, "No. Registrasi", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
@@ -1764,7 +1796,9 @@ func renderStandaloneKwitansiPDF(pdf *gofpdf.Fpdf, billing models.Billing, patie
 		visitSummary = billing.Visit.Room.Name
 	}
 	purposeText := fmt.Sprintf("Pembayaran biaya pelayanan kesehatan pasien a.n. %s", patient.NamaLengkap)
-	if visitSummary != "" {
+	if billing.BillingSource == "pharmacy_otc" {
+		purposeText = fmt.Sprintf("Pembayaran Penjualan apotek a.n. %s", patient.NamaLengkap)
+	} else if visitSummary != "" {
 		purposeText += fmt.Sprintf(" (%s)", visitSummary)
 	}
 	yBefore = pdf.GetY()
@@ -1905,4 +1939,169 @@ func renderStandaloneKwitansiPDF(pdf *gofpdf.Fpdf, billing models.Billing, patie
 	pdf.Ln(6)
 	pdf.SetFont("Arial", "I", 8)
 	pdf.CellFormat(0, 4, "Dokumen ini dicetak secara otomatis oleh sistem SIMRS.", "", 1, "C", false, 0, "")
+}
+
+func renderBillingThermal80PDF(billing models.Billing, patient *models.Patient, hospitalInfo HospitalInfo, queueNumber string) *gofpdf.Fpdf {
+	// Estimate height dynamically for 80mm continuous thermal roll
+	itemLines := len(billing.Items)*2 + 4
+	estHeight := float64(115 + itemLines*5)
+	if estHeight < 140 {
+		estHeight = 140
+	}
+
+	pdf := gofpdf.NewCustom(&gofpdf.InitType{
+		UnitStr: "mm",
+		Size:    gofpdf.SizeType{Wd: 80, Ht: estHeight},
+	})
+	pdf.SetMargins(4, 5, 4)
+	pdf.SetAutoPageBreak(true, 6)
+	pdf.AddPage()
+
+	usableW := 72.0
+
+	// Hospital Header
+	pdf.SetFont("Arial", "B", 9)
+	pdf.MultiCell(usableW, 4, strings.ToUpper(hospitalInfo.Name), "", "C", false)
+	if strings.TrimSpace(hospitalInfo.Address) != "" {
+		pdf.SetFont("Arial", "", 7)
+		pdf.MultiCell(usableW, 3.3, hospitalInfo.Address, "", "C", false)
+	}
+	if strings.TrimSpace(hospitalInfo.Phone) != "" {
+		pdf.SetFont("Arial", "", 7)
+		pdf.CellFormat(usableW, 3.3, "Telp: "+hospitalInfo.Phone, "", 1, "C", false, 0, "")
+	}
+
+	pdf.Ln(1.5)
+	pdf.SetLineWidth(0.2)
+	y := pdf.GetY()
+	pdf.Line(4, y, 76, y)
+	pdf.Ln(2)
+
+	// Title
+	pdf.SetFont("Arial", "B", 9)
+	title := "STRUK PEMBAYARAN"
+	if billing.BillingSource == "pharmacy_otc" {
+		title = "STRUK PENJUALAN APOTEK"
+	}
+	pdf.CellFormat(usableW, 4.5, title, "", 1, "C", false, 0, "")
+
+	receiptDate := formatDateIndonesian(time.Now()) + " " + time.Now().Format("15:04")
+	if billing.PaidAt != nil {
+		receiptDate = formatDateIndonesian(*billing.PaidAt) + " " + billing.PaidAt.Format("15:04")
+	} else if billing.FinalizedAt != nil {
+		receiptDate = formatDateIndonesian(*billing.FinalizedAt) + " " + billing.FinalizedAt.Format("15:04")
+	}
+
+	paymentMethod := billing.PaymentMethod
+	switch paymentMethod {
+	case "", "umum":
+		paymentMethod = "Umum"
+	case "bpjs":
+		paymentMethod = "BPJS"
+	case "insurance":
+		paymentMethod = "Asuransi"
+	case "cash":
+		paymentMethod = "Tunai"
+	}
+
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.CellFormat(20, 3.8, "No. Tagihan", "", 0, "L", false, 0, "")
+	pdf.CellFormat(usableW-20, 3.8, ": "+billing.BillingNumber, "", 1, "L", false, 0, "")
+	pdf.CellFormat(20, 3.8, "Tanggal", "", 0, "L", false, 0, "")
+	pdf.CellFormat(usableW-20, 3.8, ": "+receiptDate, "", 1, "L", false, 0, "")
+	if billing.BillingSource == "pharmacy_otc" {
+		pdf.CellFormat(20, 3.8, "Pembeli", "", 0, "L", false, 0, "")
+		pdf.CellFormat(usableW-20, 3.8, ": "+truncateText(patient.NamaLengkap, 28), "", 1, "L", false, 0, "")
+		if strings.TrimSpace(billing.CustomerPhone) != "" {
+			pdf.CellFormat(20, 3.8, "No. HP", "", 0, "L", false, 0, "")
+			pdf.CellFormat(usableW-20, 3.8, ": "+billing.CustomerPhone, "", 1, "L", false, 0, "")
+		}
+	} else {
+		pdf.CellFormat(20, 3.8, "Pasien", "", 0, "L", false, 0, "")
+		pdf.CellFormat(usableW-20, 3.8, ": "+truncateText(patient.NamaLengkap, 28), "", 1, "L", false, 0, "")
+		pdf.CellFormat(20, 3.8, "No. RM", "", 0, "L", false, 0, "")
+		pdf.CellFormat(usableW-20, 3.8, ": "+patient.NoRM, "", 1, "L", false, 0, "")
+	}
+	if queueNumber != "" {
+		pdf.CellFormat(20, 3.8, "Antrian", "", 0, "L", false, 0, "")
+		pdf.CellFormat(usableW-20, 3.8, ": "+queueNumber, "", 1, "L", false, 0, "")
+	}
+	pdf.CellFormat(20, 3.8, "Metode", "", 0, "L", false, 0, "")
+	pdf.CellFormat(usableW-20, 3.8, ": "+paymentMethod+" ("+formatBillingStatusLabel(billing.Status)+")", "", 1, "L", false, 0, "")
+
+	pdf.Ln(1.5)
+	y = pdf.GetY()
+	pdf.Line(4, y, 76, y)
+	pdf.Ln(1.5)
+
+	// Items
+	if len(billing.Items) == 0 {
+		pdf.SetFont("Arial", "I", 7.5)
+		pdf.CellFormat(usableW, 4, "Tidak ada rincian item.", "", 1, "C", false, 0, "")
+	} else {
+		for _, item := range billing.Items {
+			pdf.SetFont("Arial", "B", 7.5)
+			pdf.MultiCell(usableW, 3.6, item.Description, "", "L", false)
+			pdf.SetFont("Arial", "", 7.5)
+			qtyPrice := fmt.Sprintf("  %d x %s", item.Quantity, formatCurrency(item.UnitPrice))
+			pdf.CellFormat(42, 3.6, qtyPrice, "", 0, "L", false, 0, "")
+			pdf.CellFormat(30, 3.6, formatCurrency(item.Subtotal), "", 1, "R", false, 0, "")
+		}
+	}
+
+	pdf.Ln(1)
+	y = pdf.GetY()
+	pdf.Line(4, y, 76, y)
+	pdf.Ln(1.5)
+
+	// Totals
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.CellFormat(38, 4, "Subtotal", "", 0, "L", false, 0, "")
+	pdf.CellFormat(34, 4, formatCurrency(billing.TotalAmount), "", 1, "R", false, 0, "")
+
+	if billing.DiscountAmount > 0 {
+		pdf.CellFormat(38, 4, "Diskon", "", 0, "L", false, 0, "")
+		pdf.CellFormat(34, 4, "- "+formatCurrency(billing.DiscountAmount), "", 1, "R", false, 0, "")
+	}
+	if billing.AdjustAmount != 0 {
+		adjPrefix := "+ "
+		if billing.AdjustAmount < 0 {
+			adjPrefix = ""
+		}
+		pdf.CellFormat(38, 4, "Penyesuaian", "", 0, "L", false, 0, "")
+		pdf.CellFormat(34, 4, adjPrefix+formatCurrency(billing.AdjustAmount), "", 1, "R", false, 0, "")
+	}
+
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.CellFormat(38, 4.8, "TOTAL TAGIHAN", "", 0, "L", false, 0, "")
+	pdf.CellFormat(34, 4.8, formatCurrency(billing.FinalAmount), "", 1, "R", false, 0, "")
+
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.CellFormat(38, 4, "Dibayar", "", 0, "L", false, 0, "")
+	pdf.CellFormat(34, 4, formatCurrency(billing.PaidAmount), "", 1, "R", false, 0, "")
+
+	if billing.RemainingAmount > 0 {
+		pdf.SetFont("Arial", "B", 7.5)
+		pdf.CellFormat(38, 4, "Sisa Tagihan", "", 0, "L", false, 0, "")
+		pdf.CellFormat(34, 4, formatCurrency(billing.RemainingAmount), "", 1, "R", false, 0, "")
+	}
+
+	pdf.Ln(2)
+	y = pdf.GetY()
+	pdf.Line(4, y, 76, y)
+	pdf.Ln(2)
+
+	signCashierName := "Petugas Kasir"
+	if billing.FinalizedBy != nil && billing.FinalizedBy.FullName != "" {
+		signCashierName = billing.FinalizedBy.FullName
+	} else if billing.GeneratedBy != nil && billing.GeneratedBy.FullName != "" {
+		signCashierName = billing.GeneratedBy.FullName
+	}
+
+	pdf.SetFont("Arial", "", 7)
+	pdf.CellFormat(usableW, 3.6, "Kasir: "+signCashierName, "", 1, "C", false, 0, "")
+	pdf.SetFont("Arial", "I", 7)
+	pdf.CellFormat(usableW, 3.6, "Terima kasih atas kunjungan Anda.", "", 1, "C", false, 0, "")
+
+	return pdf
 }

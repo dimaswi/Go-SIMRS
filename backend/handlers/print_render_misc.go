@@ -489,13 +489,16 @@ func formatMedicineSigna(dosage, frequency, instructions, medicineName string) s
 		instructions = ""
 	}
 
-	// If one contains the other, keep only the longer one
+	// If both frequency and instructions exist, prefer the latest complete signa (instructions)
 	if frequency != "" && instructions != "" {
 		fLower := strings.ToLower(frequency)
 		iLower := strings.ToLower(instructions)
-		if strings.Contains(iLower, fLower) {
+		normF := strings.ReplaceAll(fLower, " ", "")
+		normI := strings.ReplaceAll(iLower, " ", "")
+		instrHasDigit := strings.ContainsAny(iLower, "0123456789")
+		if normF == normI || strings.Contains(iLower, fLower) || strings.Contains(normI, normF) || instrHasDigit {
 			frequency = ""
-		} else if strings.Contains(fLower, iLower) {
+		} else if strings.Contains(fLower, iLower) || strings.Contains(normF, normI) {
 			instructions = ""
 		}
 	}

@@ -53,7 +53,7 @@ import {
   type VClaimReferralLocal,
   type VClaimSPRIResponse,
 } from "@/lib/api/vclaim";
-import { type Room } from "@/lib/api/rooms";
+import { roomsApi, schedulesApi, type Room } from "@/lib/api/rooms";
 
 // Type for available doctor from schedule
 interface AvailableDoctor {
@@ -222,13 +222,13 @@ const dischargeDrawerMeta: Record<string, { title: string; description: string; 
   },
   kontrol: {
     title: "Pemulangan Pasien (Kontrol)",
-    description: "Catat status pulang kontrol dan kondisi pasien. Penerbitan SKDP / jadwal kontrol dilakukan di tab SPRI / SKDP / Rujuk.",
+    description: "Catat status pulang kontrol, jadwal kontrol SIMRS, dan kondisi pasien. Untuk Surat Kontrol BPJS VClaim dapat diterbitkan di tab BPJS.",
     metaLabel: "KONTROL",
     icon: Calendar,
   },
   rujuk: {
     title: "Pemulangan Pasien (Rujuk)",
-    description: "Catat status pulang rujuk dan kondisi pasien. Penerbitan surat rujukan dilakukan di tab SPRI / SKDP / Rujuk.",
+    description: "Catat status pulang rujuk dan data surat rujuk pasien umum/non-BPJS. Untuk Rujukan BPJS VClaim dapat diterbitkan di tab BPJS.",
     metaLabel: "RUJUK",
     icon: Ambulance,
   },
@@ -265,6 +265,40 @@ export function DischargeDrawer({
   const meta =
     dischargeDrawerMeta[isAPS ? "aps" : selectedOutcome] ||
     dischargeDrawerMeta.pulang;
+
+  const [followUpRooms, setFollowUpRooms] = useState<Room[]>([]);
+  const [availableDoctors, setAvailableDoctors] = useState<AvailableDoctor[]>([]);
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+
+  useEffect(() => {
+    if (!open || selectedOutcome !== "kontrol") return;
+    roomsApi
+      .getAll({ limit: 1000, is_active: "true" })
+      .then((res) => {
+        const all = res.data?.data || [];
+        setFollowUpRooms(all.filter((r: Room) => r.service_type === "rawat_jalan"));
+      })
+      .catch(() => setFollowUpRooms([]));
+  }, [open, selectedOutcome]);
+
+  useEffect(() => {
+    if (!open || selectedOutcome !== "kontrol" || !formData.follow_up_room_id || !formData.follow_up_date) {
+      setAvailableDoctors([]);
+      return;
+    }
+    setLoadingDoctors(true);
+    schedulesApi
+      .getAvailableDoctorsByDate(formData.follow_up_room_id, formData.follow_up_date)
+      .then((res) => {
+        const docs: AvailableDoctor[] = res.data?.data || [];
+        setAvailableDoctors(docs);
+        if (docs.length === 1 && !formData.follow_up_doctor_id) {
+          onFormChange("follow_up_doctor_id", docs[0].employee_id);
+        }
+      })
+      .catch(() => setAvailableDoctors([]))
+      .finally(() => setLoadingDoctors(false));
+  }, [open, selectedOutcome, formData.follow_up_room_id, formData.follow_up_date]);
 
   const outcomeOptions = [
     { value: "pulang", label: isAPS ? "Pulang (APS)" : "Pulang" },
@@ -404,6 +438,136 @@ export function DischargeDrawer({
           </div>
         </div>
       </div>
+
+      {/* Jadwal Kontrol SIMRS (untuk Kontrol / Umum tanpa BPJS) */}
+      {selectedOutcome === "kontrol" && (
+        <div className="py-3 first:pt-1 last:pb-1 space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Jadwal Kontrol &amp; Surat Kontrol (SIMRS / Umum)
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Tanggal Kontrol</Label>
+              <Input
+                type="date"
+                value={formData.follow_up_date || ""}
+                onChange={(e) => onFormChange("follow_up_date", e.target.value)}
+                disabled={isDisabled}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Poli Tujuan Kontrol</Label>
+              <Combobox
+                options={followUpRooms.map((r) => ({ value: String(r.id), label: r.name }))}
+                value={formData.follow_up_room_id ? String(formData.follow_up_room_id) : ""}
+                onValueChange={(val) => {
+                  onFormChange("follow_up_room_id", val ? Number(val) : undefined);
+                  onFormChange("follow_up_doctor_id", undefined);
+                }}
+                placeholder="Pilih poli kontrol..."
+                searchPlaceholder="Cari poli..."
+                disabled={isDisabled}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Dokter Tujuan</Label>
+              <Combobox
+                options={availableDoctors.map((d) => ({
+                  value: String(d.employee_id),
+                  label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
+                }))}
+                value={formData.follow_up_doctor_id ? String(formData.follow_up_doctor_id) : ""}
+                onValueChange={(val) => onFormChange("follow_up_doctor_id", val ? Number(val) : undefined)}
+                placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
+                searchPlaceholder="Cari dokter..."
+                emptyText="Tidak ada jadwal praktik pada tanggal tersebut"
+                disabled={isDisabled || loadingDoctors}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">Instruksi / Catatan Kontrol</Label>
+            <Textarea
+              placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
+              value={formData.follow_up_instruction || ""}
+              onChange={(e) => onFormChange("follow_up_instruction", e.target.value)}
+              className="min-h-[60px] resize-y text-xs rounded-md"
+              disabled={isDisabled}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Surat Rujuk (Pasien Umum / Non-BPJS) */}
+      {selectedOutcome === "rujuk" && (
+        <div className="py-3 first:pt-1 last:pb-1 space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Surat Rujuk (Pasien Umum / Non-BPJS)
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Fasilitas / RS Tujuan</Label>
+              <Input
+                placeholder="Nama RS / Faskes tujuan"
+                value={formData.referral_facility || ""}
+                onChange={(e) => onFormChange("referral_facility", e.target.value)}
+                disabled={isDisabled}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Poli / Spesialis Tujuan</Label>
+              <Input
+                placeholder="Contoh: Sp.PD, Bedah, dll"
+                value={formData.referral_specialist || ""}
+                onChange={(e) => onFormChange("referral_specialist", e.target.value)}
+                disabled={isDisabled}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Urgensi</Label>
+              <Combobox
+                options={[
+                  { value: "elektif", label: "Elektif (Terjadwal)" },
+                  { value: "urgent", label: "Urgent" },
+                  { value: "cito", label: "CITO (Segera)" },
+                ]}
+                value={formData.referral_urgency || "elektif"}
+                onValueChange={(val) => onFormChange("referral_urgency", val || "elektif")}
+                placeholder="Pilih urgensi..."
+                disabled={isDisabled}
+                className="h-8 text-xs rounded-md"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Alasan Rujuk</Label>
+              <Textarea
+                placeholder="Alasan medis pasien dirujuk..."
+                value={formData.referral_reason || ""}
+                onChange={(e) => onFormChange("referral_reason", e.target.value)}
+                className="min-h-[60px] resize-y text-xs rounded-md"
+                disabled={isDisabled}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Alamat Faskes / Catatan Rujukan</Label>
+              <Textarea
+                placeholder="Alamat faskes atau ringkasan klinis rujukan..."
+                value={formData.referral_notes || ""}
+                onChange={(e) => onFormChange("referral_notes", e.target.value)}
+                className="min-h-[60px] resize-y text-xs rounded-md"
+                disabled={isDisabled}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </DispositionSheetShell>
   );
 }
@@ -460,11 +624,11 @@ export function AdmissionDrawer({
       onOpenChange={onOpenChange}
       eyebrow="Pasien Pulang"
       title="Lanjut Rawat Inap"
-      description="Konfirmasi status lanjut rawat inap dan permintaan admisi kamar. Penerbitan SPRI dilakukan di tab SPRI / SKDP / Rujuk."
+      description="Konfirmasi status lanjut rawat inap, permintaan admisi kamar, serta SPRI lokal (untuk pasien umum). Untuk SPRI BPJS VClaim tersedia di tab BPJS."
       icon={Hospital}
       metaLabel="RAWAT INAP"
       railTitle="Lanjut Rawat Inap"
-      railDescription="Penerbitan SPRI terpisah di tab RM SPRI / SKDP / Rujuk."
+      railDescription="Permintaan Rawat Inap & SPRI Umum dibuat dari sini; SPRI BPJS VClaim di tab BPJS."
       railPoints={[
         "Pilih saran tempat tidur dan prioritas permintaan admisi bila diperlukan.",
         "Isi alasan/indikasi rawat inap untuk bagian admisi.",

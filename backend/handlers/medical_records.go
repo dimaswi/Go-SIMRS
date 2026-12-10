@@ -1867,44 +1867,29 @@ func CancelDisposition(c *gin.Context) {
 		fmt.Printf("[CancelDisposition] Cancelled outpatient visit %d\n", *disposition.OutpatientVisitID)
 	}
 
-	// Reset discharge disposition fields while preserving standalone RM letters/schedules (SPRI, SKDP/Kontrol, Rujukan)
-	if dispositionFound {
-		hasStandaloneLetters := disposition.FollowUpRegistrationID != nil ||
-			disposition.FollowUpDate != nil ||
-			disposition.FollowUpRoomID != nil ||
-			strings.TrimSpace(disposition.FollowUpInstruction) != "" ||
-			strings.TrimSpace(disposition.ReferralFacility) != "" ||
-			strings.TrimSpace(disposition.ReferralReason) != "" ||
-			strings.TrimSpace(disposition.ReferralDiagnosis) != ""
+	// Cancel scheduled follow-up registration if exists
+	if dispositionFound && disposition.FollowUpRegistrationID != nil {
+		var followUpReg models.Registration
+		if err := database.DB.First(&followUpReg, *disposition.FollowUpRegistrationID).Error; err == nil {
+			if followUpReg.Status == models.RegistrationStatusScheduled {
+				var followUpVisit models.Visit
+				if err := database.DB.Where("registration_id = ? AND status IN ?", followUpReg.ID,
+					[]string{string(models.VisitStatusScheduled), string(models.VisitStatusWaiting)}).
+					First(&followUpVisit).Error; err == nil {
+					database.DB.Where("visit_id = ?", followUpVisit.ID).Delete(&models.RoomQueue{})
+					database.DB.Delete(&followUpVisit)
+				}
+				followUpReg.Status = models.RegistrationStatusCancelled
+				database.DB.Save(&followUpReg)
+			}
+		}
+	}
 
-		if hasStandaloneLetters {
-			disposition.DispositionType = ""
-			disposition.DispositionNote = ""
-			disposition.DischargeStatus = ""
-			disposition.DischargeCondition = ""
-			disposition.DischargeInstruction = ""
-			disposition.DischargeMedication = ""
-			disposition.AdmissionType = ""
-			disposition.AdmissionWard = ""
-			disposition.AdmissionReason = ""
-			disposition.AdmissionRoomID = nil
-			disposition.AdmissionBedID = nil
-			disposition.InpatientVisitID = nil
-			disposition.OutpatientVisitID = nil
-			disposition.OutpatientRoomID = nil
-			disposition.TransferReason = ""
-			disposition.DeathTime = nil
-			disposition.DeathCause = ""
-			disposition.DischargedByID = nil
-			if err := database.DB.Save(&disposition).Error; err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mereset disposisi: " + err.Error()})
-				return
-			}
-		} else {
-			if err := database.DB.Delete(&disposition).Error; err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi: " + err.Error()})
-				return
-			}
+	// Delete disposition record when cancelled
+	if dispositionFound {
+		if err := database.DB.Delete(&disposition).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi: " + err.Error()})
+			return
 		}
 	}
 

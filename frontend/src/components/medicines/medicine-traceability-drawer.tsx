@@ -918,7 +918,7 @@ export function MedicineTraceabilityDrawer({
                   ) : filteredPatientUsages.length ? (
                     <div className="divide-y divide-border/60">
                       {filteredPatientUsages.map((usage) => {
-                        const key = `usage-${usage.order_item_id}`;
+                        const key = `usage-${usage.order_number}-${usage.order_item_id}`;
                         const open = isExpanded(key);
 
                         return (
@@ -990,7 +990,7 @@ export function MedicineTraceabilityDrawer({
                             <div className="space-y-1.5">
                               <div>No Registrasi: <span className="font-mono text-foreground">{usage.registration_number}</span></div>
                               <div>Depo Farmasi: {cleanRoomName(usage.pharmacy_room)}</div>
-                              {usage.prescriber_name ? <div>Dokter: <span className="font-medium text-foreground">{usage.prescriber_name}</span></div> : null}
+                              {usage.prescriber_name ? <div>{usage.fulfillment_type === 'pharmacy_otc' ? 'Petugas' : 'Dokter'}: <span className="font-medium text-foreground">{usage.prescriber_name}</span></div> : null}
                               {usage.dosage ? (
                                 <div>
                                   Aturan Pakai: <span className="font-medium text-foreground">{usage.dosage}</span>{' '}

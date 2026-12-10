@@ -9,7 +9,8 @@ export type MedicationTimesheetStatus =
   | 'refused'
   | 'not_available'
   | 'contraindicated'
-  | 'patient_absent';
+  | 'patient_absent'
+  | 'stopped';
 
 export type MedicationTimesheetReasonCode =
   | 'clinical_hold'
@@ -364,6 +365,7 @@ export interface MedicationTimesheetItem {
   route: string;
   duration: string;
   instructions: string;
+  stopped_at?: string;
 }
 
 export interface MedicationTimesheetEntry {

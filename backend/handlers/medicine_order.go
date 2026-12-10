@@ -146,6 +146,7 @@ func GetMedicineOrders(c *gin.Context) {
 
 	query := database.DB.
 		Preload("SourceVisit").
+		Preload("SourceVisit.Bed.RoomUnit").
 		Preload("SourceVisit.Registration").
 		Preload("SourceVisit.Registration.Patient").
 		Preload("PharmacyVisit").
@@ -225,6 +226,7 @@ func GetMedicineOrder(c *gin.Context) {
 
 	query := database.DB.
 		Preload("SourceVisit").
+		Preload("SourceVisit.Bed.RoomUnit").
 		Preload("SourceVisit.Registration").
 		Preload("SourceVisit.Registration.Patient").
 		Preload("PharmacyVisit").
@@ -595,6 +597,7 @@ func CreateMedicineOrder(c *gin.Context) {
 	// Reload order with relations
 	database.DB.
 		Preload("SourceVisit").
+		Preload("SourceVisit.Bed.RoomUnit").
 		Preload("SourceVisit.Registration").
 		Preload("SourceVisit.Registration.Patient").
 		Preload("PharmacyVisit").

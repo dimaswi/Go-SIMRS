@@ -12,50 +12,50 @@ func LoincRoutes(r *gin.RouterGroup) {
 	loinc := r.Group("/loinc")
 	loinc.Use(middleware.AuthMiddleware())
 	{
-		// LOINC Master Data (Struktur Kemkes IHS)
+		// LOINC Master Data (Struktur Kemkes IHS) - Read endpoints open for selects/autocomplete
 		master := loinc.Group("/master")
 		{
 			// List & Read
-			master.GET("", middleware.RequirePermission("integrations.view"), handlers.GetLoincMasters)
-			master.GET("/:id", middleware.RequirePermission("integrations.view"), handlers.GetLoincMaster)
+			master.GET("", handlers.GetLoincMasters)
+			master.GET("/:id", handlers.GetLoincMaster)
 
 			// Search for autocomplete (optimized for dropdown)
-			master.GET("/search", middleware.RequirePermission("integrations.view"), handlers.SearchLoincFromMaster)
+			master.GET("/search", handlers.SearchLoincFromMaster)
 
 			// Lookup by code
-			master.GET("/lookup/:code", middleware.RequirePermission("integrations.view"), handlers.LookupLoincByCode)
+			master.GET("/lookup/:code", handlers.LookupLoincByCode)
 
 			// Get filter options
-			master.GET("/kategori", middleware.RequirePermission("integrations.view"), handlers.GetLoincKategoriList)
-			master.GET("/spesimen", middleware.RequirePermission("integrations.view"), handlers.GetLoincSpesimenList)
+			master.GET("/kategori", handlers.GetLoincKategoriList)
+			master.GET("/spesimen", handlers.GetLoincSpesimenList)
 		}
 
 		// SNOMED Master Data (Read-only dari Kemkes IHS)
 		snomed := loinc.Group("/snomed")
 		{
 			// List & Read (Data Kemkes - read only)
-			snomed.GET("", middleware.RequirePermission("integrations.view"), handlers.GetSnomedMasters)
-			snomed.GET("/:id", middleware.RequirePermission("integrations.view"), handlers.GetSnomedMaster)
+			snomed.GET("", handlers.GetSnomedMasters)
+			snomed.GET("/:id", handlers.GetSnomedMaster)
 
 			// Search for autocomplete (optimized for large dataset)
-			snomed.GET("/search", middleware.RequirePermission("integrations.view"), handlers.SearchSnomedFromMaster)
+			snomed.GET("/search", handlers.SearchSnomedFromMaster)
 
 			// Lookup by code
-			snomed.GET("/lookup/:code", middleware.RequirePermission("integrations.view"), handlers.LookupSnomedByCode)
+			snomed.GET("/lookup/:code", handlers.LookupSnomedByCode)
 
 			// Get by category (not applicable for Kemkes structure)
-			snomed.GET("/category/:category", middleware.RequirePermission("integrations.view"), handlers.GetSnomedByCategory)
+			snomed.GET("/category/:category", handlers.GetSnomedByCategory)
 
 			// Get category list (not applicable for Kemkes structure)
-			snomed.GET("/categories", middleware.RequirePermission("integrations.view"), handlers.GetSnomedCategoryList)
+			snomed.GET("/categories", handlers.GetSnomedCategoryList)
 		}
 
 		// Procedure to LOINC Mapping CRUD
 		mapping := loinc.Group("/mapping")
 		{
-			mapping.GET("", middleware.RequirePermission("integrations.view"), handlers.GetProcedureLoincMappings)
-			mapping.GET("/:id", middleware.RequirePermission("integrations.view"), handlers.GetProcedureLoincMapping)
-			mapping.GET("/procedure/:procedure_id", middleware.RequirePermission("integrations.view"), handlers.GetProcedureLoincMappingByProcedure)
+			mapping.GET("", handlers.GetProcedureLoincMappings)
+			mapping.GET("/:id", handlers.GetProcedureLoincMapping)
+			mapping.GET("/procedure/:procedure_id", handlers.GetProcedureLoincMappingByProcedure)
 			mapping.POST("", middleware.RequirePermission("integrations.manage"), handlers.CreateProcedureLoincMapping)
 			mapping.PUT("/:id", middleware.RequirePermission("integrations.manage"), handlers.UpdateProcedureLoincMapping)
 			mapping.DELETE("/:id", middleware.RequirePermission("integrations.manage"), handlers.DeleteProcedureLoincMapping)

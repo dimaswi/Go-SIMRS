@@ -18,11 +18,13 @@ import {
   ArrowRight,
   XCircle,
   Trash2,
+  Printer,
 } from "lucide-react";
 import { useMasterData } from "@/hooks/useMasterData";
 import { medicalRecordsApi, type Disposition } from "@/lib/api/medical-records";
 import { admissionRequestApi } from "@/lib/api/admission-request";
 import { vclaimApi, type VClaimSPRIResponse } from "@/lib/api/vclaim";
+import { printApi } from "@/lib/api";
 import { visitsApi } from "@/lib/api/visits";
 import { registrationApi } from "@/lib/api/queue";
 import { useToast } from "@/hooks/use-toast";
@@ -390,6 +392,15 @@ export function DispositionForm({
           discharge_condition: "",
           discharge_instruction: "",
           discharge_medication: "",
+          follow_up_date: "",
+          follow_up_instruction: "",
+          follow_up_room_id: undefined,
+          follow_up_doctor_id: undefined,
+          referral_facility: "",
+          referral_specialist: "",
+          referral_urgency: "",
+          referral_reason: "",
+          referral_notes: "",
         }));
         onSave?.({} as any);
       } else {
@@ -520,6 +531,43 @@ export function DispositionForm({
         return admissionResponse.data.data.request_number;
       };
 
+      const ensureLocalSPRIIfNeeded = async () => {
+        if (spriResult) return;
+        try {
+          const spriRes = await vclaimApi.createLocalSPRI({
+            no_kartu: patientData?.no_bpjs || patientData?.nik || patientData?.no_rm || "UMUM",
+            nama: patientData?.nama_lengkap || "",
+            kelamin: patientData?.jenis_kelamin || "",
+            tgl_lahir: patientData?.tanggal_lahir ? String(patientData.tanggal_lahir).split("T")[0] : "",
+            kode_dokter: "-",
+            nama_dokter: "",
+            poli_kontrol: "-",
+            nama_poli: "Rawat Inap",
+            tgl_rencana_kontrol: new Date().toISOString().split("T")[0],
+            nama_diagnosa: formData.admission_reason || "Indikasi Rawat Inap",
+            visit_id: visitId,
+          });
+          const createdSpri = spriRes.data?.data;
+          if (createdSpri) {
+            setSpriResult({
+              id: createdSpri.id,
+              noSPRI: createdSpri.no_spri,
+              tglRencanaKontrol: createdSpri.tgl_rencana_kontrol,
+              kodeDokter: createdSpri.kode_dokter,
+              namaDokter: createdSpri.nama_dokter,
+              namaPoli: createdSpri.nama_poli,
+              namaDiagnosa: createdSpri.nama_diagnosa || "",
+              noKartu: createdSpri.no_kartu,
+              nama: createdSpri.nama,
+              kelamin: createdSpri.kelamin,
+              tglLahir: createdSpri.tgl_lahir,
+            });
+          }
+        } catch {
+          // non-fatal if local SPRI creation fails
+        }
+      };
+
       if (formData.disposition_type === "rawat_inap" && !dischargeDrawerOpen) {
         let admissionMsg = "";
         try {
@@ -530,6 +578,7 @@ export function DispositionForm({
             throw err;
           }
         }
+        await ensureLocalSPRIIfNeeded();
 
         const payload = {
           disposition_type: formData.disposition_type,
@@ -564,9 +613,17 @@ export function DispositionForm({
         } catch {
           // ignore if admission request creation not needed/blocked
         }
+        await ensureLocalSPRIIfNeeded();
       }
 
-      const payload = {
+      const isKontrolOutcome =
+        formData.disposition_type === "kontrol" || formData.discharge_status === "kontrol";
+      const isRujukOutcome =
+        formData.disposition_type === "rujuk" || formData.discharge_status === "rujuk";
+      const shouldCreateFollowUp =
+        isKontrolOutcome && Boolean(formData.follow_up_date && formData.follow_up_room_id);
+
+      const payload: Record<string, unknown> = {
         disposition_type: formData.disposition_type,
         disposition_note: formData.disposition_note,
         discharge_status: formData.discharge_status,
@@ -574,10 +631,25 @@ export function DispositionForm({
         discharge_instruction: formData.discharge_instruction,
         discharge_medication: formData.discharge_medication,
         create_admission: false,
-        create_follow_up: false,
+        create_follow_up: shouldCreateFollowUp,
       };
 
-      const response = await medicalRecordsApi.saveDisposition(visitId, payload);
+      if (isKontrolOutcome) {
+        if (formData.follow_up_date) payload.follow_up_date = formData.follow_up_date;
+        if (formData.follow_up_room_id) payload.follow_up_room_id = formData.follow_up_room_id;
+        if (formData.follow_up_doctor_id) payload.follow_up_doctor_id = formData.follow_up_doctor_id;
+        if (formData.follow_up_instruction) payload.follow_up_instruction = formData.follow_up_instruction;
+      }
+
+      if (isRujukOutcome) {
+        if (formData.referral_facility) payload.referral_facility = formData.referral_facility;
+        if (formData.referral_specialist) payload.referral_specialist = formData.referral_specialist;
+        if (formData.referral_urgency) payload.referral_urgency = formData.referral_urgency;
+        if (formData.referral_reason) payload.referral_reason = formData.referral_reason;
+        if (formData.referral_notes) payload.referral_notes = formData.referral_notes;
+      }
+
+      const response = await medicalRecordsApi.saveDisposition(visitId, payload as any);
 
       toast({
         title: "Berhasil",
@@ -733,16 +805,56 @@ export function DispositionForm({
               <p className="text-[11px] text-muted-foreground">
                 Membatalkan disposisi akan mengaktifkan kembali kunjungan ini tanpa menghapus SPRI / SKDP / Rujuk di tab RM.
               </p>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setShowCancelDialog(true)}
-                className="h-8 rounded-none text-xs gap-1.5 shrink-0"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                Batalkan Disposisi
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {(formData.disposition_type === "kontrol" || formData.discharge_status === "kontrol") &&
+                  loadedDispositionData?.follow_up_registration_id && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => printApi.suratKontrolSimrs(loadedDispositionData.follow_up_registration_id!)}
+                      className="h-8 rounded-none text-xs gap-1.5"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Cetak Surat Kontrol
+                    </Button>
+                  )}
+                {(formData.disposition_type === "rujuk" || formData.discharge_status === "rujuk") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => printApi.referralLetter(visitId)}
+                    className="h-8 rounded-none text-xs gap-1.5"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Cetak Surat Rujukan
+                  </Button>
+                )}
+                {(formData.disposition_type === "rawat_inap" || formData.discharge_status === "rawat_inap") &&
+                  spriResult?.id && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => printApi.spri(spriResult.id!)}
+                      className="h-8 rounded-none text-xs gap-1.5"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Cetak SPRI
+                    </Button>
+                  )}
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowCancelDialog(true)}
+                  className="h-8 rounded-none text-xs gap-1.5 shrink-0"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Batalkan Disposisi
+                </Button>
+              </div>
             </div>
           </div>
         )}

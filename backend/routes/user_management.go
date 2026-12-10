@@ -20,8 +20,8 @@ func setupProtectedSettingsRoutes(rg *gin.RouterGroup) {
 }
 
 func setupUserRoutes(rg *gin.RouterGroup) {
-	rg.GET("/users", middleware.RequirePermission("users.view"), handlers.GetUsers)
-	rg.GET("/users/:id", middleware.RequirePermission("users.view"), handlers.GetUser)
+	rg.GET("/users", handlers.GetUsers)
+	rg.GET("/users/:id", handlers.GetUser)
 	rg.POST("/users", middleware.RequirePermission("users.create"), handlers.CreateUser)
 	rg.PUT("/users/:id", middleware.RequirePermission("users.update"), handlers.UpdateUser)
 	rg.DELETE("/users/:id", middleware.RequirePermission("users.delete"), handlers.DeleteUser)

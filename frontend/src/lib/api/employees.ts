@@ -106,8 +106,9 @@ export const employeesApi = {
     return api.get<{ data: Employee[] }>(`/employees${queryString ? `?${queryString}` : ''}`);
   },
   
-  getLookup: (params?: { search?: string; tipe_karyawan?: string; status_kepegawaian?: string; is_active?: string; limit?: number; page?: number }) => {
+  getLookup: (params?: { id?: number; search?: string; tipe_karyawan?: string; status_kepegawaian?: string; is_active?: string; limit?: number; page?: number }) => {
     const searchParams = new URLSearchParams();
+    if (params?.id) searchParams.append('id', params.id.toString());
     if (params?.search) searchParams.append('search', params.search);
     if (params?.tipe_karyawan) searchParams.append('tipe_karyawan', params.tipe_karyawan);
     if (params?.status_kepegawaian) searchParams.append('status_kepegawaian', params.status_kepegawaian);

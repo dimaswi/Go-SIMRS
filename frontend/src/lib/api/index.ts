@@ -258,6 +258,9 @@ export type {
 } from './medicine-orders';
 
 // Procedure Orders (Radiology & Laboratory)
+export { pharmacySalesApi } from './pharmacy-sales';
+export type { PharmacySale, PharmacySaleItem, PharmacySalePayload } from './pharmacy-sales';
+
 export {
   procedureOrdersApi,
   PROCEDURE_ORDER_STATUS,

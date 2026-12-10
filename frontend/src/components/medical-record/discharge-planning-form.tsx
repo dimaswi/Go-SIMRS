@@ -209,9 +209,9 @@ export function DischargePlanningForm({
 
     const loadEmployeeName = async () => {
       try {
-        const response = await employeesApi.getById(employeeId);
+        const response = await employeesApi.getLookup({ id: employeeId });
         if (!active) return;
-        setEmployeeName((response.data?.data?.nama_lengkap || "").trim());
+        setEmployeeName((response.data?.data?.[0]?.nama_lengkap || "").trim());
       } catch {
         if (!active) return;
         setEmployeeName("");

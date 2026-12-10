@@ -40,7 +40,7 @@ func SetupBillingRoutes(router *gin.RouterGroup) {
 	tariffs := router.Group("/registration-tariffs")
 	tariffs.Use(middleware.AuthMiddleware())
 	{
-		tariffs.GET("", middleware.RequirePermission("billing.view"), handlers.GetRegistrationTariffs)
+		tariffs.GET("", handlers.GetRegistrationTariffs)
 		tariffs.POST("", middleware.RequirePermission("billing.create"), handlers.CreateRegistrationTariff)
 		tariffs.PUT("/:id", middleware.RequirePermission("billing.update"), handlers.UpdateRegistrationTariff)
 		tariffs.DELETE("/:id", middleware.RequirePermission("billing.delete"), handlers.DeleteRegistrationTariff)

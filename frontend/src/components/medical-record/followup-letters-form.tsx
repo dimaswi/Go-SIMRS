@@ -25,7 +25,6 @@ import {
   Save,
   Trash2,
   Pencil,
-  XCircle,
   ArrowRight,
   Ban,
 } from "lucide-react";
@@ -34,8 +33,6 @@ import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { medicalRecordsApi, type Disposition } from "@/lib/api/medical-records";
 import { visitsApi } from "@/lib/api/visits";
-import { registrationApi } from "@/lib/api/queue";
-import { roomsApi, schedulesApi, type Room } from "@/lib/api/rooms";
 import { ppkApi } from "@/lib/api/ppk";
 import { icd10Api } from "@/lib/api/icd";
 import { DOCUMENT_TYPES, printApi } from "@/lib/api";
@@ -49,23 +46,13 @@ import {
   type SuratKontrolResponse,
 } from "@/lib/api/vclaim";
 import { BPJSControlSection } from "./bpjs-control-section";
-import { CheckInQRCode } from "@/components/qrcode/checkin-qrcode";
 import { SearchModal } from "@/components/sep/search-modal";
 import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "./tab-indicator";
 
 type LetterSectionType = "spri" | "skdp" | "rujuk";
-type ReferralMode = "manual" | "bpjs_v1" | "bpjs_v2" | "bpjs_khusus";
-type SPRIMode = "bpjs" | "local";
-type SKDPMode = "bpjs_v1" | "bpjs_v2" | "local_skdp" | "simrs_schedule";
-
-interface AvailableDoctor {
-  employee_id: number;
-  employee_name: string;
-  start_time: string;
-  end_time: string;
-  max_patients: number;
-}
+type ReferralMode = "bpjs_v1" | "bpjs_v2" | "bpjs_khusus";
+type SKDPMode = "bpjs_v1" | "bpjs_v2";
 
 interface FollowUpLettersFormProps {
   visitId: number;
@@ -89,7 +76,6 @@ export function FollowUpLettersForm({
   const [activeSection, setActiveSection] = useState<LetterSectionType>(
     isInpatient ? "skdp" : "spri"
   );
-  const [spriMode, setSpriMode] = useState<SPRIMode>("bpjs");
   const [skdpMode, setSkdpMode] = useState<SKDPMode>("bpjs_v1");
 
   // Patient, SEP, and existing records
@@ -100,30 +86,11 @@ export function FollowUpLettersForm({
   const [spriDoc, setSpriDoc] = useState<SPRILocal | null>(null);
   const [suratKontrolDoc, setSuratKontrolDoc] = useState<SuratKontrolLocal | null>(null);
   const [bpjsReferral, setBpjsReferral] = useState<VClaimReferralLocal | null>(null);
-  const [followUpRegInfo, setFollowUpRegInfo] = useState<{
-    id: number;
-    registration_number: string;
-    scheduled_date: string;
-    room_name?: string;
-    doctor_name?: string;
-    queue_number?: string;
-  } | null>(null);
 
-  // SIMRS Follow-up form state
-  const [followUpRooms, setFollowUpRooms] = useState<Room[]>([]);
-  const [followUpDate, setFollowUpDate] = useState<string>(
-    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
-  );
-  const [followUpRoomId, setFollowUpRoomId] = useState<number | undefined>();
-  const [followUpDoctorId, setFollowUpDoctorId] = useState<number | undefined>();
-  const [followUpInstruction, setFollowUpInstruction] = useState("");
-  const [availableDoctors, setAvailableDoctors] = useState<AvailableDoctor[]>([]);
-  const [loadingDoctors, setLoadingDoctors] = useState(false);
-  const [savingFollowUp, setSavingFollowUp] = useState(false);
   const [cancelingFollowUp, setCancelingFollowUp] = useState(false);
 
   // Referral form state
-  const [referralMode, setReferralMode] = useState<ReferralMode>("manual");
+  const [referralMode, setReferralMode] = useState<ReferralMode>("bpjs_v2");
   const [referralForm, setReferralForm] = useState({
     referral_facility: "",
     referral_address: "",
@@ -207,16 +174,12 @@ export function FollowUpLettersForm({
   const updateIndicators = (
     spri: SPRILocal | null,
     sk: SuratKontrolLocal | null,
-    disp: Disposition | null,
+    _disp: Disposition | null,
     refBpjs: VClaimReferralLocal | null
   ) => {
-    const hasSPRI = Boolean(spri && spri.status !== "cancelled");
-    const hasSKDP = Boolean((sk && sk.status !== "cancelled") || disp?.follow_up_registration_id);
-    const hasRujuk = Boolean(
-      (refBpjs && refBpjs.status !== "cancelled") ||
-      disp?.referral_facility ||
-      disp?.referral_reason
-    );
+    const hasSPRI = Boolean(spri && spri.status !== "cancelled" && spri.is_bpjs !== false);
+    const hasSKDP = Boolean(sk && sk.status !== "cancelled" && sk.source_type !== "simrs");
+    const hasRujuk = Boolean(refBpjs && refBpjs.status !== "cancelled");
     const activeCount = (hasSPRI ? 1 : 0) + (hasSKDP ? 1 : 0) + (hasRujuk ? 1 : 0);
     emitMedicalRecordTabIndicator("followup-letters", String(activeCount));
     emitMedicalRecordTabSaved("followup-letters", activeCount > 0);
@@ -225,10 +188,9 @@ export function FollowUpLettersForm({
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [visitRes, dispRes, roomsRes] = await Promise.all([
+      const [visitRes, dispRes] = await Promise.all([
         visitsApi.getById(visitId),
         medicalRecordsApi.getDisposition(visitId).catch(() => ({ data: null as any })),
-        roomsApi.getAll({ limit: 1000, is_active: "true" }).catch(() => ({ data: { data: [] } })),
       ]);
 
       const visit = visitRes.data;
@@ -244,53 +206,11 @@ export function FollowUpLettersForm({
       const regId = visit?.registration_id || visit?.registration?.id;
       setRegistrationId(regId);
       setPatientData(visit?.registration?.patient || null);
-      const allRooms = roomsRes.data?.data || [];
-      setFollowUpRooms(
-        allRooms.filter(
-          (r) =>
-            (r.room_type?.toLowerCase().includes("poli") || r.service_type === "rawat_jalan") &&
-            r.is_active
-        )
-      );
 
       const disp: Disposition | null = dispRes?.data?.id ? dispRes.data : null;
       setDisposition(disp);
 
       if (disp) {
-        if (disp.follow_up_date) {
-          setFollowUpDate(String(disp.follow_up_date).split("T")[0]);
-        }
-        if (disp.follow_up_room_id) {
-          setFollowUpRoomId(disp.follow_up_room_id);
-        } else if (visit?.room_id && visit?.room?.service_type === "rawat_jalan") {
-          setFollowUpRoomId(visit.room_id);
-        }
-        setFollowUpInstruction(disp.follow_up_instruction || "");
-
-        if (disp.follow_up_registration_id) {
-          try {
-            const regRes = await registrationApi.getById(disp.follow_up_registration_id);
-            const r = regRes.data?.data;
-            if (r && r.status !== "cancelled") {
-              setFollowUpRegInfo({
-                id: r.id || r.ID || disp.follow_up_registration_id!,
-                registration_number: r.registration_number,
-                scheduled_date:
-                  r.scheduled_date?.split("T")[0] || disp.follow_up_date?.split("T")[0] || "",
-                room_name: r.destination_room?.name || disp.follow_up_room?.name,
-                doctor_name: r.doctor?.nama_lengkap,
-                queue_number: r.visit?.room_queue?.queue_number,
-              });
-            } else {
-              setFollowUpRegInfo(null);
-            }
-          } catch {
-            setFollowUpRegInfo(null);
-          }
-        } else {
-          setFollowUpRegInfo(null);
-        }
-
         setReferralForm((prev) => ({
           ...prev,
           referral_facility: disp.referral_facility || prev.referral_facility,
@@ -304,11 +224,6 @@ export function FollowUpLettersForm({
           referral_lab_result: disp.referral_lab_result || prev.referral_lab_result,
           referral_notes: disp.referral_notes || prev.referral_notes,
         }));
-      } else {
-        setFollowUpRegInfo(null);
-        if (visit?.room_id && visit?.room?.service_type === "rawat_jalan") {
-          setFollowUpRoomId(visit.room_id);
-        }
       }
 
       // Active SEP
@@ -332,9 +247,6 @@ export function FollowUpLettersForm({
           ...prev,
           referral_no_sep: prev.referral_no_sep || sepLocal?.no_sep || "",
         }));
-      } else {
-        setSpriMode((prev) => (visit?.registration?.patient?.no_bpjs ? prev : "local"));
-        setSkdpMode((prev) => (prev === "bpjs_v1" ? "local_skdp" : prev));
       }
 
       // SPRI
@@ -353,9 +265,6 @@ export function FollowUpLettersForm({
         }
       }
       setSpriDoc(loadedSpri);
-      if (loadedSpri) {
-        setSpriMode(loadedSpri.is_bpjs ? "bpjs" : "local");
-      }
 
       // Surat Kontrol BPJS
       let loadedSK: SuratKontrolLocal | null = null;
@@ -374,13 +283,7 @@ export function FollowUpLettersForm({
       }
       setSuratKontrolDoc(loadedSK);
       if (loadedSK) {
-        const isLocalSK =
-          loadedSK.source_type === "simrs" ||
-          loadedSK.no_surat_kontrol?.includes("LOCAL") ||
-          loadedSK.no_surat_kontrol?.startsWith("SK-");
-        setSkdpMode(isLocalSK ? "local_skdp" : loadedSK.is_prb ? "bpjs_v2" : "bpjs_v1");
-      } else if (disp?.follow_up_registration_id) {
-        setSkdpMode("simrs_schedule");
+        setSkdpMode(loadedSK.is_prb ? "bpjs_v2" : "bpjs_v1");
       }
 
       // BPJS Rujukan
@@ -421,10 +324,8 @@ export function FollowUpLettersForm({
       if (loadedRef) {
         if (loadedRef.version === "v1") setReferralMode("bpjs_v1");
         else if (loadedRef.version === "v2") setReferralMode("bpjs_v2");
-      } else if (disp?.referral_facility || disp?.referral_reason) {
-        setReferralMode("manual");
-      } else if (sepLocal?.no_sep) {
-        setReferralMode((prev) => (prev === "manual" ? "bpjs_v2" : prev));
+      } else {
+        setReferralMode("bpjs_v2");
       }
 
       updateIndicators(loadedSpri, loadedSK, disp, loadedRef);
@@ -445,72 +346,7 @@ export function FollowUpLettersForm({
     }
   }, [visitId]);
 
-  // Load available doctors for selected follow-up room + date
-  useEffect(() => {
-    const loadDoctors = async () => {
-      if (!followUpRoomId || !followUpDate) {
-        setAvailableDoctors([]);
-        return;
-      }
-      setLoadingDoctors(true);
-      try {
-        const res = await schedulesApi.getAvailableDoctorsByDate(followUpRoomId, followUpDate);
-        const doctorsForDay: AvailableDoctor[] = res.data?.data || [];
-        setAvailableDoctors(doctorsForDay);
-        if (doctorsForDay.length === 1 && !followUpDoctorId) {
-          setFollowUpDoctorId(doctorsForDay[0].employee_id);
-        }
-      } catch {
-        setAvailableDoctors([]);
-      } finally {
-        setLoadingDoctors(false);
-      }
-    };
-    loadDoctors();
-  }, [followUpRoomId, followUpDate]);
-
-  // Save SIMRS follow-up schedule
-  const handleSaveFollowUpSIMRS = async () => {
-    if (!followUpDate || !followUpRoomId) {
-      toast({
-        variant: "destructive",
-        title: "Data belum lengkap",
-        description: "Tanggal kontrol dan Spesialis wajib dipilih.",
-      });
-      return;
-    }
-    setSavingFollowUp(true);
-    try {
-      await medicalRecordsApi.saveVisitFollowUp(visitId, {
-        follow_up_date: followUpDate,
-        follow_up_room_id: followUpRoomId,
-        follow_up_doctor_id: followUpDoctorId,
-        follow_up_instruction: followUpInstruction,
-        create_follow_up: true,
-      });
-      toast({
-        title: "Berhasil",
-        description: "Jadwal kontrol SIMRS berhasil diterbitkan.",
-      });
-      await loadAllData();
-      window.dispatchEvent(new CustomEvent("refresh-print-options"));
-      onUpdate?.();
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Gagal menyimpan jadwal kontrol",
-        description: err?.response?.data?.error || "Terjadi kesalahan.",
-      });
-    } finally {
-      setSavingFollowUp(false);
-    }
-  };
-
   const [confirmAction, setConfirmAction] = useState<"cancel-followup" | "delete-manual-referral" | "delete-bpjs-referral" | null>(null);
-
-  const handleCancelFollowUpSIMRS = () => {
-    setConfirmAction("cancel-followup");
-  };
 
   const executeCancelFollowUpSIMRS = async () => {
     setCancelingFollowUp(true);
@@ -914,11 +750,11 @@ export function FollowUpLettersForm({
     }
     : null;
 
-  const hasSavedSPRI = Boolean(spriDoc && spriDoc.status !== "cancelled");
-  const hasSavedSKDP = Boolean((suratKontrolDoc && suratKontrolDoc.status !== "cancelled") || followUpRegInfo);
+  const hasSavedSPRI = Boolean(spriDoc && spriDoc.status !== "cancelled" && spriDoc.is_bpjs !== false);
+  const hasSavedSKDP = Boolean(suratKontrolDoc && suratKontrolDoc.status !== "cancelled" && suratKontrolDoc.source_type !== "simrs");
   const hasSavedManualReferral = Boolean(disposition?.referral_facility || disposition?.referral_reason);
   const hasSavedBPJSReferral = Boolean(bpjsReferral && bpjsReferral.status !== "cancelled");
-  const canPrintReferral = hasSavedManualReferral || hasSavedBPJSReferral;
+  const canPrintReferral = hasSavedBPJSReferral;
   const totalActiveCount = (hasSavedSPRI ? 1 : 0) + (hasSavedSKDP ? 1 : 0) + (canPrintReferral ? 1 : 0);
 
   if (loading) {
@@ -945,7 +781,7 @@ export function FollowUpLettersForm({
       title: "SKDP / Surat Kontrol",
       description: skdpDisabled
         ? "Tidak tersedia untuk kunjungan UGD"
-        : "Kontrol BPJS VClaim & Jadwal SIMRS",
+        : "Generate Surat Kontrol BPJS VClaim (V1 / V2 PRB)",
       icon: <Calendar className="h-4 w-4 shrink-0" />,
       disabled: skdpDisabled,
       active: hasSavedSKDP,
@@ -953,7 +789,7 @@ export function FollowUpLettersForm({
     {
       id: "rujuk" as const,
       title: "Surat Rujuk / Rujukan",
-      description: "Rujukan Manual SIMRS & BPJS (V1 / V2 / Khusus)",
+      description: "Generate Rujukan BPJS VClaim (V1 / V2 / Khusus)",
       icon: <Send className="h-4 w-4 shrink-0" />,
       disabled: false,
       active: canPrintReferral,
@@ -966,12 +802,12 @@ export function FollowUpLettersForm({
         {/* Header Strip - matched with DispositionForm & SuratForm */}
         <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Penerbitan Surat SPRI, SKDP / Kontrol, &amp; Rujukan
-            </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Terbitkan dan kelola surat SPRI, SKDP / jadwal kontrol, maupun rujukan langsung dari rekam medis.
-            </p>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Penerbitan Surat BPJS (SPRI, Surat Kontrol, &amp; Rujukan)
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Khusus generate surat BPJS VClaim. Pembuatan jadwal kontrol SIMRS, permintaan rawat inap, dan surat pasien umum dilakukan dari tab <strong>Pasien Pulang</strong>.
+              </p>
           </div>
           <div className="flex items-center gap-2">
             {readOnly && (
@@ -1123,22 +959,8 @@ export function FollowUpLettersForm({
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                        Formulir SPRI
+                        Formulir SPRI BPJS (VClaim)
                       </h4>
-                    </div>
-                    <div className="w-[230px]">
-                      <Combobox
-                        options={[
-                          { value: "bpjs", label: "SPRI BPJS (VClaim)" },
-                          { value: "local", label: "SPRI Lokal (Draft SIMRS)" },
-                        ]}
-                        value={spriMode}
-                        onValueChange={(val) => setSpriMode((val || "bpjs") as SPRIMode)}
-                        placeholder="Pilih jalur SPRI..."
-                        searchPlaceholder="Cari jalur..."
-                        disabled={readOnly}
-                        className="h-8 rounded-none text-xs"
-                      />
                     </div>
                   </div>
                 </div>
@@ -1150,7 +972,7 @@ export function FollowUpLettersForm({
                 visitId={visitId}
                 isDisabled={readOnly}
                 defaultEnabled
-                controlMode={spriMode}
+                controlMode="bpjs"
                 hideHeaderControls
                 existingSPRI={spriForControl}
                 onSPRICreated={() => {
@@ -1185,8 +1007,6 @@ export function FollowUpLettersForm({
                       options={[
                         { value: "bpjs_v1", label: "Surat Kontrol BPJS V1 (Standar)" },
                         { value: "bpjs_v2", label: "Surat Kontrol BPJS V2 (PRB)" },
-                        { value: "local_skdp", label: "Surat Kontrol Lokal (SIMRS)" },
-                        { value: "simrs_schedule", label: "Jadwal Kontrol SIMRS (Antrean & QR)" },
                       ]}
                       value={skdpMode}
                       onValueChange={(val) => setSkdpMode((val || "bpjs_v1") as SKDPMode)}
@@ -1200,7 +1020,7 @@ export function FollowUpLettersForm({
               </div>
 
               <div className="flex items-center gap-1.5">
-                {skdpMode !== "simrs_schedule" && suratKontrolDoc && suratKontrolDoc.status !== "cancelled" && (
+                {suratKontrolDoc && suratKontrolDoc.status !== "cancelled" && (
                   <>
                     <Button
                       type="button"
@@ -1232,170 +1052,32 @@ export function FollowUpLettersForm({
                     </Button>
                   </>
                 )}
-                {skdpMode === "simrs_schedule" && followUpRegInfo && (
-                  <span className="border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1 text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
-                    {followUpRegInfo.registration_number}
-                  </span>
-                )}
               </div>
             </div>
 
-            {skdpMode !== "simrs_schedule" ? (
-              <BPJSControlSection
-                dispositionType="pulang"
-                activeSEP={activeSEP}
-                patient={patientData}
-                visitId={visitId}
-                isDisabled={readOnly}
-                defaultEnabled
-                controlMode={skdpMode === "local_skdp" ? "local" : "bpjs"}
-                controlledVersion={skdpMode === "bpjs_v2" ? "v2" : "v1"}
-                hideHeaderControls
-                existingSuratKontrol={skForControl}
-                onSuratKontrolCreated={() => {
-                  loadAllData();
-                  window.dispatchEvent(new CustomEvent("refresh-print-options"));
-                  onUpdate?.();
-                }}
-                onSuratKontrolCleared={() => {
-                  setSuratKontrolDoc(null);
-                  loadAllData();
-                  window.dispatchEvent(new CustomEvent("refresh-print-options"));
-                  onUpdate?.();
-                }}
-              />
-            ) : (
-              <div>
-
-                {followUpRegInfo ? (
-                  <div className="border-l-4 border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-200">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                        Jadwal Kontrol SIMRS Terdaftar
-                      </div>
-                      <p className="text-muted-foreground">
-                        Tanggal: <span className="font-medium text-foreground">{followUpRegInfo.scheduled_date}</span> ·{" "}
-                        Poli: <span className="font-medium text-foreground">{followUpRegInfo.room_name || "-"}</span> ·{" "}
-                        Dokter: <span className="font-medium text-foreground">{followUpRegInfo.doctor_name || "-"}</span>
-                      </p>
-                      {disposition?.follow_up_instruction && (
-                        <p className="text-muted-foreground">Catatan: {disposition.follow_up_instruction}</p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {patientData?.nama_lengkap && (
-                        <CheckInQRCode
-                          registrationId={followUpRegInfo.id}
-                          registrationNumber={followUpRegInfo.registration_number}
-                          patientName={patientData.nama_lengkap}
-                          scheduledDate={followUpRegInfo.scheduled_date}
-                          roomName={followUpRegInfo.room_name}
-                          doctorName={followUpRegInfo.doctor_name}
-                          queueNumber={followUpRegInfo.queue_number}
-                        />
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        disabled={printingDoc === "skdp_simrs"}
-                        onClick={() => handlePrintDoc("skdp_simrs", () => printApi.suratKontrolSimrs(followUpRegInfo.id))}
-                      >
-                        {printingDoc === "skdp_simrs" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                        Cetak Surat Kontrol
-                      </Button>
-                      {!readOnly && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          className="h-8 rounded-none text-xs gap-1.5"
-                          disabled={cancelingFollowUp}
-                          onClick={handleCancelFollowUpSIMRS}
-                        >
-                          {cancelingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                          Batalkan Jadwal
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs font-medium">Tanggal Kontrol</Label>
-                        <Input
-                          type="date"
-                          value={followUpDate}
-                          onChange={(e) => setFollowUpDate(e.target.value)}
-                          disabled={readOnly}
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs font-medium">Spesialis</Label>
-                        <Combobox
-                          options={followUpRooms.map((r) => ({ value: String(r.id), label: r.name }))}
-                          value={followUpRoomId ? String(followUpRoomId) : ""}
-                          onValueChange={(val) => {
-                            setFollowUpRoomId(val ? Number(val) : undefined);
-                            setFollowUpDoctorId(undefined);
-                          }}
-                          placeholder="Pilih poli kontrol..."
-                          searchPlaceholder="Cari poli..."
-                          disabled={readOnly}
-                          className="h-8 rounded-none text-xs"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs font-medium">Dokter Tujuan</Label>
-                        <Combobox
-                          options={availableDoctors.map((d) => ({
-                            value: String(d.employee_id),
-                            label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
-                          }))}
-                          value={followUpDoctorId ? String(followUpDoctorId) : ""}
-                          onValueChange={(val) => setFollowUpDoctorId(val ? Number(val) : undefined)}
-                          placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
-                          searchPlaceholder="Cari dokter..."
-                          emptyText="Tidak ada jadwal praktik pada hari tersebut"
-                          disabled={readOnly || loadingDoctors}
-                          className="h-8 rounded-none text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">Instruksi Kontrol</Label>
-                      <Textarea
-                        value={followUpInstruction}
-                        onChange={(e) => setFollowUpInstruction(e.target.value)}
-                        placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
-                        disabled={readOnly}
-                        className="min-h-[60px] text-xs"
-                      />
-                    </div>
-
-                    {!readOnly && (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="h-8 rounded-none text-xs gap-1.5"
-                          onClick={handleSaveFollowUpSIMRS}
-                          disabled={savingFollowUp}
-                        >
-                          {savingFollowUp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                          Terbitkan Jadwal Kontrol SIMRS
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+            <BPJSControlSection
+              dispositionType="pulang"
+              activeSEP={activeSEP}
+              patient={patientData}
+              visitId={visitId}
+              isDisabled={readOnly}
+              defaultEnabled
+              controlMode="bpjs"
+              controlledVersion={skdpMode === "bpjs_v2" ? "v2" : "v1"}
+              hideHeaderControls
+              existingSuratKontrol={skForControl}
+              onSuratKontrolCreated={() => {
+                loadAllData();
+                window.dispatchEvent(new CustomEvent("refresh-print-options"));
+                onUpdate?.();
+              }}
+              onSuratKontrolCleared={() => {
+                setSuratKontrolDoc(null);
+                loadAllData();
+                window.dispatchEvent(new CustomEvent("refresh-print-options"));
+                onUpdate?.();
+              }}
+            />
           </div>
         )}
 
@@ -1413,13 +1095,12 @@ export function FollowUpLettersForm({
                   <div className="w-[220px]">
                     <Combobox
                       options={[
-                        { value: "manual", label: "Manual SIMRS" },
                         { value: "bpjs_v1", label: "BPJS V1" },
                         { value: "bpjs_v2", label: "BPJS V2" },
                         { value: "bpjs_khusus", label: "BPJS Khusus" },
                       ]}
                       value={referralMode}
-                      onValueChange={(val) => setReferralMode((val || "manual") as ReferralMode)}
+                      onValueChange={(val) => setReferralMode((val || "bpjs_v2") as ReferralMode)}
                       placeholder="Pilih jalur rujukan..."
                       searchPlaceholder="Cari jalur..."
                       disabled={readOnly}
@@ -1466,11 +1147,7 @@ export function FollowUpLettersForm({
                       variant="outline"
                       className="h-8 rounded-none text-xs gap-1.5"
                       onClick={() => {
-                        if (hasSavedBPJSReferral) {
-                          setReferralMode(bpjsReferral?.version === "v1" ? "bpjs_v1" : "bpjs_v2");
-                        } else {
-                          setReferralMode("manual");
-                        }
+                        setReferralMode(bpjsReferral?.version === "v1" ? "bpjs_v1" : "bpjs_v2");
                         setIsEditingReferral(true);
                       }}
                     >
@@ -1639,7 +1316,7 @@ export function FollowUpLettersForm({
               </div>
             ) : (
               <>
-                {referralMode === "manual" && (
+                {false && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="space-y-1">

@@ -553,7 +553,7 @@ export function BedTransferForm({
           </div>
 
           {/* Action Buttons */}
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/40 dark:bg-neutral-900/20 flex items-center justify-end gap-2">
+          <div className="sticky bottom-0 z-10 border-t border-neutral-200 dark:border-neutral-800 bg-background/95 backdrop-blur px-4 sm:px-5 py-3 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"

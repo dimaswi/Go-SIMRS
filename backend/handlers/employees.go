@@ -15,6 +15,7 @@ func GetEmployees(c *gin.Context) {
 	var employees []models.Employee
 
 	// Get query parameters for filtering
+	id := c.Query("id")
 	search := c.Query("search")
 	tipeKaryawan := c.Query("tipe_karyawan")
 	statusKepegawaian := c.Query("status_kepegawaian")
@@ -23,6 +24,10 @@ func GetEmployees(c *gin.Context) {
 	query := database.DB.Model(&models.Employee{})
 
 	// Apply filters
+	if id != "" {
+		query = query.Where("id = ?", id)
+	}
+
 	if search != "" {
 		searchPattern := "%" + search + "%"
 		query = query.Where("nama_lengkap ILIKE ? OR nik ILIKE ? OR email ILIKE ?",
@@ -55,6 +60,7 @@ func GetEmployeesLookup(c *gin.Context) {
 	var employees []models.Employee
 
 	// Get query parameters for filtering
+	id := c.Query("id")
 	search := c.Query("search")
 	tipeKaryawan := c.Query("tipe_karyawan")
 	statusKepegawaian := c.Query("status_kepegawaian")
@@ -63,6 +69,10 @@ func GetEmployeesLookup(c *gin.Context) {
 	query := database.DB.Model(&models.Employee{})
 
 	// Apply filters
+	if id != "" {
+		query = query.Where("id = ?", id)
+	}
+
 	if search != "" {
 		searchPattern := "%" + search + "%"
 		query = query.Where("nama_lengkap ILIKE ? OR nik ILIKE ? OR email ILIKE ?",

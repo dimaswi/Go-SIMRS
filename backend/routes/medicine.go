@@ -16,8 +16,8 @@ func setupMedicineRoutes(rg *gin.RouterGroup) {
 		medicines.GET("/forms", handlers.GetMedicineForms)
 		medicines.GET("/units", handlers.GetMedicineUnits)
 
-		// List and create medicines
-		medicines.GET("", middleware.RequirePermission("medicines.view"), handlers.GetMedicines)
+		// List and create medicines (GET open for authenticated selects/lookups)
+		medicines.GET("", handlers.GetMedicines)
 		medicines.POST("", middleware.RequirePermission("medicines.create"), handlers.CreateMedicine)
 
 		// Batch operations
@@ -25,8 +25,8 @@ func setupMedicineRoutes(rg *gin.RouterGroup) {
 		medicines.GET("/:id/batches", handlers.GetMedicineBatches)
 
 		// Single medicine operations
-		medicines.GET("/:id/traceability", middleware.RequirePermission("medicines.view"), handlers.GetMedicineTraceability)
-		medicines.GET("/:id", middleware.RequirePermission("medicines.view"), handlers.GetMedicine)
+		medicines.GET("/:id/traceability", handlers.GetMedicineTraceability)
+		medicines.GET("/:id", handlers.GetMedicine)
 		medicines.PUT("/:id", middleware.RequirePermission("medicines.update"), handlers.UpdateMedicine)
 		medicines.DELETE("/:id", middleware.RequirePermission("medicines.delete"), handlers.DeleteMedicine)
 	}

@@ -79,6 +79,7 @@ const visitTypeLabels: Record<string, string> = {
   inpatient: 'Rawat Inap',
   emergency: 'UGD',
   surgery: 'Operasi',
+  pharmacy_otc: 'Apotek (OTC)',
 };
 
 export default function BillingIndex() {
@@ -417,7 +418,11 @@ export default function BillingIndex() {
       cell: ({ row }) => {
         const registration = row.original;
         const regId = registration.id || registration.ID;
-        const detailPath = registration.main_visit_id ? `/billing/${registration.main_visit_id}` : null;
+        const detailPath = registration.main_visit_id
+          ? `/billing/${registration.main_visit_id}`
+          : registration.billing_id && registration.registration_type === 'pharmacy_otc'
+            ? `/billing/${registration.billing_id}?type=otc`
+            : null;
         const canCall = registration.billing_status !== 'paid' && registration.billing_status !== 'cancelled' && Boolean(regId);
         const isCalling = Boolean(regId && callingRegId === regId);
 

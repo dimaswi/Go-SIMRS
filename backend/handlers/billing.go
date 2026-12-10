@@ -258,8 +258,8 @@ func GenerateBilling(c *gin.Context) {
 	userIDUint := userID.(uint)
 	billing := models.Billing{
 		BillingNumber:  billingNumber,
-		VisitID:        visit.ID, // Keep reference to main visit for backward compatibility
-		RegistrationID: registration.ID,
+		VisitID:        &visit.ID, // Keep reference to main visit for backward compatibility
+		RegistrationID: &registration.ID,
 		PatientClass:   patientClass,
 		Status:         models.BillingStatusDraft,
 		PaymentMethod:  registration.PaymentMethod,
@@ -1570,15 +1570,31 @@ func CreatePayment(c *gin.Context) {
 		billing.PaidAt = &now
 
 		// Update registration to discharged when billing is fully paid
-		if err := tx.Model(&models.Registration{}).
-			Where("id = ?", billing.RegistrationID).
-			Updates(map[string]interface{}{
-				"status":        "discharged",
-				"discharged_at": now,
-			}).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update registration: " + err.Error()})
-			return
+		if billing.RegistrationID != nil && *billing.RegistrationID > 0 {
+			if err := tx.Model(&models.Registration{}).
+				Where("id = ?", *billing.RegistrationID).
+				Updates(map[string]interface{}{
+					"status":        "discharged",
+					"discharged_at": now,
+				}).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update registration: " + err.Error()})
+				return
+			}
+		}
+
+		// Update pharmacy OTC sale payment status if linked
+		if billing.PharmacySaleID != nil && *billing.PharmacySaleID > 0 {
+			if err := tx.Model(&models.PharmacySale{}).
+				Where("id = ?", *billing.PharmacySaleID).
+				Updates(map[string]interface{}{
+					"payment_status": models.PharmacySalePaymentPaid,
+					"status":         models.PharmacySaleStatusCompleted,
+				}).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update pharmacy sale: " + err.Error()})
+				return
+			}
 		}
 	} else {
 		billing.Status = models.BillingStatusPartial
@@ -1761,15 +1777,17 @@ func CancelBilling(c *gin.Context) {
 	}
 
 	// Revert registration status back to completed (active)
-	if err := tx.Model(&models.Registration{}).
-		Where("id = ?", billing.RegistrationID).
-		Updates(map[string]interface{}{
-			"status":        "completed",
-			"discharged_at": nil,
-		}).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to revert registration status: " + err.Error()})
-		return
+	if billing.RegistrationID != nil && *billing.RegistrationID > 0 {
+		if err := tx.Model(&models.Registration{}).
+			Where("id = ?", *billing.RegistrationID).
+			Updates(map[string]interface{}{
+				"status":        "completed",
+				"discharged_at": nil,
+			}).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to revert registration status: " + err.Error()})
+			return
+		}
 	}
 
 	tx.Commit()
@@ -2016,6 +2034,49 @@ func GetBillableRegistrations(c *gin.Context) {
 		result = append(result, item)
 	}
 
+	// Include OTC pharmacy sales billings in cashier list
+	var otcBillings []models.Billing
+	otcQuery := database.DB.Where("billing_source = ? AND status != ?", "pharmacy_otc", models.BillingStatusCancelled)
+	if paymentMethod := c.Query("payment_method"); paymentMethod != "" {
+		otcQuery = otcQuery.Where("payment_method = ?", paymentMethod)
+	}
+	if date := c.Query("date"); date != "" {
+		otcQuery = otcQuery.Where("DATE(created_at) = ?", date)
+	}
+	if search := c.Query("search"); search != "" {
+		like := "%" + search + "%"
+		otcQuery = otcQuery.Where("billing_number ILIKE ? OR customer_name ILIKE ? OR notes ILIKE ?", like, like, like)
+	}
+	if err := otcQuery.Order("created_at DESC").Limit(limit).Find(&otcBillings).Error; err == nil {
+		for _, ob := range otcBillings {
+			bID := ob.ID
+			otcItem := BillableRegistrationResponse{
+				ID: 0,
+				Registration: models.Registration{
+					RegistrationNumber: ob.BillingNumber,
+					RegistrationType:   "pharmacy_otc",
+					Status:             string(ob.Status),
+					PaymentMethod:      ob.PaymentMethod,
+					RegistrationDate:   ob.CreatedAt,
+					Patient: &models.Patient{
+						NamaLengkap: ob.CustomerName + " (Penjualan)",
+						NoRM:        "OTC",
+					},
+				},
+				VisitCount:      0,
+				MainVisitType:   "pharmacy_otc",
+				MainRoomName:    "Apotek (Penjualan)",
+				HasBilling:      true,
+				BillingID:       &bID,
+				BillingStatus:   string(ob.Status),
+				BillingNumber:   ob.BillingNumber,
+				TotalAmount:     ob.TotalAmount,
+				RemainingAmount: ob.RemainingAmount,
+			}
+			result = append(result, otcItem)
+		}
+	}
+
 	c.JSON(http.StatusOK, result)
 }
 
@@ -2126,7 +2187,9 @@ func GetCashierDisplay(c *gin.Context) {
 		var billings []models.Billing
 		database.DB.Where("registration_id IN ?", regIDs).Find(&billings)
 		for _, b := range billings {
-			billingByReg[b.RegistrationID] = b
+			if b.RegistrationID != nil {
+				billingByReg[*b.RegistrationID] = b
+			}
 		}
 	}
 

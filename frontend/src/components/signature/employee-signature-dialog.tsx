@@ -8,7 +8,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { api } from "@/lib/api/client";
 import { signatureApi } from "@/lib/api/signature";
 import { EmployeeSelect } from "@/components/employee/employee-select";
 import { Loader2, ShieldCheck } from "lucide-react";
@@ -89,12 +88,12 @@ export function EmployeeSignatureDialog({
 
       // Check PIN configuration in backend if not full 6 digits entered
       if (!pinString || pinString.length < 6) {
-        const empRes = await api.get(`/employees/${employeeId}`);
-        if (empRes.data?.data?.pin_is_set) {
+        const pinCheckRes = await signatureApi.checkPINRequired();
+        if (pinCheckRes.data?.signature_pin_required) {
           toast({
             variant: "destructive",
             title: "PIN diperlukan",
-            description: "Pegawai ini telah mengatur PIN. Silakan masukkan PIN.",
+            description: "Silakan masukkan 6 digit PIN tanda tangan.",
           });
           setLoading(false);
           return;

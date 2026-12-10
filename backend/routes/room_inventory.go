@@ -11,11 +11,11 @@ import (
 func setupRoomInventoryRoutes(rg *gin.RouterGroup) {
 	roomInventories := rg.Group("/room-inventories")
 	{
-		// List all room inventories with pagination
-		roomInventories.GET("", middleware.RequirePermission("room-inventories.view"), handlers.GetAllRoomInventories)
+		// List all room inventories with pagination (GET open for selects/lookups)
+		roomInventories.GET("", handlers.GetAllRoomInventories)
 
 		// Get single room inventory
-		roomInventories.GET("/:id", middleware.RequirePermission("room-inventories.view"), handlers.GetRoomInventory)
+		roomInventories.GET("/:id", handlers.GetRoomInventory)
 
 		// Create room inventory assignment
 		roomInventories.POST("", middleware.RequirePermission("room-inventories.create"), handlers.CreateRoomInventory)
@@ -33,16 +33,16 @@ func setupRoomInventoryRoutes(rg *gin.RouterGroup) {
 		roomInventories.POST("/transfer", middleware.RequirePermission("room-inventories.update"), handlers.TransferInventoryStock)
 
 		// Get low stock inventories
-		roomInventories.GET("/low-stock", middleware.RequirePermission("room-inventories.view"), handlers.GetLowStockInventories)
+		roomInventories.GET("/low-stock", handlers.GetLowStockInventories)
 	}
 
 	// Inventory-specific room routes
 	inventories := rg.Group("/inventories")
 	{
 		// Get rooms by inventory
-		inventories.GET("/:id/rooms", middleware.RequirePermission("room-inventories.view"), handlers.GetRoomsByInventory)
+		inventories.GET("/:id/rooms", handlers.GetRoomsByInventory)
 
 		// Get total stock of an inventory across all rooms
-		inventories.GET("/:id/total-stock", middleware.RequirePermission("room-inventories.view"), handlers.GetTotalInventoryStock)
+		inventories.GET("/:id/total-stock", handlers.GetTotalInventoryStock)
 	}
 }

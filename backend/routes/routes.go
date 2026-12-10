@@ -72,6 +72,7 @@ func SetupRoutes(r *gin.Engine) {
 
 			// Medicine Order (Prescription) Management
 			setupMedicineOrderRoutes(protected)
+			setupPharmacySaleRoutes(protected)
 
 			// Procedure Order (Radiology & Laboratory) Management
 			SetupProcedureOrderRoutes(protected)

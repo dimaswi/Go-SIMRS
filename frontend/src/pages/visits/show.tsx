@@ -110,7 +110,7 @@ const PHARMACY_LOCKABLE_TAB_IDS = [
 ];
 
 const shouldUseFooterActionForTab = (tabId: string) =>
-  !ADMIN_TAB_IDS.has(tabId) && !EDIT_TAB_IDS.has(tabId);
+  !ADMIN_TAB_IDS.has(tabId) && !EDIT_TAB_IDS.has(tabId) && !NO_BUTTON_TAB_IDS.has(tabId);
 
 const getDefaultPharmacyTabId = (hasPermission: (permission: string) => boolean) => {
   if (hasPermission("pharmacy.edit")) return "prescription-edit";
@@ -2361,7 +2361,7 @@ export default function VisitShow() {
                 <div
                   key={tab}
                   data-mr-tab-pane={tab}
-                  className={tab === activeTab ? "mr-pane" : "hidden"}
+                  className={tab === activeTab ? (tab === "unit-transfer" ? "mr-pane min-h-full flex flex-col" : "mr-pane") : "hidden"}
                 >
                   {renderTabContent(tab)}
                 </div>
@@ -2373,7 +2373,7 @@ export default function VisitShow() {
               )}
             </div>
 
-            {!isEditTab && (
+            {!isEditTab && (!isNoButtonTab || activeTab === "informed-consent") && (
               <div className="mr-footer shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 py-2.5">
                 <div className="flex items-center justify-end gap-2">
                   {!isNoButtonTab && (

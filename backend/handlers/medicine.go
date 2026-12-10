@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"sort"
 	"starter/backend/database"
 	"starter/backend/models"
 	"strconv"
@@ -517,6 +518,66 @@ func GetMedicineTraceability(c *gin.Context) {
 			AdministrationSummary: summary,
 		})
 	}
+
+	// Include OTC pharmacy sales (Penjualan Apotek) in usage history
+	var otcItems []models.PharmacySaleItem
+	if err := database.DB.
+		Joins("JOIN pharmacy_sales ON pharmacy_sales.id = pharmacy_sale_items.pharmacy_sale_id").
+		Where("pharmacy_sale_items.medicine_id = ? AND pharmacy_sales.status != ?", medicine.ID, models.PharmacySaleStatusCancelled).
+		Preload("PharmacySale").
+		Preload("PharmacySale.PharmacyRoom").
+		Preload("PharmacySale.CreatedBy").
+		Order("pharmacy_sales.sale_date DESC, pharmacy_sale_items.id DESC").
+		Find(&otcItems).Error; err == nil {
+		for _, otcItem := range otcItems {
+			if otcItem.PharmacySale == nil {
+				continue
+			}
+			sale := otcItem.PharmacySale
+			saleDate := sale.SaleDate
+			if saleDate.IsZero() {
+				saleDate = otcItem.CreatedAt
+			}
+			buyerName := strings.TrimSpace(sale.BuyerName)
+			if buyerName == "" {
+				buyerName = "Pembeli Umum"
+			}
+			cashierName := "-"
+			if sale.CreatedBy != nil && strings.TrimSpace(sale.CreatedBy.FullName) != "" {
+				cashierName = strings.TrimSpace(sale.CreatedBy.FullName)
+			}
+			otcSummary := medicineTraceabilityAdministrationSummary{
+				RecentAdministrations: []medicineTraceabilityAdministration{},
+			}
+			patientUsages = append(patientUsages, medicineTraceabilityPatientUsage{
+				OrderItemID:           otcItem.ID,
+				OrderID:               sale.ID,
+				OrderNumber:           strings.TrimSpace(sale.SaleNumber),
+				OrderStatus:           strings.TrimSpace(sale.Status),
+				ItemStatus:            "Penjualan",
+				OrderedAt:             saleDate,
+				DeliveredAt:           &saleDate,
+				PatientName:           buyerName,
+				PatientNoRM:           "OTC",
+				RegistrationNumber:    strings.TrimSpace(sale.SaleNumber),
+				SourceRoom:            "Penjualan",
+				PharmacyRoom:          roomDisplayName(sale.PharmacyRoom),
+				PrescriberName:        cashierName,
+				FulfillmentType:       "pharmacy_otc",
+				Priority:              "normal",
+				QuantityOrdered:       otcItem.Quantity,
+				QuantityDispensed:     otcItem.Quantity,
+				QuantityReturned:      0,
+				Unit:                  strings.TrimSpace(otcItem.Unit),
+				Instructions:          strings.TrimSpace(otcItem.Notes),
+				AdministrationSummary: otcSummary,
+			})
+		}
+	}
+
+	sort.Slice(patientUsages, func(i, j int) bool {
+		return patientUsages[i].OrderedAt.After(patientUsages[j].OrderedAt)
+	})
 
 	c.JSON(http.StatusOK, gin.H{"data": medicineTraceabilityResponse{
 		Medicine: medicine,

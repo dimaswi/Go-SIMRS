@@ -56,7 +56,7 @@ export function EditDoctorDialog({
       }
 
       if (doctors.length === 0) {
-        const empRes = await employeesApi.getAll({ tipe_karyawan: "Dokter" });
+        const empRes = await employeesApi.getLookup({ tipe_karyawan: "Dokter", is_active: "true" });
         const allEmployees = empRes.data?.data || (empRes.data as any) || [];
         doctors = (Array.isArray(allEmployees) ? allEmployees : [])
           .filter((emp: any) => emp?.tipe_karyawan?.toLowerCase() === "dokter")

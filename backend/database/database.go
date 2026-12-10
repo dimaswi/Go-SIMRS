@@ -287,6 +287,7 @@ func Migrate() error {
 		&models.StockOpname{}, &models.StockOpnameItem{}, &models.Supplier{},
 		&models.RoomMedicine{}, &models.RoomInventory{},
 		&models.MedicineOrder{}, &models.MedicineOrderItem{}, &models.PrescriptionReview{}, &models.MedicineReturn{},
+		&models.PharmacySale{}, &models.PharmacySaleItem{},
 		&models.ProcedureOrder{}, &models.ProcedureOrderItem{}, &models.ProcedureOrderResult{},
 		&models.Triage{}, &models.Anamnesis{}, &models.PhysicalExamination{},
 		&models.Diagnosis{}, &models.DiagnosisSummary{}, &models.AssessmentPlan{},
@@ -324,6 +325,10 @@ func Migrate() error {
 	if err != nil {
 		return err
 	}
+
+	// Ensure billings.visit_id and billings.registration_id allow NULL for OTC pharmacy sales
+	_ = DB.Exec("ALTER TABLE billings ALTER COLUMN visit_id DROP NOT NULL").Error
+	_ = DB.Exec("ALTER TABLE billings ALTER COLUMN registration_id DROP NOT NULL").Error
 
 	// Ensure BPJS tables and newly added columns exist on existing databases
 	if err := DB.AutoMigrate(
@@ -799,6 +804,12 @@ func SeedData() error {
 		{Name: "registrations.update", Module: "Registration Management", Category: "Front Office", Description: "Update registration data", Actions: `["update"]`},
 		{Name: "registrations.delete", Module: "Registration Management", Category: "Front Office", Description: "Cancel registrations", Actions: `["delete"]`},
 		{Name: "registrations.checkin", Module: "Registration Management", Category: "Front Office", Description: "Check-in scheduled patients (scan QR/manual)", Actions: `["checkin"]`},
+
+		// Pharmacy OTC Sales (Penjualan Apotek)
+		{Name: "pharmacy_otc.view", Module: "Pharmacy OTC Sales", Category: "Front Office", Description: "View pharmacy OTC direct sales", Actions: `["read"]`},
+		{Name: "pharmacy_otc.create", Module: "Pharmacy OTC Sales", Category: "Front Office", Description: "Create pharmacy OTC direct sales", Actions: `["create"]`},
+		{Name: "pharmacy_otc.update", Module: "Pharmacy OTC Sales", Category: "Front Office", Description: "Update pharmacy OTC direct sales", Actions: `["update"]`},
+		{Name: "pharmacy_otc.delete", Module: "Pharmacy OTC Sales", Category: "Front Office", Description: "Cancel pharmacy OTC direct sales", Actions: `["delete"]`},
 
 		// Room Queue Management (Antrian Ruangan)
 		{Name: "room_queues.view", Module: "Room Queue Management", Category: "Front Office", Description: "View room queue list and details", Actions: `["read"]`},

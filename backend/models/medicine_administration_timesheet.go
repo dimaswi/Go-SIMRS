@@ -15,6 +15,7 @@ const (
 	TimesheetStatusUnavailable     = "not_available"
 	TimesheetStatusContraindicated = "contraindicated"
 	TimesheetStatusPatientAbsent   = "patient_absent"
+	TimesheetStatusStopped         = "stopped"
 
 	TimesheetReasonClinicalHold       = "clinical_hold"
 	TimesheetReasonContraindication   = "contraindication"

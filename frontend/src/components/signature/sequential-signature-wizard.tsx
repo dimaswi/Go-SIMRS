@@ -120,12 +120,12 @@ export function SequentialSignatureWizard({
 
         // Cek pengaturan PIN di backend jika tidak dimasukkan
         if (!pinString || pinString.length < 6) {
-          const empRes = await api.get(`/employees/${employeeId}`);
-          if (empRes.data?.data?.pin_is_set) {
+          const pinCheckRes = await signatureApi.checkPINRequired();
+          if (pinCheckRes.data?.signature_pin_required) {
             toast({
               variant: "destructive",
               title: "PIN diperlukan",
-              description: "Pegawai ini telah mengatur PIN. Silakan masukkan PIN.",
+              description: "Silakan masukkan 6 digit PIN tanda tangan.",
             });
             setIsVerifying(false);
             setLoading(false);
