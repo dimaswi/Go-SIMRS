@@ -1034,4 +1034,49 @@ func formatPatientFullAddress(patient *models.Patient) string {
 	return strings.Join(parts, ", ")
 }
 
+// formatPatientShortAddress memformat alamat ringkas pasien sampai tingkat desa/kelurahan (cocok untuk cetakan resep A5/kolom sempit).
+func formatPatientShortAddress(patient *models.Patient) string {
+	if patient == nil {
+		return "-"
+	}
+
+	alamat := strings.TrimSpace(patient.AlamatKTP)
+	rt := strings.TrimSpace(patient.RTKTP)
+	rw := strings.TrimSpace(patient.RWKTP)
+	kel := strings.TrimSpace(patient.KelurahanKTP)
+
+	if alamat == "" && kel == "" {
+		alamat = strings.TrimSpace(patient.AlamatDomisili)
+		rt = strings.TrimSpace(patient.RTDomisili)
+		rw = strings.TrimSpace(patient.RWDomisili)
+		kel = strings.TrimSpace(patient.KelurahanDomisili)
+	}
+
+	kel = resolveRegionVillageName(kel)
+
+	var parts []string
+	if alamat != "" {
+		parts = append(parts, alamat)
+	}
+	if rt != "" && rw != "" {
+		parts = append(parts, fmt.Sprintf("RT %s/RW %s", rt, rw))
+	} else if rt != "" {
+		parts = append(parts, fmt.Sprintf("RT %s", rt))
+	} else if rw != "" {
+		parts = append(parts, fmt.Sprintf("RW %s", rw))
+	}
+	if kel != "" {
+		lowerKel := strings.ToLower(kel)
+		if !strings.HasPrefix(lowerKel, "desa ") && !strings.HasPrefix(lowerKel, "ds.") && !strings.HasPrefix(lowerKel, "ds ") && !strings.HasPrefix(lowerKel, "kel.") && !strings.HasPrefix(lowerKel, "kelurahan ") {
+			kel = "Ds. " + kel
+		}
+		parts = append(parts, kel)
+	}
+
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, ", ")
+}
+
 // PrintRMDuplicateLabOrder generates PDF for lab order request from RM Duplicate data

@@ -237,7 +237,7 @@ func printPrescriptionImpl(c *gin.Context) {
 	pdf.CellFormat(leftLabelW, lineH, "Alamat", "", 0, "L", false, 0, "")
 	pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
 
-	patientAddress := formatPatientFullAddress(patient)
+	patientAddress := formatPatientShortAddress(patient)
 
 	pdf.SetXY(leftValX, y)
 	pdf.MultiCell(leftValW, lineH, patientAddress, "", "L", false)
