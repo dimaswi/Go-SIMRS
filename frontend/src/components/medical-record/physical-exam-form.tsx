@@ -33,11 +33,25 @@ import {
   Activity,
   Stethoscope,
   CheckCircle2,
+  Plus,
+  Trash2,
+  Pencil,
+  Clock,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { medicalRecordsApi } from "@/lib/api";
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
 import { useMultipleMasterData } from "@/hooks/useMasterData";
-import type { PhysicalExam } from "@/lib/api";
+import type { PhysicalExam, VitalSignEntry } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
   useEditMode,
@@ -363,6 +377,10 @@ export function PhysicalExamForm({
   >({});
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [physicalExamId, setPhysicalExamId] = useState<number | undefined>();
+  const [vitalSigns, setVitalSigns] = useState<VitalSignEntry[]>([]);
+  const [savingVital, setSavingVital] = useState(false);
+  const [editingVitalId, setEditingVitalId] = useState<number | null>(null);
+  const [deleteVitalTarget, setDeleteVitalTarget] = useState<VitalSignEntry | null>(null);
 
   // Fetch master data for general condition and consciousness
   const { getOptions } = useMultipleMasterData([
@@ -617,6 +635,145 @@ export function PhysicalExamForm({
     loadPhysicalExam();
   }, [visitId, useExternalData, externalData]);
 
+  const loadVitalSigns = async () => {
+    if (useExternalData || !visitId) return;
+    try {
+      const res = await medicalRecordsApi.getVitalSigns(visitId);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setVitalSigns(list);
+      if (list.length > 0) {
+        emitMedicalRecordTabSaved("physical-exam", true);
+      }
+    } catch {
+      // Ignore if unavailable
+    }
+  };
+
+  useEffect(() => {
+    loadVitalSigns();
+    const handleTabSaved = (event: Event) => {
+      const customEvent = event as CustomEvent<{ tabId?: string }>;
+      if (customEvent.detail?.tabId === "physical-exam") {
+        loadVitalSigns();
+      }
+    };
+    window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handleTabSaved);
+    return () => window.removeEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handleTabSaved);
+  }, [visitId, useExternalData]);
+
+  const clearVitalInputs = () => {
+    setFormData((prev) => ({
+      ...prev,
+      blood_pressure_systolic: "",
+      blood_pressure_diastolic: "",
+      heart_rate: "",
+      respiratory_rate: "",
+      temperature: "",
+      oxygen_saturation: "",
+    }));
+  };
+
+  const formatVitalDateTime = (isoString?: string) => {
+    if (!isoString) return "-";
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return isoString;
+    return d.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const handleSaveVitalEntry = async () => {
+    const systolic = Number(formData.blood_pressure_systolic) || 0;
+    const diastolic = Number(formData.blood_pressure_diastolic) || 0;
+    const heartRate = Number(formData.heart_rate) || 0;
+    const respiratoryRate = Number(formData.respiratory_rate) || 0;
+    const temperature = Number(formData.temperature) || 0;
+    const oxygenSaturation = Number(formData.oxygen_saturation) || 0;
+
+    if (!systolic && !diastolic && !heartRate && !respiratoryRate && !temperature && !oxygenSaturation) {
+      toast({
+        variant: "destructive",
+        title: "Data TTV kosong",
+        description: "Isi minimal satu nilai TTV (TD, Nadi, RR, Suhu, atau SpO2) terlebih dahulu.",
+      });
+      return;
+    }
+
+    setSavingVital(true);
+    try {
+      const payload = {
+        blood_pressure_systolic: systolic,
+        blood_pressure_diastolic: diastolic,
+        heart_rate: heartRate,
+        respiratory_rate: respiratoryRate,
+        temperature,
+        oxygen_saturation: oxygenSaturation,
+        pain_scale: Number(formData.pain_scale) || 0,
+      };
+
+      if (editingVitalId) {
+        await medicalRecordsApi.updateVitalSign(visitId, editingVitalId, payload);
+        toast({ title: "Berhasil", description: "Pengukuran TTV berhasil diperbarui." });
+      } else {
+        await medicalRecordsApi.createVitalSign(visitId, payload);
+        toast({ title: "Berhasil", description: "Pengukuran TTV baru berhasil ditambahkan." });
+      }
+      setEditingVitalId(null);
+      clearVitalInputs();
+      await loadVitalSigns();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal menyimpan TTV",
+        description: error?.response?.data?.error || "Terjadi kesalahan saat menyimpan pengukuran TTV.",
+      });
+    } finally {
+      setSavingVital(false);
+    }
+  };
+
+  const handleEditVitalEntry = (entry: VitalSignEntry) => {
+    setEditingVitalId(entry.id);
+    setFormData((prev) => ({
+      ...prev,
+      blood_pressure_systolic: entry.systolic ? String(entry.systolic) : "",
+      blood_pressure_diastolic: entry.diastolic ? String(entry.diastolic) : "",
+      heart_rate: entry.heart_rate ? String(entry.heart_rate) : "",
+      respiratory_rate: entry.respiratory_rate ? String(entry.respiratory_rate) : "",
+      temperature: entry.temperature ? String(entry.temperature) : "",
+      oxygen_saturation: entry.oxygen_saturation ? String(entry.oxygen_saturation) : "",
+    }));
+  };
+
+  const handleCancelEditVital = () => {
+    setEditingVitalId(null);
+    clearVitalInputs();
+  };
+
+  const handleConfirmDeleteVital = async () => {
+    if (!deleteVitalTarget) return;
+    try {
+      await medicalRecordsApi.deleteVitalSign(visitId, deleteVitalTarget.id);
+      toast({ title: "Berhasil", description: "Pengukuran TTV berhasil dihapus." });
+      if (editingVitalId === deleteVitalTarget.id) {
+        handleCancelEditVital();
+      }
+      await loadVitalSigns();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal menghapus TTV",
+        description: error?.response?.data?.error || "Terjadi kesalahan saat menghapus pengukuran TTV.",
+      });
+    } finally {
+      setDeleteVitalTarget(null);
+    }
+  };
+
   const handleChange = (field: string, value: string | number | boolean) => {
     setFormData((prev) => {
       const updated = { ...prev, [field]: value };
@@ -833,12 +990,6 @@ export function PhysicalExamForm({
   const filledVitalSigns = [
     formData.general_condition ? 1 : 0,
     formData.consciousness ? 1 : 0,
-    Number(formData.blood_pressure_systolic) > 0 ? 1 : 0,
-    Number(formData.blood_pressure_diastolic) > 0 ? 1 : 0,
-    Number(formData.heart_rate) > 0 ? 1 : 0,
-    Number(formData.respiratory_rate) > 0 ? 1 : 0,
-    Number(formData.temperature) > 0 ? 1 : 0,
-    Number(formData.oxygen_saturation) > 0 ? 1 : 0,
     formData.upper_arm_circum ? 1 : 0,
     formData.head_circum ? 1 : 0,
     formData.waist ? 1 : 0,
@@ -848,7 +999,7 @@ export function PhysicalExamForm({
     (formData.pain_location ? 1 : 0)
   ));
   const filledPhysicalExam = filledBodySections + filledVitalSigns;
-  const totalPhysicalExam = physicalExamSections.length + 14; // 13 body sections + 14 core fields
+  const totalPhysicalExam = physicalExamSections.length + 8; // 13 body sections + 8 non-TTV core fields = 21
   const allPhysicalChecked = filledBodySections === physicalExamSections.length;
 
   useEffect(() => {
@@ -926,17 +1077,50 @@ export function PhysicalExamForm({
                 <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
                   Kondisi Umum &amp; Tanda Vital
                 </div>
-                {isEmergency && !isFormDisabled && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-none px-3 text-xs"
-                    onClick={handleLoadFromTriage}
-                  >
-                    Ambil Data Triase
-                  </Button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {!useExternalData && !isFormDisabled && (
+                    <>
+                      {editingVitalId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-none px-2.5 text-xs"
+                          onClick={handleCancelEditVital}
+                          disabled={savingVital}
+                        >
+                          Batal
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant={editingVitalId ? "default" : "outline"}
+                        size="sm"
+                        className="h-8 rounded-none px-3 text-xs"
+                        onClick={handleSaveVitalEntry}
+                        disabled={savingVital}
+                      >
+                        {savingVital ? (
+                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5 mr-1.5" />
+                        )}
+                        {editingVitalId ? "Simpan TTV" : "Tambah TTV"}
+                      </Button>
+                    </>
+                  )}
+                  {isEmergency && !isFormDisabled && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-none px-3 text-xs"
+                      onClick={handleLoadFromTriage}
+                    >
+                      Ambil Data Triase
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* Kondisi Umum & Kesadaran */}
@@ -1011,7 +1195,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-11", getVitalStatusInputClass(systolicStatus))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1058,7 +1242,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-11", getVitalStatusInputClass(diastolicStatus))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1105,7 +1289,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-9", getVitalStatusInputClass(heartRateStatus))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1152,7 +1336,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-9", getVitalStatusInputClass(respiratoryStatus))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1200,7 +1384,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-8", getVitalStatusInputClass(temperatureStatus))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1247,7 +1431,7 @@ export function PhysicalExamForm({
                           e.target.value === "" ? "" : Number(e.target.value),
                         )
                       }
-                      required={isEmergency}
+                      required={isEmergency && vitalSigns.length === 0}
                       className={cn("pr-7", getVitalStatusInputClass(spo2Status))}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -1256,6 +1440,118 @@ export function PhysicalExamForm({
                   </div>
                 </div>
               </div>
+
+              {/* Multi-input TTV: Riwayat Pengukuran TTV */}
+              {!useExternalData && (
+                <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                      <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>Riwayat Pengukuran TTV</span>
+                      <Badge
+                        variant={vitalSigns.length > 0 ? "default" : "secondary"}
+                        className="rounded-none text-[10px] px-1.5 py-0 h-4"
+                      >
+                        {vitalSigns.length > 0 ? "1/1" : "0/1"}
+                      </Badge>
+                      {vitalSigns.length > 0 && (
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          ({vitalSigns.length} entri)
+                        </span>
+                      )}
+                    </div>
+                    {editingVitalId && (
+                      <Badge variant="outline" className="rounded-none text-[10px] bg-amber-50 text-amber-800 border-amber-300">
+                        Mode Edit Entri TTV
+                      </Badge>
+                    )}
+                  </div>
+
+                  {vitalSigns.length > 0 ? (
+                    <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800 bg-background">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-100/70 dark:bg-neutral-900 text-left text-[11px] text-muted-foreground">
+                            <th className="px-2.5 py-1.5 font-medium">Waktu</th>
+                            <th className="px-2.5 py-1.5 font-medium">TD (mmHg)</th>
+                            <th className="px-2.5 py-1.5 font-medium">Nadi</th>
+                            <th className="px-2.5 py-1.5 font-medium">RR</th>
+                            <th className="px-2.5 py-1.5 font-medium">Suhu</th>
+                            <th className="px-2.5 py-1.5 font-medium">SpO2</th>
+                            <th className="px-2.5 py-1.5 font-medium">Petugas</th>
+                            {!isFormDisabled && (
+                              <th className="px-2.5 py-1.5 font-medium text-right">Aksi</th>
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                          {vitalSigns.map((entry) => (
+                            <tr
+                              key={entry.id}
+                              className={cn(
+                                "hover:bg-neutral-50 dark:hover:bg-neutral-900/50",
+                                editingVitalId === entry.id && "bg-amber-50/70 dark:bg-amber-950/20",
+                              )}
+                            >
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {formatVitalDateTime(entry.measured_at)}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap font-medium">
+                                {entry.blood_pressure || (entry.systolic || entry.diastolic ? `${entry.systolic || "-"}/${entry.diastolic || "-"}` : "-")}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {entry.heart_rate ? `${entry.heart_rate} x/m` : "-"}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {entry.respiratory_rate ? `${entry.respiratory_rate} x/m` : "-"}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {entry.temperature ? `${entry.temperature} °C` : "-"}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                {entry.oxygen_saturation ? `${entry.oxygen_saturation}%` : "-"}
+                              </td>
+                              <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">
+                                {entry.measured_by?.full_name || entry.measured_by?.name || "-"}
+                              </td>
+                              {!isFormDisabled && (
+                                <td className="px-2.5 py-1.5 whitespace-nowrap text-right">
+                                  <div className="inline-flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 rounded-none"
+                                      title="Edit TTV ini"
+                                      onClick={() => handleEditVitalEntry(entry)}
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 rounded-none text-destructive hover:text-destructive"
+                                      title="Hapus TTV ini"
+                                      onClick={() => setDeleteVitalTarget(entry)}
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Belum ada riwayat pengukuran TTV. Isi nilai TTV di atas lalu klik <strong>Tambah TTV</strong> di kanan atas untuk mencatat pengukuran (waktu otomatis sesuai timestamp saat simpan).
+                    </p>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Section 2: Penilaian Skala Nyeri */}
@@ -2495,6 +2791,32 @@ export function PhysicalExamForm({
             onPINKeyDown={handlePINKeyDown}
             onVerify={handleVerifyPIN}
           />
+          <AlertDialog
+            open={!!deleteVitalTarget}
+            onOpenChange={(open) => {
+              if (!open) setDeleteVitalTarget(null);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Hapus Pengukuran TTV?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Data pengukuran TTV pada{" "}
+                  {deleteVitalTarget ? formatVitalDateTime(deleteVitalTarget.measured_at) : ""}{" "}
+                  akan dihapus dari riwayat pengukuran rekam medis ini.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={handleConfirmDeleteVital}
+                >
+                  Hapus
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </>
       )}
     </div>

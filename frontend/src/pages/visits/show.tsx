@@ -67,7 +67,7 @@ import { MedicalRecordPrintSelect } from "@/components/medical-record/print-sele
 import { PharmacyQueueCallButton } from "@/components/medical-record/pharmacy-queue-call-button";
 import { ObservationReportDrawer } from "@/components/medical-record/observation-report-drawer";
 import { UpdateTglPulangDialog } from "@/components/medical-record/update-tgl-pulang-dialog";
-import { MEDICAL_RECORD_TAB_INDICATOR_EVENT, MEDICAL_RECORD_TAB_SAVED_EVENT, emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
+import { MEDICAL_RECORD_O2_ACTIVE_EVENT, MEDICAL_RECORD_TAB_INDICATOR_EVENT, MEDICAL_RECORD_TAB_SAVED_EVENT, emitMedicalRecordO2Active, emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
 import type { MedicalRecordSummary } from "@/lib/api/medical-records";
 
 
@@ -145,6 +145,7 @@ export default function VisitShow() {
   const [pharmacyTabLockReason, setPharmacyTabLockReason] = useState<string>("");
   const [tabIndicators, setTabIndicators] = useState<Record<string, string>>({});
   const [tabSavedStates, setTabSavedStates] = useState<Record<string, boolean>>({});
+  const [o2ActiveCount, setO2ActiveCount] = useState(0);
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [observationDrawerOpen, setObservationDrawerOpen] = useState(false);
   const [updateTglPulangOpen, setUpdateTglPulangOpen] = useState(false);
@@ -378,6 +379,7 @@ export default function VisitShow() {
       setIsPatientDischarged(false);
       setTabIndicators({});
       setTabSavedStates({});
+      setO2ActiveCount(0);
       setMountedTabs(new Set());
       setMedicalRecordSummary(null);
 
@@ -758,7 +760,7 @@ export default function VisitShow() {
         emitMedicalRecordTabIndicator("anamnesis", "0/9");
       }
 
-      // Physical Exam: body sections (13) + core fields (13) = total 26.
+      // Physical Exam: body sections (13) + non-TTV core fields (8) = total 21.
       // Keep this formula aligned with `physical-exam-form.tsx` so indicator is correct
       // even before user opens the tab.
       if (summary.physical_exam) {
@@ -778,12 +780,6 @@ export default function VisitShow() {
         const filledVitals = [
           hasText(p.general_condition) ? 1 : 0,
           hasText(p.consciousness) ? 1 : 0,
-          hasPositiveNumber(p.blood_pressure_systolic ?? p.systolic) ? 1 : 0,
-          hasPositiveNumber(p.blood_pressure_diastolic ?? p.diastolic) ? 1 : 0,
-          hasPositiveNumber(p.heart_rate) ? 1 : 0,
-          hasPositiveNumber(p.respiratory_rate) ? 1 : 0,
-          hasPositiveNumber(p.temperature) ? 1 : 0,
-          hasPositiveNumber(p.oxygen_saturation) ? 1 : 0,
           hasText(p.upper_arm_circum) ? 1 : 0,
           hasText(p.head_circum) ? 1 : 0,
           hasText(p.waist) ? 1 : 0,
@@ -792,11 +788,18 @@ export default function VisitShow() {
           (hasPositiveNumber(pExtras.pain_scale) ? 1 : 0) +
           (hasText(pExtras.pain_location) ? 1 : 0)
         ));
+        const hasAnyVital =
+          hasPositiveNumber(p.blood_pressure_systolic ?? p.systolic) ||
+          hasPositiveNumber(p.blood_pressure_diastolic ?? p.diastolic) ||
+          hasPositiveNumber(p.heart_rate) ||
+          hasPositiveNumber(p.respiratory_rate) ||
+          hasPositiveNumber(p.temperature) ||
+          hasPositiveNumber(p.oxygen_saturation);
         const totalFilled = filledBody + filledVitals;
-        emitMedicalRecordTabIndicator("physical-exam", `${totalFilled}/27`);
-        emitMedicalRecordTabSaved("physical-exam", !!p.id && totalFilled > 0);
+        emitMedicalRecordTabIndicator("physical-exam", `${totalFilled}/21`);
+        emitMedicalRecordTabSaved("physical-exam", !!p.id && (totalFilled > 0 || hasAnyVital));
       } else {
-        emitMedicalRecordTabIndicator("physical-exam", "0/27");
+        emitMedicalRecordTabIndicator("physical-exam", "0/21");
       }
 
       // Diagnosis: count items + item-level differential diagnoses + legacy global differential diagnosis
@@ -904,12 +907,18 @@ export default function VisitShow() {
       listIndicators.map(async ({ key, fetch }) => {
         try {
           const r = await fetch();
-          const count = r.data?.data?.length ?? 0;
+          const rows = r.data?.data || [];
+          const count = rows.length;
           emitMedicalRecordTabIndicator(key, `${count}`);
           setTabIndicators((prev) => ({
             ...prev,
             [key]: `${count}`,
           }));
+          if (key === "o2-usage") {
+            const activeO2 = rows.filter((item) => !("stopped_at" in item && item.stopped_at)).length;
+            setO2ActiveCount(activeO2);
+            emitMedicalRecordO2Active(activeO2);
+          }
         } catch {
           // ignore
         }
@@ -1174,14 +1183,20 @@ export default function VisitShow() {
       });
     };
 
+    const handleO2ActiveUpdate = (e: CustomEvent<{ activeCount: number }>) => {
+      setO2ActiveCount(e.detail?.activeCount || 0);
+    };
+
     window.addEventListener(MEDICAL_RECORD_TAB_INDICATOR_EVENT, handleIndicatorUpdate as EventListener);
     window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handleSavedUpdate as EventListener);
     window.addEventListener("medical-record-tabs-saved", handleTabsSavedUpdate as EventListener);
+    window.addEventListener(MEDICAL_RECORD_O2_ACTIVE_EVENT, handleO2ActiveUpdate as EventListener);
 
     return () => {
       window.removeEventListener(MEDICAL_RECORD_TAB_INDICATOR_EVENT, handleIndicatorUpdate as EventListener);
       window.removeEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handleSavedUpdate as EventListener);
       window.removeEventListener("medical-record-tabs-saved", handleTabsSavedUpdate as EventListener);
+      window.removeEventListener(MEDICAL_RECORD_O2_ACTIVE_EVENT, handleO2ActiveUpdate as EventListener);
     };
   }, []);
 
@@ -1996,7 +2011,7 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <PharmacyReturn key={`return-${visit.id}`} visitId={visit.id} readOnly={visit.status === "completed"} />;
+        return <PharmacyReturn key={`return-${visit.id}`} visitId={visit.id} readOnly={visit.status === "cancelled"} />;
       case "apotek-online":
         if (!hasPermission("pharmacy.dispense")) {
           return (
@@ -2125,7 +2140,8 @@ export default function VisitShow() {
     patientName ||
     "Rekam Medis";
   const patientNoRm = patient?.no_rm || "-";
-  const roomName = formatVisitRoomBed(visit).full;
+  const roomBedInfo = formatVisitRoomBed(visit);
+  const roomName = roomBedInfo.full;
   const doctorName = visit.doctor?.nama_lengkap || "-";
   const genderLabel =
     patient?.jenis_kelamin === "L"
@@ -2177,6 +2193,11 @@ export default function VisitShow() {
               {(genderLabel || ageLabel) && (
                 <Badge variant="secondary" className="h-5 rounded-none px-1.5 text-[10px]">
                   {[genderLabel, ageLabel].filter(Boolean).join(" • ")}
+                </Badge>
+              )}
+              {roomBedInfo.isTitipKelas && (
+                <Badge variant="outline" className="h-5 rounded-none px-1.5 text-[10px] bg-amber-50 text-amber-800 border-amber-300">
+                  Titip Kelas{roomBedInfo.billingClass ? ` (${roomBedInfo.billingClass})` : ""}
                 </Badge>
               )}
             </>
@@ -2336,6 +2357,7 @@ export default function VisitShow() {
                 layout="vertical"
                 indicators={tabIndicators}
                 savedStates={tabSavedStates}
+                o2ActiveCount={o2ActiveCount}
                 isEmergency={isEmergency}
                 isPharmacy={isPharmacy}
                 isRadiology={isRadiology}

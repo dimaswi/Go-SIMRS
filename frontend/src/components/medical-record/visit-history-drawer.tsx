@@ -22,6 +22,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardList,
+  Clock,
   ExternalLink,
   FileImage,
   FileText,
@@ -889,6 +890,13 @@ export function VisitHistoryDrawer({
           po.room_name,
           ...po.items.flatMap((m) => [m.name, m.dosage, m.frequency, m.instructions]),
         ]),
+        ...(reg.medication_timesheets || []).flatMap((ts) => [
+          ts.medicine_name,
+          ts.dosage,
+          ts.frequency,
+          ts.instructions,
+          ...ts.entries.flatMap((e) => [e.status, e.reason_detail, e.notes]),
+        ]),
       ]
         .filter(Boolean)
         .join(" ")
@@ -1379,6 +1387,71 @@ export function VisitHistoryDrawer({
                                   </p>
                                 )}
                               </div>
+
+                              {(reg.medication_timesheets || []).length > 0 && (
+                                <div className="space-y-2.5 pt-2 border-t">
+                                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    Timesheet Pemberian Obat ({(reg.medication_timesheets || []).length} Item)
+                                  </p>
+                                  <div className="space-y-2">
+                                    {(reg.medication_timesheets || []).map((ts) => {
+                                      const tsSigna = [ts.dosage, ts.frequency, ts.instructions].filter(Boolean).join(" • ");
+                                      const statusLabelMap: Record<string, string> = {
+                                        given: "Diberikan",
+                                        held: "Ditunda",
+                                        skipped: "Dilewati",
+                                        refused: "Menolak",
+                                        unavailable: "Tdk Tersedia",
+                                        stopped: "Stop",
+                                        scheduled: "Dijadwalkan",
+                                      };
+                                      return (
+                                        <div key={ts.id} className="rounded-sm border bg-muted/15 p-3 space-y-2">
+                                          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                                            <div>
+                                              <span className="font-medium text-foreground">{ts.medicine_name}</span>
+                                              {tsSigna && (
+                                                <span className="ml-2 text-muted-foreground">({tsSigna})</span>
+                                              )}
+                                            </div>
+                                            <span className="font-mono text-[11px] text-muted-foreground">
+                                              {ts.quantity} {ts.unit || ""}
+                                            </span>
+                                          </div>
+                                          {ts.entries.length > 0 ? (
+                                            <div className="flex flex-wrap gap-1.5 pt-1 border-t">
+                                              {ts.entries.map((entry) => {
+                                                const timeStr = entry.scheduled_at
+                                                  ? new Date(entry.scheduled_at).toLocaleString("id-ID", {
+                                                      day: "2-digit",
+                                                      month: "2-digit",
+                                                      hour: "2-digit",
+                                                      minute: "2-digit",
+                                                    })
+                                                  : "-";
+                                                return (
+                                                  <Badge
+                                                    key={entry.id}
+                                                    variant={entry.status === "given" ? "default" : entry.status === "stopped" ? "destructive" : "outline"}
+                                                    className="text-[10px] font-normal"
+                                                  >
+                                                    {timeStr}: {statusLabelMap[entry.status] || entry.status}
+                                                  </Badge>
+                                                );
+                                              })}
+                                            </div>
+                                          ) : (
+                                            <p className="text-[11px] italic text-muted-foreground">
+                                              Belum ada catatan jam pemberian.
+                                            </p>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

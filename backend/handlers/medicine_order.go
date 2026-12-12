@@ -1413,10 +1413,16 @@ func ReviewPrescription(c *gin.Context) {
 		return
 	}
 
+	wasInitialCompleted := review.InitialReviewCompleted
 	now := time.Now()
 	review.InitialReviewCompleted = review.IsApproved && allInitialChecklist
 	if review.InitialReviewCompleted {
-		review.InitialReviewedAt = &now
+		if review.InitialReviewedAt == nil {
+			review.InitialReviewedAt = &now
+		}
+		if review.ReviewerID == 0 || !wasInitialCompleted {
+			review.ReviewerID = *user.EmployeeID
+		}
 	} else {
 		review.InitialReviewedAt = nil
 	}
@@ -1437,8 +1443,10 @@ func ReviewPrescription(c *gin.Context) {
 	review.FinalReviewCompleted = review.InitialReviewCompleted && finalVerificationCompleted && pioCompleted
 	if review.FinalReviewCompleted {
 		review.FinalReviewedAt = &now
+		review.FinalReviewerID = user.EmployeeID
 	} else {
 		review.FinalReviewedAt = nil
+		review.FinalReviewerID = nil
 	}
 
 	if err := tx.Save(&review).Error; err != nil {
@@ -1494,7 +1502,7 @@ func ReviewPrescription(c *gin.Context) {
 	tx.Commit()
 
 	// Reload review
-	database.DB.Preload("Reviewer").First(&review, review.ID)
+	database.DB.Preload("Reviewer").Preload("FinalReviewer").First(&review, review.ID)
 
 	c.JSON(http.StatusOK, review)
 }
@@ -1506,6 +1514,7 @@ func GetPrescriptionReview(c *gin.Context) {
 	var review models.PrescriptionReview
 	err := database.DB.Where("medicine_order_id = ?", orderID).
 		Preload("Reviewer").
+		Preload("FinalReviewer").
 		First(&review).Error
 
 	if err != nil {
@@ -1771,8 +1780,8 @@ func CreateMedicineReturn(c *gin.Context) {
 		return
 	}
 
-	// Only allow return if order is delivered or partial
-	if order.Status != models.OrderStatusDelivered && order.Status != models.OrderStatusPartial {
+	// Allow return when order is delivered, partial, or already has partial returns
+	if order.Status != models.OrderStatusDelivered && order.Status != models.OrderStatusPartial && order.Status != models.OrderStatusReturned {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Cannot return medicine for non-delivered order"})
 		return
 	}
@@ -1842,6 +1851,28 @@ func CreateMedicineReturn(c *gin.Context) {
 		Notes:               input.Notes,
 	}
 
+	var orderItem *models.MedicineOrderItem
+	if input.ItemID != nil {
+		var foundItem models.MedicineOrderItem
+		if err := tx.Where("id = ? AND medicine_order_id = ?", *input.ItemID, order.ID).First(&foundItem).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusNotFound, gin.H{"error": "Item order obat tidak ditemukan"})
+			return
+		}
+		if foundItem.MedicineID != input.MedicineID {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Obat tidak sesuai dengan item order"})
+			return
+		}
+		returnableQty := foundItem.DispensedQty - foundItem.ReturnedQty
+		if input.Quantity > returnableQty {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Jumlah return (%d) melebihi sisa obat yang dapat direturn (%d)", input.Quantity, returnableQty)})
+			return
+		}
+		orderItem = &foundItem
+	}
+
 	// If restocked, update room medicine stock
 	if input.IsRestocked {
 		medicineReturn.RestockRoomID = &order.PharmacyRoomID
@@ -1876,6 +1907,20 @@ func CreateMedicineReturn(c *gin.Context) {
 				Quantity:   input.Quantity,
 			}
 			tx.Create(&newRoomMedicine)
+
+			transaction := models.MedicineTransaction{
+				TransactionType: "return",
+				MedicineID:      input.MedicineID,
+				Quantity:        input.Quantity,
+				PreviousStock:   0,
+				CurrentStock:    input.Quantity,
+				ToRoomID:        &order.PharmacyRoomID,
+				TransactionDate: time.Now(),
+				ReferenceNumber: returnNumber,
+				Reason:          input.ReturnReason,
+				UserID:          userID,
+			}
+			tx.Create(&transaction)
 		}
 	}
 
@@ -1886,20 +1931,73 @@ func CreateMedicineReturn(c *gin.Context) {
 	}
 
 	// Update order item if specified
-	if input.ItemID != nil {
+	if orderItem != nil {
 		now := time.Now()
+		newReturnedQty := orderItem.ReturnedQty + input.Quantity
+		newItemStatus := models.ItemStatusDelivered
+		if newReturnedQty >= orderItem.DispensedQty {
+			newItemStatus = models.ItemStatusReturned
+		}
 		tx.Model(&models.MedicineOrderItem{}).
-			Where("id = ?", *input.ItemID).
+			Where("id = ?", orderItem.ID).
 			Updates(map[string]interface{}{
-				"returned_qty": gorm.Expr("returned_qty + ?", input.Quantity),
+				"returned_qty": newReturnedQty,
 				"returned_at":  now,
 				"return_notes": input.ReturnReason,
-				"status":       models.ItemStatusReturned,
+				"status":       newItemStatus,
 			})
+
+		// Sync existing unpaid billing if already generated for this registration
+		if order.RegistrationID > 0 {
+			var billing models.Billing
+			if err := tx.Where("registration_id = ? AND status NOT IN ?", order.RegistrationID, []string{models.BillingStatusPaid, models.BillingStatusCancelled}).
+				First(&billing).Error; err == nil {
+				remainingQty := orderItem.DispensedQty - newReturnedQty
+				var bItem models.BillingItem
+				if err := tx.Where("billing_id = ? AND reference_type = ? AND reference_id = ?", billing.ID, "medicine_order_item", orderItem.ID).
+					First(&bItem).Error; err == nil {
+					if remainingQty <= 0 {
+						tx.Delete(&bItem)
+					} else {
+						tx.Model(&bItem).Updates(map[string]interface{}{
+							"quantity": remainingQty,
+							"subtotal": bItem.UnitPrice * float64(remainingQty),
+						})
+					}
+					var allBillingItems []models.BillingItem
+					if err := tx.Where("billing_id = ?", billing.ID).Find(&allBillingItems).Error; err == nil {
+						var totalAmount float64
+						for _, bi := range allBillingItems {
+							totalAmount += bi.Subtotal
+						}
+						finalAmount := totalAmount - billing.DiscountAmount + billing.AdjustAmount
+						remainingAmount := finalAmount - billing.PaidAmount
+						tx.Model(&billing).Updates(map[string]interface{}{
+							"total_amount":     totalAmount,
+							"final_amount":     finalAmount,
+							"remaining_amount": remainingAmount,
+						})
+					}
+				}
+			}
+		}
 	}
 
-	// Update order status
-	tx.Model(&order).Update("status", models.OrderStatusReturned)
+	// Update order status based on remaining dispensed items
+	var orderItems []models.MedicineOrderItem
+	tx.Where("medicine_order_id = ?", order.ID).Find(&orderItems)
+	hasRemaining := false
+	for _, oi := range orderItems {
+		if oi.DispensedQty-oi.ReturnedQty > 0 {
+			hasRemaining = true
+			break
+		}
+	}
+	if hasRemaining {
+		tx.Model(&order).Update("status", models.OrderStatusPartial)
+	} else {
+		tx.Model(&order).Update("status", models.OrderStatusReturned)
+	}
 
 	tx.Commit()
 

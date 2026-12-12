@@ -416,13 +416,15 @@ func UpdateVisit(c *gin.Context) {
 	casemixEklaimID := getCasemixEklaimID(c)
 
 	var input struct {
-		DoctorID     *uint  `json:"doctor_id"`
-		Status       string `json:"status"`
-		VisitPurpose string `json:"visit_purpose"`
-		Complaint    string `json:"complaint"`
-		Diagnosis    string `json:"diagnosis"`
-		Treatment    string `json:"treatment"`
-		Notes        string `json:"notes"`
+		DoctorID      *uint  `json:"doctor_id"`
+		Status        string `json:"status"`
+		VisitPurpose  string `json:"visit_purpose"`
+		Complaint     string `json:"complaint"`
+		Diagnosis     string `json:"diagnosis"`
+		Treatment     string `json:"treatment"`
+		Notes         string `json:"notes"`
+		AdmissionTime string `json:"admission_time"`
+		CheckInTime   string `json:"check_in_time"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -655,6 +657,22 @@ func UpdateVisit(c *gin.Context) {
 	}
 	if input.Notes != "" {
 		visit.Notes = input.Notes
+	}
+	if strings.TrimSpace(input.AdmissionTime) != "" {
+		if parsed, ok := TryParseLocalDatetime(input.AdmissionTime); ok {
+			visit.AdmissionTime = &parsed
+		} else if parsedRFC, err := time.Parse(time.RFC3339, input.AdmissionTime); err == nil {
+			localT := parsedRFC.Local()
+			visit.AdmissionTime = &localT
+		}
+	}
+	if strings.TrimSpace(input.CheckInTime) != "" {
+		if parsed, ok := TryParseLocalDatetime(input.CheckInTime); ok {
+			visit.CheckInTime = &parsed
+		} else if parsedRFC, err := time.Parse(time.RFC3339, input.CheckInTime); err == nil {
+			localT := parsedRFC.Local()
+			visit.CheckInTime = &localT
+		}
 	}
 
 	if err := database.DB.Save(&visit).Error; err != nil {

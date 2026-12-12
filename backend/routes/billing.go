@@ -19,6 +19,9 @@ func SetupBillingRoutes(router *gin.RouterGroup) {
 		billing.POST("/generate/:visit_id", middleware.RequirePermission("billing.create"), handlers.GenerateBilling)
 		billing.POST("/:id/finalize", middleware.RequirePermission("billing.finalize"), handlers.FinalizeBilling)
 		billing.PUT("/:id/discount", middleware.RequirePermission("billing.update"), handlers.UpdateBillingDiscount)
+		billing.POST("/:id/items", middleware.RequirePermission("billing.update"), handlers.AddBillingItem)
+		billing.PATCH("/:id/items/:item_id/payer", middleware.RequirePermission("billing.update"), handlers.UpdateBillingItemPayer)
+		billing.DELETE("/:id/items/:item_id", middleware.RequirePermission("billing.update"), handlers.DeleteBillingItem)
 		billing.POST("/:id/cancel", middleware.RequirePermission("billing.delete"), handlers.CancelBilling)
 
 		// Payments

@@ -19,6 +19,8 @@ interface Visit {
   created_at?: string;
   complaint?: string;
   bed_id?: number;
+  inpatient_class?: string;
+  billing_room_id?: number | null;
   bed?: {
     id: number;
     bed_number: string;
@@ -272,12 +274,22 @@ export const createVisitColumns = ({
       header: "Ruangan / Kamar / Bed",
       cell: ({ row }) => {
         const visit = row.original;
-        const { location, roomClass } = formatVisitRoomBed(visit);
+        const { location, roomClass, billingClass, isTitipKelas } = formatVisitRoomBed(visit);
         return (
           <div className="space-y-0.5">
             <div className="text-sm">{location}</div>
-            {roomClass && (
-              <div className="text-[11px] text-muted-foreground">{roomClass}</div>
+            {(roomClass || isTitipKelas) && (
+              <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                {roomClass && <span>{roomClass}</span>}
+                {isTitipKelas && (
+                  <Badge
+                    variant="outline"
+                    className="h-4 rounded-none px-1 text-[10px] font-medium bg-amber-50 text-amber-800 border-amber-300"
+                  >
+                    Titip {billingClass && billingClass !== roomClass ? `(${billingClass})` : "Kelas"}
+                  </Badge>
+                )}
+              </div>
             )}
           </div>
         );

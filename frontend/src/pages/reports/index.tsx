@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { setPageTitle } from '@/lib/page-title';
 import {
   reportVisitsApi, reportBpjsApi, reportBillingApi, reportInpatientApi,
-  reportPharmacyApi, reportPenunjangApi, reportServicesApi, reportInventoryApi, reportHrApi, reportKemenkesApi
+  reportPharmacyApi, reportPenunjangApi, reportServicesApi, reportInventoryApi, reportHrApi, reportKemenkesApi, printApi
 } from '@/lib/api';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
@@ -16,8 +16,9 @@ import {
 import {
   Loader2, Download, TrendingUp, Building2, DollarSign,
   HeartPulse, Pill, FlaskConical, Boxes, UserCheck, Landmark, Calendar,
-  ArrowRight, Search,
+  ArrowRight, Search, FileText,
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import { Link, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import {
@@ -144,13 +145,198 @@ function InlineNav({ items, value, onChange }: {
 // ============================================================
 // Reusable Filter Bar (compact, for header row)
 // ============================================================
-function DateFilter({ startDate, endDate, onStartChange, onEndChange, onApply, onExport, loading }: {
+type ReportTableColumn = {
+  key: string;
+  label: string;
+  format?: (v: any) => string;
+  align?: string;
+  width?: string;
+  wrap?: boolean;
+};
+
+type ReportPdfGroup = {
+  headerTitle: string;
+  headerSummary?: string;
+  rows: any[];
+  footerLabel?: string;
+  footerValue?: string;
+};
+
+function exportReportTableToPdf({
+  title,
+  subtitle,
+  columns,
+  data,
+  groups,
+}: {
+  title: string;
+  subtitle?: string;
+  columns: ReportTableColumn[];
+  data: any[];
+  groups?: ReportPdfGroup[];
+}) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 10;
+  const usableWidth = pageWidth - marginX * 2;
+
+  const parseWeight = (w?: string) => {
+    if (!w) return 1;
+    const n = parseFloat(w);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  };
+  const totalWeight = columns.reduce((acc, c) => acc + parseWeight(c.width), 0) || 1;
+  const colWidths = columns.map((c) => (parseWeight(c.width) / totalWeight) * usableWidth);
+
+  const drawDocHeader = () => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(17, 24, 39);
+    doc.text(title, marginX, 13);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(75, 85, 99);
+    const meta = [subtitle, `Dicetak: ${new Date().toLocaleString('id-ID')}`].filter(Boolean).join('  |  ');
+    doc.text(meta, marginX, 18.5);
+  };
+
+  const drawTableHeader = (y: number) => {
+    const headerH = 7.5;
+    let x = marginX;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setDrawColor(180, 180, 180);
+    columns.forEach((col, idx) => {
+      const w = colWidths[idx];
+      doc.setFillColor(243, 244, 246);
+      doc.rect(x, y, w, headerH, 'FD');
+      doc.setTextColor(17, 24, 39);
+      const textX = col.align === 'right' ? x + w - 1.5 : x + 1.5;
+      doc.text(col.label, textX, y + 5, {
+        align: col.align === 'right' ? 'right' : 'left',
+        maxWidth: w - 3,
+      });
+      x += w;
+    });
+    return y + headerH;
+  };
+
+  const renderRows = (startY: number, rowsToRender: any[], repeatGroupTitle?: string) => {
+    let y = drawTableHeader(startY);
+    const lineH = 4;
+    if (rowsToRender.length === 0) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setDrawColor(210, 210, 210);
+      doc.setTextColor(107, 114, 128);
+      doc.rect(marginX, y, usableWidth, 8, 'D');
+      doc.text('Tidak ada data untuk ditampilkan.', pageWidth / 2, y + 5.2, { align: 'center' });
+      return y + 8;
+    }
+
+    for (const row of rowsToRender) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      const cellLines = columns.map((col, idx) => {
+        const raw = row?.[col.key];
+        const formatted = col.format ? col.format(raw) : raw != null && raw !== '' ? String(raw) : '-';
+        return doc.splitTextToSize(formatted, Math.max(8, colWidths[idx] - 3)) as string[];
+      });
+      const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
+      const rowH = Math.max(6.5, maxLines * lineH + 2.5);
+
+      if (y + rowH > pageHeight - 12) {
+        doc.addPage();
+        drawDocHeader();
+        let nextY = 22;
+        if (repeatGroupTitle) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(17, 24, 39);
+          doc.text(`${repeatGroupTitle} (lanjutan)`, marginX, nextY + 4);
+          nextY += 6;
+        }
+        y = drawTableHeader(nextY);
+      }
+
+      let x = marginX;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setDrawColor(210, 210, 210);
+      doc.setTextColor(17, 24, 39);
+      columns.forEach((col, idx) => {
+        const w = colWidths[idx];
+        doc.rect(x, y, w, rowH, 'D');
+        const lines = cellLines[idx];
+        lines.forEach((line, lineIdx) => {
+          const textX = col.align === 'right' ? x + w - 1.5 : x + 1.5;
+          doc.text(line, textX, y + 4.2 + lineIdx * lineH, {
+            align: col.align === 'right' ? 'right' : 'left',
+          });
+        });
+        x += w;
+      });
+      y += rowH;
+    }
+    return y;
+  };
+
+  drawDocHeader();
+  let y = 22;
+
+  if (groups && groups.length > 0) {
+    for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+      const grp = groups[gIdx];
+      const bannerH = grp.headerSummary ? 12 : 7;
+      if (y + bannerH + 15 > pageHeight - 12) {
+        doc.addPage();
+        drawDocHeader();
+        y = 22;
+      }
+      doc.setDrawColor(180, 180, 180);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(marginX, y, usableWidth, bannerH, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(17, 24, 39);
+      doc.text(grp.headerTitle, marginX + 2, y + 4.8);
+      if (grp.headerSummary) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(55, 65, 81);
+        doc.text(grp.headerSummary, marginX + 2, y + 9.5);
+      }
+      y = renderRows(y + bannerH, grp.rows, grp.headerTitle);
+      if (grp.footerLabel && grp.footerValue) {
+        doc.setDrawColor(180, 180, 180);
+        doc.setFillColor(243, 244, 246);
+        doc.rect(marginX, y, usableWidth, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(17, 24, 39);
+        doc.text(grp.footerLabel, marginX + 2, y + 4.8);
+        doc.text(grp.footerValue, marginX + usableWidth - 2, y + 4.8, { align: 'right' });
+        y += 7;
+      }
+      y += 5;
+    }
+  } else {
+    renderRows(y, Array.isArray(data) ? data : []);
+  }
+
+  const blobUrl = doc.output('bloburl');
+  window.open(blobUrl, '_blank');
+}
+
+function DateFilter({ startDate, endDate, onStartChange, onEndChange, onApply, onExport, onExportPdf, extraFilter, loading }: {
   startDate: string; endDate: string;
   onStartChange: (v: string) => void; onEndChange: (v: string) => void;
-  onApply: () => void; onExport?: () => void; loading?: boolean;
+  onApply: () => void; onExport?: () => void; onExportPdf?: () => void; extraFilter?: ReactNode; loading?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {extraFilter}
       <div className="flex items-center gap-1.5">
         <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground hidden sm:block" />
         <Input type="date" value={startDate} onChange={e => onStartChange(e.target.value)} className="h-8 w-[138px] text-xs" />
@@ -165,6 +351,12 @@ function DateFilter({ startDate, endDate, onStartChange, onEndChange, onApply, o
         <Button variant="outline" size="sm" onClick={onExport} className="h-8 shrink-0 px-2.5 text-xs">
           <Download className="h-3.5 w-3.5 mr-1.5" />
           Excel
+        </Button>
+      )}
+      {onExportPdf && (
+        <Button variant="outline" size="sm" onClick={onExportPdf} className="h-8 shrink-0 px-2.5 text-xs">
+          <FileText className="h-3.5 w-3.5 mr-1.5" />
+          PDF
         </Button>
       )}
     </div>
@@ -223,13 +415,15 @@ function DataTable({ columns, data }: { columns: { key: string; label: string; f
   }));
 
   return (
-    <SharedDataTable
-      columns={tableColumns}
-      data={Array.isArray(data) ? data : []}
-      searchPlaceholder="Cari data laporan..."
-      pageSize={15}
-      hideRowCount
-    />
+    <div className="[&_table]:border [&_table]:border-neutral-200 dark:[&_table]:border-neutral-800 [&_th]:border [&_th]:border-neutral-200 dark:[&_th]:border-neutral-800 [&_td]:border [&_td]:border-neutral-200 dark:[&_td]:border-neutral-800 [&_th]:px-2.5 [&_td]:px-2.5">
+      <SharedDataTable
+        columns={tableColumns}
+        data={Array.isArray(data) ? data : []}
+        searchPlaceholder="Cari data laporan..."
+        pageSize={15}
+        hideRowCount
+      />
+    </div>
   );
 }
 
@@ -294,7 +488,7 @@ function ReportExplorerLayout({
 
   return (
     <div className="flex flex-col lg:flex-row min-h-[540px]">
-      <aside className="w-full lg:w-[250px] shrink-0 border-b lg:border-b-0 lg:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/20">
+      <aside className="w-full lg:w-[205px] shrink-0 border-b lg:border-b-0 lg:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/20">
         <div className="border-b border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           {sidebarTitle || 'Jenis Laporan'}
         </div>
@@ -1107,6 +1301,16 @@ export function ReportBillingPage() {
   const [tab, setTab] = useState('daily-revenue');
   const [startDate, setStartDate] = useState(getDefaultStart());
   const [endDate, setEndDate] = useState(getDefaultEnd());
+  const [selectedCashierId, setSelectedCashierId] = useState('all');
+  const [shiftPaymentMethod, setShiftPaymentMethod] = useState('all');
+  const [shiftsList, setShiftsList] = useState<any[]>([]);
+  const [shiftCashiers, setShiftCashiers] = useState<{ id: number; name: string }[]>([]);
+  const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
+  const [shiftReportType, setShiftReportType] = useState<'all' | 'cash' | 'non_cash' | 'otc_cash' | 'otc_non_cash'>('all');
+  const [shiftUnitFilter, setShiftUnitFilter] = useState('all');
+  const [shiftDepositData, setShiftDepositData] = useState<any>(null);
+  const [shiftDepositError, setShiftDepositError] = useState<string | null>(null);
+  const [loadingShiftDeposit, setLoadingShiftDeposit] = useState(false);
   const [loading, setLoading] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [data, setData] = useState<any>(null);
@@ -1116,6 +1320,24 @@ export function ReportBillingPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
+      if (tab === 'by-shift') {
+        const res = await reportBillingApi.cashierShifts({
+          cashier_id: selectedCashierId !== 'all' ? selectedCashierId : undefined,
+          payment_method: shiftPaymentMethod !== 'all' ? shiftPaymentMethod : undefined,
+          start_date: startDate,
+          end_date: endDate,
+        });
+        const list = Array.isArray(res?.data?.data) ? res.data.data : [];
+        setShiftsList(list);
+        setShiftCashiers(Array.isArray(res?.data?.cashiers) ? res.data.cashiers : []);
+        if (list.length > 0) {
+          setSelectedShiftId((prev) => (prev && list.some((s: any) => s.shift_id === prev) ? prev : list[0].shift_id));
+        } else {
+          setSelectedShiftId(null);
+          setShiftDepositData(null);
+        }
+        return;
+      }
       let res;
       switch (tab) {
         case 'daily-revenue': res = await reportBillingApi.dailyRevenue(startDate, endDate); break;
@@ -1125,13 +1347,56 @@ export function ReportBillingPage() {
         case 'receivables': res = await reportBillingApi.receivables(); break;
         case 'aging-receivables': res = await reportBillingApi.receivables(); break;
         case 'by-item-type': res = await reportBillingApi.byItemType(startDate, endDate); break;
+        case 'by-shift-unit': res = await reportBillingApi.byShiftUnit(startDate, endDate, selectedCashierId); break;
       }
       setData(res?.data || null);
     } catch { setData(null); } finally { setLoading(false); }
-  }, [tab, startDate, endDate]);
+  }, [tab, startDate, endDate, selectedCashierId, shiftPaymentMethod]);
+
+  useEffect(() => {
+    if (tab !== 'by-shift' || !selectedShiftId) return;
+    let active = true;
+    const loadDeposit = async () => {
+      setLoadingShiftDeposit(true);
+      setShiftDepositError(null);
+      try {
+        const res = await reportBillingApi.shiftDeposit(selectedShiftId, {
+          report_type: shiftReportType,
+          payment_method: shiftPaymentMethod,
+          unit: shiftUnitFilter,
+        });
+        if (active) setShiftDepositData(res.data || null);
+      } catch (err: any) {
+        if (active) {
+          setShiftDepositData(null);
+          setShiftDepositError(err?.response?.data?.error || err?.message || 'Gagal memuat laporan setoran shift.');
+        }
+      } finally {
+        if (active) setLoadingShiftDeposit(false);
+      }
+    };
+    loadDeposit();
+    return () => { active = false; };
+  }, [tab, selectedShiftId, shiftReportType, shiftPaymentMethod, shiftUnitFilter]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
-  const exportExcel = () => reportBillingApi.exportExcel(tab === 'aging-receivables' ? 'receivables' : tab, startDate, endDate);
+  const exportExcel = () => {
+    if (tab === 'by-shift' && selectedShiftId) {
+      return reportBillingApi.exportShiftDepositExcel(selectedShiftId, {
+        report_type: shiftReportType,
+        payment_method: shiftPaymentMethod,
+        unit: shiftUnitFilter,
+      });
+    }
+    return reportBillingApi.exportExcel(
+      tab === 'aging-receivables' ? 'receivables' : tab,
+      startDate,
+      endDate,
+      tab === 'by-shift-unit' && selectedCashierId !== 'all'
+        ? { cashier_id: selectedCashierId }
+        : undefined
+    );
+  };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []);
@@ -1145,6 +1410,8 @@ export function ReportBillingPage() {
     { value: 'receivables', label: 'Piutang Pasien', note: 'download: Piutang Pasien' },
     { value: 'aging-receivables', label: 'Aging Piutang', note: 'download: Aging Piutang' },
     { value: 'by-item-type', label: 'Billing Per Tipe', note: 'download: Billing Per Tipe' },
+    { value: 'by-shift', label: 'Kasir Per Shift', note: 'download: Kasir Per Shift' },
+    { value: 'by-shift-unit', label: 'Pendapatan Per Unit', note: 'download: Pendapatan Per Unit' },
   ];
   const receivableAgingRows = [
     { bucket: '0-30 Hari', jumlah_billing: 0, total_piutang: 0 },
@@ -1162,10 +1429,115 @@ export function ReportBillingPage() {
 
   const activeReport = reportItems.find((item) => item.value === tab);
 
+  const billingColumnsByTab: Record<string, ReportTableColumn[]> = {
+    'daily-revenue': [
+      { key: 'tanggal', label: 'Tanggal' },
+      { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
+      { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
+      { key: 'total_piutang', label: 'Piutang', align: 'right', format: formatCurrency },
+      { key: 'jumlah_billing', label: 'Billing', align: 'right', format: formatNumber },
+    ],
+    'by-payment': [
+      { key: 'metode_bayar', label: 'Metode' },
+      { key: 'jumlah', label: 'Transaksi', align: 'right', format: formatNumber },
+      { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
+      { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
+    ],
+    'by-room': [
+      { key: 'nama_ruangan', label: 'Ruangan' },
+      { key: 'service_type', label: 'Layanan' },
+      { key: 'jumlah', label: 'Transaksi', align: 'right', format: formatNumber },
+      { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
+      { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
+    ],
+    'by-doctor': [
+      { key: 'nama_dokter', label: 'Dokter' },
+      { key: 'spesialisasi', label: 'Spesialisasi' },
+      { key: 'jumlah', label: 'Transaksi', align: 'right', format: formatNumber },
+      { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
+      { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
+    ],
+    'receivables': [
+      { key: 'billing_number', label: 'No Billing', width: '1.1fr' },
+      { key: 'nama_pasien', label: 'Pasien', width: '1.3fr' },
+      { key: 'no_rm', label: 'No RM', width: '0.8fr' },
+      { key: 'metode_bayar', label: 'Metode', width: '0.9fr' },
+      { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency, width: '1fr' },
+      { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency, width: '1fr' },
+      { key: 'sisa_piutang', label: 'Piutang', align: 'right', format: formatCurrency, width: '1fr' },
+      { key: 'tgl_billing', label: 'Tanggal', width: '0.9fr' },
+      { key: 'umur_hari', label: 'Umur', align: 'right', format: formatNumber, width: '0.7fr' },
+      { key: 'status', label: 'Status', width: '0.8fr' },
+    ],
+    'aging-receivables': [
+      { key: 'bucket', label: 'Umur Piutang' },
+      { key: 'jumlah_billing', label: 'Billing', align: 'right', format: formatNumber },
+      { key: 'total_piutang', label: 'Total Piutang', align: 'right', format: formatCurrency },
+    ],
+    'by-item-type': [
+      { key: 'item_type', label: 'Tipe Item' },
+      { key: 'jumlah', label: 'Jumlah', align: 'right', format: formatNumber },
+      { key: 'total_nilai', label: 'Total Nilai', align: 'right', format: formatCurrency },
+    ],
+    'by-shift': [
+      { key: 'waktu_bayar', label: 'Waktu Bayar', width: '1fr' },
+      { key: 'billing_number', label: 'No. Billing', width: '1.1fr' },
+      { key: 'payment_number', label: 'No. Pembayaran', width: '1.1fr' },
+      { key: 'no_rm', label: 'No. RM', width: '0.7fr' },
+      { key: 'nama_pasien', label: 'Nama Pasien', width: '1.4fr' },
+      { key: 'nama_unit', label: 'Unit / Ruangan', width: '1.2fr' },
+      { key: 'metode_bayar', label: 'Metode', width: '0.9fr' },
+      { key: 'nominal', label: 'Nominal', align: 'right', format: formatCurrency, width: '1fr' },
+    ],
+    'by-shift-unit': [
+      { key: 'nama_unit', label: 'Ruangan', width: '1.6fr' },
+      { key: 'administrasi', label: 'Administrasi', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'sarana', label: 'Sarana', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'bhp', label: 'BHP', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'dokter_operator', label: 'Dr. Operator', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'dokter_anastesi', label: 'Dr. Anastesi', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'dokter_lainnya', label: 'Dr. Lainnya', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'penata_anastesi', label: 'Penata Anastesi', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'paramedis', label: 'Paramedis', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'non_medis', label: 'Non Medis', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'kamar', label: 'Kamar', align: 'right', format: formatCurrency, width: '0.9fr' },
+      { key: 'total', label: 'Total', align: 'right', format: formatCurrency, width: '1fr' },
+    ],
+  };
+
+  const exportPdf = () => {
+    if (tab === 'by-shift') {
+      if (!selectedShiftId) return;
+      printApi.cashierShiftReport(selectedShiftId, {
+        report_type: shiftReportType,
+        payment_method: shiftPaymentMethod,
+        unit: shiftUnitFilter,
+      });
+      return;
+    }
+    const cols = billingColumnsByTab[tab] || [];
+    const tableRows = tab === 'aging-receivables' ? receivableAgingRows : rows;
+    exportReportTableToPdf({
+      title: `Laporan Keuangan - ${activeReport?.label || tab}`,
+      subtitle: tab === 'receivables' || tab === 'aging-receivables' ? undefined : `Periode: ${startDate} s/d ${endDate}`,
+      columns: cols,
+      data: tableRows,
+    });
+  };
+
   return (
     <PageShell>
       <PageHeader icon={<DollarSign className="h-5 w-5" />} title="Laporan Keuangan">
-        <DateFilter startDate={startDate} endDate={endDate} onStartChange={setStartDate} onEndChange={setEndDate} onApply={fetchData} onExport={exportExcel} loading={loading} />
+        <DateFilter
+          startDate={startDate}
+          endDate={endDate}
+          onStartChange={setStartDate}
+          onEndChange={setEndDate}
+          onApply={fetchData}
+          onExport={exportExcel}
+          onExportPdf={exportPdf}
+          loading={loading}
+        />
       </PageHeader>
       <PageContent noPadding>
         <ReportExplorerLayout
@@ -1241,44 +1613,15 @@ export function ReportBillingPage() {
               )}
 
               {tab === 'by-room' && (
-                <ReportPanel eyebrow="Data" title="Per Ruangan">
-                  <DataTable columns={[
-                    { key: 'nama_ruangan', label: 'Ruangan' },
-                    { key: 'service_type', label: 'Layanan' },
-                    { key: 'jumlah', label: 'Transaksi', align: 'right', format: formatNumber },
-                    { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
-                    { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
-                  ]} data={rows} />
-                </ReportPanel>
+                <DataTable columns={billingColumnsByTab['by-room']} data={rows} />
               )}
 
               {tab === 'by-doctor' && (
-                <ReportPanel eyebrow="Data" title="Per Dokter">
-                  <DataTable columns={[
-                    { key: 'nama_dokter', label: 'Dokter' },
-                    { key: 'spesialisasi', label: 'Spesialisasi' },
-                    { key: 'jumlah', label: 'Transaksi', align: 'right', format: formatNumber },
-                    { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency },
-                    { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency },
-                  ]} data={rows} />
-                </ReportPanel>
+                <DataTable columns={billingColumnsByTab['by-doctor']} data={rows} />
               )}
 
               {tab === 'receivables' && (
-                <ReportPanel eyebrow="Data" title="Piutang">
-                  <DataTable columns={[
-                    { key: 'billing_number', label: 'No Billing', width: '1.1fr' },
-                    { key: 'nama_pasien', label: 'Pasien', width: '1.3fr' },
-                    { key: 'no_rm', label: 'No RM', width: '0.8fr' },
-                    { key: 'metode_bayar', label: 'Metode', width: '0.9fr' },
-                    { key: 'total_tagihan', label: 'Tagihan', align: 'right', format: formatCurrency, width: '1fr' },
-                    { key: 'total_bayar', label: 'Bayar', align: 'right', format: formatCurrency, width: '1fr' },
-                    { key: 'sisa_piutang', label: 'Piutang', align: 'right', format: formatCurrency, width: '1fr' },
-                    { key: 'tgl_billing', label: 'Tanggal', width: '0.9fr' },
-                    { key: 'umur_hari', label: 'Umur', align: 'right', format: formatNumber, width: '0.7fr' },
-                    { key: 'status', label: 'Status', width: '0.8fr' },
-                  ]} data={rows} />
-                </ReportPanel>
+                <DataTable columns={billingColumnsByTab['receivables']} data={rows} />
               )}
 
               {tab === 'aging-receivables' && (
@@ -1294,24 +1637,275 @@ export function ReportBillingPage() {
                       </BarChart>
                     </ResponsiveContainer>
                   </ReportPanel>
-                  <ReportPanel eyebrow="Data" title="Aging Piutang">
-                    <DataTable columns={[
-                      { key: 'bucket', label: 'Umur Piutang' },
-                      { key: 'jumlah_billing', label: 'Billing', align: 'right', format: formatNumber },
-                      { key: 'total_piutang', label: 'Total Piutang', align: 'right', format: formatCurrency },
-                    ]} data={receivableAgingRows} />
-                  </ReportPanel>
+                  <DataTable columns={billingColumnsByTab['aging-receivables']} data={receivableAgingRows} />
                 </div>
               )}
 
               {tab === 'by-item-type' && (
-                <ReportPanel eyebrow="Data" title="Per Tipe">
-                  <DataTable columns={[
-                    { key: 'item_type', label: 'Tipe Item' },
-                    { key: 'jumlah', label: 'Jumlah', align: 'right', format: formatNumber },
-                    { key: 'total_nilai', label: 'Total Nilai', align: 'right', format: formatCurrency },
-                  ]} data={rows} />
-                </ReportPanel>
+                <DataTable columns={billingColumnsByTab['by-item-type']} data={rows} />
+              )}
+
+              {tab === 'by-shift' && (
+                <div className="flex flex-col lg:flex-row min-h-[500px] divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
+                  {/* Kiri: Transaksi Kasir (Filter Cara Bayar, Kasir, Daftar Shift) */}
+                  <div className="w-full lg:w-[270px] shrink-0 flex flex-col">
+                    <div className="p-2.5 space-y-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20">
+                      <Select value={shiftPaymentMethod} onValueChange={setShiftPaymentMethod}>
+                        <SelectTrigger className="h-8 text-xs rounded-none">
+                          <SelectValue placeholder="[Cara Bayar]" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Semua Cara Bayar</SelectItem>
+                          <SelectItem value="cash">Umum / Tunai</SelectItem>
+                          <SelectItem value="bpjs">BPJS Kesehatan</SelectItem>
+                          <SelectItem value="insurance">Asuransi</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs font-semibold text-foreground">Transaksi Kasir</span>
+                        <Button type="button" variant="ghost" size="icon" className="h-6 w-6 rounded-none" onClick={fetchData} title="Refresh shift">
+                          <Loader2 className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : 'hidden'}`} />
+                          {!loading && <ArrowRight className="h-3.5 w-3.5" />}
+                        </Button>
+                      </div>
+                      <Select value={selectedCashierId} onValueChange={setSelectedCashierId}>
+                        <SelectTrigger className="h-8 text-xs rounded-none">
+                          <SelectValue placeholder="Semua Kasir" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Semua Kasir</SelectItem>
+                          {shiftCashiers.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex-1 overflow-y-auto max-h-[560px] divide-y divide-neutral-200 dark:divide-neutral-800">
+                      {shiftsList.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-muted-foreground">
+                          Tidak ada shift kasir pada periode ini.
+                        </div>
+                      ) : (
+                        shiftsList.map((s: any) => {
+                          const isSelected = selectedShiftId === s.shift_id;
+                          return (
+                            <button
+                              key={s.shift_id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedShiftId(s.shift_id);
+                                setShiftUnitFilter('all');
+                              }}
+                              className={cn(
+                                'w-full text-left px-3 py-2.5 transition-colors flex items-start justify-between gap-2',
+                                isSelected
+                                  ? 'bg-primary/10 border-l-2 border-l-primary'
+                                  : 'hover:bg-muted/40'
+                              )}
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="text-xs font-bold text-foreground">
+                                  No. {s.shift_id}
+                                </div>
+                                <div className="text-[11px] font-medium text-foreground/80 truncate">
+                                  {s.nama_kasir}
+                                </div>
+                                <div className="text-[10px] font-mono text-muted-foreground">
+                                  {s.waktu_mulai}
+                                </div>
+                                <div className="text-[10px] font-mono text-muted-foreground">
+                                  {s.waktu_selesai || 'Masih Aktif'}
+                                </div>
+                              </div>
+                              <span className={cn(
+                                'text-[11px] font-medium shrink-0',
+                                s.status === 'active' ? 'text-emerald-600' : 'text-muted-foreground'
+                              )}>
+                                {s.status === 'active' ? 'Buka' : 'Tutup'}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Kanan: Pilihan Jenis Laporan Setoran & Preview */}
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    <div className="border-b border-neutral-200 dark:border-neutral-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-neutral-50/30 dark:bg-neutral-900/10">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { value: 'all', label: 'Setoran Per Pasien' },
+                          { value: 'cash', label: 'Penerimaan Tunai' },
+                          { value: 'non_cash', label: 'Penerimaan Non Tunai' },
+                          { value: 'otc_cash', label: 'Penjualan Tunai (Apotek)' },
+                          { value: 'otc_non_cash', label: 'Penjualan Non Tunai' },
+                        ].map((rt) => (
+                          <Button
+                            key={rt.value}
+                            type="button"
+                            size="sm"
+                            variant={shiftReportType === rt.value ? 'default' : 'outline'}
+                            className="h-7 rounded-none text-[11px] px-2.5"
+                            onClick={() => setShiftReportType(rt.value as any)}
+                          >
+                            {rt.label}
+                          </Button>
+                        ))}
+                      </div>
+                      {Array.isArray(shiftDepositData?.units) && shiftDepositData.units.length > 0 && (
+                        <Select value={shiftUnitFilter} onValueChange={setShiftUnitFilter}>
+                          <SelectTrigger className="h-7 w-[190px] text-xs rounded-none">
+                            <SelectValue placeholder="Semua Unit" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Semua Unit</SelectItem>
+                            {shiftDepositData.units.map((u: string) => (
+                              <SelectItem key={u} value={u}>
+                                {u}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+
+                    {loadingShiftDeposit ? (
+                      <div className="flex items-center justify-center py-12 text-xs text-muted-foreground gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Memuat laporan setoran shift...
+                      </div>
+                    ) : shiftDepositError ? (
+                      <div className="py-12 text-center text-xs text-destructive">
+                        {shiftDepositError}
+                      </div>
+                    ) : !shiftDepositData ? (
+                      <div className="py-12 text-center text-xs text-muted-foreground">
+                        Pilih shift kasir di sebelah kiri untuk melihat laporan setoran.
+                      </div>
+                    ) : (
+                      <div className="p-4 space-y-4 text-xs">
+                        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-neutral-300 dark:border-neutral-700 pb-3">
+                          <div className="space-y-0.5">
+                            <div className="text-sm font-bold tracking-tight">{shiftDepositData.title}</div>
+                            <div className="text-[11px] font-mono text-muted-foreground">
+                              PERIODE : {shiftDepositData.shift?.waktu_mulai} s/d {shiftDepositData.shift?.waktu_selesai}
+                            </div>
+                            <div className="text-xs pt-1">
+                              <span className="text-muted-foreground">Kasir : </span>
+                              <span className="font-semibold">{shiftDepositData.shift?.nama_kasir}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button type="button" size="sm" variant="outline" className="h-8 rounded-none text-xs" onClick={exportExcel}>
+                              <Download className="h-3.5 w-3.5 mr-1.5" /> Excel
+                            </Button>
+                            <Button type="button" size="sm" className="h-8 rounded-none text-xs" onClick={exportPdf}>
+                              <FileText className="h-3.5 w-3.5 mr-1.5" /> Cetak PDF
+                            </Button>
+                          </div>
+                        </div>
+
+                        {(!shiftDepositData.groups || shiftDepositData.groups.length === 0) ? (
+                          <div className="py-8 text-center text-xs text-muted-foreground border border-dashed border-neutral-300 dark:border-neutral-700">
+                            Tidak ada transaksi pembayaran pada shift dan filter ini.
+                          </div>
+                        ) : (
+                          <div className="space-y-5">
+                            {shiftDepositData.groups.map((grp: any, gIdx: number) => (
+                              <div key={gIdx} className="space-y-1.5">
+                                <div className="grid grid-cols-[90px_1fr] gap-y-0.5 text-xs">
+                                  <span className="text-muted-foreground">Unit</span>
+                                  <span className="font-semibold">: {grp.unit_name}</span>
+                                  <span className="text-muted-foreground">Tanggal</span>
+                                  <span>: {grp.tanggal}</span>
+                                  <span className="text-muted-foreground">Cara Bayar</span>
+                                  <span>: {grp.cara_bayar}</span>
+                                </div>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-xs border-collapse border border-neutral-200 dark:border-neutral-800">
+                                    <thead>
+                                      <tr className="bg-neutral-100/80 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-center w-10">No</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-left">Nopen/No.RM</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-left">Nama Pasien</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Tagihan</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Jaminan</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Non Tunai</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Piutang</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Discount</th>
+                                        <th className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Penerimaan</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {grp.items.map((it: any, idx: number) => (
+                                        <tr key={idx} className="hover:bg-muted/30">
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-center">{idx + 1}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 font-mono">{it.nopen_norm}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1">{it.nama_pasien}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono">{formatNumber(it.tagihan)}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono">{formatNumber(it.jaminan)}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono">{formatNumber(it.non_tunai)}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono">{formatNumber(it.piutang)}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono">{formatNumber(it.discount)}</td>
+                                          <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-right font-mono font-medium">{formatNumber(it.penerimaan)}</td>
+                                        </tr>
+                                      ))}
+                                      <tr className="bg-neutral-50 dark:bg-neutral-900/60 font-semibold">
+                                        <td colSpan={3} className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right">Sub Total :</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.tagihan)}</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.jaminan)}</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.non_tunai)}</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.piutang)}</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.discount)}</td>
+                                        <td className="border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-right font-mono">{formatNumber(grp.penerimaan)}</td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            ))}
+
+                            <div className="flex justify-end pt-2 border-t border-dashed border-neutral-300 dark:border-neutral-700">
+                              <div className="w-full max-w-[300px] space-y-1 text-xs">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total Tagihan</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_tagihan || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total Jaminan</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_jaminan || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total Non Tunai</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_non_tunai || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total Piutang</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_piutang || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total Discount</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_discount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between border-t border-neutral-300 dark:border-neutral-700 pt-1 font-bold text-sm">
+                                  <span>Total Penerimaan</span>
+                                  <span className="font-mono">Rp. {formatNumber(shiftDepositData.summary?.total_penerimaan || 0)}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'by-shift-unit' && (
+                <DataTable columns={billingColumnsByTab['by-shift-unit']} data={rows} />
               )}
             </>
           }

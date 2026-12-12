@@ -122,6 +122,7 @@ const emptyEditorState: TimesheetEditorState = {
 
 const emptyItemForm = {
   medicineId: "",
+  medicineName: "",
   quantity: "1",
   unit: "",
   dosage: "",
@@ -244,7 +245,17 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
   const [isItemDialogOpen, setIsItemDialogOpen] = useState(false);
   const [itemSourceMode, setItemSourceMode] = useState<"order" | "master">("order");
   const [selectedOrderItemKey, setSelectedOrderItemKey] = useState("");
-  const [orderItemRows, setOrderItemRows] = useState<Array<{ key: string; orderNumber: string; item: MedicineOrderItem }>>([]);
+  const [orderItemRows, setOrderItemRows] = useState<Array<{
+    key: string;
+    orderNumber: string;
+    item: MedicineOrderItem;
+    isRacikan?: boolean;
+    displayName: string;
+    subtitle?: string;
+    quantity: number;
+    unit: string;
+    ingredientsText?: string;
+  }>>([]);
   const [orderItemsLoading, setOrderItemsLoading] = useState(false);
   const [itemForm, setItemForm] = useState(emptyItemForm);
   const [itemSubmitting, setItemSubmitting] = useState(false);
@@ -302,16 +313,83 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
     try {
       const res = await medicineOrdersApi.getAll({ source_visit_id: visitId });
       const orders = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
-      const flattened: Array<{ key: string; orderNumber: string; item: MedicineOrderItem }> = [];
+      const flattened: Array<{
+        key: string;
+        orderNumber: string;
+        item: MedicineOrderItem;
+        isRacikan?: boolean;
+        displayName: string;
+        subtitle?: string;
+        quantity: number;
+        unit: string;
+        ingredientsText?: string;
+      }> = [];
       for (const order of orders) {
         if (order?.status === "cancelled") continue;
         const orderNumber = order?.order_number || `RX-${order?.id || ""}`;
+        const racikanGroups = new Map<string, {
+          key: string;
+          orderNumber: string;
+          firstItem: MedicineOrderItem;
+          racikanName: string;
+          racikanType: string;
+          racikanQty: number;
+          racikanUnit: string;
+          ingredients: string[];
+        }>();
+
         for (const item of order?.items || []) {
           if (item?.status === "cancelled" || !item?.medicine_id) continue;
+          const isRacikan =
+            item?.item_type === "racikan" ||
+            Boolean(item?.racikan_group?.trim() || item?.racikan_name?.trim());
+
+          if (isRacikan) {
+            const groupId = item.racikan_group?.trim() || item.racikan_name?.trim() || `racikan-${item.id}`;
+            const mapKey = `${order.id}::${groupId}`;
+            const ingName = item.medicine?.name || "Obat";
+            const ingDose = item.dosage ? ` ${item.dosage}` : "";
+            const ingLabel = `${ingName}${ingDose}`.trim();
+            const existing = racikanGroups.get(mapKey);
+            if (existing) {
+              if (ingLabel) existing.ingredients.push(ingLabel);
+            } else {
+              racikanGroups.set(mapKey, {
+                key: `${order.id}-racikan-${groupId}`,
+                orderNumber,
+                firstItem: item,
+                racikanName: item.racikan_name?.trim() || item.racikan_group?.trim() || "Racikan",
+                racikanType: item.racikan_type?.trim() || "",
+                racikanQty: item.racikan_qty || item.quantity || 1,
+                racikanUnit: item.racikan_unit?.trim() || item.unit || "bungkus",
+                ingredients: ingLabel ? [ingLabel] : [],
+              });
+            }
+          } else {
+            flattened.push({
+              key: `${order.id}-${item.id || flattened.length}`,
+              orderNumber,
+              item,
+              isRacikan: false,
+              displayName: item.medicine?.name || "Obat",
+              quantity: item.quantity || 1,
+              unit: item.unit || item.medicine?.unit || "",
+            });
+          }
+        }
+
+        for (const grp of racikanGroups.values()) {
+          const ingredientsText = grp.ingredients.length > 0 ? `Komposisi: ${grp.ingredients.join(", ")}` : "";
           flattened.push({
-            key: `${order.id}-${item.id || flattened.length}`,
-            orderNumber,
-            item,
+            key: grp.key,
+            orderNumber: grp.orderNumber,
+            item: grp.firstItem,
+            isRacikan: true,
+            displayName: `Racikan: ${grp.racikanName}`,
+            subtitle: [grp.racikanType, `${grp.racikanQty} ${grp.racikanUnit}`].filter(Boolean).join(" • "),
+            quantity: grp.racikanQty,
+            unit: grp.racikanUnit,
+            ingredientsText,
           });
         }
       }
@@ -413,6 +491,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
       await medicineOrdersApi.createTimesheetItem({
         visit_id: visitId,
         medicine_id: Number(itemForm.medicineId),
+        medicine_name: itemForm.medicineName.trim() || undefined,
         quantity: Number(itemForm.quantity) || 1,
         unit: itemForm.unit.trim() || undefined,
         dosage: itemForm.dosage.trim() || undefined,
@@ -1018,21 +1097,27 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                 itemSourceMode === "master"
                   ? medicineResults.find((medicine: Medicine) => String(medicine.id) === itemForm.medicineId)
                   : selectedOrderRow?.item.medicine;
-              if (!selectedMedicine) return null;
+              if (!selectedMedicine && !selectedOrderRow) return null;
+              const previewTitle = selectedOrderRow ? selectedOrderRow.displayName : selectedMedicine?.name || "";
+              const previewUnit = selectedOrderRow ? selectedOrderRow.unit : selectedMedicine?.unit || "";
               return (
                 <div className="border-l-4 border-l-neutral-900 dark:border-l-neutral-100 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-xs text-foreground truncate">{selectedMedicine.name}</p>
-                    <p className="text-[11px] font-mono text-muted-foreground">
-                      {selectedMedicine.code}
+                    <p className="font-semibold text-xs text-foreground truncate">{previewTitle}</p>
+                    <p className="text-[11px] font-mono text-muted-foreground truncate">
+                      {selectedOrderRow?.isRacikan ? "RACIKAN" : selectedMedicine?.code}
                       {selectedOrderRow ? ` • ${selectedOrderRow.orderNumber}` : ""}
-                      {"form" in selectedMedicine && selectedMedicine.form ? ` • ${selectedMedicine.form}` : ""}
-                      {"strength" in selectedMedicine && selectedMedicine.strength ? ` • ${selectedMedicine.strength}` : ""}
+                      {selectedOrderRow?.subtitle ? ` • ${selectedOrderRow.subtitle}` : ""}
+                      {!selectedOrderRow?.isRacikan && selectedMedicine && "form" in selectedMedicine && selectedMedicine.form ? ` • ${selectedMedicine.form}` : ""}
+                      {!selectedOrderRow?.isRacikan && selectedMedicine && "strength" in selectedMedicine && selectedMedicine.strength ? ` • ${selectedMedicine.strength}` : ""}
                     </p>
+                    {selectedOrderRow?.ingredientsText && (
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">{selectedOrderRow.ingredientsText}</p>
+                    )}
                   </div>
-                  {selectedMedicine.unit && (
+                  {previewUnit && (
                     <span className="border border-neutral-200 dark:border-neutral-700 bg-background text-[10px] h-5 px-1.5 font-mono inline-flex items-center shrink-0">
-                      Satuan: {selectedMedicine.unit}
+                      Satuan: {previewUnit}
                     </span>
                   )}
                 </div>
@@ -1048,7 +1133,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                   <Combobox
                     options={orderItemRows.map((entry) => ({
                       value: entry.key,
-                      label: `${entry.item.medicine?.name || "Obat"} (${entry.orderNumber}${entry.item.dosage ? ` • ${entry.item.dosage}` : ""}${entry.item.instructions || entry.item.frequency ? ` • ${entry.item.instructions || entry.item.frequency}` : ""})`,
+                      label: `${entry.displayName} (${entry.orderNumber}${entry.subtitle ? ` • ${entry.subtitle}` : ""}${!entry.isRacikan && entry.item.dosage ? ` • ${entry.item.dosage}` : ""}${entry.item.instructions || entry.item.frequency ? ` • ${entry.item.instructions || entry.item.frequency}` : ""})`,
                     }))}
                     value={selectedOrderItemKey}
                     onValueChange={(value) => {
@@ -1058,12 +1143,15 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                       const it = picked.item;
                       setItemForm({
                         medicineId: String(it.medicine_id),
-                        quantity: String(it.quantity || 1),
-                        unit: it.unit || it.medicine?.unit || "",
-                        dosage: it.dosage || "",
+                        medicineName: picked.isRacikan ? picked.displayName : "",
+                        quantity: String(picked.quantity || 1),
+                        unit: picked.unit || "",
+                        dosage: picked.isRacikan ? "" : (it.dosage || ""),
                         frequency: it.frequency || it.instructions || "",
                         instructions: it.instructions || it.frequency || "",
-                        notes: it.notes || "",
+                        notes: picked.isRacikan
+                          ? [picked.ingredientsText, it.notes].filter(Boolean).join(" • ")
+                          : (it.notes || ""),
                       });
                     }}
                     placeholder={orderItemsLoading ? "Memuat obat order ruangan..." : "Pilih obat dari order ruangan..."}
@@ -1081,6 +1169,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                       setItemForm((prev) => ({
                         ...prev,
                         medicineId: value,
+                        medicineName: "",
                         unit: selectedMedicine?.unit || prev.unit,
                         dosage: selectedMedicine?.strength || prev.dosage,
                       }));

@@ -45,6 +45,18 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { billingApi, visitsApi, printApi, type Billing, type BillingPayment, type CreatePaymentRequest } from '@/lib/api';
+import { proceduresApi, type Procedure } from '@/lib/api/procedures';
+import { Combobox } from '@/components/ui/combobox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { usePermission } from '@/hooks/usePermission';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
@@ -77,6 +89,7 @@ import {
   FileText,
   Hash,
   Volume2,
+  Trash2,
 } from 'lucide-react';
 import { queueSharedAnnouncement } from '@/lib/shared-queue-announcer';
 import { spellQueueNumberForSpeech } from '@/components/queue-display/display-media-panel';
@@ -196,6 +209,20 @@ export default function BillingShow() {
   const [adjustAmount, setAdjustAmount] = useState(0);
   const [adjustReason, setAdjustReason] = useState('');
 
+  // Add item / cashier charge modal state
+  const [addItemDialogOpen, setAddItemDialogOpen] = useState(false);
+  const [addItemMode, setAddItemMode] = useState<'procedure' | 'manual'>('manual');
+  const [proceduresList, setProceduresList] = useState<Procedure[]>([]);
+  const [selectedProcedureId, setSelectedProcedureId] = useState<string>('');
+  const [manualItemType, setManualItemType] = useState<'procedure' | 'other'>('other');
+  const [manualDescription, setManualDescription] = useState('');
+  const [manualQuantity, setManualQuantity] = useState(1);
+  const [manualUnit, setManualUnit] = useState('kali');
+  const [manualUnitPrice, setManualUnitPrice] = useState(0);
+  const [itemPayerType, setItemPayerType] = useState<'inherit' | 'self_pay'>('inherit');
+  const [savingItem, setSavingItem] = useState(false);
+  const [deleteItemTarget, setDeleteItemTarget] = useState<any | null>(null);
+
   // Breadcrumb: show patient name
   const { setOverride } = useBreadcrumb();
   useEffect(() => {
@@ -309,6 +336,40 @@ export default function BillingShow() {
   // Billing items grouped by visit
   const billingItems = billing?.items || [];
 
+  const isMainPayerBPJSOrInsurance = billing?.payment_method === 'bpjs' || billing?.payment_method === 'insurance';
+
+  const isItemSelfPay = useCallback((item: any) => {
+    if (item?.payer_type === 'self_pay') return true;
+    if (item?.payer_type === 'bpjs' || item?.payer_type === 'insurance') return false;
+    return !isMainPayerBPJSOrInsurance;
+  }, [isMainPayerBPJSOrInsurance]);
+
+  const { selfPayTotal, coveredTotal, selfPayPaid, selfPayRemaining } = useMemo(() => {
+    let selfTotal = 0;
+    let covTotal = 0;
+    for (const item of billingItems) {
+      if (isItemSelfPay(item)) {
+        selfTotal += Number(item.subtotal || 0);
+      } else {
+        covTotal += Number(item.subtotal || 0);
+      }
+    }
+    let paidNonInsurer = 0;
+    for (const p of payments) {
+      if (p.status === 'completed' && p.payment_method !== 'bpjs' && p.payment_method !== 'insurance') {
+        paidNonInsurer += Number(p.amount || 0);
+      }
+    }
+    const selfPaid = Math.min(selfTotal, paidNonInsurer);
+    const selfRem = Math.max(0, selfTotal - selfPaid);
+    return {
+      selfPayTotal: selfTotal,
+      coveredTotal: covTotal,
+      selfPayPaid: selfPaid,
+      selfPayRemaining: selfRem,
+    };
+  }, [billingItems, payments, isItemSelfPay]);
+
   const itemTypeLabel = (type: string) => {
     const labels: Record<string, string> = {
       registration: 'Pendaftaran', procedure: 'Tindakan', radiology: 'Radiologi',
@@ -330,11 +391,18 @@ export default function BillingShow() {
     other: 99,
   };
 
-  // Group items by source_visit_id, then by item_type within each visit
+  // Group items by source_visit_id, with cashier_manual items always at the very bottom
   const itemsByVisit = useMemo(() => {
-    const visitMap = new Map<number | string, { visit: any; items: any[]; total: number }>();
+    const visitMap = new Map<number | string, { visit: any; items: any[]; total: number; isCashierManual?: boolean }>();
+    const manualItems: any[] = [];
+    let manualTotal = 0;
 
     for (const item of billingItems) {
+      if (item.reference_type === 'cashier_manual') {
+        manualItems.push(item);
+        manualTotal += item.subtotal || 0;
+        continue;
+      }
       const vid = item.source_visit_id || 'unknown';
       if (!visitMap.has(vid)) {
         const matchedVisit = item.source_visit
@@ -347,7 +415,16 @@ export default function BillingShow() {
       group.total += item.subtotal || 0;
     }
 
-    return Array.from(visitMap.values());
+    const result = Array.from(visitMap.values());
+    if (manualItems.length > 0) {
+      result.push({
+        visit: null,
+        items: manualItems,
+        total: manualTotal,
+        isCashierManual: true,
+      });
+    }
+    return result;
   }, [billingItems, allVisits]);
 
   // === HANDLERS ===
@@ -432,19 +509,115 @@ export default function BillingShow() {
     }
   };
 
-  const handlePrintBilling = async (mode?: 'per_visit' | 'combined' | 'kwitansi' | 'thermal80', visitId?: number) => {
+  const handlePrintBilling = async (
+    mode?: 'per_visit' | 'combined' | 'kwitansi' | 'thermal80',
+    visitId?: number,
+    payerFilter?: 'self_pay'
+  ) => {
     if (!billing) return;
     setPrinting(true);
     try {
-      const options: { mode?: string; visit_id?: number } = {};
+      const options: { mode?: string; visit_id?: number; payer_filter?: 'self_pay' } = {};
       if (mode === 'per_visit' || mode === 'kwitansi' || mode === 'thermal80') options.mode = mode;
       if (visitId) options.visit_id = visitId;
+      if (payerFilter) options.payer_filter = payerFilter;
       await printApi.billing(billing.id, Object.keys(options).length > 0 ? options : undefined);
     } catch (error: unknown) {
       const err = error as { response?: { data?: { error?: string } } };
       toast({ variant: 'destructive', title: 'Error', description: err.response?.data?.error || 'Gagal mencetak.' });
     } finally {
       setPrinting(false);
+    }
+  };
+
+  const handleOpenAddItem = async () => {
+    setAddItemMode('manual');
+    setSelectedProcedureId('');
+    setManualItemType('other');
+    setManualDescription('');
+    setManualQuantity(1);
+    setManualUnit('kali');
+    setManualUnitPrice(0);
+    setItemPayerType(isMainPayerBPJSOrInsurance ? 'self_pay' : 'inherit');
+    setAddItemDialogOpen(true);
+
+    if (proceduresList.length === 0) {
+      try {
+        const res = await proceduresApi.getAll({ is_active: true, limit: 300 });
+        setProceduresList(Array.isArray(res.data?.data) ? res.data.data : []);
+      } catch {
+        // Ignore master fetch error; manual input still works
+      }
+    }
+  };
+
+  const handleSubmitAddItem = async () => {
+    if (!billing) return;
+    if (addItemMode === 'procedure' && !selectedProcedureId) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Pilih tindakan terlebih dahulu.' });
+      return;
+    }
+    if (addItemMode === 'manual' && !manualDescription.trim()) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Deskripsi biaya/tindakan wajib diisi.' });
+      return;
+    }
+
+    setSavingItem(true);
+    try {
+      const payload =
+        addItemMode === 'procedure'
+          ? {
+              procedure_id: Number(selectedProcedureId),
+              quantity: Math.max(1, Number(manualQuantity) || 1),
+              payer_type: itemPayerType,
+            }
+          : {
+              item_type: manualItemType,
+              description: manualDescription.trim(),
+              quantity: Math.max(1, Number(manualQuantity) || 1),
+              unit: manualUnit.trim() || 'kali',
+              unit_price: Math.max(0, Number(manualUnitPrice) || 0),
+              payer_type: itemPayerType,
+            };
+      const res = await billingApi.addItem(billing.id, payload);
+      setBilling(res.data);
+      setAddItemDialogOpen(false);
+      toast({ title: 'Berhasil', description: 'Item tagihan berhasil ditambahkan.' });
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast({ variant: 'destructive', title: 'Error', description: err.response?.data?.error || 'Gagal menambahkan item.' });
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleToggleItemPayer = async (item: any) => {
+    if (!billing) return;
+    const nextPayer = isItemSelfPay(item) ? 'inherit' : 'self_pay';
+    try {
+      const res = await billingApi.updateItemPayer(billing.id, item.id, nextPayer);
+      setBilling(res.data);
+      toast({
+        title: 'Penjamin Diperbarui',
+        description: nextPayer === 'self_pay' ? 'Item ditandai sebagai Bayar Mandiri.' : 'Item dikembalikan ke penjamin utama.',
+      });
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast({ variant: 'destructive', title: 'Error', description: err.response?.data?.error || 'Gagal mengubah penjamin item.' });
+    }
+  };
+
+  const handleConfirmDeleteItem = async () => {
+    if (!billing || !deleteItemTarget) return;
+    try {
+      const res = await billingApi.deleteItem(billing.id, deleteItemTarget.id);
+      setBilling(res.data);
+      toast({ title: 'Berhasil', description: 'Item tambahan kasir berhasil dihapus.' });
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast({ variant: 'destructive', title: 'Error', description: err.response?.data?.error || 'Gagal menghapus item.' });
+    } finally {
+      setDeleteItemTarget(null);
     }
   };
 
@@ -892,6 +1065,32 @@ export default function BillingShow() {
                       <p className="text-xs text-muted-foreground">Struk kasir ukuran kertas 80mm</p>
                     </div>
                   </DropdownMenuItem>
+                  {isMainPayerBPJSOrInsurance && selfPayTotal > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handlePrintBilling('combined', undefined, 'self_pay')} disabled={printing}>
+                        <FileText className="mr-2 h-4 w-4 text-amber-600" />
+                        <div>
+                          <p className="text-sm font-medium text-amber-700">Cetak Tagihan Mandiri (A4)</p>
+                          <p className="text-xs text-muted-foreground">Hanya item bayar mandiri pasien</p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handlePrintBilling('thermal80', undefined, 'self_pay')} disabled={printing}>
+                        <Printer className="mr-2 h-4 w-4 text-amber-600" />
+                        <div>
+                          <p className="text-sm font-medium text-amber-700">Cetak Struk Mandiri (80mm)</p>
+                          <p className="text-xs text-muted-foreground">Struk khusus tagihan mandiri</p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handlePrintBilling('kwitansi', undefined, 'self_pay')} disabled={printing}>
+                        <Receipt className="mr-2 h-4 w-4 text-amber-600" />
+                        <div>
+                          <p className="text-sm font-medium text-amber-700">Cetak Kwitansi Mandiri</p>
+                          <p className="text-xs text-muted-foreground">Kwitansi pembayaran mandiri</p>
+                        </div>
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => handlePrintBilling('combined')} disabled={printing}>
                     <FileText className="mr-2 h-4 w-4" />
@@ -1041,6 +1240,24 @@ export default function BillingShow() {
                         {formatCurrency(billing.remaining_amount)}
                       </span>
                     </div>
+                    {isMainPayerBPJSOrInsurance && selfPayTotal > 0 && (
+                      <div className="rounded border border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30 p-2.5 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">Ditanggung {billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi'}</span>
+                          <span className="font-mono font-medium">{formatCurrency(coveredTotal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-amber-800 dark:text-amber-300">Tagihan Mandiri</span>
+                          <span className="font-mono font-semibold text-amber-800 dark:text-amber-300">{formatCurrency(selfPayTotal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-amber-200/70 pt-1">
+                          <span className="text-muted-foreground">Sisa Mandiri</span>
+                          <span className={`font-mono font-bold ${selfPayRemaining > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                            {formatCurrency(selfPayRemaining)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     {/* Quick pay button inside card */}
                     {billing.status !== 'paid' && billing.status !== 'cancelled' && billing.status !== 'draft' && hasPermission('billing.payment') && (
                       <Button className="w-full mt-2 rounded-none bg-green-600 hover:bg-green-700" size="sm" onClick={handleProcessPayment}>
@@ -1066,6 +1283,9 @@ export default function BillingShow() {
                     <div className="flex gap-1.5">
                       {billing.status !== 'paid' && billing.status !== 'cancelled' && hasPermission('billing.update') && (
                         <>
+                          <Button variant="outline" size="sm" className="h-7 text-xs rounded-none" onClick={handleOpenAddItem}>
+                            <Plus className="mr-1 h-3 w-3" /> Tambah Tindakan
+                          </Button>
                           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDiscountDialogOpen(true)}>
                             <Percent className="mr-1 h-3 w-3" /> Diskon
                           </Button>
@@ -1093,11 +1313,12 @@ export default function BillingShow() {
                     <Table className="table-fixed w-full border-collapse" containerClassName="border-0">
                       <TableHeader className="bg-muted/30">
                         <TableRow className="text-xs hover:bg-transparent border-b">
-                          <TableHead className="text-xs font-semibold h-9 w-[40%]">Deskripsi</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 w-[25%]">Oleh</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 text-center w-16">Qty</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 text-right w-28">Harga</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 text-right w-28">Subtotal</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[33%]">Deskripsi</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[15%]">Penjamin</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[20%]">Oleh</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 text-center w-14">Qty</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 text-right w-24">Harga</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 text-right w-24">Subtotal</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -1113,15 +1334,21 @@ export default function BillingShow() {
 
                           return (
                             <Fragment key={vIdx}>
-                              {/* Visit header - only show if multiple visits */}
-                              {itemsByVisit.length > 1 && (
+                              {/* Visit header - show if multiple visits or cashier manual section */}
+                              {(itemsByVisit.length > 1 || visitGroup.isCashierManual) && (
                                 <TableRow className="bg-primary/5 hover:bg-primary/5 border-t">
-                                  <TableCell colSpan={5} className="py-2.5 px-4">
+                                  <TableCell colSpan={6} className="py-2.5 px-4">
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
-                                        <Stethoscope className="h-3.5 w-3.5 text-primary" />
+                                        {visitGroup.isCashierManual ? (
+                                          <Receipt className="h-3.5 w-3.5 text-amber-600" />
+                                        ) : (
+                                          <Stethoscope className="h-3.5 w-3.5 text-primary" />
+                                        )}
                                         <span className="text-xs font-semibold flex items-center gap-1.5">
-                                          {v ? (
+                                          {visitGroup.isCashierManual ? (
+                                            <span>Tambahan Kasir</span>
+                                          ) : v ? (
                                             <>
                                               <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${visitTypeBadgeColor(v.visit_type)}`}>
                                                 {visitTypeLabel(v.visit_type)}
@@ -1144,7 +1371,7 @@ export default function BillingShow() {
                                 .map(([type, items]) => (
                                   <Fragment key={`${vIdx}-${type}`}>
                                     <TableRow className="bg-muted/10 hover:bg-muted/10">
-                                      <TableCell colSpan={5} className="py-1.5 px-4 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                                      <TableCell colSpan={6} className="py-1.5 px-4 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
                                         {itemTypeLabel(type)}
                                       </TableCell>
                                     </TableRow>
@@ -1158,8 +1385,20 @@ export default function BillingShow() {
                                       })
                                       .map((item: any) => (
                                         <TableRow key={item.id} className="text-xs">
-                                          <TableCell className="py-2.5 px-4 align-top w-[40%]">
-                                            <div className="font-medium">{item.description}</div>
+                                          <TableCell className="py-2.5 px-4 align-top w-[33%]">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              <span className="font-medium">{item.description}</span>
+                                              {item.reference_type === 'cashier_manual' && billing.status !== 'paid' && billing.status !== 'cancelled' && hasPermission('billing.update') && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setDeleteItemTarget(item)}
+                                                  title="Hapus item tambahan kasir"
+                                                  className="inline-flex items-center text-destructive hover:text-destructive/80 p-0.5"
+                                                >
+                                                  <Trash2 className="h-3 w-3" />
+                                                </button>
+                                              )}
+                                            </div>
                                             {item.discount_amount > 0 && (
                                               <div className="text-[10px] text-orange-600 mt-1 flex items-center gap-1">
                                                 <Percent className="h-3 w-3" />
@@ -1168,7 +1407,50 @@ export default function BillingShow() {
                                               </div>
                                             )}
                                           </TableCell>
-                                          <TableCell className="py-2.5 align-top w-[25%]">
+                                          <TableCell className="py-2 align-top w-[15%]">
+                                            {isMainPayerBPJSOrInsurance && billing.status !== 'paid' && billing.status !== 'cancelled' && hasPermission('billing.update') ? (
+                                              <Select
+                                                value={isItemSelfPay(item) ? 'self_pay' : 'inherit'}
+                                                onValueChange={(val) => {
+                                                  const target = val as 'inherit' | 'self_pay';
+                                                  const current = isItemSelfPay(item) ? 'self_pay' : 'inherit';
+                                                  if (target !== current) {
+                                                    handleToggleItemPayer(item);
+                                                  }
+                                                }}
+                                              >
+                                                <SelectTrigger
+                                                  className={`h-7 text-[11px] rounded-none px-2 ${
+                                                    isItemSelfPay(item)
+                                                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                                                  }`}
+                                                >
+                                                  <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                  <SelectItem value="inherit">
+                                                    {billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi'}
+                                                  </SelectItem>
+                                                  <SelectItem value="self_pay">Mandiri</SelectItem>
+                                                </SelectContent>
+                                              </Select>
+                                            ) : (
+                                              <Badge
+                                                variant="outline"
+                                                className={`rounded-none text-[10px] font-medium ${
+                                                  isItemSelfPay(item)
+                                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                                                }`}
+                                              >
+                                                {isItemSelfPay(item)
+                                                  ? (isMainPayerBPJSOrInsurance ? 'Mandiri' : 'Tunai / Mandiri')
+                                                  : (billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi')}
+                                              </Badge>
+                                            )}
+                                          </TableCell>
+                                          <TableCell className="py-2.5 align-top w-[20%]">
                                             {item.performed_by_name ? (
                                               <span className="text-xs">{item.performed_by_name}</span>
                                             ) : (
@@ -1262,6 +1544,27 @@ export default function BillingShow() {
           </div>
 
           <div className="space-y-4">
+            {isMainPayerBPJSOrInsurance && selfPayRemaining > 0 && (
+              <div className="flex items-center justify-between rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
+                <div>
+                  <p className="font-semibold text-amber-900">Tagihan Mandiri Tersisa: {formatCurrency(selfPayRemaining)}</p>
+                  <p className="text-[11px] text-amber-700">Klik tombol di kanan untuk membayar porsi mandiri secara tunai.</p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 rounded-none text-xs border-amber-400"
+                  onClick={() => {
+                    setPaymentMethod('cash');
+                    setPaymentAmount(selfPayRemaining);
+                    setReceivedAmount(selfPayRemaining);
+                  }}
+                >
+                  Isi Tagihan Mandiri
+                </Button>
+              </div>
+            )}
             {/* Payment Method */}
             <div className="space-y-2">
               <Label className="text-xs font-semibold">Metode Pembayaran</Label>
@@ -1583,6 +1886,163 @@ export default function BillingShow() {
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* ========== ADD CASHIER ITEM MODAL ========== */}
+      <Dialog open={addItemDialogOpen} onOpenChange={setAddItemDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Tambah Tindakan / Biaya Kasir</DialogTitle>
+            <DialogDescription>
+              Tambahkan tindakan medis atau biaya tambahan (mis. ambulan/transportasi) ke tagihan ini.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={addItemMode === 'manual' ? 'default' : 'outline'}
+                size="sm"
+                className="rounded-none text-xs"
+                onClick={() => setAddItemMode('manual')}
+              >
+                Input Biaya Manual
+              </Button>
+              <Button
+                type="button"
+                variant={addItemMode === 'procedure' ? 'default' : 'outline'}
+                size="sm"
+                className="rounded-none text-xs"
+                onClick={() => setAddItemMode('procedure')}
+              >
+                Dari Master Tindakan
+              </Button>
+            </div>
+
+            {addItemMode === 'procedure' ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Pilih Tindakan</Label>
+                <Combobox
+                  options={proceduresList.map((p) => ({
+                    value: String(p.id),
+                    label: `${p.code} - ${p.name}`,
+                  }))}
+                  value={selectedProcedureId}
+                  onValueChange={setSelectedProcedureId}
+                  placeholder="Pilih tindakan medis..."
+                  searchPlaceholder="Ketik nama atau kode tindakan..."
+                  emptyText="Tindakan tidak ditemukan."
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Kategori</Label>
+                    <Select value={manualItemType} onValueChange={(v) => setManualItemType(v as 'procedure' | 'other')}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="other">Biaya Lainnya (Ambulan/dll)</SelectItem>
+                        <SelectItem value="procedure">Tindakan</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Satuan</Label>
+                    <Input
+                      value={manualUnit}
+                      onChange={(e) => setManualUnit(e.target.value)}
+                      placeholder="kali / km / tindakan"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Deskripsi Tindakan / Biaya</Label>
+                  <Input
+                    value={manualDescription}
+                    onChange={(e) => setManualDescription(e.target.value)}
+                    placeholder="Contoh: Transportasi Ambulan Jenazah"
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Harga Satuan (Rp)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={manualUnitPrice}
+                    onChange={(e) => setManualUnitPrice(Number(e.target.value) || 0)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Jumlah (Qty)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={manualQuantity}
+                  onChange={(e) => setManualQuantity(Math.max(1, Number(e.target.value) || 1))}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Penjamin Item</Label>
+                <Select value={itemPayerType} onValueChange={(v) => setItemPayerType(v as 'inherit' | 'self_pay')}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="self_pay">Bayar Mandiri (Pasien)</SelectItem>
+                    <SelectItem value="inherit">
+                      Ikut Penjamin Utama ({billing?.payment_method === 'bpjs' ? 'BPJS' : billing?.payment_method === 'insurance' ? 'Asuransi' : 'Tunai'})
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" size="sm" onClick={() => setAddItemDialogOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" size="sm" onClick={handleSubmitAddItem} disabled={savingItem}>
+              {savingItem && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Tambahkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={!!deleteItemTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteItemTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Item Tagihan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Item <strong>{deleteItemTarget?.description}</strong> akan dihapus dari tagihan ini.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirmDeleteItem}
+            >
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageShell>
   );
 }

@@ -87,7 +87,7 @@ func printPrescriptionImpl(c *gin.Context) {
 	database.DB.Where("visit_id = ?", visit.ID).First(&physExam)
 
 	var presReview models.PrescriptionReview
-	database.DB.Where("medicine_order_id = ?", order.ID).First(&presReview)
+	database.DB.Preload("Reviewer").Preload("FinalReviewer").Where("medicine_order_id = ?", order.ID).First(&presReview)
 
 	// Get hospital info
 	hospitalInfo := getHospitalInfo()
@@ -237,27 +237,7 @@ func printPrescriptionImpl(c *gin.Context) {
 	pdf.CellFormat(leftLabelW, lineH, "Alamat", "", 0, "L", false, 0, "")
 	pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
 
-	// Tampilkan nama desa/kelurahan agar ringkas dan rapi 1 baris
-	patientAddress := ""
-	kel := strings.TrimSpace(patient.KelurahanKTP)
-	if kel == "" {
-		kel = strings.TrimSpace(patient.KelurahanDomisili)
-	}
-
-	if kel != "" {
-		lowerKel := strings.ToLower(kel)
-		if strings.HasPrefix(lowerKel, "desa ") || strings.HasPrefix(lowerKel, "ds.") || strings.HasPrefix(lowerKel, "ds ") || strings.HasPrefix(lowerKel, "kel.") || strings.HasPrefix(lowerKel, "kelurahan ") {
-			patientAddress = kel
-		} else {
-			patientAddress = "Ds. " + kel
-		}
-	} else if patient.KecamatanKTP != "" {
-		patientAddress = "Kec. " + strings.TrimSpace(patient.KecamatanKTP)
-	} else if strings.TrimSpace(patient.AlamatKTP) != "" {
-		patientAddress = strings.TrimSpace(patient.AlamatKTP)
-	} else {
-		patientAddress = "-"
-	}
+	patientAddress := formatPatientFullAddress(patient)
 
 	pdf.SetXY(leftValX, y)
 	pdf.MultiCell(leftValW, lineH, patientAddress, "", "L", false)
@@ -569,12 +549,12 @@ func printPrescriptionImpl(c *gin.Context) {
 			pdf.SetXY(17, pdf.GetY()+0.3)
 			pdf.MultiCell(56, 3.8, "S "+signaText, "", "L", false)
 
-			// Line 3: Ket. (Keterangan / Notes)
+			// Line 3: Keterangan / Notes (tanpa prefix Ket.)
 			ketText := ""
-			if grp.item.Notes != "" {
-				ketText = "Ket. " + grp.item.Notes
-			} else if grp.item.Duration != "" {
-				ketText = "Ket. " + grp.item.Duration
+			if strings.TrimSpace(grp.item.Notes) != "" {
+				ketText = strings.TrimSpace(grp.item.Notes)
+			} else if strings.TrimSpace(grp.item.Duration) != "" {
+				ketText = strings.TrimSpace(grp.item.Duration)
 			}
 			if ketText != "" {
 				pdf.SetFont("Arial", "", 7.5)
@@ -699,12 +679,12 @@ func printPrescriptionImpl(c *gin.Context) {
 			pdf.SetXY(17, pdf.GetY()+0.3)
 			pdf.MultiCell(56, 3.8, "S "+signaText, "", "L", false)
 
-			// Line Ket. (Keterangan / Notes)
+			// Line Ket. (Keterangan / Notes tanpa prefix Ket.)
 			ketText := ""
-			if firstComp.Notes != "" {
-				ketText = "Ket. " + firstComp.Notes
-			} else if firstComp.Duration != "" {
-				ketText = "Ket. " + firstComp.Duration
+			if strings.TrimSpace(firstComp.Notes) != "" {
+				ketText = strings.TrimSpace(firstComp.Notes)
+			} else if strings.TrimSpace(firstComp.Duration) != "" {
+				ketText = strings.TrimSpace(firstComp.Duration)
 			}
 			if ketText != "" {
 				pdf.SetFont("Arial", "", 7.5)
@@ -761,12 +741,20 @@ func printPrescriptionImpl(c *gin.Context) {
 	cY += cLine
 	for _, ti := range telaahItems {
 		renderCheckItem(ti, cY)
-		cY += 3.5
+		cY += 3.3
 	}
-	pdf.Line(splitX, cY+2, 138, cY+2)
+	initialReviewerName := "-"
+	if presReview.InitialReviewCompleted && presReview.Reviewer != nil {
+		initialReviewerName = resolveAssignedUserNameFromEmployee(presReview.Reviewer, "-")
+	}
+	pdf.SetFont("Arial", "I", 6.5)
+	pdf.SetXY(splitX+2, cY+0.3)
+	pdf.CellFormat(59, 3.2, "Penelaah Awal: "+initialReviewerName, "", 1, "L", false, 0, "")
+	cY += 3.8
+	pdf.Line(splitX, cY+1, 138, cY+1)
 
 	// Verifikasi Akhir
-	cY += 6
+	cY += 3.5
 	pdf.SetFont("Arial", "BU", 8)
 	pdf.SetXY(splitX, cY)
 	pdf.CellFormat(63, cLine, "VERIFIKASI AKHIR", "", 1, "C", false, 0, "")
@@ -781,12 +769,12 @@ func printPrescriptionImpl(c *gin.Context) {
 	cY += cLine
 	for _, vi := range verifItems {
 		renderCheckItem(vi, cY)
-		cY += 3.5
+		cY += 3.3
 	}
-	pdf.Line(splitX, cY+2, 138, cY+2)
+	pdf.Line(splitX, cY+1, 138, cY+1)
 
 	// PIO
-	cY += 6
+	cY += 3.5
 	pdf.SetFont("Arial", "BU", 8)
 	pdf.SetXY(splitX, cY)
 	pdf.CellFormat(63, cLine, "PIO", "", 1, "C", false, 0, "")
@@ -801,8 +789,17 @@ func printPrescriptionImpl(c *gin.Context) {
 	cY += cLine
 	for _, pi := range pioItems {
 		renderCheckItem(pi, cY)
-		cY += 3.5
+		cY += 3.3
 	}
+	finalReviewerName := "-"
+	if presReview.FinalReviewCompleted && presReview.FinalReviewer != nil {
+		finalReviewerName = resolveAssignedUserNameFromEmployee(presReview.FinalReviewer, "-")
+	} else if presReview.FinalReviewCompleted && presReview.Reviewer != nil {
+		finalReviewerName = resolveAssignedUserNameFromEmployee(presReview.Reviewer, "-")
+	}
+	pdf.SetFont("Arial", "I", 6.5)
+	pdf.SetXY(splitX+2, cY+0.3)
+	pdf.CellFormat(59, 3.2, "Penelaah Akhir: "+finalReviewerName, "", 1, "L", false, 0, "")
 
 	// Bottom Signatures & Times
 	sigH := 30.0

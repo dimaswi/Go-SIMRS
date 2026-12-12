@@ -107,7 +107,11 @@ export function Combobox({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+      <PopoverContent
+        className="w-[--radix-popover-trigger-width] p-0"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+      >
         <Command shouldFilter={!onSearchChange}>
           <CommandInput
             placeholder={searchPlaceholder}
@@ -140,10 +144,9 @@ export function Combobox({
                 <CommandItem
                   key={option.value}
                   value={option.value}
-                  keywords={[option.label]}
-                  onSelect={(currentValue) => {
-                    const matchedOption = options.find(o => o.value.toLowerCase() === currentValue) || option;
-                    onValueChange?.(matchedOption.value === value ? "" : matchedOption.value)
+                  keywords={[option.label, option.value]}
+                  onSelect={() => {
+                    onValueChange?.(option.value === value ? "" : option.value)
                     setSearch("")
                     setOpen(false)
                   }}

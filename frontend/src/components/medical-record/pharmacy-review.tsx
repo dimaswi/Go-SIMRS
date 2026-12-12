@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +22,8 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   FileCheck,
   Loader2,
@@ -30,6 +32,7 @@ import {
 import { medicineOrdersApi } from "@/lib/api";
 import type {
   MedicineOrder,
+  MedicineOrderItem,
   PrescriptionReview,
 } from "@/lib/api";
 import { getPharmacyOrderStatusMeta } from "./pharmacy-status";
@@ -140,6 +143,7 @@ export function PharmacyReview({
     selectedOrder?.status === "ready" ||
     selectedOrder?.status === "delivered" ||
     selectedOrder?.status === "completed";
+  const [expandedRacikanGroups, setExpandedRacikanGroups] = useState<Record<string, boolean>>({});
   const finalLocked =
     readOnly || selectedOrder?.status === "delivered" || selectedOrder?.status === "completed";
 
@@ -493,11 +497,67 @@ export function PharmacyReview({
     }));
   };
 
+  const groupedDisplayRows = (() => {
+    type DisplayEntry =
+      | { kind: "single"; key: string; item: MedicineOrderItem }
+      | {
+          kind: "racikan";
+          key: string;
+          racikanName: string;
+          racikanType: string;
+          racikanQty: number;
+          racikanUnit: string;
+          signa: string;
+          notes: string;
+          items: MedicineOrderItem[];
+          subtotal: number;
+        };
+
+    const entries: DisplayEntry[] = [];
+    const racikanMap = new Map<string, Extract<DisplayEntry, { kind: "racikan" }>>();
+
+    activeItems.forEach((item, index) => {
+      const isRacikan =
+        item.item_type === "racikan" ||
+        Boolean(item.racikan_group?.trim() || item.racikan_name?.trim());
+      if (!isRacikan) {
+        entries.push({ kind: "single", key: `single-${item.id || index}`, item });
+        return;
+      }
+
+      const groupKey = item.racikan_group?.trim() || item.racikan_name?.trim() || `racikan-${item.id || index}`;
+      const unitPrice = getUnitPrice(item);
+      const itemSubtotal = unitPrice * Number(item.quantity || 0);
+      const existing = racikanMap.get(groupKey);
+      if (existing) {
+        existing.items.push(item);
+        existing.subtotal += itemSubtotal;
+      } else {
+        const entry: Extract<DisplayEntry, { kind: "racikan" }> = {
+          kind: "racikan",
+          key: `racikan-${groupKey}`,
+          racikanName: item.racikan_name?.trim() || item.racikan_group?.trim() || "Racikan",
+          racikanType: item.racikan_type?.trim() || "",
+          racikanQty: item.racikan_qty || item.quantity || 1,
+          racikanUnit: item.racikan_unit?.trim() || item.unit || "bungkus",
+          signa: item.instructions?.trim() || item.frequency?.trim() || "-",
+          notes: item.notes?.trim() || "",
+          items: [item],
+          subtotal: itemSubtotal,
+        };
+        racikanMap.set(groupKey, entry);
+        entries.push(entry);
+      }
+    });
+
+    return entries;
+  })();
+
   const renderMedicineListPanel = () => (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 px-4 sm:px-5 py-3 shrink-0">
         <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-          List Obat ({activeItems.length})
+          List Obat ({groupedDisplayRows.length})
         </div>
         <Badge
           variant={getPharmacyOrderStatusMeta(selectedOrder?.status || "pending").variant}
@@ -519,11 +579,94 @@ export function PharmacyReview({
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {activeItems.map((item, index) => {
+            {groupedDisplayRows.map((entry) => {
+              if (entry.kind === "racikan") {
+                const isExpanded = Boolean(expandedRacikanGroups[entry.key]);
+                return (
+                  <Fragment key={entry.key}>
+                    <tr
+                      className="align-top cursor-pointer hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30"
+                      onClick={() =>
+                        setExpandedRacikanGroups((prev) => ({
+                          ...prev,
+                          [entry.key]: !prev[entry.key],
+                        }))
+                      }
+                    >
+                      <td className="py-2.5 px-3 sm:px-4">
+                        <div className="flex items-start gap-1.5">
+                          <span className="mt-0.5 text-muted-foreground shrink-0">
+                            {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="break-words font-semibold text-foreground">{entry.racikanName}</p>
+                              <Badge variant="outline" className="rounded-none text-[10px] h-4 px-1.5">
+                                Racikan{entry.racikanType ? ` • ${entry.racikanType}` : ""} ({entry.items.length} bahan)
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <p className="break-words text-[11px] font-medium text-foreground">{entry.signa}</p>
+                        {entry.notes && (
+                          <p className="break-words text-[11px] text-muted-foreground mt-0.5">
+                            Catatan: {entry.notes}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 px-3 text-right font-mono font-medium">
+                        {entry.racikanQty} {entry.racikanUnit}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 px-3 text-right font-mono text-muted-foreground">
+                        -
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 px-3 sm:px-4 text-right font-mono font-semibold text-foreground">
+                        {formatRupiah(entry.subtotal)}
+                      </td>
+                    </tr>
+                    {isExpanded &&
+                      entry.items.map((comp, idx) => {
+                        const compPrice = getUnitPrice(comp);
+                        const compSubtotal = compPrice * Number(comp.quantity || 0);
+                        return (
+                          <tr
+                            key={`${entry.key}-comp-${comp.id || idx}`}
+                            className="align-top bg-neutral-50/50 dark:bg-neutral-900/20"
+                          >
+                            <td className="py-2 pl-8 pr-3 sm:pr-4">
+                              <p className="break-words font-medium text-foreground">
+                                {comp.medicine?.name || "Obat"}
+                              </p>
+                              <p className="break-words text-[11px] text-muted-foreground">
+                                {comp.medicine?.generic_name || "-"}
+                              </p>
+                            </td>
+                            <td className="py-2 px-3 text-[11px] text-muted-foreground">
+                              Dosis: {comp.dosage || "-"}
+                            </td>
+                            <td className="whitespace-nowrap py-2 px-3 text-right font-mono text-[11px]">
+                              {comp.quantity} {comp.unit}
+                            </td>
+                            <td className="whitespace-nowrap py-2 px-3 text-right font-mono text-[11px]">
+                              {formatRupiah(compPrice)}
+                            </td>
+                            <td className="whitespace-nowrap py-2 px-3 sm:px-4 text-right font-mono text-[11px]">
+                              {formatRupiah(compSubtotal)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </Fragment>
+                );
+              }
+
+              const { item } = entry;
               const unitPrice = getUnitPrice(item);
               const subtotal = unitPrice * Number(item.quantity || 0);
               return (
-                <tr key={item.id || index} className="align-top hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
+                <tr key={entry.key} className="align-top hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
                   <td className="py-2.5 px-3 sm:px-4">
                     <p className="break-words font-semibold text-foreground">{item.medicine?.name || "Obat"}</p>
                     <p className="break-words text-[11px] text-muted-foreground mt-0.5">
@@ -587,6 +730,48 @@ export function PharmacyReview({
       <div className="bg-background px-3 py-2">
         <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dokter</div>
         <div className="mt-0.5 text-xs font-medium text-foreground truncate">{selectedOrder?.prescriber?.nama_lengkap || "-"}</div>
+      </div>
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Penelaah Awal</div>
+        <div className="mt-0.5 text-xs font-medium text-foreground truncate">
+          {existingReview?.initial_review_completed
+            ? existingReview.reviewer?.nama_lengkap || existingReview.reviewer?.full_name || existingReview.reviewer?.name || "-"
+            : "-"}
+        </div>
+        {existingReview?.initial_reviewed_at && (
+          <div className="mt-0.5 text-[10px] font-mono text-muted-foreground">
+            {new Date(existingReview.initial_reviewed_at).toLocaleString("id-ID", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </div>
+        )}
+      </div>
+      <div className="bg-background px-3 py-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Penelaah Akhir</div>
+        <div className="mt-0.5 text-xs font-medium text-foreground truncate">
+          {existingReview?.final_review_completed
+            ? existingReview.final_reviewer?.nama_lengkap ||
+              existingReview.final_reviewer?.full_name ||
+              existingReview.final_reviewer?.name ||
+              existingReview.reviewer?.nama_lengkap ||
+              "-"
+            : "-"}
+        </div>
+        {existingReview?.final_reviewed_at && (
+          <div className="mt-0.5 text-[10px] font-mono text-muted-foreground">
+            {new Date(existingReview.final_reviewed_at).toLocaleString("id-ID", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -733,6 +918,32 @@ export function PharmacyReview({
                   ? "Telaah Akhir akan muncul dari tombol footer saat proses penyerahan obat."
                   : "Data telaah sudah lengkap dan siap untuk proses penyerahan obat."}
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-muted-foreground pt-1">
+                <span>
+                  Penelaah Awal:{" "}
+                  <strong className="text-foreground">
+                    {existingReview?.reviewer?.nama_lengkap || existingReview?.reviewer?.full_name || existingReview?.reviewer?.name || "-"}
+                  </strong>
+                  {existingReview?.initial_reviewed_at
+                    ? ` (${new Date(existingReview.initial_reviewed_at).toLocaleString("id-ID", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})`
+                    : ""}
+                </span>
+                {finalReviewCompleted && (
+                  <span>
+                    • Penelaah Akhir:{" "}
+                    <strong className="text-foreground">
+                      {existingReview?.final_reviewer?.nama_lengkap ||
+                        existingReview?.final_reviewer?.full_name ||
+                        existingReview?.final_reviewer?.name ||
+                        existingReview?.reviewer?.nama_lengkap ||
+                        "-"}
+                    </strong>
+                    {existingReview?.final_reviewed_at
+                      ? ` (${new Date(existingReview.final_reviewed_at).toLocaleString("id-ID", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})`
+                      : ""}
+                  </span>
+                )}
+              </div>
             </>
           )}
         </div>

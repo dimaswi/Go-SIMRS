@@ -913,8 +913,9 @@ export function PharmacyEditPrescription({
       const next = { ...prev };
       groupItems.forEach((item, index) => {
         const rowKey = getRowKey(item, index);
+        const base = prev[rowKey] || getRowEditData(item, index);
         next[rowKey] = {
-          ...getRowEditData(item, index),
+          ...base,
           [field]: value,
         };
       });
@@ -1014,11 +1015,11 @@ export function PharmacyEditPrescription({
       toast({ variant: "destructive", title: "Nama racikan wajib diisi" });
       return;
     }
-    if (!racikanDraft.dosage.trim() || !racikanDraft.instructions.trim()) {
+    if (!racikanDraft.instructions.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi dosis dan signa racikan.",
+        description: "Lengkapi signa racikan.",
       });
       return;
     }
@@ -1044,7 +1045,7 @@ export function PharmacyEditPrescription({
             medicine_id: roomMedicine.medicine.id,
             quantity: Number(roomMedicine.quantity || 1),
             unit: roomMedicine.medicine.unit,
-            dosage: (roomMedicine.dosage || racikanDraft.dosage || "").trim(),
+            dosage: (roomMedicine.dosage || "").trim(),
             frequency: racikanDraft.instructions?.trim() ? racikanDraft.instructions : racikanDraft.frequency,
             route: "",
             duration: "",
@@ -1393,13 +1394,20 @@ export function PharmacyEditPrescription({
         .map((candidate) => candidate.medicine_id),
     );
 
+    const query = editItemMedicineSearchTerm.trim().toLowerCase();
     return source
-      .filter((roomMedicine) => !usedMedicineIds.has(roomMedicine.medicine.id))
+      .filter((roomMedicine) => {
+        if (usedMedicineIds.has(roomMedicine.medicine.id)) return false;
+        if (!query) return true;
+        const name = roomMedicine.medicine.name?.toLowerCase() || "";
+        const code = roomMedicine.medicine.code?.toLowerCase() || "";
+        return name.includes(query) || code.includes(query);
+      })
       .map((roomMedicine) => ({
         value: String(roomMedicine.medicine.id),
         label: roomMedicine.medicine.name,
       }));
-  }, [activeItems, editingItem, rmDuplicateMode, roomMedicines, searchResults]);
+  }, [activeItems, editItemMedicineSearchTerm, editingItem, rmDuplicateMode, roomMedicines, searchResults]);
   const selectedEditingMedicine = useMemo(() => {
     if (!editingItemRow) return null;
     const source = rmDuplicateMode ? searchResults : roomMedicines;
@@ -2470,7 +2478,7 @@ export function PharmacyEditPrescription({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Jumlah Hasil</Label>
                     <Input
@@ -2487,14 +2495,6 @@ export function PharmacyEditPrescription({
                       className="h-9 rounded-none text-xs"
                       value={racikanDraft.unit}
                       onChange={(e) => setRacikanDraft((prev) => ({ ...prev, unit: e.target.value }))}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Dosis</Label>
-                    <Input
-                      className="h-9 rounded-none text-xs"
-                      value={racikanDraft.dosage}
-                      onChange={(e) => setRacikanDraft((prev) => ({ ...prev, dosage: e.target.value }))}
                     />
                   </div>
                 </div>
@@ -2872,7 +2872,7 @@ export function PharmacyEditPrescription({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Jumlah Hasil</Label>
                       <Input
@@ -2890,15 +2890,6 @@ export function PharmacyEditPrescription({
                         className="h-9 rounded-none text-xs"
                         value={editingRacikanRow.racikan_unit || "bungkus"}
                         onChange={(e) => updateRacikanGroupEdit(editingRacikanItems, "racikan_unit", e.target.value)}
-                        disabled={editingRacikanLocked}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Dosis</Label>
-                      <Input
-                        className="h-9 rounded-none text-xs"
-                        value={editingRacikanRow.dosage}
-                        onChange={(e) => updateRacikanGroupEdit(editingRacikanItems, "dosage", e.target.value)}
                         disabled={editingRacikanLocked}
                       />
                     </div>

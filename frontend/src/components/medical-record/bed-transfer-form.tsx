@@ -138,6 +138,7 @@ export function BedTransferForm({
         to_bed_id: selectedBedId,
         transfer_reason: transferReason,
         transfer_type: transferType,
+        keep_billing_class: transferType === "titip_kelas",
         notes: notes,
       };
       
@@ -232,7 +233,13 @@ export function BedTransferForm({
 
       {/* Form Tab */}
       {activeTab === "form" && !readOnly && (
-        <fieldset disabled={saving} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSubmit();
+          }}
+        >
+          <fieldset disabled={saving} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
           {/* Room Selection */}
           <div className="p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -489,7 +496,7 @@ export function BedTransferForm({
 
             <div className="space-y-2">
               <Label className="text-xs font-medium">Tipe Mutasi</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2">
                 {TRANSFER_TYPES.map((type) => (
                   <button
                     key={type.value}
@@ -506,6 +513,11 @@ export function BedTransferForm({
                   </button>
                 ))}
               </div>
+              {transferType === "titip_kelas" && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-3 py-2">
+                  Mode <strong>Titip Kelas</strong>: Kamar/bed berpindah ke kamar tujuan, tetapi kelas tagihan pasien tetap dipertahankan sesuai kelas sebelumnya.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -551,34 +563,8 @@ export function BedTransferForm({
               </div>
             )}
           </div>
-
-          {/* Action Buttons */}
-          <div className="sticky bottom-0 z-10 border-t border-neutral-200 dark:border-neutral-800 bg-background/95 backdrop-blur px-4 sm:px-5 py-3 flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleReset}
-              disabled={saving}
-              className="h-8 rounded-none text-xs gap-1.5"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={saving || !selectedRoomId || !selectedBedId}
-              className="h-8 rounded-none text-xs gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              Simpan Mutasi
-            </Button>
-          </div>
         </fieldset>
+        </form>
       )}
 
       {/* Form Tab - readOnly empty state */}

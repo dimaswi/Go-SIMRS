@@ -34,6 +34,7 @@ export interface BillingItem {
   performed_by_name?: string;
   performed_by_role?: string;
   notes?: string;
+  payer_type?: 'inherit' | 'bpjs' | 'self_pay';
   created_at: string;
   updated_at: string;
 }
@@ -206,6 +207,37 @@ export const billingApi = {
   // Cancel billing
   cancel: async (id: number, reason: string) => {
     return api.post<Billing>(`/billing/${id}/cancel`, { reason });
+  },
+
+  // Add manual procedure or custom fee item from cashier
+  addItem: async (
+    billingId: number,
+    data: {
+      procedure_id?: number;
+      item_type?: 'procedure' | 'other';
+      description?: string;
+      quantity?: number;
+      unit?: string;
+      unit_price?: number;
+      payer_type?: 'inherit' | 'bpjs' | 'self_pay';
+      notes?: string;
+    }
+  ) => {
+    return api.post<Billing>(`/billing/${billingId}/items`, data);
+  },
+
+  // Toggle payer_type ('inherit' | 'bpjs' | 'self_pay') on an item
+  updateItemPayer: async (
+    billingId: number,
+    itemId: number,
+    payer_type: 'inherit' | 'bpjs' | 'self_pay'
+  ) => {
+    return api.patch<Billing>(`/billing/${billingId}/items/${itemId}/payer`, { payer_type });
+  },
+
+  // Delete cashier-added manual item
+  deleteItem: async (billingId: number, itemId: number) => {
+    return api.delete<Billing>(`/billing/${billingId}/items/${itemId}`);
   },
 
   // Create payment

@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jung-kurt/gofpdf"
 	"net/http"
+	"sort"
 	"starter/backend/database"
 	"starter/backend/models"
 	"strconv"
@@ -953,10 +954,34 @@ func printVitalSignChartImpl(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat data tanda vital dari CPPT"})
 			return
 		}
+
+		// Sertakan juga data multi-input TTV dari tabel vital_signs
+		var vitalLogs []models.VitalSign
+		if err := database.DB.Preload("MeasuredBy").
+			Where("visit_id = ? AND is_casemix = ?", visitID, false).
+			Order("measured_at ASC, id ASC").
+			Find(&vitalLogs).Error; err == nil && len(vitalLogs) > 0 {
+			for _, v := range vitalLogs {
+				cppts = append(cppts, models.CPPT{
+					RecordDate:       v.MeasuredAt,
+					Profession:       "TTV",
+					BloodPressure:    v.BloodPressure,
+					HeartRate:        v.HeartRate,
+					RespiratoryRate:  v.RespiratoryRate,
+					Temperature:      v.Temperature,
+					OxygenSaturation: v.OxygenSaturation,
+					PainScale:        v.PainScale,
+					CreatedBy:        v.MeasuredBy,
+				})
+			}
+			sort.SliceStable(cppts, func(i, j int) bool {
+				return cppts[i].RecordDate.Before(cppts[j].RecordDate)
+			})
+		}
 	}
 
 	if len(cppts) == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Data tanda vital tidak ditemukan di CPPT"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data tanda vital tidak ditemukan"})
 		return
 	}
 

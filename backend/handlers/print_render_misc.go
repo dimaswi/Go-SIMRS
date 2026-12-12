@@ -845,23 +845,36 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		pdf.CellFormat(32, 3.5, edStr, "", 1, "L", false, 0, "")
 
 		// Separator line before Aturan Pakai
+		ketText := strings.TrimSpace(item.Notes)
+		if ketText == "" {
+			ketText = strings.TrimSpace(item.Duration)
+		}
+		maxLineY := 37.5
+		if ketText != "" {
+			maxLineY = 34.5
+		}
 		lineY := contentY + 3.2
-		if lineY > 37.5 {
-			lineY = 37.5
+		if lineY > maxLineY {
+			lineY = maxLineY
 		}
 		contentY = lineY
 		pdf.SetLineWidth(0.15)
 		pdf.Line(marginL+2.0, contentY, marginL+contentWidth-2.0, contentY)
 
-		// Row 5: Aturan Pakai -> Signa
+		// Row 5: Aturan Pakai -> Signa & Keterangan
 		contentY += 0.8
 		pdf.SetFont("Arial", "B", 7.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(21, 4.0, "Aturan Pakai", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 4.0, ":", "", 0, "C", false, 0, "")
+		pdf.CellFormat(21, 3.8, "Aturan Pakai", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2.5, 3.8, ":", "", 0, "C", false, 0, "")
 		pdf.SetFont("Arial", "B", 8.5)
 		pdf.SetXY(textX+23.5, contentY)
-		pdf.MultiCell(contentWidth-26.0, 4.0, instructions, "", "L", false)
+		pdf.MultiCell(contentWidth-26.0, 3.8, instructions, "", "L", false)
+		if ketText != "" {
+			pdf.SetFont("Arial", "", 6.8)
+			pdf.SetXY(textX, pdf.GetY()+0.3)
+			pdf.MultiCell(contentWidth-5.0, 3.0, ketText, "", "L", false)
+		}
 	}
 
 	return pdf
@@ -987,12 +1000,7 @@ func printDPJPRequestImpl(c *gin.Context) {
 	pdf.CellFormat(col4, rowHeight, " "+birthDate+age, "1", 1, "L", false, 0, "")
 
 	// Row 3: Alamat
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 72), "1", 1, "L", false, 0, "")
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 
 	pdf.SetY(pdf.GetY() + 3)
 

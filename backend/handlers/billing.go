@@ -6,6 +6,7 @@ import (
 	"starter/backend/database"
 	"starter/backend/models"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -346,8 +347,8 @@ func regenerateBillingItemsFromRegistration(c *gin.Context, billing *models.Bill
 
 	tx := database.DB.Begin()
 
-	// Delete existing items
-	if err := tx.Where("billing_id = ?", billing.ID).Delete(&models.BillingItem{}).Error; err != nil {
+	// Delete existing auto-generated items (preserve cashier_manual items)
+	if err := tx.Where("billing_id = ? AND (reference_type IS NULL OR reference_type != ?)", billing.ID, "cashier_manual").Delete(&models.BillingItem{}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete existing items: " + err.Error()})
 		return
@@ -732,24 +733,69 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 		patientClass = visit.InpatientClass
 	}
 
-	// Get room tariff
+	// Get room tariff (if Titip Kelas, prioritize billing_room_id tariff first)
 	var roomTariff models.RoomTariff
 	var foundTariff bool
+	isTitipKelas := visit.BillingRoomID != nil && *visit.BillingRoomID > 0 && *visit.BillingRoomID != visit.RoomID
+	tariffRoomID := room.ID
+	if isTitipKelas {
+		tariffRoomID = *visit.BillingRoomID
+	}
 
 	classesToTry := []string{patientClass, "non_kelas"}
 	for _, class := range classesToTry {
-		err := tx.Where("room_id = ? AND patient_class = ? AND is_active = ?", room.ID, class, true).
+		err := tx.Where("room_id = ? AND patient_class = ? AND is_active = ?", tariffRoomID, class, true).
 			First(&roomTariff).Error
 		if err == nil {
 			foundTariff = true
 			break
 		}
 	}
+	if !foundTariff && tariffRoomID != room.ID {
+		for _, class := range classesToTry {
+			err := tx.Where("room_id = ? AND patient_class = ? AND is_active = ?", room.ID, class, true).
+				First(&roomTariff).Error
+			if err == nil {
+				foundTariff = true
+				break
+			}
+		}
+	}
+
+	effectiveAdmission := *visit.AdmissionTime
+	priorTypes := []string{models.VisitTypeEmergency, models.VisitTypeOutpatient}
+	var priorVisit models.Visit
+	if visit.ReferralFrom != nil && *visit.ReferralFrom > 0 {
+		if err := tx.Where("id = ? AND visit_type IN ?", *visit.ReferralFrom, priorTypes).First(&priorVisit).Error; err == nil {
+			start := priorVisit.CreatedAt
+			if priorVisit.CheckInTime != nil {
+				start = *priorVisit.CheckInTime
+			} else if priorVisit.StartTime != nil {
+				start = *priorVisit.StartTime
+			}
+			if start.Before(effectiveAdmission) {
+				effectiveAdmission = start
+			}
+		}
+	} else if visit.RegistrationID > 0 {
+		if err := tx.Where("registration_id = ? AND visit_type IN ?", visit.RegistrationID, priorTypes).
+			Order("id ASC").First(&priorVisit).Error; err == nil {
+			start := priorVisit.CreatedAt
+			if priorVisit.CheckInTime != nil {
+				start = *priorVisit.CheckInTime
+			} else if priorVisit.StartTime != nil {
+				start = *priorVisit.StartTime
+			}
+			if start.Before(effectiveAdmission) {
+				effectiveAdmission = start
+			}
+		}
+	}
 
 	if !foundTariff {
 		// Use legacy tariff_per_day
 		if room.TariffPerDay > 0 {
-			days := calculateInpatientDays(*visit.AdmissionTime, *visit.DischargeTime)
+			days := calculateInpatientDays(effectiveAdmission, *visit.DischargeTime)
 			if days < 1 {
 				days = 1
 			}
@@ -775,7 +821,7 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 	}
 
 	// Calculate days
-	days := calculateInpatientDays(*visit.AdmissionTime, *visit.DischargeTime)
+	days := calculateInpatientDays(effectiveAdmission, *visit.DischargeTime)
 	if days < 1 {
 		days = 1
 	}
@@ -788,6 +834,11 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 
 	subtotal := perDayCharge * float64(days)
 
+	roomDesc := fmt.Sprintf("Biaya Kamar %s - %s (%d hari)", room.Name, formatPatientClass(patientClass), days)
+	if isTitipKelas {
+		roomDesc = fmt.Sprintf("Biaya Kamar %s - %s (Titip Kelas) (%d hari)", room.Name, formatPatientClass(patientClass), days)
+	}
+
 	item := models.BillingItem{
 		BillingID:     billing.ID,
 		SourceVisitID: &visit.ID,
@@ -795,7 +846,7 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 		ReferenceID:   room.ID,
 		ReferenceType: "room",
 		ReferenceCode: room.Code,
-		Description:   fmt.Sprintf("Biaya Kamar %s - %s (%d hari)", room.Name, formatPatientClass(patientClass), days),
+		Description:   roomDesc,
 		Quantity:      days,
 		Unit:          "hari",
 		UnitPrice:     perDayCharge,
@@ -1056,8 +1107,8 @@ func generateMedicineOrderItems(tx *gorm.DB, billing *models.Billing, visit *mod
 		Preload("Medicine").
 		Preload("MedicineOrder").             // Load order
 		Preload("MedicineOrder.DeliveredBy"). // Load who delivered
-		Where("medicine_orders.source_visit_id = ? AND medicine_order_items.status = ?",
-			visit.ID, models.ItemStatusDelivered).
+		Where("medicine_orders.source_visit_id = ? AND medicine_order_items.status IN ?",
+			visit.ID, []string{models.ItemStatusDelivered, models.ItemStatusReturned}).
 		Find(&orderItems).Error
 
 	if err != nil {
@@ -2336,4 +2387,295 @@ func GetBillableVisits(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, result)
+}
+
+func recalculateAndSaveBilling(tx *gorm.DB, billing *models.Billing) error {
+	var items []models.BillingItem
+	if err := tx.Where("billing_id = ?", billing.ID).Find(&items).Error; err != nil {
+		return err
+	}
+	var total float64
+	for _, it := range items {
+		total += it.Subtotal
+	}
+	billing.TotalAmount = total
+	billing.FinalAmount = total - billing.DiscountAmount + billing.AdjustAmount
+	if billing.FinalAmount < 0 {
+		billing.FinalAmount = 0
+	}
+	billing.RemainingAmount = billing.FinalAmount - billing.PaidAmount
+	if billing.RemainingAmount < 0 {
+		billing.RemainingAmount = 0
+	}
+	return tx.Save(billing).Error
+}
+
+func reloadBillingResponse(billingID uint) (models.Billing, error) {
+	var billing models.Billing
+	err := database.DB.
+		Preload("Visit").
+		Preload("Visit.Room").
+		Preload("Registration").
+		Preload("Registration.Patient").
+		Preload("Items", func(db *gorm.DB) *gorm.DB {
+			return db.Order(billingItemsOrderClause())
+		}).
+		Preload("Items.SourceVisit").
+		Preload("Items.SourceVisit.Room").
+		Preload("Items.SourceVisit.Doctor").
+		Preload("Payments").
+		Preload("Payments.Cashier").
+		Preload("GeneratedBy").
+		Preload("FinalizedBy").
+		First(&billing, billingID).Error
+	return billing, err
+}
+
+// AddBillingItem allows cashier to add a procedure or custom charge directly to billing
+func AddBillingItem(c *gin.Context) {
+	id := c.Param("id")
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
+		return
+	}
+
+	var billing models.Billing
+	if err := database.DB.First(&billing, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Billing not found"})
+		return
+	}
+	if billing.Status == models.BillingStatusPaid || billing.Status == models.BillingStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tagihan sudah lunas atau dibatalkan, tidak dapat menambah item"})
+		return
+	}
+
+	var input struct {
+		ProcedureID *uint   `json:"procedure_id"`
+		ItemType    string  `json:"item_type"`
+		Description string  `json:"description"`
+		Quantity    int     `json:"quantity"`
+		Unit        string  `json:"unit"`
+		UnitPrice   float64 `json:"unit_price"`
+		PayerType   string  `json:"payer_type"`
+		Notes       string  `json:"notes"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if input.Quantity <= 0 {
+		input.Quantity = 1
+	}
+
+	payerType := strings.TrimSpace(input.PayerType)
+	if payerType != "inherit" && payerType != "bpjs" && payerType != "self_pay" {
+		payerType = "inherit"
+	}
+
+	uid := userID.(uint)
+	var user models.User
+	performerName := "Kasir"
+	if err := database.DB.Preload("Employee").First(&user, uid).Error; err == nil {
+		if user.Employee != nil && strings.TrimSpace(user.Employee.NamaLengkap) != "" {
+			performerName = user.Employee.NamaLengkap
+		} else if strings.TrimSpace(user.FullName) != "" {
+			performerName = user.FullName
+		}
+	}
+
+	item := models.BillingItem{
+		BillingID:       billing.ID,
+		SourceVisitID:   billing.VisitID,
+		ReferenceType:   "cashier_manual",
+		Quantity:        input.Quantity,
+		PerformedByID:   &uid,
+		PerformedByName: performerName,
+		PerformedByRole: "kasir",
+		PayerType:       payerType,
+		Notes:           strings.TrimSpace(input.Notes),
+	}
+
+	if input.ProcedureID != nil && *input.ProcedureID > 0 {
+		var proc models.Procedure
+		if err := database.DB.Preload("Tariffs", "patient_class = ?", billing.PatientClass).First(&proc, *input.ProcedureID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Tindakan tidak ditemukan"})
+			return
+		}
+		var tariff *models.ProcedureTariff
+		if len(proc.Tariffs) > 0 {
+			tariff = &proc.Tariffs[0]
+		} else {
+			var fallback models.ProcedureTariff
+			if err := database.DB.Where("procedure_id = ? AND patient_class = ?", proc.ID, "non_kelas").First(&fallback).Error; err == nil {
+				tariff = &fallback
+			} else if err := database.DB.Where("procedure_id = ?", proc.ID).First(&fallback).Error; err == nil {
+				tariff = &fallback
+			}
+		}
+
+		unitPrice := input.UnitPrice
+		if tariff != nil {
+			unitPrice = tariff.GetTotal()
+			item.Administrasi = tariff.Administrasi
+			item.Sarana = tariff.Sarana
+			item.BHP = tariff.BHP
+			item.DokterOperator = tariff.DokterOperator
+			item.DokterAnastesi = tariff.DokterAnastesi
+			item.DokterLainnya = tariff.DokterLainnya
+			item.PenataAnastesi = tariff.PenataAnastesi
+			item.Paramedis = tariff.Paramedis
+			item.NonMedis = tariff.NonMedis
+		}
+		item.ItemType = models.BillingItemTypeProcedure
+		item.ReferenceID = proc.ID
+		item.ReferenceCode = proc.Code
+		item.Description = proc.Name
+		if strings.TrimSpace(input.Description) != "" {
+			item.Description = strings.TrimSpace(input.Description)
+		}
+		item.Unit = "tindakan"
+		if strings.TrimSpace(input.Unit) != "" {
+			item.Unit = strings.TrimSpace(input.Unit)
+		}
+		item.UnitPrice = unitPrice
+		item.Subtotal = unitPrice * float64(input.Quantity)
+	} else {
+		desc := strings.TrimSpace(input.Description)
+		if desc == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Deskripsi tindakan/biaya wajib diisi"})
+			return
+		}
+		if input.UnitPrice < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Harga satuan tidak boleh negatif"})
+			return
+		}
+		itemType := strings.TrimSpace(input.ItemType)
+		if itemType != models.BillingItemTypeProcedure && itemType != models.BillingItemTypeOther {
+			itemType = models.BillingItemTypeOther
+		}
+		unit := strings.TrimSpace(input.Unit)
+		if unit == "" {
+			unit = "kali"
+		}
+		item.ItemType = itemType
+		item.Description = desc
+		item.Unit = unit
+		item.UnitPrice = input.UnitPrice
+		item.Subtotal = input.UnitPrice * float64(input.Quantity)
+	}
+
+	tx := database.DB.Begin()
+	if err := tx.Create(&item).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menambah item tagihan: " + err.Error()})
+		return
+	}
+	if err := recalculateAndSaveBilling(tx, &billing); err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui total tagihan: " + err.Error()})
+		return
+	}
+	tx.Commit()
+
+	updated, err := reloadBillingResponse(billing.ID)
+	if err != nil {
+		c.JSON(http.StatusOK, item)
+		return
+	}
+	c.JSON(http.StatusCreated, updated)
+}
+
+// UpdateBillingItemPayer toggles whether a billing item is covered by main payer or self-pay
+func UpdateBillingItemPayer(c *gin.Context) {
+	billingID := c.Param("id")
+	itemID := c.Param("item_id")
+
+	var billing models.Billing
+	if err := database.DB.First(&billing, billingID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Billing not found"})
+		return
+	}
+	if billing.Status == models.BillingStatusPaid || billing.Status == models.BillingStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tagihan sudah lunas atau dibatalkan"})
+		return
+	}
+
+	var item models.BillingItem
+	if err := database.DB.Where("id = ? AND billing_id = ?", itemID, billing.ID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Item tagihan tidak ditemukan"})
+		return
+	}
+
+	var input struct {
+		PayerType string `json:"payer_type" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if input.PayerType != "inherit" && input.PayerType != "bpjs" && input.PayerType != "self_pay" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payer_type tidak valid"})
+		return
+	}
+
+	item.PayerType = input.PayerType
+	if err := database.DB.Save(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui penjamin item: " + err.Error()})
+		return
+	}
+
+	updated, err := reloadBillingResponse(billing.ID)
+	if err != nil {
+		c.JSON(http.StatusOK, item)
+		return
+	}
+	c.JSON(http.StatusOK, updated)
+}
+
+// DeleteBillingItem deletes a cashier-added manual item from billing
+func DeleteBillingItem(c *gin.Context) {
+	billingID := c.Param("id")
+	itemID := c.Param("item_id")
+
+	var billing models.Billing
+	if err := database.DB.First(&billing, billingID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Billing not found"})
+		return
+	}
+	if billing.Status == models.BillingStatusPaid || billing.Status == models.BillingStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tagihan sudah lunas atau dibatalkan"})
+		return
+	}
+
+	var item models.BillingItem
+	if err := database.DB.Where("id = ? AND billing_id = ?", itemID, billing.ID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Item tagihan tidak ditemukan"})
+		return
+	}
+	if item.ReferenceType != "cashier_manual" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Hanya item tambahan kasir yang dapat dihapus dari kasir"})
+		return
+	}
+
+	tx := database.DB.Begin()
+	if err := tx.Delete(&item).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus item: " + err.Error()})
+		return
+	}
+	if err := recalculateAndSaveBilling(tx, &billing); err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui total tagihan: " + err.Error()})
+		return
+	}
+	tx.Commit()
+
+	updated, err := reloadBillingResponse(billing.ID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"message": "Item berhasil dihapus"})
+		return
+	}
+	c.JSON(http.StatusOK, updated)
 }

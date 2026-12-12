@@ -40,9 +40,9 @@ export const reportCategories: ReportCategory[] = [
   {
     path: "/reports/billing",
     title: "Keuangan",
-    description: "Pendapatan harian, metode bayar, ruangan, dokter, piutang, aging, tipe billing",
+    description: "Pendapatan harian, metode bayar, ruangan, dokter, piutang, kasir per shift & per unit",
     icon: DollarSign,
-    count: 7,
+    count: 9,
     auditFocus: "normalisasi sumber billing",
   },
   {

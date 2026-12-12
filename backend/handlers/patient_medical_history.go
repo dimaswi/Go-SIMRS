@@ -210,22 +210,45 @@ type PatientHistoryMedicineOrder struct {
 	Items            []PatientHistoryMedication `json:"items"`
 }
 
+type PatientHistoryTimesheetEntry struct {
+	ID             uint       `json:"id"`
+	ScheduledAt    time.Time  `json:"scheduled_at"`
+	Status         string     `json:"status"`
+	ReasonCode     string     `json:"reason_code,omitempty"`
+	ReasonDetail   string     `json:"reason_detail,omitempty"`
+	AdministeredAt *time.Time `json:"administered_at,omitempty"`
+	Notes          string     `json:"notes,omitempty"`
+}
+
+type PatientHistoryTimesheetItem struct {
+	ID           uint                           `json:"id"`
+	VisitID      uint                           `json:"visit_id"`
+	MedicineName string                         `json:"medicine_name"`
+	Quantity     int                            `json:"quantity"`
+	Unit         string                         `json:"unit,omitempty"`
+	Dosage       string                         `json:"dosage,omitempty"`
+	Frequency    string                         `json:"frequency,omitempty"`
+	Instructions string                         `json:"instructions,omitempty"`
+	Entries      []PatientHistoryTimesheetEntry `json:"entries"`
+}
+
 type PatientHistoryRegistrationGroup struct {
-	ID                 uint                          `json:"id"`
-	RegistrationNumber string                        `json:"registration_number"`
-	RegistrationDate   time.Time                     `json:"registration_date"`
-	RegistrationType   string                        `json:"registration_type"`
-	Status             string                        `json:"status"`
-	PaymentMethod      string                        `json:"payment_method"`
-	DestinationRoom    string                        `json:"destination_room"`
-	DoctorName         string                        `json:"doctor_name"`
-	QueueNumber        string                        `json:"queue_number,omitempty"`
-	VisitIDs           []uint                        `json:"visit_ids"`
-	Transitions        []PatientHistoryTransition    `json:"transitions"`
-	ClinicalVisits     []PatientHistoryVisitItem     `json:"clinical_visits"`
-	LabOrders          []PatientHistorySupportOrder  `json:"lab_orders"`
-	RadiologyOrders    []PatientHistorySupportOrder  `json:"radiology_orders"`
-	PharmacyOrders     []PatientHistoryMedicineOrder `json:"pharmacy_orders"`
+	ID                   uint                          `json:"id"`
+	RegistrationNumber   string                        `json:"registration_number"`
+	RegistrationDate     time.Time                     `json:"registration_date"`
+	RegistrationType     string                        `json:"registration_type"`
+	Status               string                        `json:"status"`
+	PaymentMethod        string                        `json:"payment_method"`
+	DestinationRoom      string                        `json:"destination_room"`
+	DoctorName           string                        `json:"doctor_name"`
+	QueueNumber          string                        `json:"queue_number,omitempty"`
+	VisitIDs             []uint                        `json:"visit_ids"`
+	Transitions          []PatientHistoryTransition    `json:"transitions"`
+	ClinicalVisits       []PatientHistoryVisitItem     `json:"clinical_visits"`
+	LabOrders            []PatientHistorySupportOrder  `json:"lab_orders"`
+	RadiologyOrders      []PatientHistorySupportOrder  `json:"radiology_orders"`
+	PharmacyOrders       []PatientHistoryMedicineOrder `json:"pharmacy_orders"`
+	MedicationTimesheets []PatientHistoryTimesheetItem `json:"medication_timesheets"`
 }
 
 // GetPatientMedicalHistory returns a consolidated longitudinal medical record timeline grouped by registration.
@@ -310,6 +333,7 @@ func GetPatientMedicalHistory(c *gin.Context) {
 		directMedMap  = map[uint][]PatientHistoryMedication{}
 		procOrdersReg = map[uint][]models.ProcedureOrder{}
 		medOrdersReg  = map[uint][]models.MedicineOrder{}
+		timesheetsReg = map[uint][]PatientHistoryTimesheetItem{}
 	)
 
 	if len(visitIDs) > 0 {
@@ -324,6 +348,7 @@ func GetPatientMedicalHistory(c *gin.Context) {
 		directMedMap = batchLoadDirectVisitMedicines(visitIDs)
 		procOrdersReg = batchLoadProcedureOrdersByReg(regIDs)
 		medOrdersReg = batchLoadMedicineOrdersByReg(regIDs)
+		timesheetsReg = batchLoadMedicineTimesheetsByReg(regIDs)
 	}
 
 	groups := make([]PatientHistoryRegistrationGroup, 0, len(registrations))
@@ -633,22 +658,28 @@ func GetPatientMedicalHistory(c *gin.Context) {
 			firstQueue = reg.Queue.QueueNumber
 		}
 
+		regTimesheets := timesheetsReg[reg.ID]
+		if regTimesheets == nil {
+			regTimesheets = make([]PatientHistoryTimesheetItem, 0)
+		}
+
 		groups = append(groups, PatientHistoryRegistrationGroup{
-			ID:                 reg.ID,
-			RegistrationNumber: reg.RegistrationNumber,
-			RegistrationDate:   reg.RegistrationDate,
-			RegistrationType:   reg.RegistrationType,
-			Status:             reg.Status,
-			PaymentMethod:      reg.PaymentMethod,
-			DestinationRoom:    destRoom,
-			DoctorName:         regDoctor,
-			QueueNumber:        firstQueue,
-			VisitIDs:           regVisitIDs,
-			Transitions:        transitions,
-			ClinicalVisits:     clinicalVisits,
-			LabOrders:          labOrders,
-			RadiologyOrders:    radOrders,
-			PharmacyOrders:     pharmOrders,
+			ID:                   reg.ID,
+			RegistrationNumber:   reg.RegistrationNumber,
+			RegistrationDate:     reg.RegistrationDate,
+			RegistrationType:     reg.RegistrationType,
+			Status:               reg.Status,
+			PaymentMethod:        reg.PaymentMethod,
+			DestinationRoom:      destRoom,
+			DoctorName:           regDoctor,
+			QueueNumber:          firstQueue,
+			VisitIDs:             regVisitIDs,
+			Transitions:          transitions,
+			ClinicalVisits:       clinicalVisits,
+			LabOrders:            labOrders,
+			RadiologyOrders:      radOrders,
+			PharmacyOrders:       pharmOrders,
+			MedicationTimesheets: regTimesheets,
 		})
 	}
 
@@ -1055,6 +1086,55 @@ func batchLoadMedicineOrdersByReg(regIDs []uint) map[uint][]models.MedicineOrder
 	for _, order := range orders {
 		out[order.RegistrationID] = append(out[order.RegistrationID], order)
 	}
+	return out
+}
+
+func batchLoadMedicineTimesheetsByReg(regIDs []uint) map[uint][]PatientHistoryTimesheetItem {
+	out := make(map[uint][]PatientHistoryTimesheetItem)
+	if len(regIDs) == 0 {
+		return out
+	}
+
+	var items []models.MedicineAdministrationTimesheetItem
+	database.DB.Where("registration_id IN ?", regIDs).Order("id ASC").Find(&items)
+	if len(items) == 0 {
+		return out
+	}
+
+	var entries []models.MedicineAdministrationTimesheetEntry
+	database.DB.Where("registration_id IN ?", regIDs).Order("scheduled_at ASC, id ASC").Find(&entries)
+
+	entriesByItem := make(map[uint][]PatientHistoryTimesheetEntry)
+	for _, entry := range entries {
+		entriesByItem[entry.TimesheetItemID] = append(entriesByItem[entry.TimesheetItemID], PatientHistoryTimesheetEntry{
+			ID:             entry.ID,
+			ScheduledAt:    entry.ScheduledAt,
+			Status:         entry.Status,
+			ReasonCode:     entry.ReasonCode,
+			ReasonDetail:   entry.ReasonDetail,
+			AdministeredAt: entry.AdministeredAt,
+			Notes:          entry.Notes,
+		})
+	}
+
+	for _, item := range items {
+		itemEntries := entriesByItem[item.ID]
+		if itemEntries == nil {
+			itemEntries = make([]PatientHistoryTimesheetEntry, 0)
+		}
+		out[item.RegistrationID] = append(out[item.RegistrationID], PatientHistoryTimesheetItem{
+			ID:           item.ID,
+			VisitID:      item.VisitID,
+			MedicineName: item.MedicineName,
+			Quantity:     item.Quantity,
+			Unit:         item.Unit,
+			Dosage:       item.Dosage,
+			Frequency:    item.Frequency,
+			Instructions: item.Instructions,
+			Entries:      itemEntries,
+		})
+	}
+
 	return out
 }
 

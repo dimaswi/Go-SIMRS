@@ -687,6 +687,7 @@ export interface BedTransfer {
   transfer_type?: string;
   old_inpatient_class?: string;
   new_inpatient_class?: string;
+  keep_billing_class?: boolean;
   notes?: string;
   created_by_id?: number;
   created_by?: {
@@ -701,6 +702,7 @@ export interface CreateBedTransferInput {
   to_bed_id: number;
   transfer_reason?: string;
   transfer_type?: string;
+  keep_billing_class?: boolean;
   notes?: string;
 }
 
@@ -726,6 +728,7 @@ export const bedTransferApi = {
 export const TRANSFER_TYPES = [
   { value: 'upgrade', label: 'Naik Kelas' },
   { value: 'downgrade', label: 'Turun Kelas' },
+  { value: 'titip_kelas', label: 'Titip Kelas' },
   { value: 'medical', label: 'Kebutuhan Medis' },
   { value: 'request', label: 'Permintaan Pasien' },
   { value: 'other', label: 'Lainnya' },

@@ -988,7 +988,7 @@ export function MedicineTraceabilityDrawer({
                             }
                           >
                             <div className="space-y-1.5">
-                              <div>No Registrasi: <span className="font-mono text-foreground">{usage.registration_number}</span></div>
+                              <div>No Resep: <span className="font-mono text-foreground">{usage.order_number || usage.registration_number}</span></div>
                               <div>Depo Farmasi: {cleanRoomName(usage.pharmacy_room)}</div>
                               {usage.prescriber_name ? <div>{usage.fulfillment_type === 'pharmacy_otc' ? 'Petugas' : 'Dokter'}: <span className="font-medium text-foreground">{usage.prescriber_name}</span></div> : null}
                               {usage.dosage ? (

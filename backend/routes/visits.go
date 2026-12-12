@@ -54,6 +54,11 @@ func SetupVisitRoutes(r *gin.Engine) {
 		visits.POST("/:id/physical-exam", middleware.RequirePermission("medical_records.physical_exam"), handlers.SavePhysicalExam)
 		visits.PUT("/:id/physical-exam", middleware.RequirePermission("medical_records.physical_exam"), handlers.SavePhysicalExam)
 
+		visits.GET("/:id/vital-signs", middleware.RequirePermission("medical_records.view"), handlers.GetVitalSigns)
+		visits.POST("/:id/vital-signs", middleware.RequirePermission("medical_records.physical_exam"), handlers.CreateVitalSign)
+		visits.PUT("/:id/vital-signs/:vitalId", middleware.RequirePermission("medical_records.physical_exam"), handlers.UpdateVitalSign)
+		visits.DELETE("/:id/vital-signs/:vitalId", middleware.RequirePermission("medical_records.physical_exam"), handlers.DeleteVitalSign)
+
 		visits.GET("/:id/bersalin", middleware.RequirePermission("medical_records.view"), handlers.GetBersalinRecord)
 		visits.POST("/:id/bersalin", middleware.RequirePermission("medical_records.physical_exam"), handlers.SaveBersalinRecord)
 		visits.PUT("/:id/bersalin", middleware.RequirePermission("medical_records.physical_exam"), handlers.SaveBersalinRecord)

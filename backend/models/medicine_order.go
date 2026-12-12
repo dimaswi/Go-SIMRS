@@ -224,8 +224,10 @@ type PrescriptionReview struct {
 	MedicineOrder   *MedicineOrder `gorm:"foreignKey:MedicineOrderID" json:"medicine_order,omitempty"`
 
 	// Reviewer
-	ReviewerID uint      `gorm:"not null;index" json:"reviewer_id"`
-	Reviewer   *Employee `gorm:"foreignKey:ReviewerID" json:"reviewer,omitempty"`
+	ReviewerID      uint      `gorm:"not null;index" json:"reviewer_id"`
+	Reviewer        *Employee `gorm:"foreignKey:ReviewerID" json:"reviewer,omitempty"`
+	FinalReviewerID *uint     `gorm:"index" json:"final_reviewer_id,omitempty"`
+	FinalReviewer   *Employee `gorm:"foreignKey:FinalReviewerID" json:"final_reviewer,omitempty"`
 
 	// Review Checklist
 	PatientIdentityCheck     bool `gorm:"default:false" json:"patient_identity_check"`     // Lengkap identitas pasien

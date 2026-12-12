@@ -474,13 +474,8 @@ func addPatientInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, visit *model
 	}
 	pdf.CellFormat(col4, rowHeight, " "+truncateText(pj, 28), "1", 1, "L", false, 0, "")
 
-	// Row 5: Alamat (full width)
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 72), "1", 1, "L", false, 0, "")
+	// Row 5: Alamat (full width, auto-wrap)
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 
 	pdf.SetY(pdf.GetY() + 2)
 
@@ -587,13 +582,8 @@ func addProcedureOrderInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, order
 	}
 	pdf.CellFormat(col4, rowHeight, " "+phone, "1", 1, "L", false, 0, "")
 
-	// Row 4: Alamat (full width)
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 72), "1", 1, "L", false, 0, "")
+	// Row 4: Alamat (full width, auto-wrap)
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 
 	pdf.SetY(pdf.GetY() + 2)
 
@@ -937,6 +927,111 @@ func addRMOrderInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, rmOrder *mod
 		fakeOrder.OrderedBy = visit.Doctor
 	}
 	addProcedureOrderInfoTable(pdf, patient, fakeOrder)
+}
+
+func isNumericRegionCode(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func resolveRegionVillageName(val string) string {
+	val = strings.TrimSpace(val)
+	if val == "" || !isNumericRegionCode(val) || database.DB == nil {
+		return val
+	}
+	var v models.Village
+	if err := database.DB.Select("name").Where("id = ?", val).First(&v).Error; err == nil && strings.TrimSpace(v.Name) != "" {
+		return strings.TrimSpace(v.Name)
+	}
+	return val
+}
+
+func resolveRegionDistrictName(val string) string {
+	val = strings.TrimSpace(val)
+	if val == "" || !isNumericRegionCode(val) || database.DB == nil {
+		return val
+	}
+	var d models.District
+	if err := database.DB.Select("name").Where("id = ?", val).First(&d).Error; err == nil && strings.TrimSpace(d.Name) != "" {
+		return strings.TrimSpace(d.Name)
+	}
+	return val
+}
+
+func resolveRegionRegencyName(val string) string {
+	val = strings.TrimSpace(val)
+	if val == "" || !isNumericRegionCode(val) || database.DB == nil {
+		return val
+	}
+	var r models.Regency
+	if err := database.DB.Select("name").Where("id = ?", val).First(&r).Error; err == nil && strings.TrimSpace(r.Name) != "" {
+		return strings.TrimSpace(r.Name)
+	}
+	return val
+}
+
+// formatPatientFullAddress memformat alamat lengkap pasien termasuk RT/RW, desa/kelurahan, kecamatan, dan kabupaten/kota.
+func formatPatientFullAddress(patient *models.Patient) string {
+	if patient == nil {
+		return "-"
+	}
+
+	alamat := strings.TrimSpace(patient.AlamatKTP)
+	rt := strings.TrimSpace(patient.RTKTP)
+	rw := strings.TrimSpace(patient.RWKTP)
+	kel := strings.TrimSpace(patient.KelurahanKTP)
+	kec := strings.TrimSpace(patient.KecamatanKTP)
+	kota := strings.TrimSpace(patient.KotaKTP)
+
+	if alamat == "" && kel == "" && kec == "" && kota == "" {
+		alamat = strings.TrimSpace(patient.AlamatDomisili)
+		rt = strings.TrimSpace(patient.RTDomisili)
+		rw = strings.TrimSpace(patient.RWDomisili)
+		kel = strings.TrimSpace(patient.KelurahanDomisili)
+		kec = strings.TrimSpace(patient.KecamatanDomisili)
+		kota = strings.TrimSpace(patient.KotaDomisili)
+	}
+
+	kel = resolveRegionVillageName(kel)
+	kec = resolveRegionDistrictName(kec)
+	kota = resolveRegionRegencyName(kota)
+
+	var parts []string
+	if alamat != "" {
+		parts = append(parts, alamat)
+	}
+	if rt != "" && rw != "" {
+		parts = append(parts, fmt.Sprintf("RT %s/RW %s", rt, rw))
+	} else if rt != "" {
+		parts = append(parts, fmt.Sprintf("RT %s", rt))
+	} else if rw != "" {
+		parts = append(parts, fmt.Sprintf("RW %s", rw))
+	}
+	if kel != "" {
+		parts = append(parts, kel)
+	}
+	if kec != "" {
+		upperKec := strings.ToUpper(kec)
+		if !strings.HasPrefix(upperKec, "KEC") {
+			kec = "Kec. " + kec
+		}
+		parts = append(parts, kec)
+	}
+	if kota != "" {
+		parts = append(parts, kota)
+	}
+
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, ", ")
 }
 
 // PrintRMDuplicateLabOrder generates PDF for lab order request from RM Duplicate data

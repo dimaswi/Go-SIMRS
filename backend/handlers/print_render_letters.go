@@ -102,11 +102,7 @@ func printSickLetterImpl(c *gin.Context) {
 
 	pdf.CellFormat(40, 6, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(0, 6, truncateText(alamat, 60), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
 
 	if institution != "" {
 		pdf.CellFormat(40, 6, "Instansi", "", 0, "", false, 0, "")
@@ -254,11 +250,7 @@ func printDeathCertificateImpl(c *gin.Context) {
 
 	pdf.CellFormat(50, 6, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(0, 6, truncateText(alamat, 55), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
 
 	pdf.SetY(pdf.GetY() + 5)
 	pdf.SetFont("Arial", "B", 11)
@@ -449,11 +441,7 @@ func printHealthCertificateImpl(c *gin.Context) {
 
 	pdf.CellFormat(40, 6, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(0, 6, truncateText(alamat, 60), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
 
 	if certificate.Institution != "" {
 		pdf.CellFormat(40, 6, "Instansi", "", 0, "", false, 0, "")
@@ -741,11 +729,7 @@ func printLeaveCertificateImpl(c *gin.Context) {
 
 	pdf.CellFormat(40, 6, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(0, 6, truncateText(alamat, 60), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
 
 	if certificate.Institution != "" {
 		pdf.CellFormat(40, 6, "Instansi", "", 0, "", false, 0, "")
@@ -887,11 +871,7 @@ func printMCUCertificateImpl(c *gin.Context) {
 
 	pdf.CellFormat(40, 6, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(0, 6, truncateText(alamat, 60), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
 
 	if certificate.Institution != "" {
 		pdf.CellFormat(40, 6, "Instansi", "", 0, "", false, 0, "")

@@ -225,6 +225,40 @@ export interface Anamnesis {
   updated_at?: string;
 }
 
+export interface VitalSignEntry {
+  id: number;
+  visit_id: number;
+  blood_pressure?: string;
+  systolic?: number;
+  diastolic?: number;
+  heart_rate?: number;
+  respiratory_rate?: number;
+  temperature?: string;
+  oxygen_saturation?: number;
+  pain_scale?: number;
+  measured_at: string;
+  measured_by_id?: number;
+  measured_by?: {
+    id: number;
+    full_name?: string;
+    name?: string;
+  };
+  note?: string;
+}
+
+export interface VitalSignInput {
+  blood_pressure?: string;
+  blood_pressure_systolic?: number;
+  blood_pressure_diastolic?: number;
+  heart_rate?: number;
+  respiratory_rate?: number;
+  temperature?: number;
+  oxygen_saturation?: number;
+  pain_scale?: number;
+  measured_at?: string;
+  note?: string;
+}
+
 export interface PhysicalExam {
   id: number;
   visit_id: number;
@@ -706,6 +740,20 @@ export const medicalRecordsApi = {
     return api.post<PhysicalExam>(`/visits/${visitId}/physical-exam`, data);
   },
 
+  // Multi-input Vital Signs endpoints
+  getVitalSigns: async (visitId: number) => {
+    return api.get<VitalSignEntry[]>(`/visits/${visitId}/vital-signs`);
+  },
+  createVitalSign: async (visitId: number, data: VitalSignInput) => {
+    return api.post<VitalSignEntry>(`/visits/${visitId}/vital-signs`, data);
+  },
+  updateVitalSign: async (visitId: number, vitalId: number, data: VitalSignInput) => {
+    return api.put<VitalSignEntry>(`/visits/${visitId}/vital-signs/${vitalId}`, data);
+  },
+  deleteVitalSign: async (visitId: number, vitalId: number) => {
+    return api.delete<{ message: string }>(`/visits/${visitId}/vital-signs/${vitalId}`);
+  },
+
   // Diagnosis endpoints
   getDiagnosis: async (visitId: number) => {
     return api.get<Diagnosis>(`/visits/${visitId}/diagnosis`);
@@ -1111,6 +1159,28 @@ export interface PatientHistoryMedicineOrder {
   items: PatientHistoryMedication[];
 }
 
+export interface PatientHistoryTimesheetEntry {
+  id: number;
+  scheduled_at: string;
+  status: string;
+  reason_code?: string;
+  reason_detail?: string;
+  administered_at?: string;
+  notes?: string;
+}
+
+export interface PatientHistoryTimesheetItem {
+  id: number;
+  visit_id: number;
+  medicine_name: string;
+  quantity: number;
+  unit?: string;
+  dosage?: string;
+  frequency?: string;
+  instructions?: string;
+  entries: PatientHistoryTimesheetEntry[];
+}
+
 export interface PatientHistoryRegistrationGroup {
   id: number;
   registration_number: string;
@@ -1127,6 +1197,7 @@ export interface PatientHistoryRegistrationGroup {
   lab_orders: PatientHistorySupportOrder[];
   radiology_orders: PatientHistorySupportOrder[];
   pharmacy_orders: PatientHistoryMedicineOrder[];
+  medication_timesheets?: PatientHistoryTimesheetItem[];
 }
 
 export interface PatientMedicalHistoryResponse {

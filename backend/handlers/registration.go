@@ -565,6 +565,7 @@ type CreateRegistrationInput struct {
 	CreateVisit       bool   `json:"create_visit"`                           // Auto-create visit
 	CreateRoomQueue   bool   `json:"create_room_queue"`                      // Auto-create room queue
 	QueuePriority     string `json:"queue_priority"`                         // Queue priority (normal, urgent, emergency)
+	RegistrationDate  string `json:"registration_date"`                      // Optional manual registration/entry date-time
 
 	// For direct registration to order rooms - consultation/radiology/laboratory
 	ProcedureItems []ProcedureItemInput `json:"procedure_items"` // Procedures to order
@@ -1309,6 +1310,20 @@ func CreateRegistration(c *gin.Context) {
 	}
 
 	today := time.Now()
+	manualEntryTime := today
+	if strings.TrimSpace(input.RegistrationDate) != "" {
+		if parsed, ok := TryParseLocalDatetime(input.RegistrationDate); ok {
+			today = parsed
+			manualEntryTime = parsed
+		} else if parsedRFC, err := time.Parse(time.RFC3339, input.RegistrationDate); err == nil {
+			localT := parsedRFC.Local()
+			today = localT
+			manualEntryTime = localT
+		} else if parsedDate, err := ParseLocalDate(input.RegistrationDate); err == nil {
+			today = parsedDate
+			manualEntryTime = time.Date(parsedDate.Year(), parsedDate.Month(), parsedDate.Day(), manualEntryTime.Hour(), manualEntryTime.Minute(), 0, 0, parsedDate.Location())
+		}
+	}
 	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
 	endOfDay := startOfDay.Add(24 * time.Hour)
 
@@ -1419,7 +1434,7 @@ func CreateRegistration(c *gin.Context) {
 		}
 
 		visitNumber := fmt.Sprintf("VIS%s%04d", todayStr, visitNum)
-		now := time.Now()
+		now := manualEntryTime
 
 		// Determine visit type based on room service type
 		// DEBUG: Log room service type
@@ -2576,6 +2591,20 @@ func CreateRegistrationFromQueue(c *gin.Context) {
 	}
 
 	today := time.Now()
+	manualEntryTime := today
+	if strings.TrimSpace(input.RegistrationDate) != "" {
+		if parsed, ok := TryParseLocalDatetime(input.RegistrationDate); ok {
+			today = parsed
+			manualEntryTime = parsed
+		} else if parsedRFC, err := time.Parse(time.RFC3339, input.RegistrationDate); err == nil {
+			localT := parsedRFC.Local()
+			today = localT
+			manualEntryTime = localT
+		} else if parsedDate, err := ParseLocalDate(input.RegistrationDate); err == nil {
+			today = parsedDate
+			manualEntryTime = time.Date(parsedDate.Year(), parsedDate.Month(), parsedDate.Day(), manualEntryTime.Hour(), manualEntryTime.Minute(), 0, 0, parsedDate.Location())
+		}
+	}
 	startOfDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
 	endOfDay := startOfDay.Add(24 * time.Hour)
 

@@ -570,7 +570,255 @@ func SavePhysicalExam(c *gin.Context) {
 		return
 	}
 
+	// Auto-create initial VitalSign log when saving physical exam if none exists yet and vitals were entered
+	if systolic > 0 || diastolic > 0 || input.HeartRate > 0 || input.RespiratoryRate > 0 || input.Temperature > 0 || input.OxygenSaturation > 0 {
+		var vitalCount int64
+		scopedRMQuery(c, visitID).Model(&models.VitalSign{}).Count(&vitalCount)
+		if vitalCount == 0 {
+			tempStr := ""
+			if input.Temperature > 0 {
+				tempStr = fmt.Sprintf("%.1f", input.Temperature)
+			}
+			bp := physExam.BloodPressure
+			if bp == "" && systolic > 0 && diastolic > 0 {
+				bp = fmt.Sprintf("%d/%d", systolic, diastolic)
+			}
+			initialVital := models.VitalSign{
+				VisitID:          visit.ID,
+				IsCasemix:        c.Query("is_casemix") == "true",
+				CasemixEklaimID:  getCasemixEklaimID(c),
+				BloodPressure:    bp,
+				Systolic:         systolic,
+				Diastolic:        diastolic,
+				HeartRate:        input.HeartRate,
+				RespiratoryRate:  input.RespiratoryRate,
+				Temperature:      tempStr,
+				OxygenSaturation: input.OxygenSaturation,
+				PainScale:        input.PainScale,
+				MeasuredAt:       time.Now(),
+				MeasuredByID:     examinerID,
+			}
+			_ = database.DB.Create(&initialVital).Error
+		}
+	}
+
 	c.JSON(http.StatusOK, physExam)
+}
+
+type vitalSignInput struct {
+	BloodPressure          string  `json:"blood_pressure"`
+	Systolic               int     `json:"systolic"`
+	Diastolic              int     `json:"diastolic"`
+	BloodPressureSystolic  int     `json:"blood_pressure_systolic"`
+	BloodPressureDiastolic int     `json:"blood_pressure_diastolic"`
+	HeartRate              int     `json:"heart_rate"`
+	RespiratoryRate        int     `json:"respiratory_rate"`
+	Temperature            float64 `json:"temperature"`
+	OxygenSaturation       int     `json:"oxygen_saturation"`
+	PainScale              int     `json:"pain_scale"`
+	MeasuredAt             string  `json:"measured_at"`
+	Note                   string  `json:"note"`
+}
+
+func parseVitalMeasuredAt(raw string) time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Now()
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+			return t
+		}
+	}
+	return time.Now()
+}
+
+func syncLatestVitalSignToPhysicalExam(c *gin.Context, visitID string) {
+	var latest models.VitalSign
+	if err := scopedRMQuery(c, visitID).Order("measured_at DESC, id DESC").First(&latest).Error; err != nil {
+		return
+	}
+	var physExam models.PhysicalExamination
+	if err := scopedRMQuery(c, visitID).First(&physExam).Error; err != nil {
+		return
+	}
+	updates := map[string]interface{}{
+		"blood_pressure":     latest.BloodPressure,
+		"systolic":           latest.Systolic,
+		"diastolic":          latest.Diastolic,
+		"heart_rate":         "",
+		"respiratory_rate":   "",
+		"temperature":        latest.Temperature,
+		"oxygen_saturation":  "",
+	}
+	if latest.HeartRate > 0 {
+		updates["heart_rate"] = fmt.Sprintf("%d", latest.HeartRate)
+	}
+	if latest.RespiratoryRate > 0 {
+		updates["respiratory_rate"] = fmt.Sprintf("%d", latest.RespiratoryRate)
+	}
+	if latest.OxygenSaturation > 0 {
+		updates["oxygen_saturation"] = fmt.Sprintf("%d", latest.OxygenSaturation)
+	}
+	_ = database.DB.Model(&physExam).Updates(updates).Error
+}
+
+// GetVitalSigns retrieves all vital sign measurements for a visit
+func GetVitalSigns(c *gin.Context) {
+	visitID := c.Param("id")
+	var items []models.VitalSign
+	if err := scopedRMQuery(c, visitID).
+		Preload("MeasuredBy").
+		Order("measured_at DESC, id DESC").
+		Find(&items).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, items)
+}
+
+// CreateVitalSign creates a new vital sign measurement for a visit
+func CreateVitalSign(c *gin.Context) {
+	visitID := c.Param("id")
+	userID := c.GetUint("user_id")
+
+	var visit models.Visit
+	if err := database.DB.First(&visit, visitID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
+		return
+	}
+
+	var input vitalSignInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	systolic := input.Systolic
+	if input.BloodPressureSystolic > 0 {
+		systolic = input.BloodPressureSystolic
+	}
+	diastolic := input.Diastolic
+	if input.BloodPressureDiastolic > 0 {
+		diastolic = input.BloodPressureDiastolic
+	}
+	bp := strings.TrimSpace(input.BloodPressure)
+	if systolic > 0 && diastolic > 0 {
+		bp = fmt.Sprintf("%d/%d", systolic, diastolic)
+	}
+	tempStr := ""
+	if input.Temperature > 0 {
+		tempStr = fmt.Sprintf("%.1f", input.Temperature)
+	}
+
+	if bp == "" && systolic == 0 && diastolic == 0 && input.HeartRate == 0 && input.RespiratoryRate == 0 && tempStr == "" && input.OxygenSaturation == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Minimal satu nilai TTV harus diisi"})
+		return
+	}
+
+	var measuredByID *uint
+	if userID > 0 {
+		measuredByID = &userID
+	}
+
+	item := models.VitalSign{
+		VisitID:          visit.ID,
+		IsCasemix:        c.Query("is_casemix") == "true",
+		CasemixEklaimID:  getCasemixEklaimID(c),
+		BloodPressure:    bp,
+		Systolic:         systolic,
+		Diastolic:        diastolic,
+		HeartRate:        input.HeartRate,
+		RespiratoryRate:  input.RespiratoryRate,
+		Temperature:      tempStr,
+		OxygenSaturation: input.OxygenSaturation,
+		PainScale:        input.PainScale,
+		MeasuredAt:       parseVitalMeasuredAt(input.MeasuredAt),
+		MeasuredByID:     measuredByID,
+		Note:             strings.TrimSpace(input.Note),
+	}
+
+	if err := database.DB.Create(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	syncLatestVitalSignToPhysicalExam(c, visitID)
+	_ = database.DB.Preload("MeasuredBy").First(&item, item.ID).Error
+	c.JSON(http.StatusCreated, item)
+}
+
+// UpdateVitalSign updates an existing vital sign measurement
+func UpdateVitalSign(c *gin.Context) {
+	visitID := c.Param("id")
+	vitalID := c.Param("vitalId")
+
+	var item models.VitalSign
+	if err := scopedRMQuery(c, visitID).Where("id = ?", vitalID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data TTV tidak ditemukan"})
+		return
+	}
+
+	var input vitalSignInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	systolic := input.Systolic
+	if input.BloodPressureSystolic > 0 {
+		systolic = input.BloodPressureSystolic
+	}
+	diastolic := input.Diastolic
+	if input.BloodPressureDiastolic > 0 {
+		diastolic = input.BloodPressureDiastolic
+	}
+	bp := strings.TrimSpace(input.BloodPressure)
+	if systolic > 0 && diastolic > 0 {
+		bp = fmt.Sprintf("%d/%d", systolic, diastolic)
+	}
+	tempStr := ""
+	if input.Temperature > 0 {
+		tempStr = fmt.Sprintf("%.1f", input.Temperature)
+	}
+
+	item.BloodPressure = bp
+	item.Systolic = systolic
+	item.Diastolic = diastolic
+	item.HeartRate = input.HeartRate
+	item.RespiratoryRate = input.RespiratoryRate
+	item.Temperature = tempStr
+	item.OxygenSaturation = input.OxygenSaturation
+	item.PainScale = input.PainScale
+	if strings.TrimSpace(input.MeasuredAt) != "" {
+		item.MeasuredAt = parseVitalMeasuredAt(input.MeasuredAt)
+	}
+	item.Note = strings.TrimSpace(input.Note)
+
+	if err := database.DB.Save(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	syncLatestVitalSignToPhysicalExam(c, visitID)
+	_ = database.DB.Preload("MeasuredBy").First(&item, item.ID).Error
+	c.JSON(http.StatusOK, item)
+}
+
+// DeleteVitalSign removes a vital sign measurement
+func DeleteVitalSign(c *gin.Context) {
+	visitID := c.Param("id")
+	vitalID := c.Param("vitalId")
+
+	var item models.VitalSign
+	if err := scopedRMQuery(c, visitID).Where("id = ?", vitalID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data TTV tidak ditemukan"})
+		return
+	}
+	if err := database.DB.Delete(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	syncLatestVitalSignToPhysicalExam(c, visitID)
+	c.JSON(http.StatusOK, gin.H{"message": "Data TTV berhasil dihapus"})
 }
 
 // ===========================================================================
@@ -1584,7 +1832,46 @@ func SaveDisposition(c *gin.Context) {
 	}
 
 	// Handle kontrol/follow-up registration
-	if !isCasemix && input.CreateFollowUp && followUpDate != nil && input.FollowUpRoomID != nil {
+	isKontrolDisposition := input.DispositionType == "kontrol" || input.DischargeStatus == "kontrol"
+	if !isCasemix && isKontrolDisposition && (followUpDate == nil || input.FollowUpRoomID == nil) {
+		var activeSK models.SuratKontrol
+		skQuery := database.DB.Where("status = ?", "active")
+		if visit.RegistrationID != 0 {
+			skQuery = skQuery.Where("visit_id = ? OR registration_id = ?", visit.ID, visit.RegistrationID)
+		} else {
+			skQuery = skQuery.Where("visit_id = ?", visit.ID)
+		}
+		if err := skQuery.Order("created_at DESC").First(&activeSK).Error; err == nil && activeSK.ID > 0 {
+			if followUpDate == nil && strings.TrimSpace(activeSK.TglRencanaKontrol) != "" {
+				if parsed, pErr := ParseLocalDate(activeSK.TglRencanaKontrol); pErr == nil {
+					followUpDate = &parsed
+					disposition.FollowUpDate = followUpDate
+				}
+			}
+			var poliMap models.BPJSPoliMapping
+			if input.FollowUpRoomID == nil && strings.TrimSpace(activeSK.KodePoli) != "" {
+				if err := database.DB.Where("kode_poli_bpjs = ? AND is_active = ?", activeSK.KodePoli, true).First(&poliMap).Error; err == nil && poliMap.RoomID > 0 {
+					rid := poliMap.RoomID
+					input.FollowUpRoomID = &rid
+					disposition.FollowUpRoomID = &rid
+				}
+			}
+			if input.FollowUpDoctorID == nil && strings.TrimSpace(activeSK.KodeDokter) != "" {
+				var docMap models.BPJSDoctorMapping
+				docQ := database.DB.Where("kode_dokter_bpjs = ? AND is_active = ?", activeSK.KodeDokter, true)
+				if poliMap.ID > 0 {
+					docQ = docQ.Where("poli_mapping_id = ?", poliMap.ID)
+				}
+				if err := docQ.First(&docMap).Error; err == nil && docMap.EmployeeID > 0 {
+					did := docMap.EmployeeID
+					input.FollowUpDoctorID = &did
+				}
+			}
+		}
+	}
+
+	shouldCreateFollowUp := !isCasemix && (input.CreateFollowUp || isKontrolDisposition) && followUpDate != nil && input.FollowUpRoomID != nil && disposition.FollowUpRegistrationID == nil
+	if shouldCreateFollowUp {
 		followUpReg, err := createFollowUpRegistration(database.DB, &visit, followUpDate, input.FollowUpRoomID, input.FollowUpDoctorID, userID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat jadwal kontrol: " + err.Error()})
@@ -2604,7 +2891,7 @@ func createFollowUpRegistration(db *gorm.DB, sourceVisit *models.Visit, followUp
 			database.DB.Where("room_id = ?", *roomID).First(&poliMapping)
 
 			jamPraktek := "08:00-12:00" // default
-			if poliMapping.ID > 0 {
+			if poliMapping.ID > 0 && followUpDoctorID != nil {
 				// Cari jadwal dokter untuk tanggal kontrol
 				dayOfWeek := int(followUpDate.Weekday())
 				var doctorSchedule models.DoctorSchedule

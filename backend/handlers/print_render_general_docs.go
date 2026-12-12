@@ -121,12 +121,7 @@ func printInformedConsentImpl(c *gin.Context) {
 	pdf.CellFormat(col4, rowHeight, " "+birthDate+age, "1", 1, "L", false, 0, "")
 
 	// Row 3: Alamat (full width)
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 68), "1", 1, "L", false, 0, "")
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(&patient), col1)
 
 	// Row 4: No HP | Penanggung Jawab
 	pdf.CellFormat(col1, rowHeight, " No. HP", "1", 0, "L", true, 0, "")
@@ -623,12 +618,7 @@ func printAdmissionDischargeSummaryImpl(c *gin.Context) {
 	pdf.CellFormat(col4, rowHeight, " "+bloodType, "1", 1, "L", false, 0, "")
 
 	// Row 4: Alamat (full width)
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 72), "1", 1, "L", false, 0, "")
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 
 	// Row 5: No HP | Penanggung Jawab
 	pdf.CellFormat(col1, rowHeight, " No. HP", "1", 0, "L", true, 0, "")
@@ -1424,24 +1414,16 @@ func printRegistrationReceiptImpl(c *gin.Context) {
 	pdf.CellFormat(col4, rowHeight, " "+agama, "1", 1, "L", false, 0, "")
 
 	// Row 5: Alamat
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = patient.AlamatDomisili
-	}
-	if alamat == "" {
-		alamat = "-"
-	}
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 70), "1", 1, "L", false, 0, "")
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 
 	// Row 6: Kelurahan/Kecamatan | Kota
-	kelurahan := patient.KelurahanKTP
+	kelurahan := resolveRegionVillageName(patient.KelurahanKTP)
 	if kelurahan == "" {
-		kelurahan = patient.KelurahanDomisili
+		kelurahan = resolveRegionVillageName(patient.KelurahanDomisili)
 	}
-	kecamatan := patient.KecamatanKTP
+	kecamatan := resolveRegionDistrictName(patient.KecamatanKTP)
 	if kecamatan == "" {
-		kecamatan = patient.KecamatanDomisili
+		kecamatan = resolveRegionDistrictName(patient.KecamatanDomisili)
 	}
 	kelKec := "-"
 	if kelurahan != "" || kecamatan != "" {
@@ -1456,9 +1438,9 @@ func printRegistrationReceiptImpl(c *gin.Context) {
 	}
 	pdf.CellFormat(col1, rowHeight, " Kel./Kec.", "1", 0, "L", true, 0, "")
 	pdf.CellFormat(col2, rowHeight, " "+truncateText(kelKec, 25), "1", 0, "L", false, 0, "")
-	kota := patient.KotaKTP
+	kota := resolveRegionRegencyName(patient.KotaKTP)
 	if kota == "" {
-		kota = patient.KotaDomisili
+		kota = resolveRegionRegencyName(patient.KotaDomisili)
 	}
 	if kota == "" {
 		kota = "-"
@@ -2221,10 +2203,8 @@ func printInformedConsentReceiptImpl(c *gin.Context) {
 	age := fmt.Sprintf("%d", calculateAgeYears(patient.TanggalLahir.Time))
 	pdf.CellFormat(col4, rowHeight, " "+age+" Tahun, "+gender, "1", 1, "L", false, 0, "")
 
-	pdf.CellFormat(col1, rowHeight, " Alamat", "1", 0, "L", true, 0, "")
-	alamat := patient.AlamatKTP
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), col1)
 	pdf.SetFont("Arial", "", 9)
-	pdf.CellFormat(col2+col3+col4, rowHeight, " "+truncateText(alamat, 80), "1", 1, "L", false, 0, "")
 
 	pdf.SetY(pdf.GetY() + 2)
 	pdf.MultiCell(contentWidth, 4.5, "Saya memahami perlunya dan manfaat tindakan tersebut sebagaimana telah dijelaskan seperti diatas kepada saya, termasuk resiko dan komplikasi yang mungkin timbul apabila tindakan tersebut dilakukan", "", "J", false)

@@ -61,7 +61,18 @@ export const reportBillingApi = {
   byDoctor: (s?: string, e?: string) => api.get('/reports/billing/by-doctor', buildParams(s, e)),
   receivables: () => api.get('/reports/billing/receivables'),
   byItemType: (s?: string, e?: string) => api.get('/reports/billing/by-item-type', buildParams(s, e)),
-  exportExcel: (endpoint: string, s?: string, e?: string) => downloadExcel(`/reports/billing/${endpoint}`, s, e),
+  byShift: (s?: string, e?: string, cashierId?: string) =>
+    api.get('/reports/billing/by-shift', buildParams(s, e, cashierId && cashierId !== 'all' ? { cashier_id: cashierId } : undefined)),
+  byShiftUnit: (s?: string, e?: string, cashierId?: string) =>
+    api.get('/reports/billing/by-shift-unit', buildParams(s, e, cashierId && cashierId !== 'all' ? { cashier_id: cashierId } : undefined)),
+  cashierShifts: (params?: { cashier_id?: string; payment_method?: string; start_date?: string; end_date?: string }) =>
+    api.get('/reports/billing/shifts', { params }),
+  shiftDeposit: (shiftId: number, params?: { report_type?: string; payment_method?: string; unit?: string }) =>
+    api.get(`/reports/billing/shift-deposit/${shiftId}`, { params }),
+  exportShiftDepositExcel: (shiftId: number, params?: { report_type?: string; payment_method?: string; unit?: string }) =>
+    downloadExcel(`/reports/billing/shift-deposit/${shiftId}`, undefined, undefined, params as Record<string, string>),
+  exportExcel: (endpoint: string, s?: string, e?: string, extra?: Record<string, string>) =>
+    downloadExcel(`/reports/billing/${endpoint}`, s, e, extra),
 };
 
 // ---- Category D: Rawat Inap ----

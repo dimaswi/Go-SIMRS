@@ -185,6 +185,20 @@ type BillingItem struct {
 
 	// Notes
 	Notes string `gorm:"type:text" json:"notes"`
+
+	// Payer Type ('inherit' = ikut penjamin utama billing, 'bpjs' = ditanggung BPJS, 'self_pay' = bayar mandiri)
+	PayerType string `gorm:"size:20;default:'inherit'" json:"payer_type"`
+}
+
+// IsSelfPay menentukan apakah item ini dibayar mandiri oleh pasien/keluarga.
+func (item *BillingItem) IsSelfPay(billingPaymentMethod string) bool {
+	if item.PayerType == "self_pay" {
+		return true
+	}
+	if item.PayerType == "bpjs" || item.PayerType == "insurance" {
+		return false
+	}
+	return billingPaymentMethod != PaymentMethodBPJS && billingPaymentMethod != PaymentMethodInsurance
 }
 
 // TableName sets the table name for BillingItem

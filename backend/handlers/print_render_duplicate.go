@@ -384,8 +384,9 @@ func printPrescriptionThermalImpl(c *gin.Context) {
 // PrintLaboratoryResult prints laboratory results for all items in an order
 func printBillingImpl(c *gin.Context) {
 	billingID := c.Param("billingId")
-	printMode := c.Query("mode")       // "per_visit" or empty (default: by type)
-	visitFilter := c.Query("visit_id") // filter to single visit
+	printMode := c.Query("mode")                        // "per_visit" or empty (default: by type)
+	visitFilter := c.Query("visit_id")                  // filter to single visit
+	payerFilter := strings.TrimSpace(c.Query("payer_filter")) // "self_pay" to print only patient self-pay items
 
 	// Load billing with all relations
 	var billing models.Billing
@@ -436,6 +437,52 @@ func printBillingImpl(c *gin.Context) {
 			remaining = 0
 		}
 		billing.RemainingAmount = remaining
+	}
+
+	// If payer_filter == "self_pay", only keep self-pay items (e.g. ambulance on BPJS patient)
+	if payerFilter == "self_pay" {
+		var filtered []models.BillingItem
+		var filteredTotal float64
+		for _, item := range billing.Items {
+			if item.IsSelfPay(billing.PaymentMethod) {
+				filtered = append(filtered, item)
+				filteredTotal += item.Subtotal
+			}
+		}
+		billing.Items = filtered
+		billing.TotalAmount = filteredTotal
+		billing.DiscountAmount = 0
+		billing.AdjustAmount = 0
+		billing.FinalAmount = filteredTotal
+
+		var selfPayPayments []models.BillingPayment
+		var selfPayPaid float64
+		for _, p := range billing.Payments {
+			if p.PaymentMethod != models.PaymentMethodBPJS && p.PaymentMethod != models.PaymentMethodInsurance {
+				selfPayPayments = append(selfPayPayments, p)
+				if p.Status == "completed" {
+					selfPayPaid += p.Amount
+				}
+			}
+		}
+		billing.Payments = selfPayPayments
+		if selfPayPaid > billing.FinalAmount {
+			selfPayPaid = billing.FinalAmount
+		}
+		billing.PaidAmount = selfPayPaid
+		remaining := billing.FinalAmount - selfPayPaid
+		if remaining < 0 {
+			remaining = 0
+		}
+		billing.RemainingAmount = remaining
+		billing.PaymentMethod = models.PaymentMethodCash
+		if billing.RemainingAmount <= 0 && billing.FinalAmount > 0 {
+			billing.Status = models.BillingStatusPaid
+		} else if billing.PaidAmount > 0 {
+			billing.Status = models.BillingStatusPartial
+		} else {
+			billing.Status = models.BillingStatusPending
+		}
 	}
 
 	// Get patient data (or synthetic buyer data for OTC pharmacy sales)
@@ -498,6 +545,9 @@ func printBillingImpl(c *gin.Context) {
 	if visitFilter != "" {
 		headerSubtitle += " (Per Kunjungan)"
 	}
+	if payerFilter == "self_pay" {
+		headerSubtitle += " | Tagihan Mandiri"
+	}
 	// Add standalone Kwitansi mode (receipt without itemized rincian)
 	if printMode == "kwitansi" {
 		renderStandaloneKwitansiPDF(pdf, billing, patient, hospitalInfo, queueNumber)
@@ -557,13 +607,9 @@ func printBillingImpl(c *gin.Context) {
 	pdf.CellFormat(rightColWidth, 5, regNumber, "", 1, "", false, 0, "")
 
 	// Row 3: Alamat
-	alamat := patient.AlamatKTP
-	if alamat == "" {
-		alamat = "-"
-	}
 	pdf.CellFormat(leftColWidth, 5, "Alamat", "", 0, "", false, 0, "")
 	pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
-	pdf.CellFormat(0, 5, truncateText(alamat, 80), "", 1, "", false, 0, "")
+	pdf.MultiCell(0, 5, formatPatientFullAddress(patient), "", "L", false)
 
 	// Row 4: Kelas & Cara Bayar
 	pdf.CellFormat(leftColWidth, 5, "Kelas", "", 0, "", false, 0, "")
@@ -2104,4 +2150,189 @@ func renderBillingThermal80PDF(billing models.Billing, patient *models.Patient, 
 	pdf.CellFormat(usableW, 3.6, "Terima kasih atas kunjungan Anda.", "", 1, "C", false, 0, "")
 
 	return pdf
+}
+
+// PrintCashierShiftReport prints the Cashier Shift Deposit Report PDF (matching LAPORAN SETORAN KASIR PER PASIEN)
+// GET /api/print/cashier-shift-report/:shiftId
+func PrintCashierShiftReport(c *gin.Context) {
+	shiftID := c.Param("shiftId")
+	reportType := c.DefaultQuery("report_type", "all")
+	paymentMethod := c.DefaultQuery("payment_method", "all")
+	unitFilter := c.DefaultQuery("unit", "all")
+
+	data, err := buildShiftDepositData(shiftID, reportType, paymentMethod, unitFilter)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+
+	hospitalInfo := getHospitalInfo()
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(15, 14, 15)
+	pdf.SetAutoPageBreak(true, 15)
+	pdf.AddPage()
+
+	usableW := 180.0
+	drawDashedLine := func(y float64) {
+		pdf.SetDrawColor(60, 60, 60)
+		pdf.SetLineWidth(0.3)
+		pdf.SetDashPattern([]float64{2, 1.5}, 0)
+		pdf.Line(15, y, 15+usableW, y)
+		pdf.SetDashPattern([]float64{}, 0)
+	}
+
+	// Top clinic info
+	pdf.SetFont("Arial", "I", 8)
+	pdf.CellFormat(usableW, 4, strings.ToUpper(hospitalInfo.Name), "", 1, "L", false, 0, "")
+	if hospitalInfo.Address != "" {
+		pdf.CellFormat(usableW, 4, hospitalInfo.Address, "", 1, "L", false, 0, "")
+	}
+	pdf.Ln(2)
+
+	// Main title
+	pdf.SetFont("Arial", "B", 11.5)
+	pdf.CellFormat(usableW, 5.5, data.Title, "", 1, "L", false, 0, "")
+	pdf.SetFont("Arial", "", 9)
+	pdf.CellFormat(usableW, 4.5, fmt.Sprintf("PERIODE : %s s/d %s", data.Shift.WaktuMulai, data.Shift.WaktuSelesai), "", 1, "L", false, 0, "")
+	pdf.Ln(2)
+
+	// Cashier row
+	pdf.SetFont("Arial", "", 8.5)
+	pdf.CellFormat(24, 4.5, "Kasir", "", 0, "L", false, 0, "")
+	pdf.CellFormat(4, 4.5, ":", "", 0, "C", false, 0, "")
+	pdf.CellFormat(0, 4.5, data.Shift.NamaKasir, "", 1, "L", false, 0, "")
+
+	// Column widths: No(8) + Nopen(28) + Nama(48) + Tagihan(16) + Jaminan(16) + NonTunai(16) + Piutang(16) + Discount(16) + Penerimaan(16) = 180
+	colNo := 8.0
+	colRM := 28.0
+	colName := 48.0
+	colNum := 16.0
+
+	if len(data.Groups) == 0 {
+		pdf.Ln(4)
+		drawDashedLine(pdf.GetY())
+		pdf.Ln(3)
+		pdf.SetFont("Arial", "I", 9)
+		pdf.CellFormat(usableW, 6, "Tidak ada transaksi pembayaran pada shift dan filter ini.", "", 1, "C", false, 0, "")
+		drawDashedLine(pdf.GetY() + 1)
+	}
+
+	for gIdx, grp := range data.Groups {
+		if gIdx > 0 {
+			pdf.Ln(3)
+		}
+		// Group metadata (Unit, Tanggal, Cara Bayar)
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(24, 4.5, "Unit", "", 0, "L", false, 0, "")
+		pdf.CellFormat(4, 4.5, ":", "", 0, "C", false, 0, "")
+		pdf.CellFormat(0, 4.5, grp.UnitName, "", 1, "L", false, 0, "")
+
+		pdf.SetFont("Arial", "", 8.5)
+		pdf.CellFormat(24, 4.5, "Tanggal", "", 0, "L", false, 0, "")
+		pdf.CellFormat(4, 4.5, ":", "", 0, "C", false, 0, "")
+		pdf.CellFormat(0, 4.5, grp.Tanggal, "", 1, "L", false, 0, "")
+
+		pdf.CellFormat(24, 4.5, "Cara Bayar", "", 0, "L", false, 0, "")
+		pdf.CellFormat(4, 4.5, ":", "", 0, "C", false, 0, "")
+		pdf.CellFormat(0, 4.5, grp.CaraBayar, "", 1, "L", false, 0, "")
+		pdf.Ln(2)
+
+		drawDashedLine(pdf.GetY())
+		pdf.Ln(1)
+
+		// Table header
+		pdf.SetFont("Arial", "B", 7.5)
+		pdf.CellFormat(colNo, 5, "No", "", 0, "C", false, 0, "")
+		pdf.CellFormat(colRM, 5, "Nopen/No.RM", "", 0, "C", false, 0, "")
+		pdf.CellFormat(colName, 5, "Nama Pasien", "", 0, "C", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Tagihan", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Jaminan", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Non Tunai", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Piutang", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Discount", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, "Penerimaan", "", 1, "R", false, 0, "")
+
+		drawDashedLine(pdf.GetY())
+		pdf.Ln(1)
+
+		pdf.SetFont("Arial", "", 7)
+		for idx, item := range grp.Items {
+			pdf.CellFormat(colNo, 4.5, fmt.Sprintf("%d", idx+1), "", 0, "C", false, 0, "")
+			pdf.CellFormat(colRM, 4.5, truncateText(item.NoPenNoRM, 20), "", 0, "L", false, 0, "")
+			pdf.CellFormat(colName, 4.5, truncateText(item.NamaPasien, 34), "", 0, "L", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.Tagihan), "", 0, "R", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.Jaminan), "", 0, "R", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.NonTunai), "", 0, "R", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.Piutang), "", 0, "R", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.Discount), "", 0, "R", false, 0, "")
+			pdf.CellFormat(colNum, 4.5, formatNumber(item.Penerimaan), "", 1, "R", false, 0, "")
+		}
+
+		drawDashedLine(pdf.GetY())
+		pdf.Ln(1)
+
+		// Sub Total row
+		pdf.SetFont("Arial", "B", 7.5)
+		pdf.CellFormat(colNo+colRM+colName, 5, "Sub Total :", "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.Tagihan), "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.Jaminan), "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.NonTunai), "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.Piutang), "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.Discount), "", 0, "R", false, 0, "")
+		pdf.CellFormat(colNum, 5, formatNumber(grp.Penerimaan), "", 1, "R", false, 0, "")
+
+		drawDashedLine(pdf.GetY())
+	}
+
+	// Footer: signature left + summary totals right
+	pdf.Ln(3)
+	footerY := pdf.GetY()
+	if footerY+35 > 282 {
+		pdf.AddPage()
+		footerY = pdf.GetY()
+	}
+
+	cityName := hospitalInfo.City
+	if cityName == "" {
+		cityName = "Bojonegoro"
+	}
+	pdf.SetXY(15, footerY)
+	pdf.SetFont("Arial", "", 8.5)
+	pdf.CellFormat(85, 4.5, fmt.Sprintf("%s, %s", cityName, formatDateIndonesian(time.Now())), "", 2, "L", false, 0, "")
+	pdf.CellFormat(85, 4.5, "Kasir,", "", 2, "L", false, 0, "")
+	pdf.SetY(footerY + 24)
+	pdf.CellFormat(85, 4.5, data.Shift.NamaKasir, "", 0, "L", false, 0, "")
+
+	// Summary right
+	sumX := 115.0
+	sumLabelW := 32.0
+	sumColonW := 8.0
+	sumValW := 40.0
+	drawSumRow := func(y float64, label string, val float64, bold bool) {
+		pdf.SetXY(sumX, y)
+		if bold {
+			pdf.SetFont("Arial", "B", 8.5)
+		} else {
+			pdf.SetFont("Arial", "", 8.5)
+		}
+		pdf.CellFormat(sumLabelW, 4.5, label, "", 0, "L", false, 0, "")
+		pdf.CellFormat(sumColonW, 4.5, ": Rp.", "", 0, "L", false, 0, "")
+		pdf.CellFormat(sumValW, 4.5, formatNumber(val), "", 0, "R", false, 0, "")
+	}
+	drawSumRow(footerY, "Total Tagihan", data.Summary.TotalTagihan, false)
+	drawSumRow(footerY+4.5, "Total Jaminan", data.Summary.TotalJaminan, false)
+	drawSumRow(footerY+9.0, "Total Non Tunai", data.Summary.TotalNonTunai, false)
+	drawSumRow(footerY+13.5, "Total Piutang", data.Summary.TotalPiutang, false)
+	drawSumRow(footerY+18.0, "Total Discount", data.Summary.TotalDiscount, false)
+	drawSumRow(footerY+22.5, "Total Penerimaan", data.Summary.TotalPenerimaan, true)
+
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal generate PDF"})
+		return
+	}
+	filename := fmt.Sprintf("Laporan_Setoran_Kasir_Shift_%s.pdf", shiftID)
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
 }

@@ -56,6 +56,7 @@ type Visit struct {
 	AdmissionTime  *time.Time `json:"admission_time,omitempty"`                 // Waktu masuk rawat inap
 	DischargeTime  *time.Time `json:"discharge_time,omitempty"`                 // Waktu keluar rawat inap
 	InpatientClass string     `gorm:"size:20" json:"inpatient_class,omitempty"` // Kelas rawat inap (untuk billing)
+	BillingRoomID  *uint      `gorm:"index" json:"billing_room_id,omitempty"`   // Kamar acuan tarif billing saat titip kelas
 	InpatientDays  int        `gorm:"default:0" json:"inpatient_days"`          // Jumlah hari rawat inap (computed)
 
 	// Relationships

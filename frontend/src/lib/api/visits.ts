@@ -53,6 +53,8 @@ export interface UpdateVisitRequest {
   diagnosis?: string;
   treatment?: string;
   notes?: string;
+  admission_time?: string;
+  check_in_time?: string;
 }
 
 export function formatRoomClassLabel(raw?: string): string {
@@ -76,17 +78,28 @@ export function formatRoomClassLabel(raw?: string): string {
 }
 
 export function formatVisitRoomBed(
-  visit?: { room?: any; bed?: any } | null,
+  visit?: { room?: any; bed?: any; inpatient_class?: string; billing_room_id?: number | null } | null,
   fallbackRoom?: string
-): { location: string; roomClass: string; full: string } {
+): { location: string; roomClass: string; billingClass: string; isTitipKelas: boolean; full: string } {
   const roomName = visit?.room?.name || fallbackRoom || '';
   const unitName = visit?.bed?.room_unit?.name || visit?.bed?.room_unit?.code || '';
   const bedNumber = visit?.bed?.bed_number || '';
   const parts = [roomName, unitName, bedNumber].filter((p) => Boolean(p && String(p).trim()));
   const location = parts.join(' / ');
-  const roomClass = formatRoomClassLabel(visit?.bed?.room_unit?.class || visit?.room?.room_class);
-  const full = location && roomClass ? `${location} (${roomClass})` : location || roomClass || '-';
-  return { location: location || '-', roomClass, full };
+  const rawRoomClass = visit?.bed?.room_unit?.class || visit?.room?.room_class || '';
+  const roomClass = formatRoomClassLabel(rawRoomClass);
+  const billingClass = formatRoomClassLabel(visit?.inpatient_class || rawRoomClass);
+  const isTitipKelas = Boolean(
+    (visit?.billing_room_id && visit.billing_room_id > 0) ||
+      (visit?.inpatient_class && rawRoomClass && visit.inpatient_class !== rawRoomClass)
+  );
+  const classText = isTitipKelas
+    ? billingClass && billingClass !== roomClass
+      ? `${roomClass || '-'} • Titip ${billingClass}`
+      : `${roomClass || '-'} • Titip Kelas`
+    : roomClass;
+  const full = location && classText ? `${location} (${classText})` : location || classText || '-';
+  return { location: location || '-', roomClass, billingClass, isTitipKelas, full };
 }
 
 export const visitsApi = {

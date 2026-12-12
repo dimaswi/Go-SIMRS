@@ -106,6 +106,8 @@ func SetupPrintRoutes(api *gin.RouterGroup) {
 		// H. Billing & Kasir
 		// Billing/Invoice PDF (Kwitansi)
 		print.GET("/billing/:billingId", handlers.PrintBilling)
+		// Cashier Shift Deposit Report PDF
+		print.GET("/cashier-shift-report/:shiftId", handlers.PrintCashierShiftReport)
 
 		// I. Gizi / Nutrisi
 		// Nutrition food etiket (Thermal 100mm width)

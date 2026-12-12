@@ -1012,13 +1012,15 @@ func printReferralLetterImpl(c *gin.Context) {
 	hospitalInfo := getHospitalInfo()
 
 	// Load disposition or BPJS referral data
+	var bpjsRef models.BPJSReferral
+	hasBPJSRef := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&bpjsRef).Error == nil
+
 	var disposition models.Disposition
 	dispErr := clinicalVisitQuery(c, visitID).
 		Where("disposition_type = ? OR COALESCE(referral_facility, '') <> '' OR COALESCE(referral_reason, '') <> ''", "rujuk").
 		First(&disposition).Error
 	if dispErr != nil {
-		var bpjsRef models.BPJSReferral
-		if bpjsErr := database.DB.Where("visit_id = ? AND status = ?", visitID, "active").Order("created_at DESC").First(&bpjsRef).Error; bpjsErr != nil {
+		if !hasBPJSRef {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Data rujukan tidak ditemukan. Pastikan surat rujukan sudah dibuat di tab RM."})
 			return
 		}
@@ -1055,8 +1057,12 @@ func printReferralLetterImpl(c *gin.Context) {
 	addHeader(pdf, hospitalInfo, "SURAT RUJUKAN", "")
 
 	// Nomor Surat dan Tanggal
+	referralNumber := visit.VisitNumber + "/RUJ/" + time.Now().Format("01/2006")
+	if hasBPJSRef && strings.TrimSpace(bpjsRef.NoRujukan) != "" {
+		referralNumber = strings.TrimSpace(bpjsRef.NoRujukan)
+	}
 	pdf.SetFont("Arial", "", 10)
-	pdf.CellFormat(contentWidth, 6, "Nomor: "+visit.VisitNumber+"/RUJ/"+time.Now().Format("01/2006"), "", 1, "L", false, 0, "")
+	pdf.CellFormat(contentWidth, 6, "Nomor: "+referralNumber, "", 1, "L", false, 0, "")
 	pdf.CellFormat(contentWidth, 6, "Lampiran: -", "", 1, "L", false, 0, "")
 	pdf.CellFormat(contentWidth, 6, "Perihal: Rujukan Pasien", "", 1, "L", false, 0, "")
 	pdf.Ln(5)
@@ -1100,7 +1106,7 @@ func printReferralLetterImpl(c *gin.Context) {
 	}
 	addTableRow(pdf, "Jenis Kelamin", genderStr, 40)
 	addTableRow(pdf, "NIK", safeString(patient.NIK), 40)
-	addTableRow(pdf, "Alamat", safeString(patient.AlamatKTP), 40)
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), 40)
 	addTableRow(pdf, "No. HP", safeString(patient.NoHP), 40)
 	addTableEnd(pdf)
 
@@ -1282,7 +1288,7 @@ func printInpatientCertificateImpl(c *gin.Context) {
 	}
 	addTableRow(pdf, "Jenis Kelamin", genderStr, 45)
 	addTableRow(pdf, "NIK", safeString(patient.NIK), 45)
-	addTableRow(pdf, "Alamat", safeString(patient.AlamatKTP), 45)
+	addTableRow(pdf, "Alamat", formatPatientFullAddress(patient), 45)
 	addTableEnd(pdf)
 
 	// Inpatient Data

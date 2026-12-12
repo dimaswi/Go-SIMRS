@@ -76,6 +76,11 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
   const [insuranceNumber, setInsuranceNumber] = useState("");
   const [complaint, setComplaint] = useState("");
   const [priority, setPriority] = useState<"normal" | "urgent" | "emergency">("normal");
+  const [registrationDate, setRegistrationDate] = useState(() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
 
   // SEP BPJS
   const [sepSheetOpen, setSepSheetOpen] = useState(false);
@@ -783,6 +788,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
         create_visit: true,
         create_room_queue: needsRoomQueue,
         queue_priority: priority,
+        registration_date: registrationDate ? new Date(registrationDate).toISOString() : undefined,
         sep_number: paymentMethod === "bpjs" && sepNumber ? sepNumber : undefined,
       };
 
@@ -1090,6 +1096,17 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                         value={priority}
                         onValueChange={(value) => setPriority(value as any)}
                         placeholder="Pilih prioritas"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+
+                    {/* Tanggal & Jam Masuk Manual */}
+                    <div className="space-y-1.5 md:col-span-2">
+                      <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
+                      <Input
+                        type="datetime-local"
+                        value={registrationDate}
+                        onChange={(e) => setRegistrationDate(e.target.value)}
                         className="h-9 text-xs"
                       />
                     </div>

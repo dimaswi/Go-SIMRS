@@ -809,7 +809,116 @@ export function CPPTForm({
             </Button>
           </DialogHeader>
 
-          <div className="flex-1 flex flex-col overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.45fr)] divide-y xl:divide-y-0 xl:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            {/* Left Column - Existing CPPT List */}
+            <div className="flex flex-col min-h-0 max-h-[34vh] xl:max-h-none bg-neutral-50/30 dark:bg-neutral-950/40 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2 shrink-0">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  List CPPT ({cppts.length})
+                </div>
+                <span className="text-[11px] text-muted-foreground">Referensi catatan sebelumnya</span>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                {cppts.length > 0 ? (
+                  cppts.map((item) => {
+                    const meta = getCPPTFormatMeta(item.cppt_format);
+                    const isCurrentlyEditing = editingId === item.id;
+                    const itemVitals = [
+                      item.blood_pressure ? `TD ${item.blood_pressure}` : "",
+                      item.heart_rate ? `N ${item.heart_rate}` : "",
+                      item.respiratory_rate ? `RR ${item.respiratory_rate}` : "",
+                      item.temperature ? `S ${item.temperature}°C` : "",
+                      item.oxygen_saturation ? `SpO2 ${item.oxygen_saturation}%` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" • ");
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          "p-3.5 space-y-2 text-xs transition-colors",
+                          isCurrentlyEditing
+                            ? "bg-blue-50/60 dark:bg-blue-950/25 border-l-2 border-l-blue-600"
+                            : "bg-background hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5 font-semibold">
+                              {getCPPTProfessionLabel(item.profession)}
+                            </Badge>
+                            <Badge variant="secondary" className="rounded-none text-[10px] h-5 px-1.5 uppercase">
+                              {item.cppt_format || "soap"}
+                            </Badge>
+                            {isCurrentlyEditing && (
+                              <Badge className="rounded-none text-[10px] h-5 px-1.5 bg-blue-600 text-white">
+                                Sedang Diedit
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-mono text-muted-foreground">
+                            {item.record_date
+                              ? new Date(item.record_date).toLocaleString("id-ID", {
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "-"}
+                          </span>
+                        </div>
+                        <div className="space-y-1 text-[11px] leading-relaxed">
+                          {item.subjective && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">{meta.summaryPrefix.subjective}: </span>
+                              <span className="text-muted-foreground">{item.subjective}</span>
+                            </p>
+                          )}
+                          {item.objective && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">{meta.summaryPrefix.objective}: </span>
+                              <span className="text-muted-foreground">{item.objective}</span>
+                            </p>
+                          )}
+                          {item.assessment && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">{meta.summaryPrefix.assessment}: </span>
+                              <span className="text-muted-foreground">{item.assessment}</span>
+                            </p>
+                          )}
+                          {item.plan && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">{meta.summaryPrefix.plan}: </span>
+                              <span className="text-muted-foreground">{item.plan}</span>
+                            </p>
+                          )}
+                          {item.instruction && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">Instruksi: </span>
+                              <span className="text-muted-foreground">{item.instruction}</span>
+                            </p>
+                          )}
+                        </div>
+                        {(itemVitals || item.created_by?.full_name) && (
+                          <div className="pt-1 border-t border-dashed border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                            <span>{itemVitals || "-"}</span>
+                            {item.created_by?.full_name && <span>Oleh: {item.created_by.full_name}</span>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-6 text-center text-xs text-muted-foreground">
+                    Belum ada catatan CPPT sebelumnya.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column - CPPT Form */}
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
             {/* Row 1 - Date, Profession, Format */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0 px-4 py-3 bg-neutral-50/40 dark:bg-neutral-900/20">
               <div className="space-y-1">
@@ -994,6 +1103,7 @@ export function CPPTForm({
                   className="flex-1 min-h-[68px] rounded-none resize-none text-xs"
                 />
               </div>
+            </div>
             </div>
           </div>
 

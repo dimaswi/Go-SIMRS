@@ -53,6 +53,10 @@ func SetupReportRoutes(api *gin.RouterGroup) {
 			billing.GET("/by-doctor", handlers.ReportRevenueByDoctor)
 			billing.GET("/receivables", handlers.ReportReceivables)
 			billing.GET("/by-item-type", handlers.ReportBillingByItemType)
+			billing.GET("/by-shift", handlers.ReportBillingByShift)
+			billing.GET("/by-shift-unit", handlers.ReportBillingByShiftUnit)
+			billing.GET("/shifts", handlers.ReportCashierShiftsList)
+			billing.GET("/shift-deposit/:shiftId", handlers.ReportCashierShiftDeposit)
 		}
 
 		// ==============================

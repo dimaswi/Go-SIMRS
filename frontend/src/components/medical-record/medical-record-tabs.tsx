@@ -55,6 +55,7 @@ interface MedicalRecordTabsProps {
   layout?: "horizontal" | "vertical";
   indicators?: Record<string, string>;
   savedStates?: Record<string, boolean>;
+  o2ActiveCount?: number;
   isEmergency?: boolean;
   isPharmacy?: boolean;
   isRadiology?: boolean;
@@ -77,6 +78,7 @@ export function MedicalRecordTabs({
   layout = "horizontal",
   indicators = {},
   savedStates = {},
+  o2ActiveCount = 0,
   isEmergency = false,
   isPharmacy = false,
   isRadiology = false,
@@ -979,7 +981,12 @@ export function MedicalRecordTabs({
       return isSaved ? <Check className="h-4 w-4" /> : tab.icon;
     })();
 
+    const isO2Active = tab.id === "o2-usage" && o2ActiveCount > 0;
+
     const iconClass = (() => {
+      if (isO2Active) {
+        return "bg-emerald-500 text-white animate-pulse";
+      }
       if (hasFractionIndicator) {
         if (indicatorStatus === "complete") {
           return "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300";
@@ -998,15 +1005,28 @@ export function MedicalRecordTabs({
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div
             className={cn(
-              "flex h-6 w-6 items-center justify-center rounded-none [&>svg]:h-3.5 [&>svg]:w-3.5",
+              "relative flex h-6 w-6 items-center justify-center rounded-none [&>svg]:h-3.5 [&>svg]:w-3.5",
               iconClass,
             )}
           >
             {tabStatusIcon}
+            {isO2Active && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+            )}
           </div>
-          <span className="truncate text-left text-xs leading-tight" title={tab.label}>{tab.label}</span>
+          <span className={cn("truncate text-left text-xs leading-tight", isO2Active && "font-semibold text-emerald-700 dark:text-emerald-300")} title={tab.label}>
+            {tab.label}
+          </span>
         </div>
-        {indicatorValue && !tab.subTabs && (
+        {isO2Active && !tab.subTabs && (
+          <span className="ml-auto shrink-0 rounded-none px-1.5 py-0.5 font-mono text-[10px] font-bold bg-emerald-500 text-white animate-pulse">
+            AKTIF{indicatorValue ? ` (${indicatorValue})` : ""}
+          </span>
+        )}
+        {!isO2Active && indicatorValue && !tab.subTabs && (
           <span
             className={cn(
               "ml-auto shrink-0 rounded-none px-1.5 py-0.5 font-mono text-[10px] font-medium",
@@ -1066,9 +1086,10 @@ export function MedicalRecordTabs({
           className={cn(
             "mr-tab-chip flex w-full min-w-0 items-center gap-2 border-l-2 px-2.5 py-2 text-xs transition-colors",
             isDisabled && "cursor-not-allowed opacity-60",
-            (isActive || isExpanded)
+            isO2Active && "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-500 animate-pulse",
+            !isO2Active && ((isActive || isExpanded)
               ? "border-neutral-900 bg-white font-semibold text-neutral-900 dark:border-white dark:bg-neutral-950 dark:text-white"
-              : "border-transparent text-neutral-600 hover:bg-neutral-100/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900",
+              : "border-transparent text-neutral-600 hover:bg-neutral-100/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900"),
           )}
         >
           {tabContent}
@@ -1166,6 +1187,7 @@ export function MedicalRecordTabs({
       >
         {orderedTabs.map((tab) => {
           const isActive = activeTab === tab.id;
+          const isO2ActiveHorizontal = tab.id === "o2-usage" && o2ActiveCount > 0;
           const indicatorValue = indicators[tab.id];
           const isSaved = savedStates[tab.id];
           const indicatorStatus = getIndicatorStatus(indicatorValue);
@@ -1220,8 +1242,10 @@ export function MedicalRecordTabs({
                   "mr-tab-chip mr-tab-chip-horizontal flex flex-col items-center justify-center gap-2 rounded-lg p-3 text-center transition-colors",
                   "w-28 h-24", // Fixed size for horizontal tabs
                   disabledTabIds.includes(tab.id) && "cursor-not-allowed opacity-60",
-                  getTabStatusClass(indicatorStatus, isActive, hasFractionIndicator),
-                  isActive && "bg-primary/10",
+                  isO2ActiveHorizontal
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 ring-1 ring-emerald-500 animate-pulse"
+                    : getTabStatusClass(indicatorStatus, isActive, hasFractionIndicator),
+                  isActive && !isO2ActiveHorizontal && "bg-primary/10",
                 )}
               >
                 <div className="relative">

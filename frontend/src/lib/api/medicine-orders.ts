@@ -264,7 +264,16 @@ export interface PrescriptionReview {
   reviewer_id: number;
   reviewer?: {
     id: number;
-    name: string;
+    name?: string;
+    nama_lengkap?: string;
+    full_name?: string;
+  };
+  final_reviewer_id?: number;
+  final_reviewer?: {
+    id: number;
+    name?: string;
+    nama_lengkap?: string;
+    full_name?: string;
   };
   patient_identity_check: boolean;
   doctor_name_sign_check: boolean;
@@ -457,6 +466,7 @@ export const medicineOrdersApi = {
   createTimesheetItem: async (data: {
     visit_id: number;
     medicine_id: number;
+    medicine_name?: string;
     quantity?: number;
     unit?: string;
     dosage?: string;

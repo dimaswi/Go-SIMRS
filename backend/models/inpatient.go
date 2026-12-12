@@ -331,6 +331,7 @@ type BedTransfer struct {
 	// Old and New Inpatient Class (for billing adjustment)
 	OldInpatientClass string `gorm:"size:20" json:"old_inpatient_class,omitempty"`
 	NewInpatientClass string `gorm:"size:20" json:"new_inpatient_class,omitempty"`
+	KeepBillingClass  bool   `gorm:"default:false" json:"keep_billing_class"`
 
 	Notes string `gorm:"type:text" json:"notes,omitempty"`
 

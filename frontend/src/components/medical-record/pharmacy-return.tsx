@@ -193,7 +193,10 @@ export function PharmacyReturn({ visitId, readOnly = false }: PharmacyReturnProp
         description: "Pengembalian obat berhasil dicatat",
       });
       setShowReturnDialog(false);
-      loadOrders();
+      await Promise.all([
+        loadOrders({ silent: true, preferredOrderId: selectedOrder.id }),
+        loadReturns(selectedOrder.id),
+      ]);
       // Trigger refresh print options dan final visit
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
       window.dispatchEvent(new CustomEvent("refresh-final-visit"));

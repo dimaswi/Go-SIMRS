@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
 import { o2UsageApi, masterDataApi, type O2UsageRecord, type MasterData } from "@/lib/api";
-import { emitMedicalRecordTabIndicator } from "./tab-indicator";
+import { emitMedicalRecordO2Active, emitMedicalRecordTabIndicator } from "./tab-indicator";
 
 interface O2UsageFormProps {
   visitId: number;
@@ -93,7 +93,9 @@ export function O2UsageForm({ visitId, readOnly = false, isPatientDischarged = f
   const o2TypeOptions = useMemo(() => o2Types.map((t) => ({ value: String(t.masterId), label: `${t.name} — ${formatCurrency(t.price)}` })), [o2Types]);
 
   useEffect(() => {
+    const activeCount = records.filter((r) => !r.stopped_at).length;
     emitMedicalRecordTabIndicator("o2-usage", records.length > 0 ? String(records.length) : "");
+    emitMedicalRecordO2Active(activeCount);
   }, [records]);
 
   useEffect(() => {

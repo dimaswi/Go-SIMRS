@@ -1155,11 +1155,12 @@ func CreateBedTransfer(c *gin.Context) {
 	userID, _ := userIDVal.(uint)
 
 	var input struct {
-		ToRoomID       uint   `json:"to_room_id" binding:"required"`
-		ToBedID        uint   `json:"to_bed_id" binding:"required"`
-		TransferReason string `json:"transfer_reason"`
-		TransferType   string `json:"transfer_type"`
-		Notes          string `json:"notes"`
+		ToRoomID         uint   `json:"to_room_id" binding:"required"`
+		ToBedID          uint   `json:"to_bed_id" binding:"required"`
+		TransferReason   string `json:"transfer_reason"`
+		TransferType     string `json:"transfer_type"`
+		KeepBillingClass bool   `json:"keep_billing_class"`
+		Notes            string `json:"notes"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -1222,12 +1223,29 @@ func CreateBedTransfer(c *gin.Context) {
 		return
 	}
 
-	// Get target room class for billing
+	// Get target room class for billing (unless Titip Kelas keeps the existing billing class)
+	isTitipKelas := input.KeepBillingClass || input.TransferType == "titip_kelas"
+	oldClass := visit.InpatientClass
+	if oldClass == "" && visit.Room != nil {
+		oldClass = visit.Room.RoomClass
+	}
 	newInpatientClass := targetRoom.RoomClass
 	if input.ToBedID != 0 {
 		var bed models.Bed
 		if err := database.DB.Preload("RoomUnit").First(&bed, input.ToBedID).Error; err == nil && bed.RoomUnit != nil && bed.RoomUnit.Class != "" {
 			newInpatientClass = bed.RoomUnit.Class
+		}
+	}
+	var billingRoomID *uint
+	if isTitipKelas {
+		if oldClass != "" {
+			newInpatientClass = oldClass
+		}
+		if visit.BillingRoomID != nil && *visit.BillingRoomID > 0 {
+			billingRoomID = visit.BillingRoomID
+		} else if visit.RoomID > 0 {
+			rid := visit.RoomID
+			billingRoomID = &rid
 		}
 	}
 
@@ -1244,8 +1262,9 @@ func CreateBedTransfer(c *gin.Context) {
 		TransferDate:      now,
 		TransferReason:    input.TransferReason,
 		TransferType:      input.TransferType,
-		OldInpatientClass: visit.InpatientClass,
+		OldInpatientClass: oldClass,
 		NewInpatientClass: newInpatientClass,
+		KeepBillingClass:  isTitipKelas,
 		Notes:             input.Notes,
 		CreatedByID:       &userID,
 	}
@@ -1282,6 +1301,7 @@ func CreateBedTransfer(c *gin.Context) {
 		"room_id":         input.ToRoomID,
 		"bed_id":          input.ToBedID,
 		"inpatient_class": newInpatientClass,
+		"billing_room_id": billingRoomID,
 	}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update kunjungan"})

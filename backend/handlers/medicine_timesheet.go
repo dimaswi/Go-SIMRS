@@ -266,6 +266,7 @@ func CreateMedicationTimesheetItem(c *gin.Context) {
 	var input struct {
 		VisitID      uint   `json:"visit_id" binding:"required"`
 		MedicineID   uint   `json:"medicine_id" binding:"required"`
+		MedicineName string `json:"medicine_name"`
 		Quantity     int    `json:"quantity"`
 		Unit         string `json:"unit"`
 		Dosage       string `json:"dosage"`
@@ -299,11 +300,16 @@ func CreateMedicationTimesheetItem(c *gin.Context) {
 		input.Quantity = 1
 	}
 
+	medicineName := strings.TrimSpace(medicine.Name)
+	if customName := strings.TrimSpace(input.MedicineName); customName != "" {
+		medicineName = customName
+	}
+
 	item := models.MedicineAdministrationTimesheetItem{
 		VisitID:        input.VisitID,
 		RegistrationID: visit.RegistrationID,
 		MedicineID:     medicine.ID,
-		MedicineName:   strings.TrimSpace(medicine.Name),
+		MedicineName:   medicineName,
 		MedicineCode:   strings.TrimSpace(medicine.Code),
 		Quantity:       input.Quantity,
 		Unit:           strings.TrimSpace(input.Unit),

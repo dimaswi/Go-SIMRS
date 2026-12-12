@@ -2,10 +2,13 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -25,7 +28,7 @@ import type { Patient, PatientAllergy } from "@/lib/api";
 import { MedicalRecordPrintSelect } from "./print-select";
 import { EditDoctorDialog } from "./edit-doctor-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { formatVisitRoomBed } from "@/lib/api/visits";
+import { formatVisitRoomBed, visitsApi } from "@/lib/api/visits";
 import { formatPatientName } from "@/lib/print-utils";
 
 interface SEPInfo {
@@ -220,7 +223,46 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
   // SEP Info
   const [sepInfo, setSepInfo] = useState<SEPInfo | null>(null);
   const [editDoctorOpen, setEditDoctorOpen] = useState(false);
+  const [editAdmissionOpen, setEditAdmissionOpen] = useState(false);
+  const [admissionInput, setAdmissionInput] = useState("");
+  const [savingAdmission, setSavingAdmission] = useState(false);
   const [patientDetailOpen, setPatientDetailOpen] = useState(false);
+
+  const toLocalDateTimeInput = (iso?: string) => {
+    const d = iso ? new Date(iso) : new Date();
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const handleOpenAdmissionEditor = () => {
+    setAdmissionInput(toLocalDateTimeInput(visit.admission_time || visit.check_in_time));
+    setEditAdmissionOpen(true);
+  };
+
+  const handleSaveAdmissionTime = async () => {
+    if (!admissionInput) {
+      toast({ variant: "destructive", title: "Waktu masuk wajib diisi" });
+      return;
+    }
+    setSavingAdmission(true);
+    try {
+      await visitsApi.update(visit.id, {
+        admission_time: new Date(admissionInput).toISOString(),
+      });
+      toast({ title: "Berhasil", description: "Waktu masuk pasien berhasil diperbarui." });
+      setEditAdmissionOpen(false);
+      onVisitRefresh?.();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal",
+        description: error.response?.data?.error || "Gagal memperbarui waktu masuk.",
+      });
+    } finally {
+      setSavingAdmission(false);
+    }
+  };
 
   // Load patient allergies from database
   useEffect(() => {
@@ -632,7 +674,24 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
                 </button>
               )}
               {renderCompactRow("Waktu Check-in", formatDateTimeValue(visit.check_in_time), true)}
-              {renderCompactRow("Waktu Masuk", formatDateTimeValue(visit.admission_time), true)}
+              {renderCompactRow(
+                "Waktu Masuk",
+                <span className="inline-flex items-center justify-end gap-1.5">
+                  <span>{formatDateTimeValue(visit.admission_time)}</span>
+                  {(visit.visit_type === "inpatient" || Boolean(visit.admission_time)) && (
+                    <button
+                      type="button"
+                      className="inline-flex items-center text-primary hover:underline text-[10px] font-sans font-semibold"
+                      onClick={handleOpenAdmissionEditor}
+                      title="Ubah waktu masuk pasien"
+                    >
+                      <SquarePen className="h-3 w-3 mr-0.5" />
+                      Ubah
+                    </button>
+                  )}
+                </span>,
+                true,
+              )}
               {visit.discharge_time && renderCompactRow("Waktu Pulang", formatDateTimeValue(visit.discharge_time), true)}
               {sepInfo && (
                 <>
@@ -742,6 +801,50 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
           onVisitRefresh?.();
         }}
       />
+
+      {/* Edit Waktu Masuk Modal */}
+      <Dialog open={editAdmissionOpen} onOpenChange={setEditAdmissionOpen}>
+        <DialogContent className="max-w-sm rounded-none">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold">Ubah Waktu Masuk Pasien</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
+              <Input
+                type="datetime-local"
+                value={admissionInput}
+                onChange={(e) => setAdmissionInput(e.target.value)}
+                className="h-9 rounded-none text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Digunakan sebagai acuan tanggal masuk rawat inap pada kunjungan ini.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditAdmissionOpen(false)}
+              className="h-8 rounded-none text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveAdmissionTime}
+              disabled={savingAdmission}
+              className="h-8 rounded-none text-xs"
+            >
+              {savingAdmission ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+              Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={icareOpen} onOpenChange={setIcareOpen}>
         <DialogContent className="max-w-[90vw] w-[90vw] h-[85vh] p-0 gap-0 rounded-none">
@@ -997,6 +1100,50 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
           onVisitRefresh?.();
         }}
       />
+
+      {/* Edit Waktu Masuk Modal */}
+      <Dialog open={editAdmissionOpen} onOpenChange={setEditAdmissionOpen}>
+        <DialogContent className="max-w-sm rounded-none">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold">Ubah Waktu Masuk Pasien</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
+              <Input
+                type="datetime-local"
+                value={admissionInput}
+                onChange={(e) => setAdmissionInput(e.target.value)}
+                className="h-9 rounded-none text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Digunakan sebagai acuan tanggal masuk rawat inap pada kunjungan ini.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditAdmissionOpen(false)}
+              className="h-8 rounded-none text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveAdmissionTime}
+              disabled={savingAdmission}
+              className="h-8 rounded-none text-xs"
+            >
+              {savingAdmission ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+              Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* I-Care Modal */}
       <Dialog open={icareOpen} onOpenChange={setIcareOpen}>

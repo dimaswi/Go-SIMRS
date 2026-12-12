@@ -292,8 +292,12 @@ export function DispositionForm({
         }
         setSpriResult(detectedSpri);
 
+        const activeSKData =
+          skSettled.status === "fulfilled" && skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled"
+            ? skSettled.value.data.data
+            : null;
         const hasSK =
-          (skSettled.status === "fulfilled" && Boolean(skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled")) ||
+          Boolean(activeSKData) ||
           Boolean(dispRes?.data?.follow_up_registration_id);
         setHasActiveKontrol(hasSK);
 
@@ -313,6 +317,12 @@ export function DispositionForm({
           setFormData((prev) => ({
             ...prev,
             discharge_status: prev.discharge_status || autoOutcome,
+            follow_up_date: prev.follow_up_date || activeSKData?.tgl_rencana_kontrol || "",
+          }));
+        } else if (activeSKData?.tgl_rencana_kontrol) {
+          setFormData((prev) => ({
+            ...prev,
+            follow_up_date: prev.follow_up_date || activeSKData.tgl_rencana_kontrol || "",
           }));
         }
       } finally {
@@ -620,8 +630,19 @@ export function DispositionForm({
         formData.disposition_type === "kontrol" || formData.discharge_status === "kontrol";
       const isRujukOutcome =
         formData.disposition_type === "rujuk" || formData.discharge_status === "rujuk";
+
+      if (isKontrolOutcome && !hasActiveKontrol && (!formData.follow_up_date || !formData.follow_up_room_id)) {
+        toast({
+          title: "Data Kontrol Belum Lengkap",
+          description: "Isi Tanggal Kontrol dan Poli Tujuan Kontrol agar pendaftaran dan antrean kontrol terbuat.",
+          variant: "destructive",
+        });
+        setSaving(false);
+        return;
+      }
+
       const shouldCreateFollowUp =
-        isKontrolOutcome && Boolean(formData.follow_up_date && formData.follow_up_room_id);
+        isKontrolOutcome && (Boolean(formData.follow_up_date && formData.follow_up_room_id) || hasActiveKontrol);
 
       const payload: Record<string, unknown> = {
         disposition_type: formData.disposition_type,

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { usePermission } from "@/hooks/usePermission";
 import { useAuthStore } from "@/lib/store";
 import { usePINVerification, PINVerificationDialog } from "@/components/medical-record/edit-mode-controller";
@@ -15,6 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  ChevronDown,
+  ChevronRight,
   Loader2,
   Package,
   AlertCircle,
@@ -81,6 +83,7 @@ export function PharmacyDispense({
   const [selectedOrder, setSelectedOrder] = useState<MedicineOrder | null>(null);
   const [selectedOrderReview, setSelectedOrderReview] = useState<PrescriptionReview | null>(null);
   const [dispenseItems, setDispenseItems] = useState<DispenseItem[]>([]);
+  const [expandedRacikanGroups, setExpandedRacikanGroups] = useState<Record<string, boolean>>({});
   const [showDeliveredRows, setShowDeliveredRows] = useState(true);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [pendingFinalReviewToken, setPendingFinalReviewToken] = useState<string | null>(null);
@@ -230,6 +233,15 @@ export function PharmacyDispense({
     setDispenseItems((prev) =>
       prev.map((item) =>
         item.item_id === itemId ? { ...item, selected } : item
+      )
+    );
+  };
+
+  const handleSelectRacikanGroup = (itemIds: number[], selected: boolean) => {
+    const idSet = new Set(itemIds);
+    setDispenseItems((prev) =>
+      prev.map((item) =>
+        idSet.has(item.item_id) && item.remaining > 0 ? { ...item, selected } : item
       )
     );
   };
@@ -601,98 +613,252 @@ export function PharmacyDispense({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                    {visibleDispenseItems.map((dispenseItem) => {
-                      const { item, remaining, selected, dispensed_qty } = dispenseItem;
-                      const isRacikan = item.item_type === "racikan";
-                      const isDelivered = remaining === 0;
-                      const unitPrice = Number((item as any).unit_price ?? (item as any).price ?? (item.medicine as any)?.selling_price ?? 0);
-                      const orderedSubtotal = unitPrice * Number((isDelivered ? item.dispensed_qty : (isRacikan && dispensed_qty > 0 ? dispensed_qty : item.quantity)) || 0);
+                    {(() => {
+                      type DispenseDisplayRow =
+                        | { kind: "single"; key: string; dispenseItem: DispenseItem }
+                        | {
+                            kind: "racikan";
+                            key: string;
+                            racikanName: string;
+                            racikanType: string;
+                            racikanQty: number;
+                            racikanUnit: string;
+                            signa: string;
+                            notes: string;
+                            members: DispenseItem[];
+                          };
 
-                      return (
-                        <tr
-                          key={item.id || dispenseItem.item_id}
-                          className={
-                            isDelivered
-                              ? "bg-emerald-50/50 dark:bg-emerald-950/20"
-                              : selected
-                                ? "bg-blue-50/50 dark:bg-blue-950/20"
-                                : "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors"
-                          }
-                        >
-                          <td className="py-2.5 px-3 align-top">
-                            {!isDelivered && canDispense ? (
-                              <Checkbox
-                                className="rounded-none"
-                                checked={selected}
-                                onCheckedChange={(checked) => handleSelectItem(item.id!, checked as boolean)}
-                                disabled={readOnly}
-                              />
-                            ) : (
-                              <span className="text-xs text-muted-foreground">-</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 align-top">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-medium leading-5 text-neutral-900 dark:text-neutral-100 break-words">{item.medicine?.name || "Obat"}</p>
-                              {isRacikan && (
-                                <Badge variant="secondary" className="h-4 px-1 text-[9px] rounded-none bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                                  Racikan: {item.racikan_name || "Racikan"} ({item.racikan_qty || 1} {item.racikan_unit || "bungkus"})
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
-                          </td>
-                          <td className="py-2.5 px-3 align-top hidden xl:table-cell">
-                            <p className="text-[11px] break-words">
-                              {[item.dosage || "-", item.frequency || "-"].join(" • ")}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground break-words">
-                              Instruksi: {item.instructions || "-"}
-                            </p>
-                            {item.notes && (
-                              <p className="text-[11px] text-muted-foreground break-words">
-                                Catatan: {item.notes}
-                              </p>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 align-top text-[11px] space-y-0.5">
-                            <p>{isRacikan ? "Kebutuhan:" : "Dipesan:"} <span className="font-mono font-medium">{item.quantity} {item.unit}</span></p>
-                            <p>Diserah: <span className="font-mono font-medium">{item.dispensed_qty || 0} {item.unit}</span></p>
-                            <p className="text-muted-foreground">Sisa: <span className="font-mono">{remaining} {item.unit}</span></p>
-                          </td>
-                          <td className="py-2.5 px-3 align-top">
-                            {(remaining > 0 || (isRacikan && !isDelivered)) && canDispense ? (
-                              <div className="space-y-1">
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  max={isRacikan ? undefined : remaining}
-                                  value={dispensed_qty}
-                                  onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value) || 0)}
-                                  className="h-8 w-16 rounded-none font-mono text-xs"
-                                  disabled={readOnly || !selected}
+                      const rows: DispenseDisplayRow[] = [];
+                      const racikanMap = new Map<string, Extract<DispenseDisplayRow, { kind: "racikan" }>>();
+
+                      visibleDispenseItems.forEach((dispenseItem, idx) => {
+                        const { item } = dispenseItem;
+                        const isRacikan =
+                          item.item_type === "racikan" ||
+                          Boolean(item.racikan_group?.trim() || item.racikan_name?.trim());
+                        if (!isRacikan) {
+                          rows.push({ kind: "single", key: `single-${item.id || dispenseItem.item_id || idx}`, dispenseItem });
+                          return;
+                        }
+                        const groupKey = item.racikan_group?.trim() || item.racikan_name?.trim() || `racikan-${item.id || idx}`;
+                        const existing = racikanMap.get(groupKey);
+                        if (existing) {
+                          existing.members.push(dispenseItem);
+                        } else {
+                          const groupRow: Extract<DispenseDisplayRow, { kind: "racikan" }> = {
+                            kind: "racikan",
+                            key: `racikan-${groupKey}`,
+                            racikanName: item.racikan_name?.trim() || item.racikan_group?.trim() || "Racikan",
+                            racikanType: item.racikan_type?.trim() || "",
+                            racikanQty: item.racikan_qty || item.quantity || 1,
+                            racikanUnit: item.racikan_unit?.trim() || item.unit || "bungkus",
+                            signa: item.instructions?.trim() || item.frequency?.trim() || "-",
+                            notes: item.notes?.trim() || "",
+                            members: [dispenseItem],
+                          };
+                          racikanMap.set(groupKey, groupRow);
+                          rows.push(groupRow);
+                        }
+                      });
+
+                      const renderSingleRow = (dispenseItem: DispenseItem, isChild = false) => {
+                        const { item, remaining, selected, dispensed_qty } = dispenseItem;
+                        const isRacikan = item.item_type === "racikan";
+                        const isDelivered = remaining === 0;
+                        const unitPrice = Number((item as any).unit_price ?? (item as any).price ?? (item.medicine as any)?.selling_price ?? 0);
+                        const orderedSubtotal = unitPrice * Number((isDelivered ? item.dispensed_qty : (isRacikan && dispensed_qty > 0 ? dispensed_qty : item.quantity)) || 0);
+
+                        return (
+                          <tr
+                            key={item.id || dispenseItem.item_id}
+                            className={
+                              isDelivered
+                                ? "bg-emerald-50/50 dark:bg-emerald-950/20"
+                                : selected
+                                  ? isChild
+                                    ? "bg-blue-50/40 dark:bg-blue-950/15"
+                                    : "bg-blue-50/50 dark:bg-blue-950/20"
+                                  : isChild
+                                    ? "bg-neutral-50/50 dark:bg-neutral-900/20"
+                                    : "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors"
+                            }
+                          >
+                            <td className="py-2.5 px-3 align-top">
+                              {!isDelivered && canDispense ? (
+                                <Checkbox
+                                  className="rounded-none"
+                                  checked={selected}
+                                  onCheckedChange={(checked) => handleSelectItem(item.id!, checked as boolean)}
+                                  disabled={readOnly}
                                 />
-                                <span className="text-[10px] text-muted-foreground block">
-                                  {isRacikan ? "ambil stok" : `maks ${remaining}`}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-muted-foreground">-</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right align-top font-mono font-medium whitespace-nowrap hidden lg:table-cell">{formatRupiah(unitPrice)}</td>
-                          <td className="py-2.5 px-3 text-right align-top font-mono font-semibold whitespace-nowrap">{formatRupiah(orderedSubtotal)}</td>
-                          <td className="py-2.5 px-3 align-top">
-                            <Badge
-                              variant={getPharmacyItemStatusMeta(item.status).variant}
-                              className={`h-5 px-1.5 text-[10px] rounded-none ${getPharmacyItemStatusMeta(item.status).className}`}
+                              ) : (
+                                <span className="text-xs text-muted-foreground">-</span>
+                              )}
+                            </td>
+                            <td className={`py-2.5 align-top ${isChild ? "pl-7 pr-3" : "px-3"}`}>
+                              <p className="font-medium leading-5 text-neutral-900 dark:text-neutral-100 break-words">{item.medicine?.name || "Obat"}</p>
+                              <p className="text-[11px] text-muted-foreground break-words">{item.medicine?.generic_name || "-"}</p>
+                            </td>
+                            <td className="py-2.5 px-3 align-top hidden xl:table-cell">
+                              <p className="text-[11px] break-words">
+                                {[item.dosage || "-", item.frequency || "-"].join(" • ")}
+                              </p>
+                              {!isChild && (
+                                <p className="text-[11px] text-muted-foreground break-words">
+                                  Instruksi: {item.instructions || "-"}
+                                </p>
+                              )}
+                              {item.notes && (
+                                <p className="text-[11px] text-muted-foreground break-words">
+                                  Catatan: {item.notes}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 align-top text-[11px] space-y-0.5">
+                              <p>{isRacikan ? "Kebutuhan:" : "Dipesan:"} <span className="font-mono font-medium">{item.quantity} {item.unit}</span></p>
+                              <p>Diserah: <span className="font-mono font-medium">{item.dispensed_qty || 0} {item.unit}</span></p>
+                              <p className="text-muted-foreground">Sisa: <span className="font-mono">{remaining} {item.unit}</span></p>
+                            </td>
+                            <td className="py-2.5 px-3 align-top">
+                              {(remaining > 0 || (isRacikan && !isDelivered)) && canDispense ? (
+                                <div className="space-y-1">
+                                  <Input
+                                    type="number"
+                                    min={1}
+                                    max={isRacikan ? undefined : remaining}
+                                    value={dispensed_qty}
+                                    onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value) || 0)}
+                                    className="h-8 w-16 rounded-none font-mono text-xs"
+                                    disabled={readOnly || !selected}
+                                  />
+                                  <span className="text-[10px] text-muted-foreground block">
+                                    {isRacikan ? "ambil stok" : `maks ${remaining}`}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-muted-foreground">-</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right align-top font-mono font-medium whitespace-nowrap hidden lg:table-cell">{formatRupiah(unitPrice)}</td>
+                            <td className="py-2.5 px-3 text-right align-top font-mono font-semibold whitespace-nowrap">{formatRupiah(orderedSubtotal)}</td>
+                            <td className="py-2.5 px-3 align-top">
+                              <Badge
+                                variant={getPharmacyItemStatusMeta(item.status).variant}
+                                className={`h-5 px-1.5 text-[10px] rounded-none ${getPharmacyItemStatusMeta(item.status).className}`}
+                              >
+                                {getPharmacyItemStatusMeta(item.status).label}
+                              </Badge>
+                            </td>
+                          </tr>
+                        );
+                      };
+
+                      return rows.map((row) => {
+                        if (row.kind === "single") {
+                          return renderSingleRow(row.dispenseItem, false);
+                        }
+
+                        const isExpanded = Boolean(expandedRacikanGroups[row.key]);
+                        const selectableMembers = row.members.filter((m) => m.remaining > 0 || (m.item.item_type === "racikan" && m.item.status !== "delivered"));
+                        const allDeliveredGroup = row.members.every((m) => m.remaining === 0);
+                        const allSelectedGroup = selectableMembers.length > 0 && selectableMembers.every((m) => m.selected);
+                        const groupSubtotal = row.members.reduce((sum, m) => {
+                          const uPrice = Number((m.item as any).unit_price ?? (m.item as any).price ?? (m.item.medicine as any)?.selling_price ?? 0);
+                          const qty = m.remaining === 0 ? m.item.dispensed_qty : (m.dispensed_qty > 0 ? m.dispensed_qty : m.item.quantity);
+                          return sum + uPrice * Number(qty || 0);
+                        }, 0);
+                        const groupStatus = allDeliveredGroup ? "delivered" : row.members[0]?.item.status || "pending";
+
+                        return (
+                          <Fragment key={row.key}>
+                            <tr
+                              className={`cursor-pointer transition-colors ${
+                                allDeliveredGroup
+                                  ? "bg-emerald-50/50 dark:bg-emerald-950/20"
+                                  : allSelectedGroup
+                                    ? "bg-blue-50/50 dark:bg-blue-950/20"
+                                    : "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                              }`}
+                              onClick={() =>
+                                setExpandedRacikanGroups((prev) => ({
+                                  ...prev,
+                                  [row.key]: !prev[row.key],
+                                }))
+                              }
                             >
-                              {getPharmacyItemStatusMeta(item.status).label}
-                            </Badge>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                              <td className="py-2.5 px-3 align-top" onClick={(e) => e.stopPropagation()}>
+                                {!allDeliveredGroup && canDispense ? (
+                                  <Checkbox
+                                    className="rounded-none"
+                                    checked={allSelectedGroup}
+                                    onCheckedChange={(checked) =>
+                                      handleSelectRacikanGroup(
+                                        row.members.map((m) => m.item_id),
+                                        checked as boolean,
+                                      )
+                                    }
+                                    disabled={readOnly}
+                                  />
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 align-top">
+                                <div className="flex items-start gap-1.5">
+                                  <span className="mt-0.5 text-muted-foreground shrink-0">
+                                    {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <p className="font-semibold leading-5 text-neutral-900 dark:text-neutral-100 break-words">
+                                        {row.racikanName}
+                                      </p>
+                                      <Badge variant="secondary" className="h-4 px-1.5 text-[9px] rounded-none bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                                        Racikan{row.racikanType ? ` • ${row.racikanType}` : ""} ({row.members.length} bahan)
+                                      </Badge>
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      Klik untuk {isExpanded ? "menutup" : "melihat"} rincian komponen & qty ambil stok
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 align-top hidden xl:table-cell">
+                                <p className="text-[11px] font-medium break-words">{row.signa}</p>
+                                {row.notes && (
+                                  <p className="text-[11px] text-muted-foreground break-words">
+                                    Catatan: {row.notes}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 align-top text-[11px]">
+                                <span className="font-mono font-medium">
+                                  {row.racikanQty} {row.racikanUnit}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 align-top text-[11px] text-muted-foreground">
+                                {row.members.length} bahan
+                              </td>
+                              <td className="py-2.5 px-3 text-right align-top font-mono text-muted-foreground whitespace-nowrap hidden lg:table-cell">
+                                -
+                              </td>
+                              <td className="py-2.5 px-3 text-right align-top font-mono font-semibold whitespace-nowrap">
+                                {formatRupiah(groupSubtotal)}
+                              </td>
+                              <td className="py-2.5 px-3 align-top">
+                                <Badge
+                                  variant={getPharmacyItemStatusMeta(groupStatus).variant}
+                                  className={`h-5 px-1.5 text-[10px] rounded-none ${getPharmacyItemStatusMeta(groupStatus).className}`}
+                                >
+                                  {getPharmacyItemStatusMeta(groupStatus).label}
+                                </Badge>
+                              </td>
+                            </tr>
+                            {isExpanded && row.members.map((m) => renderSingleRow(m, true))}
+                          </Fragment>
+                        );
+                      });
+                    })()}
                     {visibleDispenseItems.length === 0 && (
                       <tr>
                         <td colSpan={8} className="py-6 px-3 text-center text-xs text-muted-foreground">

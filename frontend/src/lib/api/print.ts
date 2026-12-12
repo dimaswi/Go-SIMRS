@@ -480,11 +480,26 @@ export const printApi = {
    * @param billingId - Billing ID
    * @param options - Optional: mode ('per_visit' | 'kwitansi') or visit_id filter
    */
-  billing: async (billingId: number, options?: { mode?: string; visit_id?: number }) => {
+  billing: async (billingId: number, options?: { mode?: string; visit_id?: number; payer_filter?: 'self_pay' }) => {
     let url = `${BASE_URL}/billing/${billingId}`;
     const params = new URLSearchParams();
     if (options?.mode) params.set('mode', options.mode);
     if (options?.visit_id) params.set('visit_id', String(options.visit_id));
+    if (options?.payer_filter) params.set('payer_filter', options.payer_filter);
+    const qs = params.toString();
+    if (qs) url += `?${qs}`;
+    return fetchPdf(url);
+  },
+
+  cashierShiftReport: async (
+    shiftId: number,
+    options?: { report_type?: string; payment_method?: string; unit?: string }
+  ) => {
+    let url = `${BASE_URL}/cashier-shift-report/${shiftId}`;
+    const params = new URLSearchParams();
+    if (options?.report_type) params.set('report_type', options.report_type);
+    if (options?.payment_method) params.set('payment_method', options.payment_method);
+    if (options?.unit) params.set('unit', options.unit);
     const qs = params.toString();
     if (qs) url += `?${qs}`;
     return fetchPdf(url);
