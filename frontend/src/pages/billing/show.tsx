@@ -344,7 +344,7 @@ export default function BillingShow() {
     return !isMainPayerBPJSOrInsurance;
   }, [isMainPayerBPJSOrInsurance]);
 
-  const { selfPayTotal, coveredTotal, selfPayPaid, selfPayRemaining } = useMemo(() => {
+  const { selfPayTotal, coveredTotal, selfPayRemaining } = useMemo(() => {
     let selfTotal = 0;
     let covTotal = 0;
     for (const item of billingItems) {

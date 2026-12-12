@@ -51,7 +51,8 @@ import {
 import { medicalRecordsApi } from "@/lib/api";
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
 import { useMultipleMasterData } from "@/hooks/useMasterData";
-import type { PhysicalExam, VitalSignEntry } from "@/lib/api";
+import type { PhysicalExam } from "@/lib/api";
+import type { VitalSignEntry } from "@/lib/api/medical-records";
 import { cn } from "@/lib/utils";
 import {
   useEditMode,

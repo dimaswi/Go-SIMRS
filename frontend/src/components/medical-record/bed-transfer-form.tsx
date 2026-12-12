@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -18,8 +17,6 @@ import {
   CheckCircle2,
   Calendar,
   History,
-  Save,
-  RotateCcw,
 } from "lucide-react";
 import { roomsApi, type Room, type RoomUnit } from "@/lib/api/rooms";
 import { bedTransferApi, type BedTransfer, type CreateBedTransferInput, TRANSFER_TYPES, getTransferTypeLabel } from "@/lib/api/inpatient";
