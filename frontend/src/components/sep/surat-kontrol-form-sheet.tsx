@@ -172,7 +172,8 @@ export function SuratKontrolFormSheet({
   // Antrean MJKN
   const [buatkanAntrean, setBuatkanAntrean] = useState(false);
 
-  // PRB fields
+  // Version & PRB fields
+  const [version, setVersion] = useState<"v1" | "v2">("v1");
   const [isPRB, setIsPRB] = useState(false);
   const [prbOptions, setPrbOptions] = useState<PRBStatusOption[]>([]);
   const [kdStatusPRB, setKdStatusPRB] = useState("");
@@ -192,6 +193,7 @@ export function SuratKontrolFormSheet({
       setKodeDokter("");
       setNamaDokter("");
       setBuatkanAntrean(false);
+      setVersion("v1");
       setIsPRB(false);
       setKdStatusPRB("");
       setDataPRB({});
@@ -225,9 +227,12 @@ export function SuratKontrolFormSheet({
           setNamaDokter(data.namaDokter || "");
         }
         if (data.formPRB && data.formPRB.kdStatusPRB) {
+          setVersion("v2");
           setIsPRB(true);
           setKdStatusPRB(data.formPRB.kdStatusPRB);
           setDataPRB(data.formPRB.data || {});
+        } else {
+          setVersion("v1");
         }
         if (data.noKartu && !hasFetchedRef.current) {
           hasFetchedRef.current = true;
@@ -334,10 +339,10 @@ export function SuratKontrolFormSheet({
           poli_kontrol: kodePoli,
           nama_poli: namaPoli,
           tgl_rencana_kontrol: tglRencanaKontrol,
-          is_prb: isPRB,
-          kd_status_prb: isPRB ? kdStatusPRB : undefined,
-          data_prb: isPRB && kdStatusPRB ? dataPRB : undefined,
-          version: "v2"
+          is_prb: version === "v2" && isPRB,
+          kd_status_prb: version === "v2" && isPRB ? kdStatusPRB : undefined,
+          data_prb: version === "v2" && isPRB && kdStatusPRB ? dataPRB : undefined,
+          version,
         });
 
         toast({
@@ -366,9 +371,10 @@ export function SuratKontrolFormSheet({
           nama_poli: namaPoli,
           kode_dokter: kodeDokter,
           nama_dokter: namaDokter,
-          is_prb: isPRB,
-          kd_status_prb: isPRB ? kdStatusPRB : undefined,
-          data_prb: isPRB && kdStatusPRB ? dataPRB : undefined,
+          version,
+          is_prb: version === "v2" && isPRB,
+          kd_status_prb: version === "v2" && isPRB ? kdStatusPRB : undefined,
+          data_prb: version === "v2" && isPRB && kdStatusPRB ? dataPRB : undefined,
           buatkan_antrean: buatkanAntrean,
         });
 
@@ -540,6 +546,32 @@ export function SuratKontrolFormSheet({
                   <div className={BPJS_SECTION_CLASS}>
                     <BPJSSectionHeader eyebrow="" title="" />
 
+                    {/* Versi API VClaim Surat Kontrol */}
+                    <div className="space-y-2">
+                      <Label className="text-sm flex items-center gap-2 uppercase tracking-[0.14em]" style={{ fontFamily: BPJS_SHEET_MONO_FAMILY }}>
+                        Versi API Surat Kontrol BPJS
+                      </Label>
+                      <Select
+                        value={version}
+                        onValueChange={(val: "v1" | "v2") => {
+                          setVersion(val);
+                          if (val === "v1") {
+                            setIsPRB(false);
+                            setKdStatusPRB("");
+                            setDataPRB({});
+                          }
+                        }}
+                      >
+                        <SelectTrigger className={BPJS_FIELD_CLASS}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="v1">V1 (Standar)</SelectItem>
+                          <SelectItem value="v2">V2 (PRB)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
                     {/* Tanggal Rencana Kontrol */}
                     <div className="space-y-2">
                       <Label className="text-sm flex items-center gap-2 uppercase tracking-[0.14em]" style={{ fontFamily: BPJS_SHEET_MONO_FAMILY }}>
@@ -589,7 +621,8 @@ export function SuratKontrolFormSheet({
                     </div>
                   </div>
 
-                  {/* === PRB (Program Rujuk Balik) === */}
+                  {/* === PRB (Program Rujuk Balik) — hanya untuk V2 === */}
+                  {version === "v2" && (
                   <div className={BPJS_SECTION_CLASS}>
                     <div className="flex items-center justify-between border-b border-border/70 pb-3">
                       <h3 className="font-semibold text-sm uppercase tracking-[0.18em] text-foreground/80 flex items-center gap-2" style={{ fontFamily: BPJS_SHEET_MONO_FAMILY }}>
@@ -675,6 +708,7 @@ export function SuratKontrolFormSheet({
                       </div>
                     )}
                   </div>
+                  )}
 
                   {/* === ANTREAN MJKN (Optional) === */}
                   {!editNoSuratKontrol && (
@@ -712,7 +746,7 @@ export function SuratKontrolFormSheet({
             </Button>
             <Button
               onClick={handleSubmitSuratKontrol}
-              disabled={loadingSubmit || !tglRencanaKontrol || !kodePoli || !kodeDokter || (isPRB && !kdStatusPRB) || loadingDetail}
+              disabled={loadingSubmit || !tglRencanaKontrol || !kodePoli || !kodeDokter || (version === "v2" && isPRB && !kdStatusPRB) || loadingDetail}
               className="rounded-none"
             >
               {loadingSubmit ? (
