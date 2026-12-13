@@ -196,12 +196,16 @@ export function DispositionForm({
   const { data: dispositionData } = useMasterData("disposition_type");
   const { data: dischargeConditionData } = useMasterData("discharge_condition");
 
-  const isInpatientVisit = Boolean(pendingOrdersInfo?.is_inpatient) || visitServiceType === "rawat_inap";
   const isEmergencyVisit =
     isEmergency ||
     visitServiceType === "gawat_darurat" ||
     visitServiceType === "emergency" ||
     pendingOrdersInfo?.visit_type === "emergency";
+  const isInpatientVisit =
+    !isEmergencyVisit &&
+    (visitServiceType === "rawat_inap" ||
+      visitServiceType === "inpatient" ||
+      pendingOrdersInfo?.visit_type === "inpatient");
 
   const allowedDispositionOrder = isInpatientVisit
     ? (["pulang", "kontrol", "rujuk", "aps"] as const)
@@ -331,13 +335,26 @@ export function DispositionForm({
         }
 
         const regId = visitRes?.data?.registration_id;
+        const isEmergencyLoaded =
+          isEmergency ||
+          svcType === "gawat_darurat" ||
+          svcType === "emergency" ||
+          pendingRes?.data?.visit_type === "emergency";
+        const isInpatientLoaded =
+          !isEmergencyLoaded &&
+          (svcType === "rawat_inap" ||
+            svcType === "inpatient" ||
+            pendingRes?.data?.visit_type === "inpatient");
         const [spriSettled, skSettled, refSettled, sepSettled] = await Promise.allSettled([
-          vclaimApi.getSPRIByVisit(visitId).catch(() =>
-            regId ? vclaimApi.getSPRIByRegistration(regId) : Promise.reject()
-          ),
-          vclaimApi.getSuratKontrolByVisit(visitId).catch(() =>
-            regId ? vclaimApi.getSuratKontrolByRegistration(regId) : Promise.reject()
-          ),
+          // SPRI terikat strictly ke visit_id (hanya UGD / Rawat Jalan)
+          isInpatientLoaded
+            ? Promise.reject(new Error("SPRI only applies to UGD/Rawat Jalan"))
+            : vclaimApi.getSPRIByVisit(visitId),
+          // SKDP / Surat Kontrol terikat strictly ke visit_id (hanya Rawat Jalan / Rawat Inap)
+          isEmergencyLoaded
+            ? Promise.reject(new Error("SKDP does not apply to UGD"))
+            : vclaimApi.getSuratKontrolByVisit(visitId),
+          // Rujukan terikat strictly ke visit_id
           vclaimApi.getRujukanByVisit(visitId),
           vclaimApi.getSEPByVisit(visitId).catch(() =>
             regId ? vclaimApi.getSEPByRegistration(regId) : Promise.reject()
@@ -477,7 +494,7 @@ export function DispositionForm({
         }
       }
 
-      if (isBPJS && cancelBPJSSPRI && spriResult?.noSPRI) {
+      if (!isInpatientVisit && isBPJS && cancelBPJSSPRI && spriResult?.noSPRI) {
         try {
           await vclaimApi.deleteSuratKontrol(spriResult.noSPRI);
           await vclaimApi.cancelSPRILocal(visitId).catch(() => {});
@@ -954,7 +971,7 @@ export function DispositionForm({
                   {activeSEP.tgl_pulang ? `Tgl Pulang SEP: ${activeSEP.tgl_pulang}` : "Tgl Pulang SEP: Belum"}
                 </Badge>
               )}
-              {isBPJS && spriResult?.noSPRI && (
+              {!isInpatientVisit && isBPJS && spriResult?.noSPRI && (
                 <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
                   SPRI: {spriResult.noSPRI}
                 </Badge>
@@ -1302,7 +1319,7 @@ export function DispositionForm({
 
               {(Boolean(existingFollowUp) ||
                 Boolean(loadedDispositionData?.follow_up_registration_id) ||
-                (isBPJS && (Boolean(activeSuratKontrol?.noSuratKontrol) || Boolean(activeRujukanNo) || Boolean(spriResult?.noSPRI)))) && (
+                (isBPJS && (Boolean(activeSuratKontrol?.noSuratKontrol) || Boolean(activeRujukanNo) || (!isInpatientVisit && Boolean(spriResult?.noSPRI))))) && (
                 <div className="border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2.5">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Opsi Pembatalan Dokumen &amp; Jadwal Terkait (Opsional)
@@ -1369,7 +1386,7 @@ export function DispositionForm({
                     </label>
                   )}
 
-                  {isBPJS && spriResult?.noSPRI && (
+                  {!isInpatientVisit && isBPJS && spriResult?.noSPRI && (
                     <label className="flex items-start gap-2.5 text-xs cursor-pointer">
                       <Checkbox
                         checked={cancelBPJSSPRI}

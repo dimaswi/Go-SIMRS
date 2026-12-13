@@ -1923,12 +1923,7 @@ func SaveDisposition(c *gin.Context) {
 	isKontrolDisposition := input.DispositionType == "kontrol" || input.DischargeStatus == "kontrol"
 	if !isCasemix && isKontrolDisposition && (followUpDate == nil || input.FollowUpRoomID == nil) {
 		var activeSK models.SuratKontrol
-		skQuery := database.DB.Where("status = ?", "active")
-		if visit.RegistrationID != 0 {
-			skQuery = skQuery.Where("visit_id = ? OR registration_id = ?", visit.ID, visit.RegistrationID)
-		} else {
-			skQuery = skQuery.Where("visit_id = ?", visit.ID)
-		}
+		skQuery := database.DB.Where("status = ? AND visit_id = ?", "active", visit.ID)
 		if err := skQuery.Order("created_at DESC").First(&activeSK).Error; err == nil && activeSK.ID > 0 {
 			if followUpDate == nil && strings.TrimSpace(activeSK.TglRencanaKontrol) != "" {
 				if parsed, pErr := ParseLocalDate(activeSK.TglRencanaKontrol); pErr == nil {
