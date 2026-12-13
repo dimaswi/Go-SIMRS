@@ -15,7 +15,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
 import { setPageTitle } from "@/lib/page-title";
-import { Activity, CalendarCheck, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
+import { Activity, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-shell";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 import { visitsApi, medicalRecordsApi, cpptApi, fluidBalanceApi, nursingCareApi, fallRiskApi, o2UsageApi, bhpUsageApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi, vclaimApi } from "@/lib/api";
@@ -67,7 +67,6 @@ import { VisitMedicineSummary } from "@/components/medical-record/visit-medicine
 import { MedicalRecordPrintSelect } from "@/components/medical-record/print-select";
 import { PharmacyQueueCallButton } from "@/components/medical-record/pharmacy-queue-call-button";
 import { ObservationReportDrawer } from "@/components/medical-record/observation-report-drawer";
-import { UpdateTglPulangDialog } from "@/components/medical-record/update-tgl-pulang-dialog";
 import { MEDICAL_RECORD_O2_ACTIVE_EVENT, MEDICAL_RECORD_TAB_INDICATOR_EVENT, MEDICAL_RECORD_TAB_SAVED_EVENT, emitMedicalRecordO2Active, emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
 import type { MedicalRecordSummary } from "@/lib/api/medical-records";
 
@@ -149,7 +148,6 @@ export default function VisitShow() {
   const [o2ActiveCount, setO2ActiveCount] = useState(0);
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [observationDrawerOpen, setObservationDrawerOpen] = useState(false);
-  const [updateTglPulangOpen, setUpdateTglPulangOpen] = useState(false);
   const [patientId, setPatientId] = useState<number | null>(null);
   const [patientName, setPatientName] = useState<string>("");
   const [medicalRecordSummary, setMedicalRecordSummary] = useState<MedicalRecordSummary | null>(null);
@@ -2342,23 +2340,6 @@ export default function VisitShow() {
                   </Tooltip>
                 )}
 
-                {isInpatient && !isCasemixMode && visit.registration?.payment_method === "bpjs" && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 rounded-none text-xs gap-1.5"
-                        onClick={() => setUpdateTglPulangOpen(true)}
-                      >
-                        <CalendarCheck className="h-3.5 w-3.5" />
-                        Update Tgl Pulang
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Update Tanggal Pulang SEP (VClaim 2.0)</TooltipContent>
-                  </Tooltip>
-                )}
-
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -2430,7 +2411,6 @@ export default function VisitShow() {
                 isConsultation={isConsultation}
                 isSurgery={isSurgery}
                 showProcedureTab={showProcedureTab}
-                isBPJS={visit.registration?.payment_method === "bpjs"}
                 isInpatient={isInpatient}
                 isFemale={isFemale}
               />
@@ -2539,17 +2519,6 @@ export default function VisitShow() {
         visitStartAt={visit?.start_time || visit?.check_in_time || visit?.created_at}
         summary={medicalRecordSummary}
       />
-
-      {isInpatient && !isCasemixMode && (
-        <UpdateTglPulangDialog
-          open={updateTglPulangOpen}
-          onOpenChange={setUpdateTglPulangOpen}
-          visitId={visit.id}
-          registrationId={visit?.registration_id}
-          defaultDischargeDate={visit?.discharge_time}
-          onSuccess={() => loadVisit(true)}
-        />
-      )}
     </div>
   );
 }

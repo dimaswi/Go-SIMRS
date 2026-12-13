@@ -163,12 +163,15 @@ export function DispositionForm({
   const [activeRujukanKhususId, setActiveRujukanKhususId] = useState<string>("");
   const [autoUpdateTglPulangSEP, setAutoUpdateTglPulangSEP] = useState(true);
   const [sepTglPulang, setSepTglPulang] = useState(() => new Date().toISOString().split("T")[0]);
+  const [updatingTglPulangSEP, setUpdatingTglPulangSEP] = useState(false);
+  const [existingFollowUp, setExistingFollowUp] = useState<Disposition["follow_up_registration"]>(null);
+  const [cancelingFollowUp, setCancelingFollowUp] = useState(false);
 
-  // Cancel dialog optional checkboxes
-  const [cancelFollowUpSIMRS, setCancelFollowUpSIMRS] = useState(true);
-  const [cancelBPJSSKDP, setCancelBPJSSKDP] = useState(true);
-  const [cancelBPJSRujukan, setCancelBPJSRujukan] = useState(true);
-  const [cancelBPJSSPRI, setCancelBPJSSPRI] = useState(true);
+  // Cancel dialog optional checkboxes (unchecked by default: only reopen visit unless user checks)
+  const [cancelFollowUpSIMRS, setCancelFollowUpSIMRS] = useState(false);
+  const [cancelBPJSSKDP, setCancelBPJSSKDP] = useState(false);
+  const [cancelBPJSRujukan, setCancelBPJSRujukan] = useState(false);
+  const [cancelBPJSSPRI, setCancelBPJSSPRI] = useState(false);
 
   const [spriResult, setSpriResult] = useState<(VClaimSPRIResponse & { id?: number }) | null>(null);
   const [patientData, setPatientData] = useState<{
@@ -276,6 +279,7 @@ export function DispositionForm({
 
         if (dispRes?.data) {
           setLoadedDispositionData(dispRes.data);
+          setExistingFollowUp(dispRes.data.follow_up_registration || null);
           setFormData((prev) => ({
             ...prev,
             disposition_type: dispRes.data.disposition_type || "",
@@ -507,6 +511,9 @@ export function DispositionForm({
           description: `Berhasil membatalkan: ${canceledItems.join(", ")}`,
         });
         setLoadedDispositionData(null);
+        if (cancelFollowUpSIMRS) {
+          setExistingFollowUp(null);
+        }
         setFormData((prev) => ({
           ...prev,
           disposition_type: "",
@@ -548,6 +555,62 @@ export function DispositionForm({
 
   const handleChange = (field: string, value: string | number | undefined) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleUpdateTglPulangSEPNow = async () => {
+    if (!activeSEP?.no_sep || !sepTglPulang) return;
+    setUpdatingTglPulangSEP(true);
+    try {
+      const statusPulangVClaim =
+        formData.disposition_type === "aps"
+          ? "3"
+          : formData.disposition_type === "meninggal"
+            ? "4"
+            : "1";
+      await vclaimApi.updateTglPulangSEP2({
+        noSep: activeSEP.no_sep,
+        statusPulang: statusPulangVClaim,
+        tglPulang: sepTglPulang,
+      });
+      setActiveSEP((prev) =>
+        prev ? { ...prev, tgl_pulang: sepTglPulang, status_pulang: statusPulangVClaim } : prev
+      );
+      toast({
+        title: "Tanggal Pulang SEP Diperbarui",
+        description: `SEP ${activeSEP.no_sep} berhasil di-update tanggal pulang ${sepTglPulang}.`,
+      });
+    } catch (err: any) {
+      toast({
+        title: "Gagal Update Tanggal Pulang SEP",
+        description: err?.response?.data?.error || "Terjadi kesalahan saat update tanggal pulang SEP ke BPJS.",
+        variant: "destructive",
+      });
+    } finally {
+      setUpdatingTglPulangSEP(false);
+    }
+  };
+
+  const handleCancelFollowUpNow = async () => {
+    setCancelingFollowUp(true);
+    try {
+      await medicalRecordsApi.cancelFollowUpRegistration(visitId);
+      setExistingFollowUp(null);
+      setLoadedDispositionData((prev) =>
+        prev ? { ...prev, follow_up_registration_id: undefined, follow_up_registration: null } : prev
+      );
+      toast({
+        title: "Jadwal Kontrol Dihapus",
+        description: "Pendaftaran, kunjungan, dan antrean kontrol SIMRS berhasil dibatalkan.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Gagal Menghapus Jadwal Kontrol",
+        description: err?.response?.data?.error || "Terjadi kesalahan saat membatalkan jadwal kontrol.",
+        variant: "destructive",
+      });
+    } finally {
+      setCancelingFollowUp(false);
+    }
   };
 
   const handleDispositionSelect = (type: string) => {
@@ -769,7 +832,17 @@ export function DispositionForm({
 
       const hasExistingSKDP = Boolean(activeSuratKontrol);
 
-      if (isKontrolOutcome && !hasExistingSKDP && (!formData.follow_up_date || !formData.follow_up_room_id)) {
+      if (isKontrolOutcome && isBPJS && !hasExistingSKDP) {
+        toast({
+          title: "Surat Kontrol BPJS Belum Dibuat",
+          description: "Klik tombol \"Buat Surat Kontrol\" terlebih dahulu agar SKDP BPJS dan jadwal kontrol SIMRS terbuat otomatis.",
+          variant: "destructive",
+        });
+        setSaving(false);
+        return;
+      }
+
+      if (isKontrolOutcome && !isBPJS && !existingFollowUp && (!formData.follow_up_date || !formData.follow_up_room_id)) {
         toast({
           title: "Data Kontrol Belum Lengkap",
           description: "Isi Tanggal Kontrol dan Poli Tujuan Kontrol agar pendaftaran dan antrean kontrol terbuat.",
@@ -780,7 +853,8 @@ export function DispositionForm({
       }
 
       const shouldCreateFollowUp =
-        isKontrolOutcome && (Boolean(formData.follow_up_date && formData.follow_up_room_id) || hasExistingSKDP);
+        isKontrolOutcome &&
+        (Boolean(formData.follow_up_date && formData.follow_up_room_id) || hasExistingSKDP || Boolean(existingFollowUp));
 
       const payload: Record<string, unknown> = {
         disposition_type: formData.disposition_type,
@@ -893,6 +967,11 @@ export function DispositionForm({
               {isBPJS && activeRujukanNo && (
                 <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
                   Rujukan: {activeRujukanNo}
+                </Badge>
+              )}
+              {existingFollowUp && (
+                <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
+                  Kontrol SIMRS: {existingFollowUp.scheduled_date}
                 </Badge>
               )}
               <span
@@ -1047,10 +1126,10 @@ export function DispositionForm({
                   variant="destructive"
                   size="sm"
                   onClick={() => {
-                    setCancelFollowUpSIMRS(true);
-                    setCancelBPJSSKDP(true);
-                    setCancelBPJSRujukan(true);
-                    setCancelBPJSSPRI(true);
+                    setCancelFollowUpSIMRS(false);
+                    setCancelBPJSSKDP(false);
+                    setCancelBPJSRujukan(false);
+                    setCancelBPJSSPRI(false);
                     setShowCancelDialog(true);
                   }}
                   className="h-8 rounded-none text-xs gap-1.5 shrink-0"
@@ -1151,6 +1230,11 @@ export function DispositionForm({
         onAutoUpdateTglPulangSEPChange={setAutoUpdateTglPulangSEP}
         sepTglPulang={sepTglPulang}
         onSepTglPulangChange={setSepTglPulang}
+        updatingTglPulangSEP={updatingTglPulangSEP}
+        onUpdateTglPulangSEPNow={handleUpdateTglPulangSEPNow}
+        existingFollowUp={existingFollowUp}
+        cancelingFollowUp={cancelingFollowUp}
+        onCancelFollowUp={handleCancelFollowUpNow}
       />
 
       {/* Admission Drawer (Lanjut Rawat Inap + SPRI BPJS) */}
@@ -1216,14 +1300,16 @@ export function DispositionForm({
                 </ul>
               </div>
 
-              {(Boolean(loadedDispositionData?.follow_up_registration_id) ||
+              {(Boolean(existingFollowUp) ||
+                Boolean(loadedDispositionData?.follow_up_registration_id) ||
                 (isBPJS && (Boolean(activeSuratKontrol?.noSuratKontrol) || Boolean(activeRujukanNo) || Boolean(spriResult?.noSPRI)))) && (
                 <div className="border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2.5">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                    Opsi Pembatalan Dokumen &amp; Jadwal Terkait
+                    Opsi Pembatalan Dokumen &amp; Jadwal Terkait (Opsional)
                   </div>
 
-                  {(Boolean(loadedDispositionData?.follow_up_registration_id) ||
+                  {(Boolean(existingFollowUp) ||
+                    Boolean(loadedDispositionData?.follow_up_registration_id) ||
                     (isBPJS && Boolean(activeSuratKontrol?.noSuratKontrol))) && (
                     <label className="flex items-start gap-2.5 text-xs cursor-pointer">
                       <Checkbox
@@ -1306,7 +1392,7 @@ export function DispositionForm({
               )}
 
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                <strong>Catatan:</strong> Hilangkan centang pada opsi di atas jika Anda hanya ingin mengoreksi RM tanpa menghapus surat BPJS atau jadwal kontrol yang sudah terbit.
+                <strong>Default:</strong> Membatalkan disposisi hanya membuka kembali kunjungan tanpa menghapus surat BPJS atau jadwal kontrol yang sudah terbit (tetap bisa diedit/dihapus saat membuka drawer). Centang opsi di atas jika ingin sekaligus menghapusnya.
               </p>
             </div>
 

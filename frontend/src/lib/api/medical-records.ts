@@ -426,6 +426,16 @@ export interface Disposition {
   // Created records
   inpatient_visit_id?: number;
   follow_up_registration_id?: number;
+  follow_up_registration?: {
+    id: number;
+    registration_number: string;
+    scheduled_date: string;
+    destination_room_id: number;
+    destination_room_name: string;
+    doctor_id?: number;
+    doctor_name?: string;
+    status: string;
+  } | null;
   // Audit
   discharged_by_id?: number;
   discharged_by?: { id: number; name: string };

@@ -238,6 +238,20 @@ interface DischargeDrawerProps {
   onAutoUpdateTglPulangSEPChange?: (checked: boolean) => void;
   sepTglPulang?: string;
   onSepTglPulangChange?: (value: string) => void;
+  updatingTglPulangSEP?: boolean;
+  onUpdateTglPulangSEPNow?: () => void;
+  existingFollowUp?: {
+    id: number;
+    registration_number: string;
+    scheduled_date: string;
+    destination_room_id: number;
+    destination_room_name: string;
+    doctor_id?: number;
+    doctor_name?: string;
+    status: string;
+  } | null;
+  cancelingFollowUp?: boolean;
+  onCancelFollowUp?: () => void;
 }
 
 const dischargeDrawerMeta: Record<string, { title: string; description: string; metaLabel: string; icon: LucideIcon }> = {
@@ -282,6 +296,11 @@ export function DischargeDrawer({
   onAutoUpdateTglPulangSEPChange,
   sepTglPulang,
   onSepTglPulangChange,
+  updatingTglPulangSEP = false,
+  onUpdateTglPulangSEPNow,
+  existingFollowUp,
+  cancelingFollowUp = false,
+  onCancelFollowUp,
 }: DischargeDrawerProps) {
   const isAPS = formData.disposition_type === "aps";
   const isKontrol = formData.disposition_type === "kontrol";
@@ -376,45 +395,62 @@ export function DischargeDrawer({
             )}
           </div>
           {!activeSEP.tgl_pulang && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox
                   checked={autoUpdateTglPulangSEP}
                   onCheckedChange={(checked) => onAutoUpdateTglPulangSEPChange?.(Boolean(checked))}
                   disabled={isDisabled}
                 />
-                <span>Otomatis Update Tanggal Pulang SEP BPJS saat Simpan</span>
+                <span>Otomatis Update Tgl Pulang SEP saat Simpan</span>
               </label>
-              {autoUpdateTglPulangSEP && (
-                <div className="flex items-center gap-2">
-                  <Label className="text-[11px] text-muted-foreground whitespace-nowrap">Tgl Pulang SEP:</Label>
-                  <Input
-                    type="date"
-                    value={sepTglPulang || ""}
-                    onChange={(e) => onSepTglPulangChange?.(e.target.value)}
-                    disabled={isDisabled}
-                    className="h-7 w-[140px] rounded-none text-xs"
-                  />
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={sepTglPulang || ""}
+                  onChange={(e) => onSepTglPulangChange?.(e.target.value)}
+                  disabled={isDisabled || updatingTglPulangSEP}
+                  className="h-7 w-[138px] rounded-none text-xs"
+                />
+                {onUpdateTglPulangSEPNow && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onUpdateTglPulangSEPNow}
+                    disabled={isDisabled || updatingTglPulangSEP || !sepTglPulang}
+                    className="h-7 rounded-none text-[11px] px-2.5 bg-background"
+                  >
+                    {updatingTglPulangSEP ? (
+                      <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                    ) : null}
+                    Update Sekarang
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>
       )}
 
       {isBPJS && isKontrol && visitId && (
-        <BPJSControlSection
-          dispositionType="pulang"
-          activeSEP={activeSEP || null}
-          patient={patientData}
-          visitId={visitId}
-          isDisabled={isDisabled}
-          existingSuratKontrol={existingSuratKontrol}
-          onSuratKontrolCreated={onSuratKontrolCreated}
-          onSuratKontrolCleared={onSuratKontrolCleared}
-          defaultEnabled={true}
-          controlMode="bpjs"
-        />
+        <div className="space-y-2">
+          <BPJSControlSection
+            dispositionType="pulang"
+            activeSEP={activeSEP || null}
+            patient={patientData}
+            visitId={visitId}
+            isDisabled={isDisabled}
+            existingSuratKontrol={existingSuratKontrol}
+            onSuratKontrolCreated={onSuratKontrolCreated}
+            onSuratKontrolCleared={onSuratKontrolCleared}
+            defaultEnabled={true}
+            controlMode="bpjs"
+          />
+          <p className="text-[11px] text-muted-foreground border-l-2 border-emerald-500 pl-2">
+            Pendaftaran, kunjungan, dan antrean kontrol SIMRS akan dibuat otomatis mengikuti Poli &amp; Dokter pada Surat Kontrol BPJS saat Anda klik <strong>Simpan &amp; Buat Kontrol</strong>.
+          </p>
+        </div>
       )}
 
       {/* Discharge Condition & Instructions */}
@@ -486,8 +522,45 @@ export function DischargeDrawer({
         </div>
       </div>
 
-      {/* Jadwal Kontrol SIMRS (untuk Pulang + Kontrol) */}
-      {isKontrol && (
+      {/* Existing Scheduled Follow-Up Registration (Umum / BPJS) */}
+      {isKontrol && existingFollowUp && (
+        <div className="border border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30 p-3 space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                  Jadwal Kontrol SIMRS Sudah Terdaftar
+                </span>
+                <Badge variant="outline" className="rounded-none text-[10px] font-mono bg-background">
+                  {existingFollowUp.registration_number}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-emerald-800 dark:text-emerald-300 pl-6">
+                Tgl Kontrol: <strong>{existingFollowUp.scheduled_date}</strong>
+                {existingFollowUp.destination_room_name ? ` • ${existingFollowUp.destination_room_name}` : ""}
+                {existingFollowUp.doctor_name ? ` • ${existingFollowUp.doctor_name}` : ""}
+              </p>
+            </div>
+            {onCancelFollowUp && !isDisabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onCancelFollowUp}
+                disabled={cancelingFollowUp}
+                className="h-7 rounded-none text-[11px] px-2.5 border-destructive/40 text-destructive hover:bg-destructive/10 shrink-0"
+              >
+                {cancelingFollowUp ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                Hapus Jadwal Kontrol
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Jadwal Kontrol SIMRS — hanya untuk pasien Umum / Non-BPJS jika belum ada jadwal terdaftar */}
+      {isKontrol && !isBPJS && !existingFollowUp && (
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 space-y-3">
           <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
             Jadwal Kontrol &amp; Antrean Kontrol SIMRS

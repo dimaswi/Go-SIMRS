@@ -65,7 +65,6 @@ interface MedicalRecordTabsProps {
   showProcedureTab?: boolean; // Show procedure tab for rawat_jalan, rawat_inap, gawat_darurat
   isInpatient?: boolean; // Show inpatient tabs (CPPT, Fluid Balance) for rawat_inap
   isFemale?: boolean; // Show bersalin and kandungan tabs for female patients
-  isBPJS?: boolean; // Show BPJS administrative tab only for BPJS patients
   casemixMode?: boolean; // E-Klaim RM duplicate mode has a fixed tab set.
 }
 
@@ -89,7 +88,6 @@ export function MedicalRecordTabs({
   showProcedureTab = false,
   isInpatient = false,
   isFemale = false,
-  isBPJS = false,
   casemixMode = false,
 }: MedicalRecordTabsProps) {
   const { hasPermission } = usePermission();
@@ -421,17 +419,6 @@ export function MedicalRecordTabs({
       permission: "medical_records.sick_letter",
       section: "administrative",
     },
-    ...(isBPJS
-      ? [
-          {
-            id: "followup-letters",
-            label: "BPJS",
-            icon: <ArrowRightLeft />,
-            permission: "medical_records.disposition",
-            section: "administrative",
-          },
-        ]
-      : []),
     {
       id: "disposition",
       label: "Pasien Pulang",

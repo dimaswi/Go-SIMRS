@@ -1163,19 +1163,107 @@ func GetDisposition(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var disposition models.Disposition
-	if err := scopedRMQuery(c, visitID).
+	dispErr := scopedRMQuery(c, visitID).
 		Preload("DischargedBy").
 		Preload("FollowUpRoom").
 		Preload("AdmissionRoom").
 		Preload("AdmissionBed").
 		Preload("OutpatientRoom").
-		First(&disposition).Error; err != nil {
-		// Return empty object if not found
-		c.JSON(http.StatusOK, gin.H{"visit_id": visitID})
+		First(&disposition).Error
+
+	// Find active scheduled follow-up registration (even if disposition was cancelled without deleting follow-up)
+	var followUpReg models.Registration
+	var followUpSummary gin.H
+	hasFollowUp := false
+	if dispErr == nil && disposition.FollowUpRegistrationID != nil {
+		if err := database.DB.Preload("DestinationRoom").Preload("Doctor").
+			First(&followUpReg, *disposition.FollowUpRegistrationID).Error; err == nil &&
+			followUpReg.Status == models.RegistrationStatusScheduled {
+			hasFollowUp = true
+		}
+	}
+	if !hasFollowUp {
+		if err := database.DB.Preload("DestinationRoom").Preload("Doctor").
+			Where("source_visit_id = ? AND is_follow_up = ? AND status = ?", visitID, true, models.RegistrationStatusScheduled).
+			Order("id DESC").
+			First(&followUpReg).Error; err == nil {
+			hasFollowUp = true
+		}
+	}
+	if hasFollowUp {
+		schedDate := ""
+		if followUpReg.ScheduledDate != nil {
+			schedDate = followUpReg.ScheduledDate.Format("2006-01-02")
+		} else if !followUpReg.RegistrationDate.IsZero() {
+			schedDate = followUpReg.RegistrationDate.Format("2006-01-02")
+		}
+		roomName := ""
+		if followUpReg.DestinationRoom != nil {
+			roomName = followUpReg.DestinationRoom.Name
+		}
+		doctorName := ""
+		if followUpReg.Doctor != nil {
+			doctorName = followUpReg.Doctor.NamaLengkap
+		}
+		followUpSummary = gin.H{
+			"id":                    followUpReg.ID,
+			"registration_number":   followUpReg.RegistrationNumber,
+			"scheduled_date":        schedDate,
+			"destination_room_id":   followUpReg.DestinationRoomID,
+			"destination_room_name": roomName,
+			"doctor_id":             followUpReg.DoctorID,
+			"doctor_name":           doctorName,
+			"status":                followUpReg.Status,
+		}
+	}
+
+	if dispErr != nil {
+		resp := gin.H{"visit_id": visitID}
+		if hasFollowUp {
+			resp["follow_up_registration_id"] = followUpReg.ID
+			resp["follow_up_registration"] = followUpSummary
+		}
+		c.JSON(http.StatusOK, resp)
 		return
 	}
 
-	c.JSON(http.StatusOK, disposition)
+	c.JSON(http.StatusOK, gin.H{
+		"id":                        disposition.ID,
+		"visit_id":                  disposition.VisitID,
+		"disposition_type":          disposition.DispositionType,
+		"disposition_note":          disposition.DispositionNote,
+		"discharge_status":          disposition.DischargeStatus,
+		"discharge_condition":       disposition.DischargeCondition,
+		"discharge_instruction":     disposition.DischargeInstruction,
+		"discharge_medication":      disposition.DischargeMedication,
+		"follow_up_date":            disposition.FollowUpDate,
+		"follow_up_instruction":     disposition.FollowUpInstruction,
+		"follow_up_room_id":         disposition.FollowUpRoomID,
+		"follow_up_registration_id": disposition.FollowUpRegistrationID,
+		"follow_up_registration":    followUpSummary,
+		"referral_facility":         disposition.ReferralFacility,
+		"referral_address":          disposition.ReferralAddress,
+		"referral_phone":            disposition.ReferralPhone,
+		"referral_specialist":       disposition.ReferralSpecialist,
+		"referral_reason":           disposition.ReferralReason,
+		"referral_urgency":          disposition.ReferralUrgency,
+		"referral_diagnosis":        disposition.ReferralDiagnosis,
+		"referral_therapy":          disposition.ReferralTherapy,
+		"referral_lab_result":       disposition.ReferralLabResult,
+		"referral_notes":            disposition.ReferralNotes,
+		"admission_type":            disposition.AdmissionType,
+		"admission_reason":          disposition.AdmissionReason,
+		"inpatient_visit_id":        disposition.InpatientVisitID,
+		"death_time":                disposition.DeathTime,
+		"death_cause":               disposition.DeathCause,
+		"discharged_by":             disposition.DischargedBy,
+		"follow_up_room":            disposition.FollowUpRoom,
+		"admission_room":            disposition.AdmissionRoom,
+		"admission_bed":             disposition.AdmissionBed,
+		"outpatient_room":           disposition.OutpatientRoom,
+		"created_at":                disposition.CreatedAt,
+		"updated_at":                disposition.UpdatedAt,
+	})
 }
 
 type dischargePlanningItemPayload struct {
@@ -1870,6 +1958,26 @@ func SaveDisposition(c *gin.Context) {
 		}
 	}
 
+	// Validate existing FollowUpRegistrationID (clear if previously cancelled/deleted so new follow-up can be created)
+	if !isCasemix && disposition.FollowUpRegistrationID != nil {
+		var existingLinkedReg models.Registration
+		if err := database.DB.First(&existingLinkedReg, *disposition.FollowUpRegistrationID).Error; err != nil ||
+			existingLinkedReg.Status == models.RegistrationStatusCancelled {
+			disposition.FollowUpRegistrationID = nil
+		}
+	}
+
+	if !isCasemix && (input.CreateFollowUp || isKontrolDisposition) && disposition.FollowUpRegistrationID == nil {
+		// Reuse existing scheduled follow-up registration from this visit if it was preserved on previous cancel
+		var existingScheduledFollowUp models.Registration
+		if err := database.DB.Where("source_visit_id = ? AND is_follow_up = ? AND status = ?",
+			visit.ID, true, models.RegistrationStatusScheduled).
+			Order("id DESC").
+			First(&existingScheduledFollowUp).Error; err == nil {
+			disposition.FollowUpRegistrationID = &existingScheduledFollowUp.ID
+		}
+	}
+
 	shouldCreateFollowUp := !isCasemix && (input.CreateFollowUp || isKontrolDisposition) && followUpDate != nil && input.FollowUpRoomID != nil && disposition.FollowUpRegistrationID == nil
 	if shouldCreateFollowUp {
 		followUpReg, err := createFollowUpRegistration(database.DB, &visit, followUpDate, input.FollowUpRoomID, input.FollowUpDoctorID, userID)
@@ -2182,6 +2290,15 @@ func CancelDisposition(c *gin.Context) {
 			cancelScheduledReg(*disposition.FollowUpRegistrationID)
 		}
 
+		// Also cancel any scheduled follow-up registrations created from this visit
+		var sourceFollowUps []models.Registration
+		if err := database.DB.Where("source_visit_id = ? AND is_follow_up = ? AND status = ?",
+			visit.ID, true, models.RegistrationStatusScheduled).Find(&sourceFollowUps).Error; err == nil {
+			for _, reg := range sourceFollowUps {
+				cancelScheduledReg(reg.ID)
+			}
+		}
+
 		// Also cancel any scheduled follow-up linked via SuratKontrol -> BPJSQueue for this visit
 		var skList []models.SuratKontrol
 		if err := database.DB.Where("visit_id = ? AND no_surat_kontrol <> ''", visit.ID).Find(&skList).Error; err == nil && len(skList) > 0 {
@@ -2205,6 +2322,9 @@ func CancelDisposition(c *gin.Context) {
 
 	// Delete disposition record when cancelled
 	if dispositionFound {
+		if cancelFollowUp && disposition.FollowUpRegistrationID != nil {
+			database.DB.Model(&disposition).Update("follow_up_registration_id", nil)
+		}
 		if err := database.DB.Delete(&disposition).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus disposisi: " + err.Error()})
 			return
@@ -2248,17 +2368,27 @@ func CancelDisposition(c *gin.Context) {
 	})
 }
 
-// CancelFollowUpRegistration cancels the follow-up registration created from disposition
+// CancelFollowUpRegistration cancels the follow-up registration created from disposition (or preserved after cancel disposition)
 func CancelFollowUpRegistration(c *gin.Context) {
 	visitID := c.Param("id")
 
 	var disposition models.Disposition
-	if err := scopedRMQuery(c, visitID).First(&disposition).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Disposisi tidak ditemukan"})
-		return
+	dispFound := scopedRMQuery(c, visitID).First(&disposition).Error == nil
+
+	var targetRegID uint
+	if dispFound && disposition.FollowUpRegistrationID != nil {
+		targetRegID = *disposition.FollowUpRegistrationID
+	} else {
+		var existingReg models.Registration
+		if err := database.DB.Where("source_visit_id = ? AND is_follow_up = ? AND status = ?",
+			visitID, true, models.RegistrationStatusScheduled).
+			Order("id DESC").
+			First(&existingReg).Error; err == nil {
+			targetRegID = existingReg.ID
+		}
 	}
 
-	if disposition.FollowUpRegistrationID == nil {
+	if targetRegID == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak ada jadwal kontrol untuk dibatalkan"})
 		return
 	}
@@ -2267,7 +2397,7 @@ func CancelFollowUpRegistration(c *gin.Context) {
 
 	// Get the follow-up registration
 	var followUpReg models.Registration
-	if err := tx.First(&followUpReg, *disposition.FollowUpRegistrationID).Error; err != nil {
+	if err := tx.First(&followUpReg, targetRegID).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusNotFound, gin.H{"error": "Jadwal kontrol tidak ditemukan"})
 		return
@@ -2291,6 +2421,11 @@ func CancelFollowUpRegistration(c *gin.Context) {
 		tx.Delete(&followUpVisit)
 	}
 
+	// Cancel any BPJSQueue linked to this follow-up registration
+	tx.Model(&models.BPJSQueue{}).
+		Where("registration_id = ? AND status NOT IN ?", followUpReg.ID, []string{"selesai", "batal"}).
+		Updates(map[string]interface{}{"status": "batal", "updated_at": time.Now()})
+
 	// Cancel the registration
 	followUpReg.Status = models.RegistrationStatusCancelled
 	if err := tx.Save(&followUpReg).Error; err != nil {
@@ -2299,12 +2434,14 @@ func CancelFollowUpRegistration(c *gin.Context) {
 		return
 	}
 
-	// Clear the reference in disposition
-	disposition.FollowUpRegistrationID = nil
-	if err := tx.Save(&disposition).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengupdate disposisi: " + err.Error()})
-		return
+	// Clear the reference in disposition if it still exists
+	if dispFound {
+		disposition.FollowUpRegistrationID = nil
+		if err := tx.Save(&disposition).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengupdate disposisi: " + err.Error()})
+			return
+		}
 	}
 
 	tx.Commit()
