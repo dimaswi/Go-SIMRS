@@ -343,6 +343,95 @@ func CreateMedicationTimesheetItem(c *gin.Context) {
 	})
 }
 
+// UpdateMedicationTimesheetItem updates medicine, name, signa, or instructions of a timesheet item.
+func UpdateMedicationTimesheetItem(c *gin.Context) {
+	itemID64, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid item id"})
+		return
+	}
+
+	var input struct {
+		VisitID      uint   `json:"visit_id" binding:"required"`
+		MedicineID   uint   `json:"medicine_id"`
+		MedicineName string `json:"medicine_name"`
+		Quantity     int    `json:"quantity"`
+		Unit         string `json:"unit"`
+		Dosage       string `json:"dosage"`
+		Frequency    string `json:"frequency"`
+		Instructions string `json:"instructions"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if _, err := loadTimesheetVisit(c, input.VisitID); err != nil {
+		return
+	}
+
+	var item models.MedicineAdministrationTimesheetItem
+	if err := database.DB.Where("id = ? AND visit_id = ?", uint(itemID64), input.VisitID).First(&item).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "timesheet item not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if input.MedicineID > 0 && input.MedicineID != item.MedicineID {
+		var medicine models.Medicine
+		if err := database.DB.Select("id", "name", "code", "unit", "is_active").First(&medicine, input.MedicineID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "medicine not found"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		item.MedicineID = medicine.ID
+		item.MedicineCode = strings.TrimSpace(medicine.Code)
+		item.MedicineName = strings.TrimSpace(medicine.Name)
+		if strings.TrimSpace(input.Unit) == "" {
+			item.Unit = strings.TrimSpace(medicine.Unit)
+		}
+	}
+
+	if trimmedName := strings.TrimSpace(input.MedicineName); trimmedName != "" {
+		item.MedicineName = trimmedName
+	}
+	if input.Quantity > 0 {
+		item.Quantity = input.Quantity
+	}
+	if trimmedUnit := strings.TrimSpace(input.Unit); trimmedUnit != "" {
+		item.Unit = trimmedUnit
+	}
+	item.Dosage = strings.TrimSpace(input.Dosage)
+	item.Frequency = strings.TrimSpace(input.Frequency)
+	item.Instructions = strings.TrimSpace(input.Instructions)
+
+	if err := database.DB.Save(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, timesheetMedicineItem{
+		ItemID:       item.ID,
+		MedicineID:   item.MedicineID,
+		MedicineName: item.MedicineName,
+		MedicineCode: item.MedicineCode,
+		Quantity:     item.Quantity,
+		Unit:         item.Unit,
+		Dosage:       item.Dosage,
+		Frequency:    item.Frequency,
+		Route:        item.Route,
+		Duration:     item.Duration,
+		Instructions: item.Instructions,
+	})
+}
+
 // DeleteMedicationTimesheetItem removes a manual timesheet item and its slots.
 func DeleteMedicationTimesheetItem(c *gin.Context) {
 	itemID64, err := strconv.ParseUint(c.Param("id"), 10, 32)

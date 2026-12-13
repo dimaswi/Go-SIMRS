@@ -38,6 +38,8 @@ var mrPrintRegistry = []MRPrintDefinition{
 	{Code: "MR.39", Title: "Surat Kelahiran", Category: "Surat", RouteKey: "birth-certificate"},
 	{Code: "MR.39", Title: "Surat Cuti", Category: "Surat", RouteKey: "leave-certificate"},
 	{Code: "MR.39", Title: "Surat MCU", Category: "Surat", RouteKey: "mcu-certificate"},
+	{Code: "MR.39", Title: "Surat Opname", Category: "Surat", RouteKey: "opname-certificate"},
+	{Code: "MR.39", Title: "Surat Menunggui", Category: "Surat", RouteKey: "companion-certificate"},
 	{Code: "MR.40", Title: "Surat Kematian", Category: "Surat", RouteKey: "death-certificate"},
 	{Code: "MR.50", Title: "SEP", Category: "Klaim", RouteKey: "sep"},
 	{Code: "MR.50", Title: "Bukti Registrasi", Category: "Klaim", RouteKey: "registration-receipt"},

@@ -36,6 +36,8 @@ import {
   Skull,
   ChevronLeft,
   ArrowRight,
+  BedDouble,
+  Users,
 } from "lucide-react";
 import {
   medicalRecordsApi,
@@ -44,13 +46,15 @@ import {
   visitsApi,
   DOCUMENT_TYPES,
 } from "@/lib/api";
-import { SignaturePINDialog } from "@/components/signature/signature-pin-dialog";
+import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
 import type {
   SickLetter,
   HealthCertificate,
   BirthCertificate,
   LeaveCertificate,
   MCUCertificate,
+  OpnameCertificate,
+  CompanionCertificate,
 } from "@/lib/api/medical-records";
 import { useToast } from "@/hooks/use-toast";
 import { format, addDays, differenceInDays } from "date-fns";
@@ -76,6 +80,8 @@ type LetterType =
   | "birth-certificate"
   | "leave-certificate"
   | "mcu-certificate"
+  | "opname-certificate"
+  | "companion-certificate"
   | "death-certificate";
 
 interface SuratFormProps {
@@ -129,6 +135,20 @@ const letterTypes: LetterTypeOption[] = [
     color: "",
   },
   {
+    id: "opname-certificate",
+    label: "Surat Opname",
+    icon: <BedDouble className="h-5 w-5" />,
+    description: "Surat keterangan perawatan inap (opname)",
+    color: "",
+  },
+  {
+    id: "companion-certificate",
+    label: "Surat Menunggui",
+    icon: <Users className="h-5 w-5" />,
+    description: "Surat keterangan menunggui pasien dirawat",
+    color: "",
+  },
+  {
     id: "death-certificate",
     label: "Surat Kematian",
     icon: <Skull className="h-5 w-5" />,
@@ -156,12 +176,14 @@ export function SuratForm({ visitId, readOnly = false, initialType = null }: Sur
   const loadCounts = useCallback(async () => {
     setLoadingCounts(true);
     try {
-      const [sick, health, birth, leave, mcu, death] = await Promise.allSettled([
+      const [sick, health, birth, leave, mcu, opname, companion, death] = await Promise.allSettled([
         medicalRecordsApi.getSickLetters(visitId),
         medicalRecordsApi.getHealthCertificates(visitId),
         medicalRecordsApi.getBirthCertificates(visitId),
         medicalRecordsApi.getLeaveCertificates(visitId),
         medicalRecordsApi.getMCUCertificates(visitId),
+        medicalRecordsApi.getOpnameCertificates(visitId),
+        medicalRecordsApi.getCompanionCertificates(visitId),
         medicalRecordsApi.getDeathCertificates(visitId),
       ]);
       setLetterCounts({
@@ -170,6 +192,8 @@ export function SuratForm({ visitId, readOnly = false, initialType = null }: Sur
         "birth-certificate": birth.status === "fulfilled" ? (birth.value.data?.length || 0) : 0,
         "leave-certificate": leave.status === "fulfilled" ? (leave.value.data?.length || 0) : 0,
         "mcu-certificate": mcu.status === "fulfilled" ? (mcu.value.data?.length || 0) : 0,
+        "opname-certificate": opname.status === "fulfilled" ? (opname.value.data?.length || 0) : 0,
+        "companion-certificate": companion.status === "fulfilled" ? (companion.value.data?.length || 0) : 0,
         "death-certificate": death.status === "fulfilled" ? (death.value.data?.length || 0) : 0,
       });
     } catch {
@@ -328,6 +352,20 @@ export function SuratForm({ visitId, readOnly = false, initialType = null }: Sur
           visitId={visitId}
           readOnly={readOnly}
           onCountChange={(c) => handleCountUpdate("mcu-certificate", c)}
+        />
+      )}
+      {selectedType === "opname-certificate" && (
+        <OpnameCertificateSubForm
+          visitId={visitId}
+          readOnly={readOnly}
+          onCountChange={(c) => handleCountUpdate("opname-certificate", c)}
+        />
+      )}
+      {selectedType === "companion-certificate" && (
+        <CompanionCertificateSubForm
+          visitId={visitId}
+          readOnly={readOnly}
+          onCountChange={(c) => handleCountUpdate("companion-certificate", c)}
         />
       )}
       {selectedType === "death-certificate" && (
@@ -655,15 +693,15 @@ function SickLetterSubForm({ visitId, readOnly = false, onCountChange }: SubForm
       )}
       <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Sakit?" />
       {signatureLetterId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.SICK_LETTER}
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Sakit"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -926,15 +964,15 @@ function HealthCertificateSubForm({ visitId, readOnly = false, onCountChange }: 
       )}
       <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Sehat?" />
       {signatureLetterId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.HEALTH_CERTIFICATE}
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Sehat"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -1360,15 +1398,15 @@ function BirthCertificateSubForm({ visitId, readOnly = false, onCountChange }: S
       )}
       <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Kelahiran?" />
       {signatureLetterId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.BIRTH_CERTIFICATE}
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Kelahiran"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -1705,15 +1743,15 @@ function LeaveCertificateSubForm({ visitId, readOnly = false, onCountChange }: S
       )}
       <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Cuti?" />
       {signatureLetterId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.LEAVE_CERTIFICATE}
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat Cuti"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
         />
       )}
@@ -2002,16 +2040,691 @@ function MCUCertificateSubForm({ visitId, readOnly = false, onCountChange }: Sub
       )}
       <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat MCU?" />
       {signatureLetterId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.MCU_CERTIFICATE}
           documentId={signatureLetterId}
           visitId={visitId}
           documentTitle="Surat MCU"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => { checkSignature(signatureLetterId); setSignatureLetterId(null); toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" }); }}
+        />
+      )}
+    </>
+  );
+}
+
+// ============================================================
+// SUB FORM: SURAT OPNAME
+// ============================================================
+
+function OpnameCertificateSubForm({ visitId, readOnly, onCountChange }: SubFormProps) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [items, setItems] = useState<OpnameCertificate[]>([]);
+  const [activeTab, setActiveTab] = useState<"form" | "history">("form");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const [signatureLetterId, setSignatureLetterId] = useState<number | null>(null);
+  const [showSignatureDialog, setShowSignatureDialog] = useState(false);
+  const [signatureStatuses, setSignatureStatuses] = useState<Record<number, { is_signed: boolean }>>({});
+
+  const defaultForm = {
+    admission_date: format(new Date(), "yyyy-MM-dd"),
+    discharge_date: "",
+    room_name: "",
+    diagnosis: "",
+    purpose: "",
+    institution: "",
+    notes: "",
+  };
+  const [formData, setFormData] = useState(defaultForm);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [res, visitRes] = await Promise.allSettled([
+        medicalRecordsApi.getOpnameCertificates(visitId),
+        visitsApi.getById(visitId),
+      ]);
+      const data = res.status === "fulfilled" ? res.value.data || [] : [];
+      setItems(data);
+      onCountChange?.(data.length);
+      data.forEach((l: OpnameCertificate) => checkSignature(l.id));
+
+      if (visitRes.status === "fulfilled") {
+        const v = visitRes.value.data;
+        const admissionSource = v?.admission_time || v?.check_in_time;
+        setFormData((prev) => ({
+          ...prev,
+          room_name: prev.room_name || v?.room?.name || "",
+          admission_date: admissionSource
+            ? format(new Date(admissionSource), "yyyy-MM-dd")
+            : prev.admission_date,
+          discharge_date: v?.discharge_time
+            ? format(new Date(v.discharge_time), "yyyy-MM-dd")
+            : prev.discharge_date,
+        }));
+      }
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [visitId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const checkSignature = async (id: number) => {
+    try {
+      const res = await signatureApi.getDocumentSignature(DOCUMENT_TYPES.OPNAME_CERTIFICATE, id);
+      setSignatureStatuses((prev) => ({ ...prev, [id]: res.data }));
+    } catch {
+      setSignatureStatuses((prev) => ({ ...prev, [id]: { is_signed: false } }));
+    }
+  };
+
+  const handleSave = async () => {
+    if (!formData.admission_date) {
+      toast({ variant: "destructive", title: "Validasi", description: "Tanggal masuk opname wajib diisi" });
+      return;
+    }
+    setSaving(true);
+    try {
+      await medicalRecordsApi.saveOpnameCertificate(visitId, {
+        id: editingId || undefined,
+        visit_id: visitId,
+        ...formData,
+      } as any);
+      toast({ title: "Berhasil", description: editingId ? "Surat opname diperbarui" : "Surat opname disimpan" });
+      await loadData();
+      setFormData(defaultForm);
+      setEditingId(null);
+      setActiveTab("history");
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Gagal", description: e.response?.data?.error || "Terjadi kesalahan" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEdit = (item: OpnameCertificate) => {
+    setFormData({
+      admission_date: item.admission_date ? item.admission_date.split("T")[0] : format(new Date(), "yyyy-MM-dd"),
+      discharge_date: item.discharge_date ? item.discharge_date.split("T")[0] : "",
+      room_name: item.room_name || "",
+      diagnosis: item.diagnosis || "",
+      purpose: item.purpose || "",
+      institution: item.institution || "",
+      notes: item.notes || "",
+    });
+    setEditingId(item.id);
+    setActiveTab("form");
+  };
+
+  const handleDelete = async () => {
+    if (!deletingId) return;
+    try {
+      await medicalRecordsApi.deleteOpnameCertificate(visitId, deletingId);
+      toast({ title: "Berhasil", description: "Surat opname dihapus" });
+      await loadData();
+    } catch {
+      toast({ variant: "destructive", title: "Gagal" });
+    } finally {
+      setDeleteDialogOpen(false);
+      setDeletingId(null);
+    }
+  };
+
+  const handlePrint = async (id: number) => {
+    setPrinting(true);
+    try {
+      await printApi.opnameCertificate(visitId, id);
+      toast({ title: "Berhasil", description: "Surat dicetak" });
+    } catch {
+      toast({ variant: "destructive", title: "Gagal mencetak" });
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const fmtDate = (d?: string) => {
+    if (!d) return "Sekarang";
+    try {
+      return format(new Date(d), "dd MMM yyyy", { locale: localeId });
+    } catch {
+      return d;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 flex justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SubFormTabs activeTab={activeTab} setActiveTab={setActiveTab} editingId={editingId} count={items.length} />
+      {activeTab === "form" && (
+        <fieldset disabled={readOnly} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Tanggal Masuk Opname *</Label>
+                <Input
+                  type="date"
+                  value={formData.admission_date}
+                  onChange={(e) => setFormData({ ...formData, admission_date: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Tanggal Keluar (Opsional)</Label>
+                <Input
+                  type="date"
+                  value={formData.discharge_date}
+                  onChange={(e) => setFormData({ ...formData, discharge_date: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Ruangan / Kamar</Label>
+                <Input
+                  placeholder="Nama ruangan perawatan"
+                  value={formData.room_name}
+                  onChange={(e) => setFormData({ ...formData, room_name: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Diagnosis (Opsional)</Label>
+                <Input
+                  placeholder="Diagnosis pasien"
+                  value={formData.diagnosis}
+                  onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Keperluan</Label>
+                <Input
+                  placeholder="cth: Keterangan rawat inap untuk kantor/sekolah"
+                  value={formData.purpose}
+                  onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Instansi / Perusahaan</Label>
+                <Input
+                  placeholder="Nama instansi (opsional)"
+                  value={formData.institution}
+                  onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Catatan</Label>
+                <Textarea
+                  placeholder="Catatan tambahan (opsional)"
+                  value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  rows={2}
+                  className="rounded-none text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {!readOnly && (
+            <div className="px-4 sm:px-5 py-3 flex items-center justify-end gap-2 bg-neutral-50/40 dark:bg-neutral-900/20">
+              {editingId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setFormData(defaultForm);
+                    setEditingId(null);
+                  }}
+                  className="h-8 rounded-none text-xs"
+                >
+                  Batal Edit
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="h-8 rounded-none text-xs gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {editingId ? "Update" : "Simpan"}
+              </Button>
+            </div>
+          )}
+        </fieldset>
+      )}
+      {activeTab === "history" && (
+        <div className="p-4 sm:p-5">
+          <HistoryTable
+            items={items}
+            columns={[
+              { key: "letter_number", label: "No. Surat" },
+              {
+                key: "period",
+                label: "Periode Opname",
+                render: (l: any) => `${fmtDate(l.admission_date)} - ${fmtDate(l.discharge_date)}`,
+              },
+              { key: "room_name", label: "Ruangan", render: (l: any) => l.room_name || "-" },
+              { key: "institution", label: "Instansi / Keperluan", render: (l: any) => l.institution || l.purpose || "-" },
+            ]}
+            signatureStatuses={signatureStatuses}
+            readOnly={readOnly}
+            printing={printing}
+            onPrint={handlePrint}
+            onEdit={handleEdit}
+            onDelete={(id) => {
+              setDeletingId(id);
+              setDeleteDialogOpen(true);
+            }}
+            onSign={(id) => {
+              setSignatureLetterId(id);
+              setShowSignatureDialog(true);
+            }}
+            emptyMessage="Belum ada surat opname."
+          />
+        </div>
+      )}
+      <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Opname?" />
+      {signatureLetterId && (
+        <SignOnBehalfDialog
+          open={showSignatureDialog}
+          onOpenChange={setShowSignatureDialog}
+          documentType={DOCUMENT_TYPES.OPNAME_CERTIFICATE}
+          documentId={signatureLetterId}
+          visitId={visitId}
+          documentTitle="Surat Keterangan Opname"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
+          onSuccess={() => {
+            checkSignature(signatureLetterId);
+            setSignatureLetterId(null);
+            toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// ============================================================
+// SUB FORM: SURAT MENUNGGUI
+// ============================================================
+
+function CompanionCertificateSubForm({ visitId, readOnly, onCountChange }: SubFormProps) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [items, setItems] = useState<CompanionCertificate[]>([]);
+  const [activeTab, setActiveTab] = useState<"form" | "history">("form");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const [signatureLetterId, setSignatureLetterId] = useState<number | null>(null);
+  const [showSignatureDialog, setShowSignatureDialog] = useState(false);
+  const [signatureStatuses, setSignatureStatuses] = useState<Record<number, { is_signed: boolean }>>({});
+
+  const defaultForm = {
+    companion_name: "",
+    companion_nik: "",
+    companion_birth_date: "",
+    companion_address: "",
+    relationship: "",
+    companion_institution: "",
+    start_date: format(new Date(), "yyyy-MM-dd"),
+    end_date: "",
+    room_name: "",
+    notes: "",
+  };
+  const [formData, setFormData] = useState(defaultForm);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [res, visitRes] = await Promise.allSettled([
+        medicalRecordsApi.getCompanionCertificates(visitId),
+        visitsApi.getById(visitId),
+      ]);
+      const data = res.status === "fulfilled" ? res.value.data || [] : [];
+      setItems(data);
+      onCountChange?.(data.length);
+      data.forEach((l: CompanionCertificate) => checkSignature(l.id));
+
+      if (visitRes.status === "fulfilled") {
+        const v = visitRes.value.data;
+        const startSource = v?.admission_time || v?.check_in_time;
+        setFormData((prev) => ({
+          ...prev,
+          room_name: prev.room_name || v?.room?.name || "",
+          start_date: startSource
+            ? format(new Date(startSource), "yyyy-MM-dd")
+            : prev.start_date,
+          end_date: v?.discharge_time
+            ? format(new Date(v.discharge_time), "yyyy-MM-dd")
+            : prev.end_date,
+        }));
+      }
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [visitId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const checkSignature = async (id: number) => {
+    try {
+      const res = await signatureApi.getDocumentSignature(DOCUMENT_TYPES.COMPANION_CERTIFICATE, id);
+      setSignatureStatuses((prev) => ({ ...prev, [id]: res.data }));
+    } catch {
+      setSignatureStatuses((prev) => ({ ...prev, [id]: { is_signed: false } }));
+    }
+  };
+
+  const handleSave = async () => {
+    if (!formData.companion_name.trim()) {
+      toast({ variant: "destructive", title: "Validasi", description: "Nama penunggu pasien wajib diisi" });
+      return;
+    }
+    if (!formData.start_date) {
+      toast({ variant: "destructive", title: "Validasi", description: "Tanggal mulai menunggui wajib diisi" });
+      return;
+    }
+    setSaving(true);
+    try {
+      await medicalRecordsApi.saveCompanionCertificate(visitId, {
+        id: editingId || undefined,
+        visit_id: visitId,
+        ...formData,
+      } as any);
+      toast({ title: "Berhasil", description: editingId ? "Surat menunggui diperbarui" : "Surat menunggui disimpan" });
+      await loadData();
+      setFormData(defaultForm);
+      setEditingId(null);
+      setActiveTab("history");
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Gagal", description: e.response?.data?.error || "Terjadi kesalahan" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEdit = (item: CompanionCertificate) => {
+    setFormData({
+      companion_name: item.companion_name || "",
+      companion_nik: item.companion_nik || "",
+      companion_birth_date: item.companion_birth_date || "",
+      companion_address: item.companion_address || "",
+      relationship: item.relationship || "",
+      companion_institution: item.companion_institution || "",
+      start_date: item.start_date ? item.start_date.split("T")[0] : format(new Date(), "yyyy-MM-dd"),
+      end_date: item.end_date ? item.end_date.split("T")[0] : "",
+      room_name: item.room_name || "",
+      notes: item.notes || "",
+    });
+    setEditingId(item.id);
+    setActiveTab("form");
+  };
+
+  const handleDelete = async () => {
+    if (!deletingId) return;
+    try {
+      await medicalRecordsApi.deleteCompanionCertificate(visitId, deletingId);
+      toast({ title: "Berhasil", description: "Surat menunggui dihapus" });
+      await loadData();
+    } catch {
+      toast({ variant: "destructive", title: "Gagal" });
+    } finally {
+      setDeleteDialogOpen(false);
+      setDeletingId(null);
+    }
+  };
+
+  const handlePrint = async (id: number) => {
+    setPrinting(true);
+    try {
+      await printApi.companionCertificate(visitId, id);
+      toast({ title: "Berhasil", description: "Surat dicetak" });
+    } catch {
+      toast({ variant: "destructive", title: "Gagal mencetak" });
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const fmtDate = (d?: string) => {
+    if (!d) return "Sekarang";
+    try {
+      return format(new Date(d), "dd MMM yyyy", { locale: localeId });
+    } catch {
+      return d;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 flex justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SubFormTabs activeTab={activeTab} setActiveTab={setActiveTab} editingId={editingId} count={items.length} />
+      {activeTab === "form" && (
+        <fieldset disabled={readOnly} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Nama Penunggu *</Label>
+                <Input
+                  placeholder="Nama lengkap penunggu pasien"
+                  value={formData.companion_name}
+                  onChange={(e) => setFormData({ ...formData, companion_name: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Hubungan dengan Pasien</Label>
+                <Input
+                  placeholder="cth: Suami / Istri / Anak / Orang Tua"
+                  value={formData.relationship}
+                  onChange={(e) => setFormData({ ...formData, relationship: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">NIK Penunggu (Opsional)</Label>
+                <Input
+                  placeholder="NIK penunggu"
+                  value={formData.companion_nik}
+                  onChange={(e) => setFormData({ ...formData, companion_nik: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Tanggal Lahir Penunggu</Label>
+                <Input
+                  placeholder="cth: 10 Mei 1990"
+                  value={formData.companion_birth_date}
+                  onChange={(e) => setFormData({ ...formData, companion_birth_date: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Instansi / Pekerjaan</Label>
+                <Input
+                  placeholder="Nama instansi (opsional)"
+                  value={formData.companion_institution}
+                  onChange={(e) => setFormData({ ...formData, companion_institution: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">Alamat Penunggu</Label>
+              <Input
+                placeholder="Alamat lengkap penunggu (opsional)"
+                value={formData.companion_address}
+                onChange={(e) => setFormData({ ...formData, companion_address: e.target.value })}
+                className="h-9 rounded-none text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Tanggal Mulai *</Label>
+                <Input
+                  type="date"
+                  value={formData.start_date}
+                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Tanggal Selesai (Opsional)</Label>
+                <Input
+                  type="date"
+                  value={formData.end_date}
+                  onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-muted-foreground">Ruangan / Kamar</Label>
+                <Input
+                  placeholder="Nama ruangan perawatan"
+                  value={formData.room_name}
+                  onChange={(e) => setFormData({ ...formData, room_name: e.target.value })}
+                  className="h-9 rounded-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-muted-foreground">Catatan</Label>
+              <Textarea
+                placeholder="Catatan tambahan (opsional)"
+                value={formData.notes}
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                rows={2}
+                className="rounded-none text-xs"
+              />
+            </div>
+          </div>
+
+          {!readOnly && (
+            <div className="px-4 sm:px-5 py-3 flex items-center justify-end gap-2 bg-neutral-50/40 dark:bg-neutral-900/20">
+              {editingId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setFormData(defaultForm);
+                    setEditingId(null);
+                  }}
+                  className="h-8 rounded-none text-xs"
+                >
+                  Batal Edit
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="h-8 rounded-none text-xs gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {editingId ? "Update" : "Simpan"}
+              </Button>
+            </div>
+          )}
+        </fieldset>
+      )}
+      {activeTab === "history" && (
+        <div className="p-4 sm:p-5">
+          <HistoryTable
+            items={items}
+            columns={[
+              { key: "letter_number", label: "No. Surat" },
+              { key: "companion_name", label: "Nama Penunggu", render: (l: any) => l.companion_name || "-" },
+              { key: "relationship", label: "Hubungan", render: (l: any) => l.relationship || "-" },
+              {
+                key: "period",
+                label: "Periode",
+                render: (l: any) => `${fmtDate(l.start_date)} - ${fmtDate(l.end_date)}`,
+              },
+            ]}
+            signatureStatuses={signatureStatuses}
+            readOnly={readOnly}
+            printing={printing}
+            onPrint={handlePrint}
+            onEdit={handleEdit}
+            onDelete={(id) => {
+              setDeletingId(id);
+              setDeleteDialogOpen(true);
+            }}
+            onSign={(id) => {
+              setSignatureLetterId(id);
+              setShowSignatureDialog(true);
+            }}
+            emptyMessage="Belum ada surat menunggui."
+          />
+        </div>
+      )}
+      <DeleteDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onConfirm={handleDelete} title="Hapus Surat Menunggui?" />
+      {signatureLetterId && (
+        <SignOnBehalfDialog
+          open={showSignatureDialog}
+          onOpenChange={setShowSignatureDialog}
+          documentType={DOCUMENT_TYPES.COMPANION_CERTIFICATE}
+          documentId={signatureLetterId}
+          visitId={visitId}
+          documentTitle="Surat Keterangan Menunggui"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
+          onSuccess={() => {
+            checkSignature(signatureLetterId);
+            setSignatureLetterId(null);
+            toast({ variant: "success", title: "Berhasil", description: "Ditandatangani" });
+          }}
         />
       )}
     </>
@@ -2183,14 +2896,19 @@ function HistoryTable({
                       <Printer className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                  {onSign && signatureStatuses && !signatureStatuses[item.id]?.is_signed && !readOnly && (
+                  {onSign && signatureStatuses && !readOnly && (
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       onClick={() => onSign(item.id)}
-                      title="Tanda Tangan"
-                      className="h-7 w-7 rounded-none text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+                      title={signatureStatuses[item.id]?.is_signed ? "Kelola / Ubah Tanda Tangan" : "Tanda Tangan"}
+                      className={cn(
+                        "h-7 w-7 rounded-none hover:bg-neutral-200/60 dark:hover:bg-neutral-800",
+                        signatureStatuses[item.id]?.is_signed
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-neutral-900 dark:text-neutral-100"
+                      )}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
                     </Button>

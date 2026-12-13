@@ -812,6 +812,83 @@ func (MCUCertificate) TableName() string {
 }
 
 // ===========================================================================
+// SURAT KETERANGAN OPNAME (Opname Certificate)
+// ===========================================================================
+
+// OpnameCertificate represents an inpatient stay certificate (Surat Keterangan Opname)
+type OpnameCertificate struct {
+	ID        uint           `gorm:"primarykey" json:"id"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+
+	VisitID uint   `gorm:"not null;index" json:"visit_id"`
+	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+
+	LetterNumber  string     `gorm:"size:50" json:"letter_number,omitempty"`
+	AdmissionDate time.Time  `json:"admission_date"`
+	DischargeDate *time.Time `json:"discharge_date,omitempty"`
+	RoomName      string     `gorm:"size:150" json:"room_name,omitempty"`
+	Diagnosis     string     `gorm:"size:500" json:"diagnosis,omitempty"`
+	Purpose       string     `gorm:"size:200" json:"purpose,omitempty"`
+	Institution   string     `gorm:"size:200" json:"institution,omitempty"`
+	Notes         string     `gorm:"type:text" json:"notes,omitempty"`
+
+	Status     string    `gorm:"size:20;default:'active'" json:"status"`
+	IssuedByID *uint     `gorm:"index" json:"issued_by_id,omitempty"`
+	IssuedBy   *Employee `gorm:"foreignKey:IssuedByID" json:"issued_by,omitempty"`
+	IssuedAt   time.Time `json:"issued_at"`
+}
+
+func (OpnameCertificate) TableName() string {
+	return "opname_certificates"
+}
+
+// ===========================================================================
+// SURAT KETERANGAN MENUNGGUI (Companion Certificate)
+// ===========================================================================
+
+// CompanionCertificate represents a patient companion certificate (Surat Keterangan Menunggui)
+type CompanionCertificate struct {
+	ID        uint           `gorm:"primarykey" json:"id"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+
+	VisitID uint   `gorm:"not null;index" json:"visit_id"`
+	Visit   *Visit `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
+
+	// Casemix Support
+	IsCasemix       bool  `gorm:"default:false;index" json:"is_casemix"`
+	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
+
+	LetterNumber         string     `gorm:"size:50" json:"letter_number,omitempty"`
+	CompanionName        string     `gorm:"size:200;not null" json:"companion_name"`
+	CompanionNIK         string     `gorm:"size:30" json:"companion_nik,omitempty"`
+	CompanionBirthDate   string     `gorm:"size:50" json:"companion_birth_date,omitempty"`
+	CompanionAddress     string     `gorm:"type:text" json:"companion_address,omitempty"`
+	Relationship         string     `gorm:"size:100" json:"relationship,omitempty"`
+	CompanionInstitution string     `gorm:"size:200" json:"companion_institution,omitempty"`
+	StartDate            time.Time  `json:"start_date"`
+	EndDate              *time.Time `json:"end_date,omitempty"`
+	RoomName             string     `gorm:"size:150" json:"room_name,omitempty"`
+	Notes                string     `gorm:"type:text" json:"notes,omitempty"`
+
+	Status     string    `gorm:"size:20;default:'active'" json:"status"`
+	IssuedByID *uint     `gorm:"index" json:"issued_by_id,omitempty"`
+	IssuedBy   *Employee `gorm:"foreignKey:IssuedByID" json:"issued_by,omitempty"`
+	IssuedAt   time.Time `json:"issued_at"`
+}
+
+func (CompanionCertificate) TableName() string {
+	return "companion_certificates"
+}
+
+// ===========================================================================
 // MEDICAL RECORD EDIT LOG - Track edits after visit completed
 // ===========================================================================
 

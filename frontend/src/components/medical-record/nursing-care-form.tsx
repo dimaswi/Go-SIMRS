@@ -971,8 +971,115 @@ export function NursingCareForm({
             </Button>
           </DialogHeader>
 
-          <div className="flex-1 flex flex-col overflow-y-auto">
-            <Tabs value={activeFormTab} onValueChange={setActiveFormTab} className="flex-1 flex flex-col overflow-hidden gap-0 divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.45fr)] divide-y xl:divide-y-0 xl:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            {/* Left Column - Existing Nursing Care History */}
+            <div className="flex flex-col min-h-0 max-h-[34vh] xl:max-h-none bg-neutral-50/30 dark:bg-neutral-950/40 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2 shrink-0">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  Riwayat Asuhan ({records.length})
+                </div>
+                <span className="text-[11px] text-muted-foreground">Referensi catatan sebelumnya</span>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                {records.length > 0 ? (
+                  records.map((item) => {
+                    const isCurrentlyEditing = editingId === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          "p-3.5 space-y-2 text-xs transition-colors",
+                          isCurrentlyEditing
+                            ? "bg-blue-50/60 dark:bg-blue-950/25 border-l-2 border-l-blue-600"
+                            : "bg-background hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5 font-semibold">
+                              {getShiftTypeLabel(item.shift_type || "") || "Shift"}
+                            </Badge>
+                            {item.problem_status && (
+                              <Badge className={cn("rounded-none text-[10px] h-5 px-1.5", getProblemStatusColor(item.problem_status))}>
+                                {getProblemStatusLabel(item.problem_status)}
+                              </Badge>
+                            )}
+                            {isCurrentlyEditing && (
+                              <Badge className="rounded-none text-[10px] h-5 px-1.5 bg-blue-600 text-white">
+                                Sedang Diedit
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-mono text-muted-foreground">
+                            {item.record_date
+                              ? new Date(item.record_date).toLocaleString("id-ID", {
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "-"}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-[11px] leading-relaxed">
+                          {item.nursing_diagnosis && (
+                            <p className="break-words font-semibold text-foreground">
+                              {item.nursing_diagnosis_code ? `[${item.nursing_diagnosis_code}] ` : ""}{item.nursing_diagnosis}
+                            </p>
+                          )}
+                          {item.problem_etiology && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">Etiologi: </span>
+                              <span className="text-muted-foreground">{item.problem_etiology}</span>
+                            </p>
+                          )}
+                          {item.signs_symptoms && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">Gejala/Tanda: </span>
+                              <span className="text-muted-foreground">{item.signs_symptoms}</span>
+                            </p>
+                          )}
+                          {item.nursing_outcome && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">SLKI: </span>
+                              <span className="text-muted-foreground">{item.nursing_outcome}</span>
+                            </p>
+                          )}
+                          {item.nursing_intervention && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">SIKI: </span>
+                              <span className="text-muted-foreground">{item.nursing_intervention}</span>
+                            </p>
+                          )}
+                          {item.implementation && (
+                            <p className="break-words">
+                              <span className="font-semibold text-foreground">Implementasi: </span>
+                              <span className="text-muted-foreground">{item.implementation}</span>
+                            </p>
+                          )}
+                        </div>
+
+                        {item.created_by?.full_name && (
+                          <div className="pt-1 border-t border-dashed border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-[10px] text-muted-foreground">
+                            <span>Oleh: {item.created_by.full_name}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-6 text-center text-xs text-muted-foreground">
+                    Belum ada catatan asuhan keperawatan sebelumnya.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column - Form */}
+            <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
+              <Tabs value={activeFormTab} onValueChange={setActiveFormTab} className="flex-1 flex flex-col overflow-hidden gap-0 divide-y divide-neutral-200 dark:divide-neutral-800">
               {/* Top Section: Master Selection */}
               <div className="shrink-0 flex flex-wrap items-center gap-3 bg-neutral-50/40 dark:bg-neutral-900/20 px-4 py-2.5">
                 <Label className="whitespace-nowrap text-xs font-medium">Pilih SDKI dari Master:</Label>
@@ -1190,7 +1297,8 @@ export function NursingCareForm({
                   </div>
                 </div>
               </TabsContent>
-            </Tabs>
+              </Tabs>
+            </div>
           </div>
 
           <DialogFooter className="px-4 py-2.5 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 gap-2">

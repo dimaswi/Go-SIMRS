@@ -537,14 +537,48 @@ func BPJSWebhookAmbilAntrean(c *gin.Context) {
 	// 1. Cek Registration scheduled → ketemu?
 	// 2. Cari Visit + RoomQueue terkait → lengkap?
 	// 3. Cek BPJSQueue sudah ada untuk registration ini?
-	//    → Sudah ada: return langsung (zero create)
-	//    → Belum ada: buat BPJSQueue saja (MJKN butuh kodebooking), link ke data existing
+	// =====================================================================
+	// 5b. CEK DATA KONTROL / SCHEDULED REGISTRATION YANG SUDAH ADA
+	// Prioritas 1: cocokkan via NomorReferensi (No. Surat Kontrol / SKDP) -> Disposition.FollowUpRegistrationID
+	// Prioritas 2: cocokkan via (patient_id, destination_room_id, DATE(scheduled_date), status=scheduled)
+	//    → Sudah ada BPJSQueue: return langsung (zero create)
+	//    → Belum ada BPJSQueue: buat BPJSQueue saja (MJKN butuh kodebooking), link ke data existing
 	// =====================================================================
 	var existingScheduledReg models.Registration
-	if err := database.DB.Where(
-		"patient_id = ? AND destination_room_id = ? AND DATE(scheduled_date) = ? AND status = ?",
-		patient.ID, poliMapping.RoomID, tanggal.Format("2006-01-02"), models.RegistrationStatusScheduled,
-	).First(&existingScheduledReg).Error; err == nil {
+	foundScheduledReg := false
+
+	if refNo := strings.TrimSpace(req.NomorReferensi); refNo != "" {
+		var sk models.SuratKontrol
+		if err := database.DB.Where("no_surat_kontrol = ? AND status != ?", refNo, "cancelled").First(&sk).Error; err == nil {
+			if sk.VisitID != nil && *sk.VisitID > 0 {
+				var disp models.Disposition
+				if err := database.DB.Where("visit_id = ? AND follow_up_registration_id IS NOT NULL", *sk.VisitID).First(&disp).Error; err == nil && disp.FollowUpRegistrationID != nil {
+					if err := database.DB.Where("id = ? AND status = ?", *disp.FollowUpRegistrationID, models.RegistrationStatusScheduled).First(&existingScheduledReg).Error; err == nil {
+						foundScheduledReg = true
+					}
+				}
+			}
+			if !foundScheduledReg && sk.PatientID > 0 && sk.TglRencanaKontrol != "" {
+				if err := database.DB.Where(
+					"patient_id = ? AND DATE(scheduled_date) = ? AND status = ?",
+					sk.PatientID, sk.TglRencanaKontrol, models.RegistrationStatusScheduled,
+				).Order("id DESC").First(&existingScheduledReg).Error; err == nil {
+					foundScheduledReg = true
+				}
+			}
+		}
+	}
+
+	if !foundScheduledReg {
+		if err := database.DB.Where(
+			"patient_id = ? AND destination_room_id = ? AND DATE(scheduled_date) = ? AND status = ?",
+			patient.ID, poliMapping.RoomID, tanggal.Format("2006-01-02"), models.RegistrationStatusScheduled,
+		).First(&existingScheduledReg).Error; err == nil {
+			foundScheduledReg = true
+		}
+	}
+
+	if foundScheduledReg {
 		// Ada registrasi scheduled, cari Visit dan RoomQueue terkait
 		var existingVisit models.Visit
 		var existingRoomQueue models.RoomQueue

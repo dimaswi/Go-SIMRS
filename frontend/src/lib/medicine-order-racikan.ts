@@ -11,6 +11,11 @@ export const RACIKAN_TYPE_OPTIONS = [
   "R.07 Lainnya",
 ];
 
+export const RACIKAN_UNIT_OPTIONS = ["DTD", "Non-DTD"] as const;
+
+export const normalizeRacikanUnit = (unit?: string | null): (typeof RACIKAN_UNIT_OPTIONS)[number] =>
+  unit?.trim().toUpperCase() === "DTD" ? "DTD" : "Non-DTD";
+
 type MedicineOrderItemWithRacikan = {
   id?: number;
   medicine_id: number;

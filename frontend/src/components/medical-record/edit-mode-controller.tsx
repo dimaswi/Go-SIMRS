@@ -18,9 +18,16 @@ import {
   AlertTriangle,
   ShieldCheck,
   Loader2,
+  History,
+  Clock,
+  User,
 } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { signatureApi } from "@/lib/api";
+import { medicalRecordEditLogApi, type MedicalRecordEditLog } from "@/lib/api/visits";
+import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
 
 interface UseEditModeOptions {
   isPatientDischarged: boolean;
@@ -486,4 +493,235 @@ export function usePINVerification(options: UsePINVerificationOptions = {}) {
     handleVerifyPIN,
     requestPINVerification,
   };
+}
+
+interface MedicalRecordEditGateProps {
+  visitId: number;
+  recordType: string;
+  recordTypeLabel: string;
+  isLocked: boolean;
+  children: (readOnly: boolean) => React.ReactNode;
+}
+
+export function MedicalRecordEditGate({
+  visitId,
+  recordType,
+  recordTypeLabel,
+  isLocked,
+  children,
+}: MedicalRecordEditGateProps) {
+  const { toast } = useToast();
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [activeReason, setActiveReason] = useState("");
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editReason, setEditReason] = useState("");
+  const [showHistoryDialog, setShowHistoryDialog] = useState(false);
+  const [editLogs, setEditLogs] = useState<MedicalRecordEditLog[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  const pinVerifier = usePINVerification({ isRequired: isLocked });
+
+  useEffect(() => {
+    setIsUnlocked(false);
+    setActiveReason("");
+  }, [visitId, recordType, isLocked]);
+
+  const loadEditLogs = useCallback(async () => {
+    if (!visitId) return;
+    setLoadingLogs(true);
+    try {
+      const response = await medicalRecordEditLogApi.getByVisit(visitId, recordType);
+      setEditLogs(response.data || []);
+    } catch {
+      setEditLogs([]);
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, [visitId, recordType]);
+
+  useEffect(() => {
+    if (showHistoryDialog) {
+      void loadEditLogs();
+    }
+  }, [showHistoryDialog, loadEditLogs]);
+
+  if (!isLocked) {
+    return <>{children(false)}</>;
+  }
+
+  const completeUnlock = async (reasonText: string) => {
+    try {
+      await medicalRecordEditLogApi.create(visitId, {
+        record_type: recordType,
+        record_id: visitId,
+        action: "edit",
+        reason: reasonText,
+        notes: `Membuka akses Edit RM (${recordTypeLabel})`,
+      });
+    } catch (err) {
+      console.error("Failed to record Edit RM log:", err);
+    }
+    setActiveReason(reasonText);
+    setIsUnlocked(true);
+    setShowEditDialog(false);
+    toast({
+      title: "Mode Edit RM aktif",
+      description: `Perubahan pada ${recordTypeLabel} telah diizinkan dan dicatat ke log audit.`,
+    });
+  };
+
+  const handleConfirmUnlock = () => {
+    const trimmed = editReason.trim();
+    if (!trimmed) {
+      toast({
+        title: "Alasan diperlukan",
+        description: "Mohon isi alasan untuk mengedit/menambah data rekam medis",
+        variant: "destructive",
+      });
+      return;
+    }
+    setShowEditDialog(false);
+    pinVerifier.requestPINVerification(() => {
+      void completeUnlock(trimmed);
+    });
+  };
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+          <span className="text-sm text-amber-800 dark:text-amber-200">
+            {isUnlocked
+              ? `Mode Edit RM aktif (${activeReason || "Tercatat di log"}) - setiap penambahan/perubahan dicatat dalam log`
+              : `Kunjungan sudah selesai / pasien pulang - klik Edit RM untuk menambah atau mengubah ${recordTypeLabel}`}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowHistoryDialog(true)}
+            className="gap-1.5"
+          >
+            <History className="h-3.5 w-3.5" />
+            Riwayat Log
+          </Button>
+          {!isUnlocked ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditReason("");
+                setShowEditDialog(true);
+              }}
+              className="gap-1.5 bg-amber-600 hover:bg-amber-700"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit {recordTypeLabel}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setIsUnlocked(false);
+                setActiveReason("");
+              }}
+              className="gap-1.5"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Kunci Kembali
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {children(!isUnlocked)}
+
+      <EditConfirmDialog
+        open={showEditDialog}
+        onOpenChange={setShowEditDialog}
+        editReason={editReason}
+        onEditReasonChange={setEditReason}
+        onConfirm={handleConfirmUnlock}
+      />
+
+      <PINVerificationDialog
+        open={pinVerifier.showPINDialog}
+        onOpenChange={pinVerifier.setShowPINDialog}
+        pin={pinVerifier.pin}
+        verifying={pinVerifier.verifyingPIN}
+        pinInputRefs={pinVerifier.pinInputRefs}
+        onPINChange={pinVerifier.handlePINChange}
+        onPINKeyDown={pinVerifier.handlePINKeyDown}
+        onVerify={pinVerifier.handleVerifyPIN}
+      />
+
+      <Dialog open={showHistoryDialog} onOpenChange={setShowHistoryDialog}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5 text-primary" />
+              Riwayat Edit RM - {recordTypeLabel}
+            </DialogTitle>
+            <DialogDescription>
+              Log perubahan yang dilakukan setelah kunjungan selesai / pasien pulang
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[400px] pr-2">
+            {loadingLogs ? (
+              <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Memuat riwayat log...
+              </div>
+            ) : editLogs.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada riwayat Edit RM untuk bagian ini.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {editLogs.map((log) => (
+                  <div key={log.id} className="rounded-md border p-3 text-sm space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-medium">
+                        <User className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>{log.edited_by?.name || log.edited_by?.username || "Petugas"}</span>
+                        <Badge variant="outline" className="text-[11px] uppercase">
+                          {log.action}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        <span>
+                          {log.edited_at
+                            ? format(new Date(log.edited_at), "dd MMM yyyy HH:mm", { locale: idLocale })
+                            : "-"}
+                        </span>
+                      </div>
+                    </div>
+                    {log.reason && (
+                      <p className="text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">Alasan:</span> {log.reason}
+                      </p>
+                    )}
+                    {log.notes && (
+                      <p className="text-xs text-muted-foreground">{log.notes}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowHistoryDialog(false)}>
+              Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }

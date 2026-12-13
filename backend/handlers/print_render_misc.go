@@ -484,23 +484,9 @@ func formatMedicineSigna(dosage, frequency, instructions, medicineName string) s
 	}
 	medLower := strings.ToLower(medicineName)
 
-	// If frequency and instructions are identical (case-insensitive), drop instructions
+	// If frequency and instructions are identical (case-insensitive, legacy data), drop instructions
 	if strings.EqualFold(frequency, instructions) {
 		instructions = ""
-	}
-
-	// If both frequency and instructions exist, prefer the latest complete signa (instructions)
-	if frequency != "" && instructions != "" {
-		fLower := strings.ToLower(frequency)
-		iLower := strings.ToLower(instructions)
-		normF := strings.ReplaceAll(fLower, " ", "")
-		normI := strings.ReplaceAll(iLower, " ", "")
-		instrHasDigit := strings.ContainsAny(iLower, "0123456789")
-		if normF == normI || strings.Contains(iLower, fLower) || strings.Contains(normI, normF) || instrHasDigit {
-			frequency = ""
-		} else if strings.Contains(fLower, iLower) || strings.Contains(normF, normI) {
-			instructions = ""
-		}
 	}
 
 	var parts []string
@@ -725,9 +711,6 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 			if racTitle == "" {
 				racTitle = "Obat Racikan"
 			}
-			if group.RacikanType != "" && !strings.Contains(strings.ToLower(racTitle), strings.ToLower(group.RacikanType)) {
-				racTitle = fmt.Sprintf("%s (%s)", racTitle, group.RacikanType)
-			}
 			medicineName = racTitle
 		} else if item.ItemType == models.MedicineOrderItemTypeRacikan && item.RacikanName != "" {
 			medicineName = item.RacikanName
@@ -788,12 +771,29 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 			}
 		}
 
-		// Aturan Pakai / Signa (clean & deduplicated)
-		dosageForSigna := item.Dosage
-		if group.IsRacikan {
-			dosageForSigna = ""
+		// Aturan Pakai / Signa 1 (atas) & Signa 2 (bawah) di samping kanan
+		signa1 := strings.TrimSpace(item.Frequency)
+		signa2 := strings.TrimSpace(item.Instructions)
+		if signa1 == "-" {
+			signa1 = ""
 		}
-		instructions := formatMedicineSigna(dosageForSigna, item.Frequency, item.Instructions, medicineName)
+		if signa2 == "-" {
+			signa2 = ""
+		}
+		if strings.EqualFold(signa1, signa2) {
+			signa2 = ""
+		}
+		if signa1 == "" && signa2 != "" {
+			signa1 = signa2
+			signa2 = ""
+		}
+		if signa1 == "" {
+			dosageForSigna := item.Dosage
+			if group.IsRacikan {
+				dosageForSigna = ""
+			}
+			signa1 = formatMedicineSigna(dosageForSigna, item.Frequency, item.Instructions, medicineName)
+		}
 
 		textX := marginL + 2.5
 
@@ -861,7 +861,7 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		pdf.SetLineWidth(0.15)
 		pdf.Line(marginL+2.0, contentY, marginL+contentWidth-2.0, contentY)
 
-		// Row 5: Aturan Pakai -> Signa & Keterangan
+		// Row 5: Aturan Pakai -> Signa 1 (atas) & Signa 2 (bawah) di samping kanan
 		contentY += 0.8
 		pdf.SetFont("Arial", "B", 7.5)
 		pdf.SetXY(textX, contentY)
@@ -869,7 +869,11 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		pdf.CellFormat(2.5, 3.8, ":", "", 0, "C", false, 0, "")
 		pdf.SetFont("Arial", "B", 8.5)
 		pdf.SetXY(textX+23.5, contentY)
-		pdf.MultiCell(contentWidth-26.0, 3.8, instructions, "", "L", false)
+		signaDisplay := signa1
+		if signa2 != "" {
+			signaDisplay = signa1 + "\n" + signa2
+		}
+		pdf.MultiCell(contentWidth-26.0, 3.8, signaDisplay, "", "L", false)
 		if ketText != "" {
 			pdf.SetFont("Arial", "", 6.8)
 			pdf.SetXY(textX, pdf.GetY()+0.3)

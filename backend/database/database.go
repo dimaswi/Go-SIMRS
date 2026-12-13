@@ -298,6 +298,7 @@ func Migrate() error {
 		&models.VisitProcedure{}, &models.VisitProcedureResult{},
 		&models.SickLetter{}, &models.DeathCertificate{}, &models.HealthCertificate{},
 		&models.BirthCertificate{}, &models.LeaveCertificate{}, &models.MCUCertificate{},
+		&models.OpnameCertificate{}, &models.CompanionCertificate{},
 		&models.MedicalRecordEditLog{},
 		&models.FallRiskAssessment{}, // Resiko Jatuh
 		&models.BersalinRecord{},     // Bersalin / Partus

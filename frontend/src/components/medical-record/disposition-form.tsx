@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -19,11 +21,19 @@ import {
   XCircle,
   Trash2,
   Printer,
+  Calendar,
+  Ambulance,
+  Shield,
 } from "lucide-react";
 import { useMasterData } from "@/hooks/useMasterData";
 import { medicalRecordsApi, type Disposition } from "@/lib/api/medical-records";
 import { admissionRequestApi } from "@/lib/api/admission-request";
-import { vclaimApi, type VClaimSPRIResponse } from "@/lib/api/vclaim";
+import {
+  vclaimApi,
+  type SEPLocal,
+  type SuratKontrolResponse,
+  type VClaimSPRIResponse,
+} from "@/lib/api/vclaim";
 import { printApi } from "@/lib/api";
 import { visitsApi } from "@/lib/api/visits";
 import { registrationApi } from "@/lib/api/queue";
@@ -32,6 +42,7 @@ import { cn } from "@/lib/utils";
 import {
   DischargeDrawer,
   AdmissionDrawer,
+  ReferralDrawer,
   type DispositionFormData,
 } from "./disposition-drawers";
 
@@ -46,25 +57,27 @@ interface DispositionFormProps {
   onNavigateToDeathCertificate?: () => void;
 }
 
-const DISPOSITION_ORDER = ["pulang", "rawat_inap", "aps"] as const;
-
 const dispositionIcons: Record<string, React.ReactNode> = {
   pulang: <Home className="h-5 w-5" />,
+  kontrol: <Calendar className="h-5 w-5" />,
   rawat_inap: <Hospital className="h-5 w-5" />,
+  rujuk: <Ambulance className="h-5 w-5" />,
   aps: <ExternalLink className="h-5 w-5" />,
 };
 
 const dispositionLabels: Record<string, string> = {
   pulang: "Pulang",
-  kontrol: "Kontrol",
+  kontrol: "Pulang + Kontrol",
   rawat_inap: "Lanjut Rawat Inap",
   rujuk: "Rujuk",
   aps: "Atas Permintaan Sendiri",
 };
 
 const dispositionDescriptions: Record<string, string> = {
-  pulang: "Pasien dipulangkan (Pulang, Kontrol, Rujuk, atau Lanjut Rawat Inap)",
-  rawat_inap: "Pasien dilanjutkan ke perawatan rawat inap",
+  pulang: "Pasien pulang sembuh / selesai perawatan",
+  kontrol: "Pasien pulang dengan jadwal kontrol & SKDP BPJS (jika BPJS)",
+  rawat_inap: "Lanjut rawat inap, permintaan kamar & SPRI BPJS (jika BPJS)",
+  rujuk: "Rujuk ke faskes lain & Rujukan VClaim (jika BPJS)",
   aps: "Pasien pulang atas permintaan sendiri (APS)",
 };
 
@@ -129,6 +142,7 @@ export function DispositionForm({
   visitId,
   initialData,
   onSave,
+  isEmergency = false,
   readOnly = false,
   externalData,
   useExternalData = false,
@@ -140,9 +154,23 @@ export function DispositionForm({
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [pendingOrdersInfo, setPendingOrdersInfo] = useState<PendingOrdersInfo | null>(null);
 
+  const [visitServiceType, setVisitServiceType] = useState<string>("");
+  const [registrationId, setRegistrationId] = useState<number | undefined>(undefined);
+  const [isBPJS, setIsBPJS] = useState(false);
+  const [activeSEP, setActiveSEP] = useState<SEPLocal | null>(null);
+  const [activeSuratKontrol, setActiveSuratKontrol] = useState<SuratKontrolResponse | null>(null);
+  const [activeRujukanNo, setActiveRujukanNo] = useState<string>("");
+  const [activeRujukanKhususId, setActiveRujukanKhususId] = useState<string>("");
+  const [autoUpdateTglPulangSEP, setAutoUpdateTglPulangSEP] = useState(true);
+  const [sepTglPulang, setSepTglPulang] = useState(() => new Date().toISOString().split("T")[0]);
+
+  // Cancel dialog optional checkboxes
+  const [cancelFollowUpSIMRS, setCancelFollowUpSIMRS] = useState(true);
+  const [cancelBPJSSKDP, setCancelBPJSSKDP] = useState(true);
+  const [cancelBPJSRujukan, setCancelBPJSRujukan] = useState(true);
+  const [cancelBPJSSPRI, setCancelBPJSSPRI] = useState(true);
+
   const [spriResult, setSpriResult] = useState<(VClaimSPRIResponse & { id?: number }) | null>(null);
-  const [hasActiveKontrol, setHasActiveKontrol] = useState(false);
-  const [hasActiveRujukan, setHasActiveRujukan] = useState(false);
   const [patientData, setPatientData] = useState<{
     id: number;
     no_rm: string;
@@ -155,6 +183,7 @@ export function DispositionForm({
 
   const [dischargeDrawerOpen, setDischargeDrawerOpen] = useState(false);
   const [admissionDrawerOpen, setAdmissionDrawerOpen] = useState(false);
+  const [referralDrawerOpen, setReferralDrawerOpen] = useState(false);
   const [loadedDispositionData, setLoadedDispositionData] = useState<Disposition | null>(null);
 
   const isDisabled = useExternalData
@@ -164,14 +193,38 @@ export function DispositionForm({
   const { data: dispositionData } = useMasterData("disposition_type");
   const { data: dischargeConditionData } = useMasterData("discharge_condition");
 
-  const dispositionOptions = DISPOSITION_ORDER.filter(
-    (code) => !(code === "rawat_inap" && pendingOrdersInfo?.is_inpatient)
-  ).map((code) => {
+  const isInpatientVisit = Boolean(pendingOrdersInfo?.is_inpatient) || visitServiceType === "rawat_inap";
+  const isEmergencyVisit =
+    isEmergency ||
+    visitServiceType === "gawat_darurat" ||
+    visitServiceType === "emergency" ||
+    pendingOrdersInfo?.visit_type === "emergency";
+
+  const allowedDispositionOrder = isInpatientVisit
+    ? (["pulang", "kontrol", "rujuk", "aps"] as const)
+    : isEmergencyVisit
+      ? (["pulang", "rawat_inap", "rujuk", "aps"] as const)
+      : (["pulang", "kontrol", "rawat_inap", "rujuk"] as const);
+
+  const dispositionOptions = allowedDispositionOrder.map((code) => {
     const master = dispositionData.find((d) => d.code === code);
+    const dynamicDesc: Record<string, string> = {
+      pulang: "Pasien pulang sembuh / selesai perawatan",
+      kontrol: isBPJS
+        ? "Pasien pulang dengan jadwal kontrol & SKDP BPJS"
+        : "Pasien pulang dengan jadwal kontrol & antrean kontrol SIMRS",
+      rawat_inap: isBPJS
+        ? "Lanjut rawat inap, permintaan kamar & SPRI BPJS"
+        : "Lanjut rawat inap & permintaan kamar",
+      rujuk: isBPJS
+        ? "Rujuk ke faskes lain & Rujukan VClaim BPJS"
+        : "Rujuk ke faskes lain (Surat Rujukan Umum)",
+      aps: "Pasien pulang atas permintaan sendiri (APS)",
+    };
     return {
       value: code,
       label: dispositionLabels[code] || master?.name || code,
-      description: dispositionDescriptions[code] || master?.description || "",
+      description: dynamicDesc[code] || dispositionDescriptions[code] || master?.description || "",
       icon: dispositionIcons[code],
     };
   });
@@ -240,10 +293,19 @@ export function DispositionForm({
           setPendingOrdersInfo(pendingRes.data);
         }
 
+        const svcType =
+          (visitRes?.data as any)?.room?.service_type ||
+          visitRes?.data?.visit_type ||
+          pendingRes?.data?.visit_type ||
+          "";
+        setVisitServiceType(svcType);
+
         if (visitRes?.data?.registration_id) {
+          setRegistrationId(visitRes.data.registration_id);
           try {
             const regRes = await registrationApi.getById(visitRes.data.registration_id);
             const registration = regRes.data?.data;
+            setIsBPJS(registration?.payment_method === "bpjs");
             if (registration?.patient) {
               const p = registration.patient as Record<string, unknown>;
               setPatientData({
@@ -265,7 +327,7 @@ export function DispositionForm({
         }
 
         const regId = visitRes?.data?.registration_id;
-        const [spriSettled, skSettled, refSettled] = await Promise.allSettled([
+        const [spriSettled, skSettled, refSettled, sepSettled] = await Promise.allSettled([
           vclaimApi.getSPRIByVisit(visitId).catch(() =>
             regId ? vclaimApi.getSPRIByRegistration(regId) : Promise.reject()
           ),
@@ -273,7 +335,16 @@ export function DispositionForm({
             regId ? vclaimApi.getSuratKontrolByRegistration(regId) : Promise.reject()
           ),
           vclaimApi.getRujukanByVisit(visitId),
+          vclaimApi.getSEPByVisit(visitId).catch(() =>
+            regId ? vclaimApi.getSEPByRegistration(regId) : Promise.reject()
+          ),
         ]);
+
+        if (sepSettled.status === "fulfilled" && sepSettled.value?.data?.data && sepSettled.value.data.data.status !== "deleted") {
+          setActiveSEP(sepSettled.value.data.data);
+        } else {
+          setActiveSEP(null);
+        }
 
         let detectedSpri: (VClaimSPRIResponse & { id?: number }) | null = null;
         if (spriSettled.status === "fulfilled" && spriSettled.value?.data?.data && spriSettled.value.data.data.status !== "cancelled") {
@@ -296,30 +367,28 @@ export function DispositionForm({
           skSettled.status === "fulfilled" && skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled"
             ? skSettled.value.data.data
             : null;
-        const hasSK =
-          Boolean(activeSKData) ||
-          Boolean(dispRes?.data?.follow_up_registration_id);
-        setHasActiveKontrol(hasSK);
+        if (activeSKData) {
+          setActiveSuratKontrol({
+            noSuratKontrol: activeSKData.no_surat_kontrol,
+            tglRencanaKontrol: activeSKData.tgl_rencana_kontrol,
+            namaDokter: activeSKData.nama_dokter,
+            noKartu: activeSKData.no_kartu,
+            nama: activeSKData.nama,
+            kelamin: activeSKData.kelamin,
+            tglLahir: activeSKData.tgl_lahir,
+            namaDiagnosa: activeSKData.nama_diagnosa,
+          });
+        } else {
+          setActiveSuratKontrol(null);
+        }
+        const activeRefData =
+          refSettled.status === "fulfilled" && refSettled.value?.data?.data && refSettled.value.data.data.status !== "cancelled"
+            ? refSettled.value.data.data
+            : null;
+        setActiveRujukanNo(activeRefData?.no_rujukan || "");
+        setActiveRujukanKhususId(activeRefData?.khusus_id_rujukan || "");
 
-        const hasRef =
-          (refSettled.status === "fulfilled" && Boolean(refSettled.value?.data?.data && refSettled.value.data.data.status !== "cancelled")) ||
-          Boolean(dispRes?.data?.referral_facility || dispRes?.data?.referral_reason);
-        setHasActiveRujukan(hasRef);
-
-        if (!dispRes?.data?.disposition_type) {
-          const autoOutcome = detectedSpri
-            ? "rawat_inap"
-            : hasRef
-              ? "rujuk"
-              : hasSK
-                ? "kontrol"
-                : "pulang";
-          setFormData((prev) => ({
-            ...prev,
-            discharge_status: prev.discharge_status || autoOutcome,
-            follow_up_date: prev.follow_up_date || activeSKData?.tgl_rencana_kontrol || "",
-          }));
-        } else if (activeSKData?.tgl_rencana_kontrol) {
+        if (activeSKData?.tgl_rencana_kontrol) {
           setFormData((prev) => ({
             ...prev,
             follow_up_date: prev.follow_up_date || activeSKData.tgl_rencana_kontrol || "",
@@ -376,9 +445,53 @@ export function DispositionForm({
         }
       }
 
+      if (isBPJS && cancelBPJSSKDP && activeSuratKontrol?.noSuratKontrol) {
+        try {
+          await vclaimApi.deleteSuratKontrol(activeSuratKontrol.noSuratKontrol);
+          canceledItems.push(`SKDP BPJS: ${activeSuratKontrol.noSuratKontrol}`);
+          setActiveSuratKontrol(null);
+        } catch {
+          failedItems.push(`SKDP BPJS (${activeSuratKontrol.noSuratKontrol})`);
+        }
+      }
+
+      if (isBPJS && cancelBPJSRujukan && activeRujukanNo) {
+        try {
+          if (activeRujukanKhususId) {
+            await vclaimApi.deleteRujukanKhusus({
+              id_rujukan: activeRujukanKhususId,
+              no_rujukan: activeRujukanNo,
+            });
+          } else {
+            await vclaimApi.deleteRujukan(activeRujukanNo);
+          }
+          canceledItems.push(`Rujukan BPJS: ${activeRujukanNo}`);
+          setActiveRujukanNo("");
+          setActiveRujukanKhususId("");
+        } catch {
+          failedItems.push(`Rujukan BPJS (${activeRujukanNo})`);
+        }
+      }
+
+      if (isBPJS && cancelBPJSSPRI && spriResult?.noSPRI) {
+        try {
+          await vclaimApi.deleteSuratKontrol(spriResult.noSPRI);
+          await vclaimApi.cancelSPRILocal(visitId).catch(() => {});
+          canceledItems.push(`SPRI BPJS: ${spriResult.noSPRI}`);
+          setSpriResult(null);
+        } catch {
+          failedItems.push(`SPRI BPJS (${spriResult.noSPRI})`);
+        }
+      }
+
       try {
-        await medicalRecordsApi.cancelDisposition(visitId);
+        await medicalRecordsApi.cancelDisposition(visitId, {
+          cancel_follow_up: cancelFollowUpSIMRS,
+        });
         canceledItems.push("Data Disposisi");
+        if (cancelFollowUpSIMRS && (loadedDispositionData?.follow_up_registration_id || activeSuratKontrol?.noSuratKontrol)) {
+          canceledItems.push("Jadwal Kontrol SIMRS");
+        }
       } catch (err: unknown) {
         const error = err as { response?: { status?: number } };
         if (error.response?.status === 404) {
@@ -437,32 +550,6 @@ export function DispositionForm({
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const recommendedOutcome: "rawat_inap" | "rujuk" | "kontrol" | "pulang" = spriResult
-    ? "rawat_inap"
-    : hasActiveRujukan
-      ? "rujuk"
-      : hasActiveKontrol
-        ? "kontrol"
-        : "pulang";
-
-  const detectedFollowUpBanner: { type: "rawat_inap" | "rujuk" | "kontrol" | "pulang"; message: string } | null =
-    spriResult
-      ? {
-          type: "rawat_inap",
-          message: `Pasien memiliki SPRI terbit (${spriResult.noSPRI}) — Tindak lanjut otomatis diarahkan ke Rawat Inap.`,
-        }
-      : hasActiveRujukan
-        ? {
-            type: "rujuk",
-            message: "Pasien memiliki Surat Rujukan aktif — Tindak lanjut otomatis diarahkan ke Rujuk.",
-          }
-        : hasActiveKontrol
-          ? {
-              type: "kontrol",
-              message: "Pasien memiliki Surat Kontrol / Jadwal Kontrol aktif — Tindak lanjut otomatis diarahkan ke Kontrol.",
-            }
-          : null;
-
   const handleDispositionSelect = (type: string) => {
     if (type === "rawat_inap") {
       setFormData((prev) => ({
@@ -474,21 +561,42 @@ export function DispositionForm({
       return;
     }
 
-    if (type === "aps") {
+    if (type === "rujuk") {
       setFormData((prev) => ({
         ...prev,
-        disposition_type: "aps",
-        discharge_status: recommendedOutcome === "pulang" ? prev.discharge_status || "pulang" : recommendedOutcome,
+        disposition_type: "rujuk",
+        discharge_status: "rujuk",
+        referral_mode: isBPJS ? "bpjs_v2" : "manual",
+      }));
+      setReferralDrawerOpen(true);
+      return;
+    }
+
+    if (type === "kontrol") {
+      setFormData((prev) => ({
+        ...prev,
+        disposition_type: "kontrol",
+        discharge_status: "kontrol",
       }));
       setDischargeDrawerOpen(true);
       return;
     }
 
-    // type === "pulang": tentukan otomatis berdasarkan SPRI -> Rawat Inap, Rujukan -> Rujuk, Kontrol -> Kontrol, lainnya -> Pulang
+    if (type === "aps") {
+      setFormData((prev) => ({
+        ...prev,
+        disposition_type: "aps",
+        discharge_status: "pulang",
+      }));
+      setDischargeDrawerOpen(true);
+      return;
+    }
+
+    // type === "pulang"
     setFormData((prev) => ({
       ...prev,
-      disposition_type: recommendedOutcome,
-      discharge_status: recommendedOutcome,
+      disposition_type: "pulang",
+      discharge_status: "pulang",
     }));
     setDischargeDrawerOpen(true);
   };
@@ -631,7 +739,37 @@ export function DispositionForm({
       const isRujukOutcome =
         formData.disposition_type === "rujuk" || formData.discharge_status === "rujuk";
 
-      if (isKontrolOutcome && !hasActiveKontrol && (!formData.follow_up_date || !formData.follow_up_room_id)) {
+      // Otomatis Update Tanggal Pulang SEP BPJS untuk Rawat Inap jika belum di-update
+      if (isBPJS && isInpatientVisit && activeSEP?.no_sep && !activeSEP.tgl_pulang && autoUpdateTglPulangSEP) {
+        const statusPulangVClaim =
+          formData.disposition_type === "aps"
+            ? "3"
+            : formData.disposition_type === "meninggal"
+              ? "4"
+              : "1";
+        const tglPulangVal = sepTglPulang || new Date().toISOString().split("T")[0];
+        try {
+          await vclaimApi.updateTglPulangSEP2({
+            noSep: activeSEP.no_sep,
+            statusPulang: statusPulangVClaim,
+            tglPulang: tglPulangVal,
+          });
+          setActiveSEP((prev) => (prev ? { ...prev, tgl_pulang: tglPulangVal, status_pulang: statusPulangVClaim } : prev));
+        } catch (sepErr: any) {
+          const msg = sepErr?.response?.data?.error || "Gagal update tanggal pulang SEP di BPJS";
+          toast({
+            title: "Gagal Update Tanggal Pulang SEP BPJS",
+            description: `${msg}. Anda dapat mencoba lagi atau hapus centang "Otomatis Update Tanggal Pulang SEP BPJS" untuk tetap memulangkan di SIMRS.`,
+            variant: "destructive",
+          });
+          setSaving(false);
+          return;
+        }
+      }
+
+      const hasExistingSKDP = Boolean(activeSuratKontrol);
+
+      if (isKontrolOutcome && !hasExistingSKDP && (!formData.follow_up_date || !formData.follow_up_room_id)) {
         toast({
           title: "Data Kontrol Belum Lengkap",
           description: "Isi Tanggal Kontrol dan Poli Tujuan Kontrol agar pendaftaran dan antrean kontrol terbuat.",
@@ -642,7 +780,7 @@ export function DispositionForm({
       }
 
       const shouldCreateFollowUp =
-        isKontrolOutcome && (Boolean(formData.follow_up_date && formData.follow_up_room_id) || hasActiveKontrol);
+        isKontrolOutcome && (Boolean(formData.follow_up_date && formData.follow_up_room_id) || hasExistingSKDP);
 
       const payload: Record<string, unknown> = {
         disposition_type: formData.disposition_type,
@@ -681,6 +819,7 @@ export function DispositionForm({
       window.dispatchEvent(new CustomEvent("refresh-final-visit"));
 
       setDischargeDrawerOpen(false);
+      setReferralDrawerOpen(false);
       setLoadedDispositionData(response.data);
       onSave?.(response.data);
     } catch (err) {
@@ -715,20 +854,58 @@ export function DispositionForm({
               Pasien Pulang &amp; Kondisi Pemulangan
             </h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              Pilih status pemulangan pasien (<strong>Pulang</strong>, <strong>Lanjut Rawat Inap</strong>, atau <strong>APS</strong>). Opsi tindak lanjut (Pulang / Kontrol / Rujuk / Rawat Inap) dan kondisi keluar dipilih di dalam formulir.
+              {isBPJS
+                ? "Pilih status pemulangan pasien sesuai jenis kunjungan. Penerbitan SPRI / SKDP / Rujukan dan Update Tgl Pulang SEP terintegrasi langsung di dalam formulir."
+                : "Pilih status pemulangan pasien sesuai jenis kunjungan."}
             </p>
           </div>
           {!useExternalData && (
-            <span
-              className={cn(
-                "border px-2.5 py-1 text-[11px] font-mono",
-                isDisabled
-                  ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
-                  : "border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-muted-foreground"
+            <div className="flex flex-wrap items-center gap-2">
+              {isBPJS && (
+                <Badge variant="outline" className="rounded-none text-[11px] bg-blue-50 text-blue-800 border-blue-300 gap-1">
+                  <Shield className="h-3 w-3" />
+                  BPJS {activeSEP?.no_sep ? `• SEP ${activeSEP.no_sep}` : "• Tanpa SEP"}
+                </Badge>
               )}
-            >
-              {isDisabled ? "Sudah Dipulangkan" : `${dispositionOptions.length} kondisi pulang`}
-            </span>
+              {isBPJS && isInpatientVisit && activeSEP?.no_sep && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-none text-[11px]",
+                    activeSEP.tgl_pulang
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                      : "bg-amber-50 text-amber-800 border-amber-300"
+                  )}
+                >
+                  {activeSEP.tgl_pulang ? `Tgl Pulang SEP: ${activeSEP.tgl_pulang}` : "Tgl Pulang SEP: Belum"}
+                </Badge>
+              )}
+              {isBPJS && spriResult?.noSPRI && (
+                <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
+                  SPRI: {spriResult.noSPRI}
+                </Badge>
+              )}
+              {isBPJS && activeSuratKontrol?.noSuratKontrol && (
+                <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
+                  SKDP: {activeSuratKontrol.noSuratKontrol}
+                </Badge>
+              )}
+              {isBPJS && activeRujukanNo && (
+                <Badge variant="outline" className="rounded-none text-[11px] bg-emerald-50 text-emerald-700 border-emerald-300">
+                  Rujukan: {activeRujukanNo}
+                </Badge>
+              )}
+              <span
+                className={cn(
+                  "border px-2.5 py-1 text-[11px] font-mono",
+                  isDisabled
+                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                    : "border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-muted-foreground"
+                )}
+              >
+                {isDisabled ? "Sudah Dipulangkan" : `${dispositionOptions.length} opsi keluar`}
+              </span>
+            </div>
           )}
         </div>
 
@@ -824,7 +1001,7 @@ export function DispositionForm({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <p className="text-[11px] text-muted-foreground">
-                Membatalkan disposisi akan mengaktifkan kembali kunjungan ini tanpa menghapus SPRI / SKDP / Rujuk di tab RM.
+                Membatalkan disposisi akan mengaktifkan kembali kunjungan ini. Anda dapat memilih apakah jadwal kontrol SIMRS &amp; surat BPJS ikut dibatalkan.
               </p>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {(formData.disposition_type === "kontrol" || formData.discharge_status === "kontrol") &&
@@ -869,7 +1046,13 @@ export function DispositionForm({
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => setShowCancelDialog(true)}
+                  onClick={() => {
+                    setCancelFollowUpSIMRS(true);
+                    setCancelBPJSSKDP(true);
+                    setCancelBPJSRujukan(true);
+                    setCancelBPJSSPRI(true);
+                    setShowCancelDialog(true);
+                  }}
                   className="h-8 rounded-none text-xs gap-1.5 shrink-0"
                 >
                   <XCircle className="h-3.5 w-3.5" />
@@ -887,7 +1070,7 @@ export function DispositionForm({
               Pilih Kondisi Pulang Pasien
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {dispositionOptions.map((option) => {
                 const isBlockedByPending = pendingOrdersInfo?.has_pending_orders;
                 const isSelected = formData.disposition_type === option.value;
@@ -899,38 +1082,38 @@ export function DispositionForm({
                     onClick={() => handleDispositionSelect(option.value)}
                     disabled={isDisabled || isBlockedByPending || readOnly}
                     className={cn(
-                      "p-4 rounded-none border text-left transition-all flex flex-col gap-2 group",
+                      "p-4 rounded-none border text-left transition-all flex flex-col justify-between gap-3 group min-h-[112px]",
                       isSelected
                         ? "border-neutral-900 dark:border-neutral-100 bg-neutral-900/[0.04] dark:bg-white/[0.06] ring-1 ring-neutral-900 dark:ring-neutral-100"
                         : isDisabled || isBlockedByPending
                         ? "border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 opacity-50 cursor-not-allowed"
-                        : "border-neutral-200 dark:border-neutral-800 hover:border-neutral-900 dark:hover:border-neutral-100 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
+                        : "border-neutral-200 dark:border-neutral-800 bg-background hover:border-neutral-900 dark:hover:border-neutral-100 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40"
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2 text-neutral-900 dark:text-neutral-100">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={cn(
-                            "transition-colors",
-                            isSelected
-                              ? "text-neutral-900 dark:text-neutral-100"
-                              : "text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-neutral-100"
-                          )}
-                        >
-                          {option.icon}
-                        </span>
-                        <span className="text-xs font-bold uppercase tracking-wider truncate">
-                          {option.label}
-                        </span>
-                      </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={cn(
+                          "h-8 w-8 flex items-center justify-center border transition-colors shrink-0",
+                          isSelected
+                            ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
+                            : "border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-muted-foreground group-hover:border-neutral-900 group-hover:text-neutral-900 dark:group-hover:border-neutral-100 dark:group-hover:text-neutral-100"
+                        )}
+                      >
+                        {option.icon}
+                      </span>
                       <ArrowRight
                         className={cn(
-                          "h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0",
+                          "h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-1",
                           isSelected && "opacity-100 text-neutral-900 dark:text-neutral-100"
                         )}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">{option.description}</p>
+                    <div className="space-y-1">
+                      <div className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                        {option.label}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">{option.description}</p>
+                    </div>
                   </button>
                 );
               })}
@@ -939,7 +1122,7 @@ export function DispositionForm({
         )}
       </div>
 
-      {/* Discharge Drawer (Pulang / Kontrol / Rujuk / APS) */}
+      {/* Discharge Drawer (Pulang / Kontrol / APS) */}
       <DischargeDrawer
         open={dischargeDrawerOpen}
         onOpenChange={setDischargeDrawerOpen}
@@ -950,10 +1133,27 @@ export function DispositionForm({
         isDisabled={isDisabled || readOnly}
         patientData={patientData}
         dischargeConditionOptions={dischargeConditionOptions}
-        detectedFollowUp={detectedFollowUpBanner}
+        visitId={visitId}
+        isBPJS={isBPJS}
+        isRawatInap={isInpatientVisit}
+        activeSEP={activeSEP}
+        existingSuratKontrol={activeSuratKontrol}
+        onSuratKontrolCreated={(skData) => {
+          setActiveSuratKontrol(skData);
+          if (skData.tglRencanaKontrol) {
+            setFormData((prev) => ({ ...prev, follow_up_date: skData.tglRencanaKontrol }));
+          }
+        }}
+        onSuratKontrolCleared={() => {
+          setActiveSuratKontrol(null);
+        }}
+        autoUpdateTglPulangSEP={autoUpdateTglPulangSEP}
+        onAutoUpdateTglPulangSEPChange={setAutoUpdateTglPulangSEP}
+        sepTglPulang={sepTglPulang}
+        onSepTglPulangChange={setSepTglPulang}
       />
 
-      {/* Admission Drawer (Lanjut Rawat Inap) */}
+      {/* Admission Drawer (Lanjut Rawat Inap + SPRI BPJS) */}
       <AdmissionDrawer
         open={admissionDrawerOpen}
         onOpenChange={setAdmissionDrawerOpen}
@@ -964,6 +1164,27 @@ export function DispositionForm({
         isDisabled={isDisabled || readOnly}
         patientData={patientData}
         spriResult={spriResult}
+        visitId={visitId}
+        isBPJS={isBPJS}
+        activeSEP={activeSEP}
+        onSPRICreated={(spriData) => setSpriResult(spriData)}
+        onSPRICleared={() => setSpriResult(null)}
+      />
+
+      {/* Referral Drawer (Rujuk + Rujukan BPJS VClaim) */}
+      <ReferralDrawer
+        open={referralDrawerOpen}
+        onOpenChange={setReferralDrawerOpen}
+        formData={formData}
+        onFormChange={handleChange}
+        onSubmit={handleSubmit}
+        saving={saving}
+        isDisabled={isDisabled || readOnly}
+        visitId={visitId}
+        registrationId={registrationId}
+        isBPJS={isBPJS}
+        activeSEP={isBPJS ? activeSEP : null}
+        patientData={patientData}
       />
 
       {/* Cancel Disposition Dialog */}
@@ -995,9 +1216,97 @@ export function DispositionForm({
                 </ul>
               </div>
 
+              {(Boolean(loadedDispositionData?.follow_up_registration_id) ||
+                (isBPJS && (Boolean(activeSuratKontrol?.noSuratKontrol) || Boolean(activeRujukanNo) || Boolean(spriResult?.noSPRI)))) && (
+                <div className="border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                    Opsi Pembatalan Dokumen &amp; Jadwal Terkait
+                  </div>
+
+                  {(Boolean(loadedDispositionData?.follow_up_registration_id) ||
+                    (isBPJS && Boolean(activeSuratKontrol?.noSuratKontrol))) && (
+                    <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+                      <Checkbox
+                        checked={cancelFollowUpSIMRS}
+                        onCheckedChange={(checked) => setCancelFollowUpSIMRS(Boolean(checked))}
+                        disabled={canceling}
+                        className="mt-0.5"
+                      />
+                      <span className="leading-snug">
+                        <span className="font-medium text-foreground">
+                          Batalkan Jadwal Kontrol SIMRS
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Membatalkan pendaftaran kontrol, kunjungan kontrol, dan antrean kontrol yang belum dilayani.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+
+                  {isBPJS && activeSuratKontrol?.noSuratKontrol && (
+                    <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+                      <Checkbox
+                        checked={cancelBPJSSKDP}
+                        onCheckedChange={(checked) => setCancelBPJSSKDP(Boolean(checked))}
+                        disabled={canceling}
+                        className="mt-0.5"
+                      />
+                      <span className="leading-snug">
+                        <span className="font-medium text-foreground">
+                          Hapus Surat Kontrol / SKDP BPJS{" "}
+                          <span className="font-mono text-[11px]">({activeSuratKontrol.noSuratKontrol})</span>
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Menghapus SKDP di BPJS VClaim dan membatalkan data lokal.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+
+                  {isBPJS && activeRujukanNo && (
+                    <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+                      <Checkbox
+                        checked={cancelBPJSRujukan}
+                        onCheckedChange={(checked) => setCancelBPJSRujukan(Boolean(checked))}
+                        disabled={canceling}
+                        className="mt-0.5"
+                      />
+                      <span className="leading-snug">
+                        <span className="font-medium text-foreground">
+                          Hapus Surat Rujukan BPJS{" "}
+                          <span className="font-mono text-[11px]">({activeRujukanNo})</span>
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Menghapus rujukan keluar di BPJS VClaim dan membatalkan data lokal.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+
+                  {isBPJS && spriResult?.noSPRI && (
+                    <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+                      <Checkbox
+                        checked={cancelBPJSSPRI}
+                        onCheckedChange={(checked) => setCancelBPJSSPRI(Boolean(checked))}
+                        disabled={canceling}
+                        className="mt-0.5"
+                      />
+                      <span className="leading-snug">
+                        <span className="font-medium text-foreground">
+                          Hapus SPRI BPJS{" "}
+                          <span className="font-mono text-[11px]">({spriResult.noSPRI})</span>
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Menghapus SPRI di BPJS VClaim dan membatalkan data lokal.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                <strong>Catatan:</strong> Surat SPRI, SKDP / Kontrol, dan Rujukan yang sudah diterbitkan di tab{" "}
-                <strong>SPRI / SKDP / Rujuk</strong> tidak akan ikut terhapus.
+                <strong>Catatan:</strong> Hilangkan centang pada opsi di atas jika Anda hanya ingin mengoreksi RM tanpa menghapus surat BPJS atau jadwal kontrol yang sudah terbit.
               </p>
             </div>
 

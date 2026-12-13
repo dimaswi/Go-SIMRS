@@ -615,6 +615,47 @@ export interface MCUCertificate {
   updated_at?: string;
 }
 
+export interface OpnameCertificate {
+  id: number;
+  visit_id: number;
+  letter_number?: string;
+  admission_date: string;
+  discharge_date?: string;
+  room_name?: string;
+  diagnosis?: string;
+  purpose?: string;
+  institution?: string;
+  notes?: string;
+  status?: string;
+  issued_by_id?: number;
+  issued_by?: { id: number; nama_lengkap: string };
+  issued_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CompanionCertificate {
+  id: number;
+  visit_id: number;
+  letter_number?: string;
+  companion_name: string;
+  companion_nik?: string;
+  companion_birth_date?: string;
+  companion_address?: string;
+  relationship?: string;
+  companion_institution?: string;
+  start_date: string;
+  end_date?: string;
+  room_name?: string;
+  notes?: string;
+  status?: string;
+  issued_by_id?: number;
+  issued_by?: { id: number; nama_lengkap: string };
+  issued_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface VisitMedicineItemSummary {
   id: number;
   visit_id: number;
@@ -826,8 +867,12 @@ export const medicalRecordsApi = {
   saveBodyMarkers: async (visitId: number, data: Pick<BodyMarkerData, 'items'>) => {
     return api.post<BodyMarkerData>(`/visits/${visitId}/body-markers`, data);
   },
-  cancelDisposition: async (visitId: number) => {
-    return api.delete<{ message: string }>(`/visits/${visitId}/disposition`);
+  cancelDisposition: async (visitId: number, options?: { cancel_follow_up?: boolean }) => {
+    const params =
+      options && typeof options.cancel_follow_up === 'boolean'
+        ? { cancel_follow_up: String(options.cancel_follow_up) }
+        : undefined;
+    return api.delete<{ message: string }>(`/visits/${visitId}/disposition`, { params });
   },
   saveVisitFollowUp: async (visitId: number, data: {
     follow_up_date?: string;
@@ -956,6 +1001,28 @@ export const medicalRecordsApi = {
   },
   deleteMCUCertificate: async (visitId: number, certId: number) => {
     return api.delete(`/visits/${visitId}/mcu-certificate/${certId}`);
+  },
+
+  // Opname Certificate - Surat Keterangan Opname
+  getOpnameCertificates: async (visitId: number) => {
+    return api.get<OpnameCertificate[]>(`/visits/${visitId}/opname-certificates`);
+  },
+  saveOpnameCertificate: async (visitId: number, data: Partial<OpnameCertificate>) => {
+    return api.post<OpnameCertificate>(`/visits/${visitId}/opname-certificate`, data);
+  },
+  deleteOpnameCertificate: async (visitId: number, certId: number) => {
+    return api.delete(`/visits/${visitId}/opname-certificate/${certId}`);
+  },
+
+  // Companion Certificate - Surat Keterangan Menunggui
+  getCompanionCertificates: async (visitId: number) => {
+    return api.get<CompanionCertificate[]>(`/visits/${visitId}/companion-certificates`);
+  },
+  saveCompanionCertificate: async (visitId: number, data: Partial<CompanionCertificate>) => {
+    return api.post<CompanionCertificate>(`/visits/${visitId}/companion-certificate`, data);
+  },
+  deleteCompanionCertificate: async (visitId: number, certId: number) => {
+    return api.delete(`/visits/${visitId}/companion-certificate/${certId}`);
   },
   getPatientHistory: async (patientId: number) => {
     return api.get<PatientMedicalHistoryResponse>(`/patients/${patientId}/medical-history`);

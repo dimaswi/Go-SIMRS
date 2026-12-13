@@ -90,6 +90,7 @@ import {
   Hash,
   Volume2,
   Trash2,
+  Calendar,
 } from 'lucide-react';
 import { queueSharedAnnouncement } from '@/lib/shared-queue-announcer';
 import { spellQueueNumberForSpeech } from '@/components/queue-display/display-media-panel';
@@ -310,10 +311,10 @@ export default function BillingShow() {
     }).format(value);
   };
 
-  const formatDateShort = (dateString?: string) => {
+  const formatDateTime = (dateString?: string) => {
     if (!dateString) return '-';
     try {
-      return format(parseISO(dateString), 'dd MMM yyyy', { locale: id });
+      return format(parseISO(dateString), 'dd MMM yyyy HH:mm', { locale: id });
     } catch {
       return '-';
     }
@@ -510,7 +511,7 @@ export default function BillingShow() {
   };
 
   const handlePrintBilling = async (
-    mode?: 'per_visit' | 'combined' | 'kwitansi' | 'thermal80',
+    mode?: 'per_visit' | 'per_date' | 'combined' | 'kwitansi' | 'thermal80',
     visitId?: number,
     payerFilter?: 'self_pay'
   ) => {
@@ -518,7 +519,7 @@ export default function BillingShow() {
     setPrinting(true);
     try {
       const options: { mode?: string; visit_id?: number; payer_filter?: 'self_pay' } = {};
-      if (mode === 'per_visit' || mode === 'kwitansi' || mode === 'thermal80') options.mode = mode;
+      if (mode === 'per_visit' || mode === 'per_date' || mode === 'kwitansi' || mode === 'thermal80') options.mode = mode;
       if (visitId) options.visit_id = visitId;
       if (payerFilter) options.payer_filter = payerFilter;
       await printApi.billing(billing.id, Object.keys(options).length > 0 ? options : undefined);
@@ -591,15 +592,19 @@ export default function BillingShow() {
     }
   };
 
-  const handleToggleItemPayer = async (item: any) => {
+  const handleChangeItemPayer = async (item: any, targetPayer: 'inherit' | 'bpjs' | 'self_pay') => {
     if (!billing) return;
-    const nextPayer = isItemSelfPay(item) ? 'inherit' : 'self_pay';
     try {
-      const res = await billingApi.updateItemPayer(billing.id, item.id, nextPayer);
+      const res = await billingApi.updateItemPayer(billing.id, item.id, targetPayer);
       setBilling(res.data);
       toast({
         title: 'Penjamin Diperbarui',
-        description: nextPayer === 'self_pay' ? 'Item ditandai sebagai Bayar Mandiri.' : 'Item dikembalikan ke penjamin utama.',
+        description:
+          targetPayer === 'self_pay'
+            ? 'Item ditandai sebagai Bayar Mandiri.'
+            : targetPayer === 'bpjs'
+              ? 'Item ditandai sebagai Penjamin BPJS.'
+              : 'Item dikembalikan ke penjamin utama.',
       });
     } catch (error: unknown) {
       const err = error as { response?: { data?: { error?: string } } };
@@ -849,7 +854,7 @@ export default function BillingShow() {
       header: 'TGL KUNJUNGAN',
       cell: ({ row }) => {
         const v = row.original;
-        return v.start_time ? formatDateShort(v.start_time) : '-';
+        return v.start_time ? formatDateTime(v.start_time) : '-';
       }
     },
     {
@@ -884,7 +889,7 @@ export default function BillingShow() {
     {
       accessorKey: 'payment_date',
       header: 'WAKTU',
-      cell: ({ row }) => formatDateShort(row.original.payment_date)
+      cell: ({ row }) => formatDateTime(row.original.payment_date)
     },
     {
       accessorKey: 'payment_number',
@@ -1065,7 +1070,7 @@ export default function BillingShow() {
                       <p className="text-xs text-muted-foreground">Struk kasir ukuran kertas 80mm</p>
                     </div>
                   </DropdownMenuItem>
-                  {isMainPayerBPJSOrInsurance && selfPayTotal > 0 && (
+                  {selfPayTotal > 0 && coveredTotal > 0 && (
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onClick={() => handlePrintBilling('combined', undefined, 'self_pay')} disabled={printing}>
@@ -1104,6 +1109,13 @@ export default function BillingShow() {
                     <div>
                       <p className="text-sm font-medium">Cetak Rincian Per Kunjungan</p>
                       <p className="text-xs text-muted-foreground">Item dikelompokkan per visit</p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handlePrintBilling('per_date')} disabled={printing}>
+                    <Calendar className="mr-2 h-4 w-4" />
+                    <div>
+                      <p className="text-sm font-medium">Cetak Rincian Per Tanggal</p>
+                      <p className="text-xs text-muted-foreground">Item dikelompokkan per tanggal</p>
                     </div>
                   </DropdownMenuItem>
                   {allVisits.length > 1 && (
@@ -1199,6 +1211,24 @@ export default function BillingShow() {
                         <span className="text-xs text-muted-foreground line-clamp-2">{patient.alamat}</span>
                       </div>
                     )}
+                    <div className="pt-2 border-t space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Dibuat</span>
+                        <span className="text-sm">{formatDateTime(billing.generated_at || billing.created_at)}</span>
+                      </div>
+                      {billing.finalized_at && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Difinalisasi</span>
+                          <span className="text-sm">{formatDateTime(billing.finalized_at)}</span>
+                        </div>
+                      )}
+                      {billing.paid_at && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Lunas</span>
+                          <span className="text-sm text-emerald-600">{formatDateTime(billing.paid_at)}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1240,20 +1270,29 @@ export default function BillingShow() {
                         {formatCurrency(billing.remaining_amount)}
                       </span>
                     </div>
-                    {isMainPayerBPJSOrInsurance && selfPayTotal > 0 && (
+                    {selfPayTotal > 0 && (coveredTotal > 0 || selfPayRemaining <= 0) && (
                       <div className="rounded border border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30 p-2.5 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground">Ditanggung {billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi'}</span>
-                          <span className="font-mono font-medium">{formatCurrency(coveredTotal)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="font-medium text-amber-800 dark:text-amber-300">Tagihan Mandiri</span>
+                        {coveredTotal > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Ditanggung {billing.payment_method === 'insurance' ? 'Asuransi' : 'BPJS'}</span>
+                            <span className="font-mono font-medium">{formatCurrency(coveredTotal)}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                            Tagihan Umum / Mandiri
+                            {selfPayRemaining <= 0 && (
+                              <Badge className="rounded-none bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] h-4 px-1.5">
+                                Terbayar
+                              </Badge>
+                            )}
+                          </span>
                           <span className="font-mono font-semibold text-amber-800 dark:text-amber-300">{formatCurrency(selfPayTotal)}</span>
                         </div>
                         <div className="flex items-center justify-between border-t border-amber-200/70 pt-1">
                           <span className="text-muted-foreground">Sisa Mandiri</span>
                           <span className={`font-mono font-bold ${selfPayRemaining > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                            {formatCurrency(selfPayRemaining)}
+                            {selfPayRemaining > 0 ? formatCurrency(selfPayRemaining) : 'Rp 0 (Terbayar)'}
                           </span>
                         </div>
                       </div>
@@ -1313,10 +1352,11 @@ export default function BillingShow() {
                     <Table className="table-fixed w-full border-collapse" containerClassName="border-0">
                       <TableHeader className="bg-muted/30">
                         <TableRow className="text-xs hover:bg-transparent border-b">
-                          <TableHead className="text-xs font-semibold h-9 w-[33%]">Deskripsi</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 w-[15%]">Penjamin</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 w-[20%]">Oleh</TableHead>
-                          <TableHead className="text-xs font-semibold h-9 text-center w-14">Qty</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[27%]">Deskripsi</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[13%]">Penjamin</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[17%]">Oleh</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 w-[15%]">Waktu</TableHead>
+                          <TableHead className="text-xs font-semibold h-9 text-center w-12">Qty</TableHead>
                           <TableHead className="text-xs font-semibold h-9 text-right w-24">Harga</TableHead>
                           <TableHead className="text-xs font-semibold h-9 text-right w-24">Subtotal</TableHead>
                         </TableRow>
@@ -1337,7 +1377,7 @@ export default function BillingShow() {
                               {/* Visit header - show if multiple visits or cashier manual section */}
                               {(itemsByVisit.length > 1 || visitGroup.isCashierManual) && (
                                 <TableRow className="bg-primary/5 hover:bg-primary/5 border-t">
-                                  <TableCell colSpan={6} className="py-2.5 px-4">
+                                  <TableCell colSpan={7} className="py-2.5 px-4">
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
                                         {visitGroup.isCashierManual ? (
@@ -1371,7 +1411,7 @@ export default function BillingShow() {
                                 .map(([type, items]) => (
                                   <Fragment key={`${vIdx}-${type}`}>
                                     <TableRow className="bg-muted/10 hover:bg-muted/10">
-                                      <TableCell colSpan={6} className="py-1.5 px-4 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                                      <TableCell colSpan={7} className="py-1.5 px-4 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
                                         {itemTypeLabel(type)}
                                       </TableCell>
                                     </TableRow>
@@ -1407,15 +1447,21 @@ export default function BillingShow() {
                                               </div>
                                             )}
                                           </TableCell>
-                                          <TableCell className="py-2 align-top w-[15%]">
-                                            {isMainPayerBPJSOrInsurance && billing.status !== 'paid' && billing.status !== 'cancelled' && hasPermission('billing.update') ? (
+                                          <TableCell className="py-2 align-top w-[13%]">
+                                            {billing.status !== 'paid' && billing.status !== 'cancelled' && hasPermission('billing.update') ? (
                                               <Select
-                                                value={isItemSelfPay(item) ? 'self_pay' : 'inherit'}
+                                                value={
+                                                  isMainPayerBPJSOrInsurance
+                                                    ? (isItemSelfPay(item) ? 'self_pay' : 'inherit')
+                                                    : (item?.payer_type === 'bpjs' ? 'bpjs' : 'inherit')
+                                                }
                                                 onValueChange={(val) => {
-                                                  const target = val as 'inherit' | 'self_pay';
-                                                  const current = isItemSelfPay(item) ? 'self_pay' : 'inherit';
+                                                  const target = val as 'inherit' | 'bpjs' | 'self_pay';
+                                                  const current = isMainPayerBPJSOrInsurance
+                                                    ? (isItemSelfPay(item) ? 'self_pay' : 'inherit')
+                                                    : (item?.payer_type === 'bpjs' ? 'bpjs' : 'inherit');
                                                   if (target !== current) {
-                                                    handleToggleItemPayer(item);
+                                                    handleChangeItemPayer(item, target);
                                                   }
                                                 }}
                                               >
@@ -1429,10 +1475,19 @@ export default function BillingShow() {
                                                   <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                  <SelectItem value="inherit">
-                                                    {billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi'}
-                                                  </SelectItem>
-                                                  <SelectItem value="self_pay">Mandiri</SelectItem>
+                                                  {isMainPayerBPJSOrInsurance ? (
+                                                    <>
+                                                      <SelectItem value="inherit">
+                                                        {billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi'}
+                                                      </SelectItem>
+                                                      <SelectItem value="self_pay">Mandiri</SelectItem>
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <SelectItem value="inherit">Tunai / Mandiri</SelectItem>
+                                                      <SelectItem value="bpjs">BPJS</SelectItem>
+                                                    </>
+                                                  )}
                                                 </SelectContent>
                                               </Select>
                                             ) : (
@@ -1446,16 +1501,19 @@ export default function BillingShow() {
                                               >
                                                 {isItemSelfPay(item)
                                                   ? (isMainPayerBPJSOrInsurance ? 'Mandiri' : 'Tunai / Mandiri')
-                                                  : (billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi')}
+                                                  : (item?.payer_type === 'bpjs' || billing.payment_method === 'bpjs' ? 'BPJS' : 'Asuransi')}
                                               </Badge>
                                             )}
                                           </TableCell>
-                                          <TableCell className="py-2.5 align-top w-[20%]">
+                                          <TableCell className="py-2.5 align-top w-[17%]">
                                             {item.performed_by_name ? (
                                               <span className="text-xs">{item.performed_by_name}</span>
                                             ) : (
                                               <span className="text-muted-foreground">-</span>
                                             )}
+                                          </TableCell>
+                                          <TableCell className="py-2.5 align-top w-[15%] text-xs text-muted-foreground whitespace-nowrap">
+                                            {formatDateTime(item.item_time || item.created_at)}
                                           </TableCell>
                                           <TableCell className="py-2.5 text-center align-top">{item.quantity}</TableCell>
                                           <TableCell className="py-2.5 text-right font-mono align-top">{formatCurrency(item.unit_price)}</TableCell>
@@ -1544,25 +1602,37 @@ export default function BillingShow() {
           </div>
 
           <div className="space-y-4">
-            {isMainPayerBPJSOrInsurance && selfPayRemaining > 0 && (
+            {selfPayTotal > 0 && coveredTotal > 0 && (
               <div className="flex items-center justify-between rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
                 <div>
-                  <p className="font-semibold text-amber-900">Tagihan Mandiri Tersisa: {formatCurrency(selfPayRemaining)}</p>
-                  <p className="text-[11px] text-amber-700">Klik tombol di kanan untuk membayar porsi mandiri secara tunai.</p>
+                  <p className="font-semibold text-amber-900">
+                    {selfPayRemaining > 0
+                      ? `Tagihan Mandiri Tersisa: ${formatCurrency(selfPayRemaining)}`
+                      : `Tagihan Mandiri (${formatCurrency(selfPayTotal)}) — Terbayar`}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    {selfPayRemaining > 0
+                      ? 'Klik tombol di kanan untuk membayar porsi mandiri secara tunai.'
+                      : 'Porsi tagihan umum/mandiri sudah lunas.'}
+                  </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 rounded-none text-xs border-amber-400"
-                  onClick={() => {
-                    setPaymentMethod('cash');
-                    setPaymentAmount(selfPayRemaining);
-                    setReceivedAmount(selfPayRemaining);
-                  }}
-                >
-                  Isi Tagihan Mandiri
-                </Button>
+                {selfPayRemaining > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 rounded-none text-xs border-amber-400"
+                    onClick={() => {
+                      setPaymentMethod('cash');
+                      setPaymentAmount(selfPayRemaining);
+                      setReceivedAmount(selfPayRemaining);
+                    }}
+                  >
+                    Isi Tagihan Mandiri
+                  </Button>
+                ) : (
+                  <Badge className="rounded-none bg-emerald-600 text-white text-[10px]">Terbayar</Badge>
+                )}
               </div>
             )}
             {/* Payment Method */}
@@ -1576,7 +1646,7 @@ export default function BillingShow() {
                   <SelectItem value="cash">
                     <span className="flex items-center gap-2"><Banknote className="h-4 w-4" /> Tunai</span>
                   </SelectItem>
-                  {billing?.payment_method === 'bpjs' && (
+                  {(billing?.payment_method === 'bpjs' || billingItems.some((i: any) => i.payer_type === 'bpjs')) && (
                     <SelectItem value="bpjs">
                       <span className="flex items-center gap-2"><Shield className="h-4 w-4" /> BPJS Kesehatan</span>
                     </SelectItem>

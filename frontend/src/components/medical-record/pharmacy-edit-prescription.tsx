@@ -33,12 +33,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Loader2,
   Pencil,
   Pill,
@@ -50,16 +44,14 @@ import {
   Search,
   AlertCircle,
   Clock,
-  ChevronDown,
   FileText,
-  FileCheck,
-  Tag,
 } from "lucide-react";
 import { OrderDetailInfoButton } from "./order-detail-info-button";
 import { PharmacyQueueCallButton } from "./pharmacy-queue-call-button";
 import { getPharmacyOrderStatusMeta, getPharmacyItemStatusMeta } from "./pharmacy-status";
 import { cn } from "@/lib/utils";
 import { medicineOrdersApi, getPharmacyRoomMedicines } from "@/lib/api";
+import { getDoctorItemsFromOrder } from "@/lib/api/medicine-orders";
 import { printApi } from "@/lib/api/print";
 import { medicinesApi } from "@/lib/api/medicines";
 import type { Medicine } from "@/lib/api/medicines";
@@ -69,6 +61,8 @@ import {
   MEDICINE_ORDER_ITEM_TYPE_NON_RACIKAN,
   MEDICINE_ORDER_ITEM_TYPE_RACIKAN,
   RACIKAN_TYPE_OPTIONS,
+  RACIKAN_UNIT_OPTIONS,
+  normalizeRacikanUnit,
 } from "@/lib/medicine-order-racikan";
 
 interface PharmacyEditAdapter {
@@ -106,35 +100,6 @@ const getUnitPrice = (item: any): number => {
   return Number(item?.unit_price ?? item?.price ?? item?.medicine?.selling_price ?? 0);
 };
 
-
-const SIGNA_OPTIONS = [
-  "3 x 1 Setelah Makan",
-  "3 x 1 Sebelum Makan",
-  "3 x 1 Bersama Makan",
-  "2 x 1 Setelah Makan",
-  "2 x 1 Sebelum Makan",
-  "2 x 1 Pagi & Malam",
-  "1 x 1 Pagi Hari Setelah Makan",
-  "1 x 1 Malam Hari Setelah Makan",
-  "1 x 1 Sebelum Tidur",
-  "4 x 1 Setelah Makan",
-  "1 x 1 Tablet Bila Perlu (PRN)",
-  "3 x 1 Sendok Takar (5 ml)",
-  "2 x 1 Sendok Takar (5 ml)",
-  "1 x 1 Sendok Takar (5 ml)",
-  "1 x 1 Tetes Pada Mata/Telinga",
-  "2 x 1 Tetes Pada Mata/Telinga",
-  "3 x 1 Tetes Pada Mata/Telinga",
-  "Oleskan Tipis 2x Sehari (Topikal)",
-  "Oleskan Tipis 3x Sehari (Topikal)",
-  "Bila Perlu / Jika Demam (P.R.N)",
-  "Bila Nyeri (P.R.N)",
-  "Sebelum Makan",
-  "Setelah Makan",
-  "1x Sehari",
-  "2x Sehari",
-  "3x Sehari",
-].map((option) => ({ value: option, label: option }));
 
 interface RoomMedicine {
   id: number;
@@ -276,6 +241,52 @@ export function PharmacyEditPrescription({
   const [printingResep, setPrintingResep] = useState(false);
   const [printingEtiket, setPrintingEtiket] = useState(false);
 
+  const doctorSnapshotItems = useMemo(
+    () => (selectedOrder ? getDoctorItemsFromOrder(selectedOrder) : []),
+    [selectedOrder],
+  );
+
+  const combineSignaText = (freq?: string, instr?: string) => {
+    const f = (freq || "").trim();
+    const i = (instr || "").trim();
+    if (!f) return i;
+    if (!i || f.toLowerCase() === i.toLowerCase()) return f;
+    return `${f} ${i}`;
+  };
+
+  const getPrescriptionDetailLines = (
+    item: MedicineOrderItem,
+    currentInstructions: string,
+    currentFrequency: string,
+    isRacikanGroup = false,
+  ) => {
+    const doctorMatch = isRacikanGroup
+      ? doctorSnapshotItems.find(
+          (d) =>
+            (item.racikan_group && d.racikan_group === item.racikan_group) ||
+            (item.racikan_name && d.racikan_name === item.racikan_name),
+        )
+      : doctorSnapshotItems.find(
+          (d) =>
+            d.item_type !== MEDICINE_ORDER_ITEM_TYPE_RACIKAN &&
+            d.medicine_id === item.medicine_id,
+        );
+
+    const rawDoctorText = combineSignaText(doctorMatch?.frequency, doctorMatch?.instructions);
+    const doctorInstruction = rawDoctorText || "-";
+    const currentText = combineSignaText(currentFrequency, currentInstructions);
+    const isEdited =
+      Boolean(selectedOrder?.is_edited_by_pharmacy) ||
+      (Boolean(doctorMatch) && currentText !== rawDoctorText) ||
+      !doctorMatch;
+    const pharmacyInstruction = isEdited && currentText ? currentText : "-";
+
+    return {
+      doctorInstruction,
+      pharmacyInstruction,
+    };
+  };
+
   const handlePrintResep = async (
     orderToPrint?: MedicineOrder | null,
     version?: "doctor" | "edited",
@@ -324,7 +335,7 @@ export function PharmacyEditPrescription({
     name: "",
     type: RACIKAN_TYPE_OPTIONS[0],
     quantity: 1,
-    unit: "bungkus",
+    unit: "Non-DTD",
     dosage: "",
     frequency: "",
     route: "",
@@ -970,7 +981,7 @@ export function PharmacyEditPrescription({
       racikan_name: baseRow?.racikan_name || "",
       racikan_type: baseRow?.racikan_type || "",
       racikan_qty: Number(baseRow?.racikan_qty || 1),
-      racikan_unit: baseRow?.racikan_unit || "bungkus",
+      racikan_unit: normalizeRacikanUnit(baseRow?.racikan_unit),
       available_stock: stock,
       unit_price: Number(roomMedicine.unit_price || roomMedicine.price || roomMedicine.selling_price || roomMedicine.medicine.selling_price || 0),
       status: "pending",
@@ -1015,11 +1026,11 @@ export function PharmacyEditPrescription({
       toast({ variant: "destructive", title: "Nama racikan wajib diisi" });
       return;
     }
-    if (!racikanDraft.instructions.trim()) {
+    if (!racikanDraft.frequency.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi signa racikan.",
+        description: "Lengkapi Signa 1 racikan.",
       });
       return;
     }
@@ -1046,7 +1057,7 @@ export function PharmacyEditPrescription({
             quantity: Number(roomMedicine.quantity || 1),
             unit: roomMedicine.medicine.unit,
             dosage: (roomMedicine.dosage || "").trim(),
-            frequency: racikanDraft.instructions?.trim() ? racikanDraft.instructions : racikanDraft.frequency,
+            frequency: racikanDraft.frequency,
             route: "",
             duration: "",
             instructions: racikanDraft.instructions,
@@ -1056,7 +1067,7 @@ export function PharmacyEditPrescription({
             racikan_name: name,
             racikan_type: racikanDraft.type,
             racikan_qty: Math.max(1, racikanDraft.quantity || 1),
-            racikan_unit: racikanDraft.unit.trim() || "bungkus",
+            racikan_unit: normalizeRacikanUnit(racikanDraft.unit),
           }),
         ),
       );
@@ -1112,8 +1123,8 @@ export function PharmacyEditPrescription({
       toast({ variant: "destructive", title: "Dosis wajib diisi" });
       return false;
     }
-    if (!row.instructions?.trim()) {
-      toast({ variant: "destructive", title: "Signa wajib diisi" });
+    if (!row.frequency?.trim()) {
+      toast({ variant: "destructive", title: "Signa 1 wajib diisi" });
       return false;
     }
 
@@ -1126,7 +1137,7 @@ export function PharmacyEditPrescription({
           quantity: row.quantity,
           unit: row.unit,
           dosage: row.dosage,
-          frequency: row.instructions?.trim() ? row.instructions : row.frequency,
+          frequency: row.frequency,
           route: row.route,
           duration: row.duration,
           instructions: row.instructions,
@@ -1138,7 +1149,7 @@ export function PharmacyEditPrescription({
           quantity: row.quantity,
           unit: row.unit,
           dosage: row.dosage,
-          frequency: row.instructions?.trim() ? row.instructions : row.frequency,
+          frequency: row.frequency,
           route: row.route,
           duration: row.duration,
           instructions: row.instructions,
@@ -1234,7 +1245,7 @@ export function PharmacyEditPrescription({
             quantity: row.quantity,
             unit: row.unit,
             dosage: row.dosage,
-            frequency: row.instructions?.trim() ? row.instructions : row.frequency,
+            frequency: row.frequency,
             route: "",
             duration: "",
             instructions: row.instructions,
@@ -1244,7 +1255,7 @@ export function PharmacyEditPrescription({
             racikan_name: row.racikan_name || firstRow.racikan_name,
             racikan_type: row.racikan_type || firstRow.racikan_type,
             racikan_qty: Number(row.racikan_qty || firstRow.racikan_qty || 1),
-            racikan_unit: row.racikan_unit || firstRow.racikan_unit || "bungkus",
+            racikan_unit: normalizeRacikanUnit(row.racikan_unit || firstRow.racikan_unit),
           };
 
           if (item.id) {
@@ -1570,7 +1581,12 @@ export function PharmacyEditPrescription({
                                                 return sum + getUnitPrice(item) * Number(row.quantity || 0);
                                               }, 0);
                                               const groupDisabled = group.items.some((item) => Boolean(item.dispensed_qty) && item.dispensed_qty > 0);
-                                              const detailSummary = [firstRow.dosage || "-", firstRow.frequency || "-"].join(" • ");
+                                              const detailLines = getPrescriptionDetailLines(
+                                                firstItem,
+                                                firstRow.instructions,
+                                                firstRow.frequency,
+                                                true,
+                                              );
 
                                               return (
                                                 <Fragment key={group.key}>
@@ -1593,8 +1609,8 @@ export function PharmacyEditPrescription({
                                                       </button>
                                                     </td>
                                                     <td className="py-2.5 px-3">
-                                                      <p className="truncate">{detailSummary}</p>
-                                                      <p className="text-[11px] text-muted-foreground truncate">Instruksi: {firstRow.instructions || "-"}</p>
+                                                      <p className="truncate">{detailLines.doctorInstruction}</p>
+                                                      <p className="text-[11px] text-muted-foreground truncate">Edit Farmasi: {detailLines.pharmacyInstruction}</p>
                                                       {(firstRow.notes || group.sharedFields?.notes) ? (
                                                         <p className="text-[11px] text-muted-foreground truncate">Catatan: {firstRow.notes || group.sharedFields?.notes}</p>
                                                       ) : null}
@@ -1676,7 +1692,12 @@ export function PharmacyEditPrescription({
                                             const row = getRowEditData(item, actualIndex);
                                             const unitPrice = getUnitPrice(item);
                                             const itemDisabled = Boolean(item.dispensed_qty) && item.dispensed_qty > 0;
-                                            const detailSummary = [row.dosage || "-", row.frequency || "-"].join(" • ");
+                                            const detailLines = getPrescriptionDetailLines(
+                                              item,
+                                              row.instructions,
+                                              row.frequency,
+                                              false,
+                                            );
 
                                             return (
                                               <tr key={item.id || groupIndex} className="align-top bg-background">
@@ -1685,8 +1706,8 @@ export function PharmacyEditPrescription({
                                                   <p className="text-[11px] font-mono text-muted-foreground truncate">{item.medicine?.code || "-"}</p>
                                                 </td>
                                                 <td className="py-2.5 px-3">
-                                                  <p className="truncate">{detailSummary}</p>
-                                                  <p className="text-[11px] text-muted-foreground truncate">Instruksi: {row.instructions || "-"}</p>
+                                                  <p className="truncate">{detailLines.doctorInstruction}</p>
+                                                  <p className="text-[11px] text-muted-foreground truncate">Edit Farmasi: {detailLines.pharmacyInstruction}</p>
                                                 </td>
                                                 <td className="py-2.5 px-3 font-mono font-medium">{row.quantity} {row.unit || item.unit}</td>
                                                 <td className="py-2.5 px-3 text-right">
@@ -1730,82 +1751,34 @@ export function PharmacyEditPrescription({
                                   {/* Footer with total and delete button */}
                                   <div className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-8 rounded-none text-xs gap-1"
-                                            onClick={(e) => e.stopPropagation()}
-                                            disabled={printingResep}
-                                          >
-                                            {printingResep ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                                            <span>Cetak Resep</span>
-                                            <ChevronDown className="h-3 w-3 opacity-60" />
-                                          </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="start" className="w-56 rounded-none" onClick={(e) => e.stopPropagation()}>
-                                          <DropdownMenuItem
-                                            className="cursor-pointer rounded-none"
-                                            onClick={() => handlePrintResep(selectedOrder, "doctor")}
-                                          >
-                                            <FileText className="h-3.5 w-3.5 mr-2 text-blue-600" />
-                                            <div>
-                                              <div className="font-medium text-xs">Resep Dokter (Asli)</div>
-                                              <div className="text-[10px] text-muted-foreground">Sesuai resep awal dokter</div>
-                                            </div>
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            className="cursor-pointer rounded-none"
-                                            onClick={() => handlePrintResep(selectedOrder, "edited")}
-                                          >
-                                            <FileCheck className="h-3.5 w-3.5 mr-2 text-emerald-600" />
-                                            <div>
-                                              <div className="font-medium text-xs">Resep Hasil Edit (Farmasi)</div>
-                                              <div className="text-[10px] text-muted-foreground">Sesuai telaah & penyesuaian farmasi</div>
-                                            </div>
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-8 rounded-none text-xs gap-1"
-                                            onClick={(e) => e.stopPropagation()}
-                                            disabled={printingEtiket}
-                                          >
-                                            {printingEtiket ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                                            <span>Cetak Etiket</span>
-                                            <ChevronDown className="h-3 w-3 opacity-60" />
-                                          </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="start" className="w-56 rounded-none" onClick={(e) => e.stopPropagation()}>
-                                          <DropdownMenuItem
-                                            className="cursor-pointer rounded-none"
-                                            onClick={() => handlePrintEtiket(selectedOrder, "doctor")}
-                                          >
-                                            <Tag className="h-3.5 w-3.5 mr-2 text-blue-600" />
-                                            <div>
-                                              <div className="font-medium text-xs">Etiket Resep Dokter</div>
-                                              <div className="text-[10px] text-muted-foreground">Etiket resep awal dokter</div>
-                                            </div>
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            className="cursor-pointer rounded-none"
-                                            onClick={() => handlePrintEtiket(selectedOrder, "edited")}
-                                          >
-                                            <Tag className="h-3.5 w-3.5 mr-2 text-emerald-600" />
-                                            <div>
-                                              <div className="font-medium text-xs">Etiket Resep Edit (Farmasi)</div>
-                                              <div className="text-[10px] text-muted-foreground">Etiket penyesuaian farmasi</div>
-                                            </div>
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 rounded-none text-xs gap-1"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handlePrintResep(selectedOrder, "doctor");
+                                        }}
+                                        disabled={printingResep}
+                                      >
+                                        {printingResep ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                                        <span>{printingResep ? "Mencetak..." : "Cetak Resep"}</span>
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 rounded-none text-xs gap-1"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handlePrintEtiket(selectedOrder, "edited");
+                                        }}
+                                        disabled={printingEtiket}
+                                      >
+                                        {printingEtiket ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                                        <span>{printingEtiket ? "Mencetak..." : "Cetak Etiket"}</span>
+                                      </Button>
                                       {canEdit && (
                                         <Button
                                           variant="destructive"
@@ -2055,10 +2028,12 @@ export function PharmacyEditPrescription({
                               return sum + getUnitPrice(item) * Number(row.quantity || 0);
                             }, 0);
                             const groupDisabled = group.items.some((item) => Boolean(item.dispensed_qty) && item.dispensed_qty > 0);
-                            const detailSummary = [
-                              firstRow.dosage || "-",
-                              firstRow.frequency || "-",
-                            ].join(" • ");
+                            const detailLines = getPrescriptionDetailLines(
+                              firstItem,
+                              firstRow.instructions,
+                              firstRow.frequency,
+                              true,
+                            );
 
                             return (
                               <Fragment key={group.key}>
@@ -2081,8 +2056,8 @@ export function PharmacyEditPrescription({
                                     </button>
                                   </td>
                                   <td className="py-2.5 px-3">
-                                    <p className="truncate">{detailSummary}</p>
-                                    <p className="text-[11px] text-muted-foreground truncate">Instruksi: {firstRow.instructions || "-"}</p>
+                                    <p className="truncate">{detailLines.doctorInstruction}</p>
+                                    <p className="text-[11px] text-muted-foreground truncate">Edit Farmasi: {detailLines.pharmacyInstruction}</p>
                                     {(firstRow.notes || group.sharedFields?.notes) ? (
                                       <p className="text-[11px] text-muted-foreground truncate">Catatan: {firstRow.notes || group.sharedFields?.notes}</p>
                                     ) : null}
@@ -2176,7 +2151,12 @@ export function PharmacyEditPrescription({
                             : roomMedicines.find((rm) => rm.medicine.id === item.medicine_id)?.quantity || 0;
                           const unitPrice = getUnitPrice(item);
                           const itemDisabled = Boolean(item.dispensed_qty) && item.dispensed_qty > 0;
-                          const detailSummary = [row.dosage || "-", row.frequency || "-"].join(" • ");
+                          const detailLines = getPrescriptionDetailLines(
+                            item,
+                            row.instructions,
+                            row.frequency,
+                            false,
+                          );
 
                           return (
                             <tr key={item.id || groupIndex} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors align-top">
@@ -2188,8 +2168,8 @@ export function PharmacyEditPrescription({
                                 </p>
                               </td>
                               <td className="py-2.5 px-3">
-                                <p className="truncate">{detailSummary}</p>
-                                <p className="text-[11px] text-muted-foreground truncate">Instruksi: {row.instructions || "-"}</p>
+                                <p className="truncate">{detailLines.doctorInstruction}</p>
+                                <p className="text-[11px] text-muted-foreground truncate">Edit Farmasi: {detailLines.pharmacyInstruction}</p>
                                 {row.notes ? <p className="text-[11px] text-muted-foreground truncate">Catatan: {row.notes}</p> : null}
                               </td>
                               <td className="py-2.5 px-3 font-mono font-medium">{row.quantity} {row.unit || item.unit}</td>
@@ -2241,89 +2221,37 @@ export function PharmacyEditPrescription({
 
                 <div className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={printingResep || !selectedOrder}
-                          className="h-8 rounded-none text-xs gap-1.5 border-neutral-200 dark:border-neutral-800"
-                        >
-                          {printingResep ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Printer className="h-3.5 w-3.5" />
-                          )}
-                          <span>{printingResep ? "Mencetak..." : "Cetak Resep"}</span>
-                          <ChevronDown className="h-3 w-3 opacity-60" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-60 rounded-none">
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 rounded-none"
-                          onClick={() => handlePrintResep(selectedOrder, "doctor")}
-                        >
-                          <FileText className="h-4 w-4 mr-2.5 text-blue-600 shrink-0" />
-                          <div>
-                            <div className="font-medium text-xs">Cetak Resep Dokter (Asli)</div>
-                            <div className="text-[10px] text-muted-foreground">Sesuai resep awal dokter</div>
-                          </div>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 rounded-none"
-                          onClick={() => handlePrintResep(selectedOrder, "edited")}
-                        >
-                          <FileCheck className="h-4 w-4 mr-2.5 text-emerald-600 shrink-0" />
-                          <div>
-                            <div className="font-medium text-xs">Cetak Resep yang Diedit (Farmasi)</div>
-                            <div className="text-[10px] text-muted-foreground">Sesuai telaah & penyesuaian farmasi</div>
-                          </div>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={printingResep || !selectedOrder}
+                      onClick={() => handlePrintResep(selectedOrder, "doctor")}
+                      className="h-8 rounded-none text-xs gap-1.5 border-neutral-200 dark:border-neutral-800"
+                    >
+                      {printingResep ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Printer className="h-3.5 w-3.5" />
+                      )}
+                      <span>{printingResep ? "Mencetak..." : "Cetak Resep"}</span>
+                    </Button>
 
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={printingEtiket || !selectedOrder}
-                          className="h-8 rounded-none text-xs gap-1.5 border-neutral-200 dark:border-neutral-800"
-                        >
-                          {printingEtiket ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Printer className="h-3.5 w-3.5" />
-                          )}
-                          <span>{printingEtiket ? "Mencetak..." : "Cetak Etiket"}</span>
-                          <ChevronDown className="h-3 w-3 opacity-60" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-60 rounded-none">
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 rounded-none"
-                          onClick={() => handlePrintEtiket(selectedOrder, "doctor")}
-                        >
-                          <Tag className="h-4 w-4 mr-2.5 text-blue-600 shrink-0" />
-                          <div>
-                            <div className="font-medium text-xs">Cetak Etiket Resep Dokter</div>
-                            <div className="text-[10px] text-muted-foreground">Etiket sesuai resep awal dokter</div>
-                          </div>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 rounded-none"
-                          onClick={() => handlePrintEtiket(selectedOrder, "edited")}
-                        >
-                          <Tag className="h-4 w-4 mr-2.5 text-emerald-600 shrink-0" />
-                          <div>
-                            <div className="font-medium text-xs">Cetak Etiket Resep Edit (Farmasi)</div>
-                            <div className="text-[10px] text-muted-foreground">Etiket sesuai resep telaah farmasi</div>
-                          </div>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={printingEtiket || !selectedOrder}
+                      onClick={() => handlePrintEtiket(selectedOrder, "edited")}
+                      className="h-8 rounded-none text-xs gap-1.5 border-neutral-200 dark:border-neutral-800"
+                    >
+                      {printingEtiket ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Printer className="h-3.5 w-3.5" />
+                      )}
+                      <span>{printingEtiket ? "Mencetak..." : "Cetak Etiket"}</span>
+                    </Button>
                     {canEdit && (
                       <Button
                         variant={rmDuplicateMode ? "destructive" : "outline"}
@@ -2480,7 +2408,7 @@ export function PharmacyEditPrescription({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Jumlah Hasil</Label>
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Hasil yang Diinginkan</Label>
                     <Input
                       type="number"
                       min={1}
@@ -2491,25 +2419,47 @@ export function PharmacyEditPrescription({
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Satuan Hasil</Label>
-                    <Input
-                      className="h-9 rounded-none text-xs"
-                      value={racikanDraft.unit}
-                      onChange={(e) => setRacikanDraft((prev) => ({ ...prev, unit: e.target.value }))}
-                    />
+                    <Select
+                      value={normalizeRacikanUnit(racikanDraft.unit)}
+                      onValueChange={(value) => setRacikanDraft((prev) => ({ ...prev, unit: value }))}
+                    >
+                      <SelectTrigger className="h-9 rounded-none text-xs">
+                        <SelectValue placeholder="Pilih satuan" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-none">
+                        {RACIKAN_UNIT_OPTIONS.map((option) => (
+                          <SelectItem key={`pharm-racikan-unit-${option}`} value={option} className="text-xs">
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa</Label>
-                    <Combobox allowCustomValue
-                      options={SIGNA_OPTIONS}
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 1</Label>
+                    <Input
+                      value={racikanDraft.frequency}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setRacikanDraft((prev) => ({ ...prev, frequency: value }));
+                      }}
+                      placeholder="Contoh: 3 x 1"
+                      className="h-9 rounded-none text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 2</Label>
+                    <Input
                       value={racikanDraft.instructions}
-                      onValueChange={(value) => setRacikanDraft((prev) => ({ ...prev, instructions: value, frequency: value }))}
-                      placeholder="Pilih atau ketik signa (contoh: 3 x 1 Setelah Makan)"
-                      searchPlaceholder="Cari atau ketik signa..."
-                      emptyText="Tekan enter untuk menggunakan signa ini"
-                      className="w-full h-9 rounded-none text-xs"
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setRacikanDraft((prev) => ({ ...prev, instructions: value }));
+                      }}
+                      placeholder="Contoh: Setelah Makan"
+                      className="h-9 rounded-none text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -2678,7 +2628,7 @@ export function PharmacyEditPrescription({
               <div className="min-w-0 text-left">
                 <DialogTitle className="text-sm font-bold tracking-tight">Edit Detail Obat</DialogTitle>
                 <DialogDescription className="text-[11px]">
-                  Ubah obat, jumlah, dosis, signa, dan catatan tambahan dari tombol aksi.
+                  Ubah obat, jumlah, signa, dan catatan tambahan dari tombol aksi.
                 </DialogDescription>
               </div>
             </div>
@@ -2720,7 +2670,7 @@ export function PharmacyEditPrescription({
                     className="w-full h-9 rounded-none text-xs"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 md:col-span-2">
                   <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Jumlah</Label>
                   <Input
                     type="number"
@@ -2739,32 +2689,29 @@ export function PharmacyEditPrescription({
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Dosis</Label>
+                  <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 1</Label>
                   <Input
-                    className="h-9 rounded-none text-xs"
-                    value={editingItemRow.dosage}
+                    value={editingItemRow.frequency}
                     onChange={(e) => {
                       if (editingItemRowKey === null) return;
-                      updateRowEdit(editingItemRowKey, "dosage", e.target.value);
+                      updateRowEdit(editingItemRowKey, "frequency", e.target.value);
                     }}
+                    placeholder="Contoh: 3 x 1"
                     disabled={editingItemLocked}
+                    className="h-9 rounded-none text-xs"
                   />
                 </div>
-                <div className="space-y-1.5 md:col-span-2">
-                  <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa</Label>
-                  <Combobox allowCustomValue
-                    options={SIGNA_OPTIONS}
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 2</Label>
+                  <Input
                     value={editingItemRow.instructions}
-                    onValueChange={(value) => {
+                    onChange={(e) => {
                       if (editingItemRowKey === null) return;
-                      updateRowEdit(editingItemRowKey, "instructions", value);
-                      updateRowEdit(editingItemRowKey, "frequency", value);
+                      updateRowEdit(editingItemRowKey, "instructions", e.target.value);
                     }}
-                    placeholder="Pilih atau ketik signa (contoh: 3 x 1 Setelah Makan)"
-                    searchPlaceholder="Cari atau ketik signa..."
-                    emptyText="Tekan enter untuk menggunakan signa ini"
+                    placeholder="Contoh: Setelah Makan"
                     disabled={editingItemLocked}
-                    className="w-full h-9 rounded-none text-xs"
+                    className="h-9 rounded-none text-xs"
                   />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
@@ -2874,7 +2821,7 @@ export function PharmacyEditPrescription({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Jumlah Hasil</Label>
+                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Hasil yang Diinginkan</Label>
                       <Input
                         type="number"
                         min={1}
@@ -2886,30 +2833,44 @@ export function PharmacyEditPrescription({
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Satuan Hasil</Label>
-                      <Input
-                        className="h-9 rounded-none text-xs"
-                        value={editingRacikanRow.racikan_unit || "bungkus"}
-                        onChange={(e) => updateRacikanGroupEdit(editingRacikanItems, "racikan_unit", e.target.value)}
+                      <Select
+                        value={normalizeRacikanUnit(editingRacikanRow.racikan_unit)}
+                        onValueChange={(value) => updateRacikanGroupEdit(editingRacikanItems, "racikan_unit", value)}
                         disabled={editingRacikanLocked}
-                      />
+                      >
+                        <SelectTrigger className="h-9 rounded-none text-xs">
+                          <SelectValue placeholder="Pilih satuan" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-none">
+                          {RACIKAN_UNIT_OPTIONS.map((option) => (
+                            <SelectItem key={`pharm-edit-racikan-unit-${option}`} value={option} className="text-xs">
+                              {option}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa</Label>
-                      <Combobox allowCustomValue
-                        options={SIGNA_OPTIONS}
-                        value={editingRacikanRow.instructions}
-                        onValueChange={(value) => {
-                          updateRacikanGroupEdit(editingRacikanItems, "instructions", value);
-                          updateRacikanGroupEdit(editingRacikanItems, "frequency", value);
-                        }}
-                        placeholder="Pilih atau ketik signa (contoh: 3 x 1 Setelah Makan)"
-                        searchPlaceholder="Cari atau ketik signa..."
-                        emptyText="Tekan enter untuk menggunakan signa ini"
+                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 1</Label>
+                      <Input
+                        value={editingRacikanRow.frequency}
+                        onChange={(e) => updateRacikanGroupEdit(editingRacikanItems, "frequency", e.target.value)}
+                        placeholder="Contoh: 3 x 1"
                         disabled={editingRacikanLocked}
-                        className="w-full h-9 rounded-none text-xs"
+                        className="h-9 rounded-none text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Signa 2</Label>
+                      <Input
+                        value={editingRacikanRow.instructions}
+                        onChange={(e) => updateRacikanGroupEdit(editingRacikanItems, "instructions", e.target.value)}
+                        placeholder="Contoh: Setelah Makan"
+                        disabled={editingRacikanLocked}
+                        className="h-9 rounded-none text-xs"
                       />
                     </div>
                     <div className="space-y-1.5">

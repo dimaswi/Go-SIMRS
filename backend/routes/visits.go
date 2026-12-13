@@ -145,6 +145,18 @@ func SetupVisitRoutes(r *gin.Engine) {
 		visits.PUT("/:id/mcu-certificate", middleware.RequirePermission("medical_records.sick_letter"), handlers.SaveMCUCertificate)
 		visits.DELETE("/:id/mcu-certificate/:certId", middleware.RequirePermission("medical_records.sick_letter"), handlers.DeleteMCUCertificate)
 
+		// Opname Certificate - Surat Keterangan Opname
+		visits.GET("/:id/opname-certificates", middleware.RequirePermission("medical_records.view"), handlers.GetOpnameCertificates)
+		visits.POST("/:id/opname-certificate", middleware.RequirePermission("medical_records.sick_letter"), handlers.SaveOpnameCertificate)
+		visits.PUT("/:id/opname-certificate", middleware.RequirePermission("medical_records.sick_letter"), handlers.SaveOpnameCertificate)
+		visits.DELETE("/:id/opname-certificate/:certId", middleware.RequirePermission("medical_records.sick_letter"), handlers.DeleteOpnameCertificate)
+
+		// Companion Certificate - Surat Keterangan Menunggui
+		visits.GET("/:id/companion-certificates", middleware.RequirePermission("medical_records.view"), handlers.GetCompanionCertificates)
+		visits.POST("/:id/companion-certificate", middleware.RequirePermission("medical_records.sick_letter"), handlers.SaveCompanionCertificate)
+		visits.PUT("/:id/companion-certificate", middleware.RequirePermission("medical_records.sick_letter"), handlers.SaveCompanionCertificate)
+		visits.DELETE("/:id/companion-certificate/:certId", middleware.RequirePermission("medical_records.sick_letter"), handlers.DeleteCompanionCertificate)
+
 		// Medical Record Edit Logs - Log Edit RM setelah pasien pulang
 		visits.GET("/:id/edit-logs", middleware.RequirePermission("medical_records.view"), handlers.GetMedicalRecordEditLogs)
 		visits.POST("/:id/edit-logs", middleware.RequirePermission("medical_records.view"), handlers.CreateMedicalRecordEditLog)

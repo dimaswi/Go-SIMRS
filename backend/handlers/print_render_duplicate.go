@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"starter/backend/database"
 	"starter/backend/models"
 	"strconv"
@@ -544,6 +545,8 @@ func printBillingImpl(c *gin.Context) {
 	}
 	if visitFilter != "" {
 		headerSubtitle += " (Per Kunjungan)"
+	} else if printMode == "per_date" {
+		headerSubtitle += " (Rincian Per Tanggal)"
 	}
 	if payerFilter == "self_pay" {
 		headerSubtitle += " | Tagihan Mandiri"
@@ -768,6 +771,85 @@ func printBillingImpl(c *gin.Context) {
 				}
 			}
 		}
+	} else if printMode == "per_date" {
+		// === PER DATE MODE: group items chronologically by date, then by type within each date ===
+		type dateGroup struct {
+			dateKey string
+			date    time.Time
+			items   []models.BillingItem
+			total   float64
+		}
+		dateMap := map[string]*dateGroup{}
+
+		for _, item := range billing.Items {
+			t := item.CreatedAt
+			if item.ItemTime != nil && !item.ItemTime.IsZero() {
+				t = *item.ItemTime
+			}
+			localTime := t.In(time.Local)
+			dateKey := localTime.Format("2006-01-02")
+			if _, ok := dateMap[dateKey]; !ok {
+				dateMap[dateKey] = &dateGroup{
+					dateKey: dateKey,
+					date:    localTime,
+				}
+			}
+			g := dateMap[dateKey]
+			g.items = append(g.items, item)
+			g.total += item.Subtotal
+		}
+
+		dateKeys := make([]string, 0, len(dateMap))
+		for k := range dateMap {
+			dateKeys = append(dateKeys, k)
+		}
+		sort.Strings(dateKeys)
+
+		for _, dk := range dateKeys {
+			g := dateMap[dk]
+
+			// Date header row
+			dateLabel := "Tanggal: " + formatDateIndonesian(g.date)
+			pdf.SetFont("Arial", "B", 9)
+			pdf.SetFillColor(220, 235, 250)
+			pdf.CellFormat(140, 6, dateLabel, "1", 0, "L", true, 0, "")
+			pdf.CellFormat(40, 6, formatCurrency(g.total), "1", 1, "R", true, 0, "")
+			pdf.SetFont("Arial", "", 9)
+
+			// Group items within date by type
+			itemTypes := []string{"registration", "procedure", "radiology", "laboratory", "consultation", "medicine", "room", "other"}
+			for _, it := range itemTypes {
+				var typeItems []models.BillingItem
+				for _, item := range g.items {
+					if item.ItemType == it {
+						typeItems = append(typeItems, item)
+					}
+				}
+				if len(typeItems) == 0 {
+					continue
+				}
+
+				// Type sub-header
+				pdf.SetFont("Arial", "B", 8)
+				pdf.SetFillColor(248, 248, 248)
+				label := itemTypeLabels[it]
+				if label == "" {
+					label = it
+				}
+				pdf.CellFormat(180, 5, "  "+label, "LR", 1, "L", true, 0, "")
+				pdf.SetFont("Arial", "", 9)
+
+				for _, item := range typeItems {
+					pdf.CellFormat(10, 6, fmt.Sprintf("%d", no), "1", 0, "C", false, 0, "")
+					desc := truncateText(item.Description, 50)
+					pdf.CellFormat(80, 6, desc, "1", 0, "L", false, 0, "")
+					pdf.CellFormat(15, 6, formatNumber(float64(item.Quantity)), "1", 0, "C", false, 0, "")
+					pdf.CellFormat(35, 6, formatCurrency(item.UnitPrice), "1", 0, "R", false, 0, "")
+					pdf.CellFormat(40, 6, formatCurrency(item.Subtotal), "1", 1, "R", false, 0, "")
+					no++
+				}
+			}
+		}
 	} else {
 		// === DEFAULT MODE: group items by type ===
 		itemTypes := []string{"registration", "procedure", "radiology", "laboratory", "consultation", "medicine", "room", "other"}
@@ -857,6 +939,8 @@ func printBillingImpl(c *gin.Context) {
 		filename = fmt.Sprintf("Kwitansi_%s_visit_%s.pdf", billing.BillingNumber, visitFilter)
 	} else if printMode == "per_visit" {
 		filename = fmt.Sprintf("Kwitansi_%s_per_kunjungan.pdf", billing.BillingNumber)
+	} else if printMode == "per_date" {
+		filename = fmt.Sprintf("Kwitansi_%s_per_tanggal.pdf", billing.BillingNumber)
 	}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))

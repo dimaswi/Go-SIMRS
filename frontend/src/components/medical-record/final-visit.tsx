@@ -285,6 +285,7 @@ export function useFinalVisitController({
 
       await loadData();
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
+      window.dispatchEvent(new CustomEvent("refresh-final-visit"));
       if (onVisitUpdate) {
         onVisitUpdate();
       }
@@ -323,6 +324,7 @@ export function useFinalVisitController({
 
       await loadData();
       window.dispatchEvent(new CustomEvent("refresh-print-options"));
+      window.dispatchEvent(new CustomEvent("refresh-final-visit"));
       if (onVisitUpdate) {
         onVisitUpdate();
       }

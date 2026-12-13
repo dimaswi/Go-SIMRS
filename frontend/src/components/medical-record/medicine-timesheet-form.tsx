@@ -31,7 +31,7 @@ import type {
   MedicationTimesheetStatus,
 } from "@/lib/api";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indicator";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock, Loader2, Lock, Pill, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock, Eye, Loader2, Lock, Pencil, Pill, Plus, Trash2 } from "lucide-react";
 
 interface MedicineTimesheetFormProps {
   visitId: number;
@@ -83,35 +83,6 @@ const TIMESHEET_REASON_OPTIONS: TimesheetReasonOption[] = [
   { value: "patient_unavailable", label: "Pasien tidak ada di tempat" },
   { value: "other", label: "Lainnya" },
 ];
-
-const SIGNA_OPTIONS = [
-  "3 x 1 Setelah Makan",
-  "3 x 1 Sebelum Makan",
-  "3 x 1 Bersama Makan",
-  "2 x 1 Setelah Makan",
-  "2 x 1 Sebelum Makan",
-  "2 x 1 Pagi & Malam",
-  "1 x 1 Pagi Hari Setelah Makan",
-  "1 x 1 Malam Hari Setelah Makan",
-  "1 x 1 Sebelum Tidur",
-  "4 x 1 Setelah Makan",
-  "1 x 1 Tablet Bila Perlu (PRN)",
-  "3 x 1 Sendok Takar (5 ml)",
-  "2 x 1 Sendok Takar (5 ml)",
-  "1 x 1 Sendok Takar (5 ml)",
-  "1 x 1 Tetes Pada Mata/Telinga",
-  "2 x 1 Tetes Pada Mata/Telinga",
-  "3 x 1 Tetes Pada Mata/Telinga",
-  "Oleskan Tipis 2x Sehari (Topikal)",
-  "Oleskan Tipis 3x Sehari (Topikal)",
-  "Bila Perlu / Jika Demam (P.R.N)",
-  "Bila Nyeri (P.R.N)",
-  "Sebelum Makan",
-  "Setelah Makan",
-  "1x Sehari",
-  "2x Sehari",
-  "3x Sehari",
-].map((o) => ({ value: o, label: o }));
 
 const emptyEditorState: TimesheetEditorState = {
   status: "",
@@ -264,6 +235,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
   const [medicineResults, setMedicineResults] = useState<Medicine[]>([]);
   const [medicineSearch, setMedicineSearch] = useState("");
   const [medicineLoading, setMedicineLoading] = useState(false);
+  const [editingTimesheetItem, setEditingTimesheetItem] = useState<MedicationTimesheetItem | null>(null);
 
   const isSlotLockedByStop = (item: MedicationTimesheetItem, hour: number) => {
     if (!item.stopped_at) return false;
@@ -338,15 +310,22 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
           ingredients: string[];
         }>();
 
+        const orderIsRacikanOnly =
+          String(order?.prescription_type || "").toLowerCase() === "racikan" &&
+          !(order?.items || []).some((it: any) => Boolean(it?.racikan_group?.trim() || it?.racikan_name?.trim()));
+        let racikanGroupIndex = 0;
+
         for (const item of order?.items || []) {
-          if (item?.status === "cancelled" || !item?.medicine_id) continue;
+          const medId = item?.medicine_id || item?.medicine?.id;
+          if (item?.status === "cancelled" || !medId) continue;
           const isRacikan =
             item?.item_type === "racikan" ||
-            Boolean(item?.racikan_group?.trim() || item?.racikan_name?.trim());
+            Boolean(item?.racikan_group?.trim() || item?.racikan_name?.trim()) ||
+            orderIsRacikanOnly;
 
           if (isRacikan) {
-            const groupId = item.racikan_group?.trim() || item.racikan_name?.trim() || `racikan-${item.id}`;
-            const mapKey = `${order.id}::${groupId}`;
+            const rawGroupId = item.racikan_group?.trim() || item.racikan_name?.trim() || `order-${order.id}-racikan`;
+            const mapKey = `${order.id}::${rawGroupId.toLowerCase()}`;
             const ingName = item.medicine?.name || "Obat";
             const ingDose = item.dosage ? ` ${item.dosage}` : "";
             const ingLabel = `${ingName}${ingDose}`.trim();
@@ -354,10 +333,11 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
             if (existing) {
               if (ingLabel) existing.ingredients.push(ingLabel);
             } else {
+              racikanGroupIndex += 1;
               racikanGroups.set(mapKey, {
-                key: `${order.id}-racikan-${groupId}`,
+                key: `${order.id}-racikan-${racikanGroupIndex}`,
                 orderNumber,
-                firstItem: item,
+                firstItem: { ...item, medicine_id: medId },
                 racikanName: item.racikan_name?.trim() || item.racikan_group?.trim() || "Racikan",
                 racikanType: item.racikan_type?.trim() || "",
                 racikanQty: item.racikan_qty || item.quantity || 1,
@@ -369,7 +349,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
             flattened.push({
               key: `${order.id}-${item.id || flattened.length}`,
               orderNumber,
-              item,
+              item: { ...item, medicine_id: medId },
               isRacikan: false,
               displayName: item.medicine?.name || "Obat",
               quantity: item.quantity || 1,
@@ -477,7 +457,10 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
       toast({
         variant: "destructive",
         title: "Validasi",
-        description: "Pilih obat dari master obat terlebih dahulu.",
+        description:
+          itemSourceMode === "order"
+            ? "Pilih obat dari order ruangan terlebih dahulu."
+            : "Pilih obat dari master obat terlebih dahulu.",
       });
       return;
     }
@@ -488,24 +471,40 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
 
     setItemSubmitting(true);
     try {
-      await medicineOrdersApi.createTimesheetItem({
-        visit_id: visitId,
-        medicine_id: Number(itemForm.medicineId),
-        medicine_name: itemForm.medicineName.trim() || undefined,
-        quantity: Number(itemForm.quantity) || 1,
-        unit: itemForm.unit.trim() || undefined,
-        dosage: itemForm.dosage.trim() || undefined,
-        frequency: (itemForm.frequency || itemForm.instructions).trim() || undefined,
-        instructions: combinedInstructions || undefined,
-      });
+      if (editingTimesheetItem) {
+        await medicineOrdersApi.updateTimesheetItem(editingTimesheetItem.item_id, {
+          visit_id: visitId,
+          medicine_id: Number(itemForm.medicineId),
+          medicine_name: itemForm.medicineName.trim() || undefined,
+          quantity: Number(itemForm.quantity) || 1,
+          unit: itemForm.unit.trim() || undefined,
+          dosage: itemForm.dosage.trim() || undefined,
+          frequency: (itemForm.frequency || itemForm.instructions).trim(),
+          instructions: combinedInstructions,
+        });
+      } else {
+        await medicineOrdersApi.createTimesheetItem({
+          visit_id: visitId,
+          medicine_id: Number(itemForm.medicineId),
+          medicine_name: itemForm.medicineName.trim() || undefined,
+          quantity: Number(itemForm.quantity) || 1,
+          unit: itemForm.unit.trim() || undefined,
+          dosage: itemForm.dosage.trim() || undefined,
+          frequency: (itemForm.frequency || itemForm.instructions).trim() || undefined,
+          instructions: combinedInstructions || undefined,
+        });
+      }
       setIsItemDialogOpen(false);
+      setEditingTimesheetItem(null);
       resetItemForm();
       await loadTimesheet();
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.response?.data?.error || "Gagal menambahkan obat timesheet",
+        description:
+          error.response?.data?.error ||
+          (editingTimesheetItem ? "Gagal memperbarui obat timesheet" : "Gagal menambahkan obat timesheet"),
       });
     } finally {
       setItemSubmitting(false);
@@ -538,6 +537,35 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
     } finally {
       setDeletingItemId(null);
     }
+  };
+
+  const openDetailEditDialog = (item: MedicationTimesheetItem) => {
+    const freq = (item.frequency || "").trim();
+    const instr = (item.instructions || "").trim();
+    let parsedNotes = "";
+    if (instr) {
+      if (freq && instr.startsWith(`${freq} • `)) {
+        parsedNotes = instr.slice(`${freq} • `.length).trim();
+      } else if (instr !== freq) {
+        parsedNotes = instr;
+      }
+    }
+    const signaText = freq || (parsedNotes ? "" : instr);
+    setEditingTimesheetItem(item);
+    setSelectedOrderItemKey("");
+    setItemSourceMode("order");
+    setMedicineSearch("");
+    setItemForm({
+      medicineId: String(item.medicine_id),
+      medicineName: item.medicine_name || "",
+      quantity: String(item.quantity || 1),
+      unit: item.unit || "",
+      dosage: item.dosage || "",
+      frequency: signaText,
+      instructions: signaText,
+      notes: parsedNotes,
+    });
+    setIsItemDialogOpen(true);
   };
 
   const persistSelectedCell = async (clearSlot = false) => {
@@ -696,6 +724,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                 type="button"
                 className="h-8 rounded-none text-xs gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
                 onClick={() => {
+                  setEditingTimesheetItem(null);
                   resetItemForm();
                   setIsItemDialogOpen(true);
                 }}
@@ -727,7 +756,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
               <table className="w-max min-w-full text-xs">
                 <thead className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900">
                   <tr>
-                    <th className="py-2 px-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sticky left-0 bg-neutral-50 dark:bg-neutral-900 z-20 min-w-[300px] w-[300px] border-r border-neutral-200 dark:border-neutral-800">
+                    <th className="py-2 px-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sticky left-0 bg-neutral-50 dark:bg-neutral-900 z-20 w-[280px] min-w-[280px] max-w-[280px] border-r border-neutral-200 dark:border-neutral-800">
                       Obat
                     </th>
                     {TIMESHEET_HOURS.map((hour) => (
@@ -743,39 +772,56 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {timesheetItems.map((item) => (
                     <tr key={`timesheet-row-${item.item_id}`} className="align-middle hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
-                      <td className="py-2.5 px-3 align-middle border-r border-neutral-200 dark:border-neutral-800 sticky left-0 bg-background z-10 min-w-[300px] w-[300px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0 space-y-0.5">
+                      <td className="py-2.5 px-3 align-middle border-r border-neutral-200 dark:border-neutral-800 sticky left-0 bg-background z-10 w-[280px] min-w-[280px] max-w-[280px]">
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <div className="min-w-0 flex-1 overflow-hidden space-y-0.5">
                             <div className="flex items-center gap-1.5">
-                              <p className="font-medium text-xs leading-snug truncate">{item.medicine_name}</p>
+                              <p className="font-medium text-xs leading-snug truncate" title={item.medicine_name}>
+                                {item.medicine_name}
+                              </p>
                               {item.stopped_at && (
                                 <span className="inline-flex items-center border border-rose-400 bg-rose-100 text-rose-800 px-1 py-0 text-[9px] font-semibold uppercase shrink-0">
                                   STOP
                                 </span>
                               )}
                             </div>
-                            {(item.dosage || item.instructions || item.frequency) && (
-                              <p className="text-[11px] text-muted-foreground leading-tight truncate">
-                                {[item.dosage ? `Dosis: ${item.dosage}` : "", item.instructions || item.frequency].filter(Boolean).join(" • ")}
+                            {(item.instructions || item.frequency) && (
+                              <p
+                                className="text-[11px] text-muted-foreground leading-tight truncate"
+                                title={item.instructions || item.frequency}
+                              >
+                                {item.instructions || item.frequency}
                               </p>
                             )}
                           </div>
-                          {!readOnly && (
+                          <div className="flex items-center gap-0.5 shrink-0">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 rounded-none shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              disabled={deletingItemId === item.item_id}
-                              onClick={() => handleDeleteItem(item.item_id)}
+                              className="h-7 w-7 rounded-none shrink-0 text-muted-foreground hover:text-foreground"
+                              title={readOnly ? "Lihat detail obat" : "Lihat / edit detail obat"}
+                              onClick={() => openDetailEditDialog(item)}
                             >
-                              {deletingItemId === item.item_id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
+                              {readOnly ? <Eye className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
                             </Button>
-                          )}
+                            {!readOnly && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 rounded-none shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                disabled={deletingItemId === item.item_id}
+                                onClick={() => handleDeleteItem(item.item_id)}
+                              >
+                                {deletingItemId === item.item_id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </td>
                       {TIMESHEET_HOURS.map((hour) => {
@@ -1045,7 +1091,13 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
         )}
       </div>
 
-      <Dialog open={isItemDialogOpen} onOpenChange={setIsItemDialogOpen}>
+      <Dialog
+        open={isItemDialogOpen}
+        onOpenChange={(open) => {
+          setIsItemDialogOpen(open);
+          if (!open) setEditingTimesheetItem(null);
+        }}
+      >
         <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-2xl max-h-[90vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
           <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
             <div className="flex items-center gap-2.5">
@@ -1054,10 +1106,18 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
               </div>
               <div className="text-left min-w-0">
                 <DialogTitle className="text-sm font-bold uppercase tracking-tight">
-                  Tambah Obat Timesheet
+                  {editingTimesheetItem
+                    ? readOnly
+                      ? "Detail Obat Timesheet"
+                      : "Detail & Edit Obat Timesheet"
+                    : "Tambah Obat Timesheet"}
                 </DialogTitle>
                 <DialogDescription className="text-xs mt-0.5">
-                  Pilih obat dari master obat, lalu lengkapi jumlah, dosis, aturan pakai (signa), dan catatan tambahan.
+                  {editingTimesheetItem
+                    ? readOnly
+                      ? "Informasi lengkap obat dan aturan pakai pada timesheet."
+                      : "Lihat atau ganti obat, lalu lengkapi aturan pakai (signa) dan catatan tambahan."
+                    : "Pilih obat, lalu lengkapi aturan pakai (signa) dan catatan tambahan."}
                 </DialogDescription>
               </div>
             </div>
@@ -1097,15 +1157,22 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                 itemSourceMode === "master"
                   ? medicineResults.find((medicine: Medicine) => String(medicine.id) === itemForm.medicineId)
                   : selectedOrderRow?.item.medicine;
-              if (!selectedMedicine && !selectedOrderRow) return null;
-              const previewTitle = selectedOrderRow ? selectedOrderRow.displayName : selectedMedicine?.name || "";
-              const previewUnit = selectedOrderRow ? selectedOrderRow.unit : selectedMedicine?.unit || "";
+              if (!selectedMedicine && !selectedOrderRow && !editingTimesheetItem) return null;
+              const previewTitle = selectedOrderRow
+                ? selectedOrderRow.displayName
+                : selectedMedicine?.name || itemForm.medicineName || editingTimesheetItem?.medicine_name || "";
+              const previewUnit = selectedOrderRow
+                ? selectedOrderRow.unit
+                : selectedMedicine?.unit || itemForm.unit || editingTimesheetItem?.unit || "";
+              const previewCode = selectedOrderRow?.isRacikan
+                ? "RACIKAN"
+                : selectedMedicine?.code || editingTimesheetItem?.medicine_code;
               return (
                 <div className="border-l-4 border-l-neutral-900 dark:border-l-neutral-100 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-xs text-foreground truncate">{previewTitle}</p>
                     <p className="text-[11px] font-mono text-muted-foreground truncate">
-                      {selectedOrderRow?.isRacikan ? "RACIKAN" : selectedMedicine?.code}
+                      {previewCode}
                       {selectedOrderRow ? ` • ${selectedOrderRow.orderNumber}` : ""}
                       {selectedOrderRow?.subtitle ? ` • ${selectedOrderRow.subtitle}` : ""}
                       {!selectedOrderRow?.isRacikan && selectedMedicine && "form" in selectedMedicine && selectedMedicine.form ? ` • ${selectedMedicine.form}` : ""}
@@ -1133,7 +1200,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                   <Combobox
                     options={orderItemRows.map((entry) => ({
                       value: entry.key,
-                      label: `${entry.displayName} (${entry.orderNumber}${entry.subtitle ? ` • ${entry.subtitle}` : ""}${!entry.isRacikan && entry.item.dosage ? ` • ${entry.item.dosage}` : ""}${entry.item.instructions || entry.item.frequency ? ` • ${entry.item.instructions || entry.item.frequency}` : ""})`,
+                      label: `${entry.displayName} (${entry.orderNumber}${entry.subtitle ? ` • ${entry.subtitle}` : ""}${entry.isRacikan && entry.ingredientsText ? ` • ${entry.ingredientsText}` : ""}${!entry.isRacikan && entry.item.dosage ? ` • ${entry.item.dosage}` : ""}${entry.item.instructions || entry.item.frequency ? ` • ${entry.item.instructions || entry.item.frequency}` : ""})`,
                     }))}
                     value={selectedOrderItemKey}
                     onValueChange={(value) => {
@@ -1142,7 +1209,7 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                       if (!picked) return;
                       const it = picked.item;
                       setItemForm({
-                        medicineId: String(it.medicine_id),
+                        medicineId: String(it.medicine_id || it.medicine?.id || ""),
                         medicineName: picked.isRacikan ? picked.displayName : "",
                         quantity: String(picked.quantity || 1),
                         unit: picked.unit || "",
@@ -1184,42 +1251,20 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Jumlah *</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={itemForm.quantity}
-                  onChange={(event) => setItemForm((prev) => ({ ...prev, quantity: event.target.value }))}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Dosis</Label>
-                <Input
-                  value={itemForm.dosage}
-                  onChange={(event) => setItemForm((prev) => ({ ...prev, dosage: event.target.value }))}
-                  placeholder="Misal: 500 mg / 1 tablet"
-                />
-              </div>
-
               <div className="space-y-1.5 md:col-span-2">
                 <Label className="text-xs font-medium">Signa / Aturan Pakai</Label>
-                <Combobox
-                  allowCustomValue
-                  options={SIGNA_OPTIONS}
+                <Input
                   value={itemForm.instructions}
-                  onValueChange={(value) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     setItemForm((prev) => ({
                       ...prev,
                       instructions: value,
                       frequency: value,
-                    }))
-                  }
-                  placeholder="Pilih atau ketik signa (contoh: 3 x 1 Setelah Makan)"
-                  searchPlaceholder="Cari atau ketik signa..."
-                  emptyText="Tekan enter untuk menggunakan signa ini"
-                  className="w-full"
+                    }));
+                  }}
+                  placeholder="Contoh: 3 x 1 Setelah Makan"
+                  className="h-9 rounded-none text-xs"
                 />
               </div>
 
@@ -1241,21 +1286,26 @@ export function MedicineTimesheetForm({ visitId, readOnly = false }: MedicineTim
               variant="outline"
               size="sm"
               className="h-8 rounded-none px-4 text-xs"
-              onClick={() => setIsItemDialogOpen(false)}
+              onClick={() => {
+                setIsItemDialogOpen(false);
+                setEditingTimesheetItem(null);
+              }}
               disabled={itemSubmitting}
             >
-              Batal
+              {readOnly ? "Tutup" : "Batal"}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 rounded-none px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
-              onClick={() => void handleCreateItem()}
-              disabled={itemSubmitting}
-            >
-              {itemSubmitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Simpan Obat
-            </Button>
+            {!readOnly && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 rounded-none px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                onClick={() => void handleCreateItem()}
+                disabled={itemSubmitting}
+              >
+                {itemSubmitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                {editingTimesheetItem ? "Simpan Perubahan" : "Simpan Obat"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

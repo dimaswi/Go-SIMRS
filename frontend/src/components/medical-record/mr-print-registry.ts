@@ -29,6 +29,8 @@ export interface MRPrintContext {
   birthCertificates: any[];
   leaveCertificates: any[];
   mcuCertificates: any[];
+  opnameCertificates?: any[];
+  companionCertificates?: any[];
   deathCertificates: any[];
   unitTransfers: any[];
   spriDoc: any;
@@ -689,10 +691,36 @@ function buildMR39(ctx: MRPrintContext): MRPrintEntry[] {
       }),
       "",
     ).filter((entry) => entry.description !== ""),
+    ...makeCollectionEntries(
+      mr39,
+      ctx.opnameCertificates || [],
+      (cert, index) => ({
+        key: `opname-certificate-${cert.id}`,
+        title: `${mr39.title} - Surat Opname ${formatDateShort(cert.admission_date) || `#${index + 1}`}`.trim(),
+        description: "Cetak surat keterangan opname.",
+        handler: () => printApi.opnameCertificate(ctx.visitId, cert.id),
+        documentType: DOCUMENT_TYPES.OPNAME_CERTIFICATE,
+        documentId: cert.id,
+      }),
+      "",
+    ).filter((entry) => entry.description !== ""),
+    ...makeCollectionEntries(
+      mr39,
+      ctx.companionCertificates || [],
+      (cert, index) => ({
+        key: `companion-certificate-${cert.id}`,
+        title: `${mr39.title} - Surat Menunggui ${formatDateShort(cert.start_date) || `#${index + 1}`}`.trim(),
+        description: "Cetak surat keterangan menunggui pasien.",
+        handler: () => printApi.companionCertificate(ctx.visitId, cert.id),
+        documentType: DOCUMENT_TYPES.COMPANION_CERTIFICATE,
+        documentId: cert.id,
+      }),
+      "",
+    ).filter((entry) => entry.description !== ""),
   ];
 
   if (entries.length === 0) {
-    return [makeEntry(mr39, "missing-data", "Belum ada surat sakit/sehat/cuti/MCU yang tersimpan.")];
+    return [makeEntry(mr39, "missing-data", "Belum ada surat sakit/sehat/cuti/MCU/opname/menunggui yang tersimpan.")];
   }
 
   return entries;
@@ -869,6 +897,26 @@ const buildMR51: MRBuilder = (ctx) => {
       description: `Surat Keterangan MCU - ${formatDateShort(l.created_at)}`,
       handler: () => printApi.mcuCertificate(ctx.visitId, l.id),
       documentType: "mcu_certificate",
+      documentId: l.id
+    }), ""));
+  }
+
+  if (ctx.opnameCertificates && ctx.opnameCertificates.length > 0) {
+    entries.push(...makeCollectionEntries(mr51, ctx.opnameCertificates, (l) => ({
+      key: `opname-${l.id}`,
+      description: `Surat Keterangan Opname - ${formatDateShort(l.created_at)}`,
+      handler: () => printApi.opnameCertificate(ctx.visitId, l.id),
+      documentType: DOCUMENT_TYPES.OPNAME_CERTIFICATE,
+      documentId: l.id
+    }), ""));
+  }
+
+  if (ctx.companionCertificates && ctx.companionCertificates.length > 0) {
+    entries.push(...makeCollectionEntries(mr51, ctx.companionCertificates, (l) => ({
+      key: `companion-${l.id}`,
+      description: `Surat Keterangan Menunggui - ${formatDateShort(l.created_at)}`,
+      handler: () => printApi.companionCertificate(ctx.visitId, l.id),
+      documentType: DOCUMENT_TYPES.COMPANION_CERTIFICATE,
       documentId: l.id
     }), ""));
   }

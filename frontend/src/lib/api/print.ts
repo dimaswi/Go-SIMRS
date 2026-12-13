@@ -356,6 +356,20 @@ export const printApi = {
     return fetchPdf(`${BASE_URL}/mcu-certificate/${visitId}?certificate_id=${certificateId}`);
   },
 
+  /**
+   * Print Opname certificate (Surat Keterangan Opname)
+   */
+  opnameCertificate: async (visitId: number, certificateId: number) => {
+    return fetchPdf(`${BASE_URL}/opname-certificate/${visitId}?cert_id=${certificateId}`);
+  },
+
+  /**
+   * Print Companion certificate (Surat Keterangan Menunggui)
+   */
+  companionCertificate: async (visitId: number, certificateId: number) => {
+    return fetchPdf(`${BASE_URL}/companion-certificate/${visitId}?cert_id=${certificateId}`);
+  },
+
   // =========================================================================
   // E. ORDER & PENUNJANG
   // =========================================================================

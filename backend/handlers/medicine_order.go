@@ -438,7 +438,7 @@ func CreateMedicineOrder(c *gin.Context) {
 				racikanQty = 1
 			}
 			if racikanUnit == "" {
-				racikanUnit = "bungkus"
+				racikanUnit = "Non-DTD"
 			}
 		} else {
 			racikanGroup = ""
@@ -932,7 +932,7 @@ func AddMedicineOrderItem(c *gin.Context) {
 			racikanQty = 1
 		}
 		if racikanUnit == "" {
-			racikanUnit = "bungkus"
+			racikanUnit = "Non-DTD"
 		}
 	} else {
 		racikanGroup = ""
@@ -1149,7 +1149,7 @@ func UpdateMedicineOrderItem(c *gin.Context) {
 		if input.RacikanUnit != nil {
 			racikanUnit := strings.TrimSpace(*input.RacikanUnit)
 			if racikanUnit == "" {
-				racikanUnit = "bungkus"
+				racikanUnit = "Non-DTD"
 			}
 			updates["racikan_unit"] = racikanUnit
 		}

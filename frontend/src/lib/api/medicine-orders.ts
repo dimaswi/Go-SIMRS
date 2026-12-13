@@ -479,6 +479,23 @@ export const medicineOrdersApi = {
     return response;
   },
 
+  updateTimesheetItem: async (
+    itemId: number,
+    data: {
+      visit_id: number;
+      medicine_id?: number;
+      medicine_name?: string;
+      quantity?: number;
+      unit?: string;
+      dosage?: string;
+      frequency?: string;
+      instructions?: string;
+    },
+  ) => {
+    const response = await api.put<MedicationTimesheetItem>(`/medicine-orders/timesheet/item/${itemId}`, data);
+    return response;
+  },
+
   deleteTimesheetItem: async (visitId: number, itemId: number) => {
     const response = await api.delete<{ message: string }>(`/medicine-orders/timesheet/item/${itemId}?visit_id=${visitId}`);
     return response;

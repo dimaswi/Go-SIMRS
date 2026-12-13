@@ -77,6 +77,8 @@ export function MedicalRecordPrintSelect({
   const [birthCertificates, setBirthCertificates] = useState<any[]>([]);
   const [leaveCertificates, setLeaveCertificates] = useState<any[]>([]);
   const [mcuCertificates, setMcuCertificates] = useState<any[]>([]);
+  const [opnameCertificates, setOpnameCertificates] = useState<any[]>([]);
+  const [companionCertificates, setCompanionCertificates] = useState<any[]>([]);
   const [deathCertificates, setDeathCertificates] = useState<any[]>([]);
   const [unitTransfers, setUnitTransfers] = useState<any[]>([]);
   const [spriDoc, setSpriDoc] = useState<SPRILocal | null>(null);
@@ -228,6 +230,20 @@ export function MedicalRecordPrintSelect({
         setMcuCertificates(res.data || []);
       } catch {
         setMcuCertificates([]);
+      }
+
+      try {
+        const res = await medicalRecordsApi.getOpnameCertificates(visitId);
+        setOpnameCertificates(res.data || []);
+      } catch {
+        setOpnameCertificates([]);
+      }
+
+      try {
+        const res = await medicalRecordsApi.getCompanionCertificates(visitId);
+        setCompanionCertificates(res.data || []);
+      } catch {
+        setCompanionCertificates([]);
       }
 
       try {
@@ -520,6 +536,8 @@ export function MedicalRecordPrintSelect({
         birthCertificates,
         leaveCertificates,
         mcuCertificates,
+        opnameCertificates,
+        companionCertificates,
         deathCertificates,
         unitTransfers,
         spriDoc,
@@ -561,6 +579,8 @@ export function MedicalRecordPrintSelect({
       isUGDVisit,
       leaveCertificates,
       mcuCertificates,
+      opnameCertificates,
+      companionCertificates,
       medicalRecord,
       medicineOrders,
       pharmacyMedicineOrders,

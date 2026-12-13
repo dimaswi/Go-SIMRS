@@ -40,7 +40,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { medicalRecordsApi, printApi, signatureApi, DOCUMENT_TYPES } from "@/lib/api";
-import { SignaturePINDialog } from "@/components/signature/signature-pin-dialog";
+import { SignOnBehalfDialog } from "@/components/signature/sign-on-behalf-dialog";
 import { icd10Api, type ICD10 } from "@/lib/api/icd";
 import type { DeathCertificate } from "@/lib/api/medical-records";
 import { useToast } from "@/hooks/use-toast";
@@ -869,25 +869,34 @@ export function DeathCertificateForm({ visitId, deathType, onSave, onCountChange
                       </td>
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         <div className="flex justify-end gap-1">
-                          {signatureStatuses[cert.id]?.is_signed ? (
-                            <span title="Sudah ditandatangani DPJP" className="flex h-7 w-7 items-center justify-center text-emerald-600">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            </span>
-                          ) : (
-                            !readOnly && (
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7 rounded-none text-purple-600 hover:text-purple-700"
-                                onClick={() => {
-                                  setSignatureCertId(cert.id);
-                                  setShowSignatureDialog(true);
-                                }}
-                                title="TTD DPJP"
-                              >
+                          {!readOnly ? (
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className={cn(
+                                "h-7 w-7 rounded-none",
+                                signatureStatuses[cert.id]?.is_signed
+                                  ? "text-emerald-600 hover:text-emerald-700"
+                                  : "text-purple-600 hover:text-purple-700"
+                              )}
+                              onClick={() => {
+                                setSignatureCertId(cert.id);
+                                setShowSignatureDialog(true);
+                              }}
+                              title={signatureStatuses[cert.id]?.is_signed ? "Kelola / Ubah Tanda Tangan" : "Tanda Tangan"}
+                            >
+                              {signatureStatuses[cert.id]?.is_signed ? (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              ) : (
                                 <PenTool className="h-3.5 w-3.5" />
-                              </Button>
+                              )}
+                            </Button>
+                          ) : (
+                            signatureStatuses[cert.id]?.is_signed && (
+                              <span title="Sudah ditandatangani" className="flex h-7 w-7 items-center justify-center text-emerald-600">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              </span>
                             )
                           )}
                           <Button
@@ -950,15 +959,15 @@ export function DeathCertificateForm({ visitId, deathType, onSave, onCountChange
       )}
 
       {signatureCertId && (
-        <SignaturePINDialog
+        <SignOnBehalfDialog
           open={showSignatureDialog}
           onOpenChange={setShowSignatureDialog}
           documentType={DOCUMENT_TYPES.DEATH_CERTIFICATE}
           documentId={signatureCertId}
           visitId={visitId}
           documentTitle="Surat Kematian"
-          signatureSlot="right"
-          signatureRole="dpjp"
+          signerHint="Pilih penandatangan"
+          requiredSignatures={2}
           onSuccess={() => {
             checkSignature(signatureCertId);
             setSignatureCertId(null);

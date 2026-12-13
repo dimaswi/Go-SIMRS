@@ -110,8 +110,10 @@ const (
 	DocTypeHealthCertificate  = "health_certificate"  // Surat Keterangan Sehat
 	DocTypeBirthCertificate   = "birth_certificate"   // Surat Keterangan Kelahiran
 	DocTypeLeaveCertificate   = "leave_certificate"   // Surat Keterangan Cuti
-	DocTypeMCUCertificate     = "mcu_certificate"     // Surat Keterangan MCU
-	DocTypeDeathCertificate   = "death_certificate"   // Surat Kematian
+	DocTypeMCUCertificate       = "mcu_certificate"       // Surat Keterangan MCU
+	DocTypeOpnameCertificate    = "opname_certificate"    // Surat Keterangan Opname
+	DocTypeCompanionCertificate = "companion_certificate" // Surat Keterangan Menunggui
+	DocTypeDeathCertificate     = "death_certificate"     // Surat Kematian
 	DocTypeReferralLetter     = "referral_letter"     // Surat Rujukan
 	DocTypeGeneralConsent     = "general_consent"     // General Consent
 	DocTypeInformedConsent    = "informed_consent"    // Informed Consent

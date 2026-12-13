@@ -151,7 +151,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 			vclaim.GET("/sep/internal/:noSEP", handlers.VClaimGetSEPInternal)
 			vclaim.DELETE("/sep/internal", middleware.RequirePermission("registrations.delete"), handlers.VClaimDeleteSEPInternal)
 			vclaim.GET("/sep/update-tgl-pulang", handlers.VClaimGetListUpdateTglPulangSEP)
-			vclaim.PUT("/sep/update-tgl-pulang", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateTglPulangSEP2)
+			vclaim.PUT("/sep/update-tgl-pulang", middleware.RequireAnyPermission("registrations.update", "medical_records.disposition"), handlers.VClaimUpdateTglPulangSEP2)
 			vclaim.GET("/sep/suplesi-jr/:noKartu", handlers.VClaimGetSuplesiJasaRaharja)
 			vclaim.GET("/sep/kll-induk/:noKartu", handlers.VClaimGetKLLInduk)
 			vclaim.PUT("/sep/:noSEP", middleware.RequirePermission("registrations.update"), handlers.VClaimUpdateSEP)

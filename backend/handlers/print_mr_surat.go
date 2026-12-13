@@ -38,6 +38,14 @@ func PrintMR39MCUCertificate(c *gin.Context) {
 	PrintMCUCertificate(c)
 }
 
+func PrintMR39OpnameCertificate(c *gin.Context) {
+	PrintOpnameCertificate(c)
+}
+
+func PrintMR39CompanionCertificate(c *gin.Context) {
+	PrintCompanionCertificate(c)
+}
+
 func PrintMR40DeathCertificate(c *gin.Context) {
 	PrintDeathCertificate(c)
 }

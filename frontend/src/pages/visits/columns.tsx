@@ -274,22 +274,12 @@ export const createVisitColumns = ({
       header: "Ruangan / Kamar / Bed",
       cell: ({ row }) => {
         const visit = row.original;
-        const { location, roomClass, billingClass, isTitipKelas } = formatVisitRoomBed(visit);
+        const { location, roomClass } = formatVisitRoomBed(visit);
         return (
           <div className="space-y-0.5">
             <div className="text-sm">{location}</div>
-            {(roomClass || isTitipKelas) && (
-              <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-                {roomClass && <span>{roomClass}</span>}
-                {isTitipKelas && (
-                  <Badge
-                    variant="outline"
-                    className="h-4 rounded-none px-1 text-[10px] font-medium bg-amber-50 text-amber-800 border-amber-300"
-                  >
-                    Titip {billingClass && billingClass !== roomClass ? `(${billingClass})` : "Kelas"}
-                  </Badge>
-                )}
-              </div>
+            {roomClass && (
+              <div className="text-[11px] text-muted-foreground">{roomClass}</div>
             )}
           </div>
         );
@@ -307,18 +297,34 @@ export const createVisitColumns = ({
       header: "No. SEP",
       cell: ({ row }) => {
         const registration = row.original.registration;
-        // Hanya tampilkan untuk pasien BPJS
-        if (registration?.payment_method !== "bpjs") {
-          return <span className="text-muted-foreground text-xs">-</span>;
-        }
+        const { billingClass, isTitipKelas } = formatVisitRoomBed(row.original);
+        const isBpjs = registration?.payment_method === "bpjs";
         // Tampilkan hanya SEP yang benar-benar resolved dari backend, bukan raw `sep_number`
         // yang bisa tertinggal setelah SEP dibatalkan/dihapus.
         const sepNumber = row.original.sep?.no_sep || registration?.sep?.no_sep;
-        if (!sepNumber) {
-          return <span className="text-muted-foreground text-xs italic">Belum ada</span>;
+
+        if (!isBpjs && !isTitipKelas) {
+          return <span className="text-muted-foreground text-xs">-</span>;
         }
+
         return (
-          <span className="font-mono text-xs">{sepNumber}</span>
+          <div className="flex flex-col items-start gap-1 min-w-[130px]">
+            {!isBpjs ? (
+              <span className="text-muted-foreground text-xs">-</span>
+            ) : sepNumber ? (
+              <span className="font-mono text-xs whitespace-nowrap">{sepNumber}</span>
+            ) : (
+              <span className="text-muted-foreground text-xs italic whitespace-nowrap">Belum ada</span>
+            )}
+            {isTitipKelas && (
+              <Badge
+                variant="outline"
+                className="rounded-none px-1.5 py-0.5 text-[10px] leading-tight font-medium whitespace-nowrap bg-amber-50 text-amber-800 border-amber-300"
+              >
+                Titip Kelas{billingClass ? ` (${billingClass})` : ""}
+              </Badge>
+            )}
+          </div>
         );
       },
     },

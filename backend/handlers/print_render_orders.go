@@ -627,13 +627,12 @@ func printPrescriptionImpl(c *gin.Context) {
 				racType = strings.TrimSpace(racType[idx+1:])
 			}
 			if racType == "" {
-				racType = grp.racikanUnit
-			}
-			if racType == "" {
-				racType = firstComp.RacikanUnit
-			}
-			if racType == "" {
 				racType = "Pulveres"
+			}
+
+			racUnit := strings.TrimSpace(grp.racikanUnit)
+			if racUnit == "" {
+				racUnit = strings.TrimSpace(firstComp.RacikanUnit)
 			}
 
 			racQty := grp.racikanQty
@@ -647,7 +646,7 @@ func printPrescriptionImpl(c *gin.Context) {
 				racQty = 10
 			}
 
-			// Line: m.f [Jenis] No.                                         [Jumlah]
+			// Line: m.f [Jenis] [DTD jika DTD]                          [Jumlah]
 			qtyStr := fmt.Sprintf("%d", racQty)
 			pdf.SetFont("Arial", "B", 8.5)
 			qtyW := pdf.GetStringWidth(qtyStr)
@@ -659,13 +658,16 @@ func printPrescriptionImpl(c *gin.Context) {
 			pdf.SetXY(qtyX, compY+0.3)
 			pdf.CellFormat(qtyW, 3.8, qtyStr, "", 0, "R", false, 0, "")
 
-			// Left side: m.f [Jenis] No. (aligned with medicine list at X=17)
+			// Left side: m.f [Jenis] [DTD] (aligned with medicine list at X=17)
 			pdf.SetFont("Times", "BI", 9.5)
 			pdf.SetXY(17, compY+0.3)
 			pdf.CellFormat(5.5, 3.8, "m.f ", "", 0, "L", false, 0, "")
 
 			pdf.SetFont("Arial", "B", 8)
-			mfLabel := fmt.Sprintf("%s No.", racType)
+			mfLabel := racType
+			if strings.EqualFold(racUnit, "DTD") {
+				mfLabel = fmt.Sprintf("%s DTD", racType)
+			}
 			pdf.SetXY(22.5, compY+0.3)
 			pdf.CellFormat(qtyX-23.5, 3.8, mfLabel, "", 0, "L", false, 0, "")
 			pdf.SetY(compY + 4.1)

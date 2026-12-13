@@ -18,8 +18,6 @@ import {
 } from "lucide-react";
 import { medicalRecordsApi, type AssessmentPlan, type MedicalRecordSummary } from "@/lib/api/medical-records";
 import { medicalRecordEditLogApi } from "@/lib/api/visits";
-import { medicineOrdersApi } from "@/lib/api/medicine-orders";
-import { visitProceduresApi } from "@/lib/api/visit-procedures";
 import { procedureOrdersApi } from "@/lib/api/procedure-orders";
 import { useEditMode, EditModeBanner, EditConfirmDialog, PINVerificationDialog } from "./edit-mode-controller";
 import { emitMedicalRecordTabIndicator, emitMedicalRecordTabSaved, MEDICAL_RECORD_TAB_SAVED_EVENT } from "./tab-indicator";
@@ -100,9 +98,6 @@ export function AssessmentPlanForm({
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [, setSaving] = useState(false);
-  const [syncingMedicationPlan, setSyncingMedicationPlan] = useState(false);
-  const [syncingProcedurePlan, setSyncingProcedurePlan] = useState(false);
-  const [syncingConsultationPlan, setSyncingConsultationPlan] = useState(false);
   const [generatingClinicalAssessment, setGeneratingClinicalAssessment] = useState(false);
   const [syncingActivityFromSupportOrders, setSyncingActivityFromSupportOrders] = useState(false);
   const [prognosisOptions, setPrognosisOptions] = useState<string[]>(DEFAULT_PROGNOSIS_OPTIONS);
@@ -501,201 +496,6 @@ export function AssessmentPlanForm({
     }
   };
 
-  const buildMedicationPlanFromOrders = async () => {
-    const response = await medicineOrdersApi.getAll({ source_visit_id: visitId });
-    const orders = asArray<any>(response.data);
-    const activeOrders = orders.filter((order) => order?.status !== "cancelled");
-    const itemLines = activeOrders.flatMap((order) => {
-      const items = Array.isArray(order?.items) ? order.items : [];
-      return items.map((item: any) => {
-        const medicineName = item?.medicine?.name || item?.medicine_name || "Obat";
-        const dosage = item?.dosage ? `, dosis ${item.dosage}` : "";
-        const frequency = item?.frequency ? `, frekuensi ${item.frequency}` : "";
-        const duration = item?.duration ? `, durasi ${item.duration}` : "";
-        const route = item?.route ? `, rute ${item.route}` : "";
-        return `- ${medicineName}${dosage}${frequency}${route}${duration}`;
-      });
-    });
-
-    if (itemLines.length === 0) return "";
-    return ["Rencana obat (diambil dari Order Obat):", ...itemLines].join("\n");
-  };
-
-  const buildProcedurePlanFromOrders = async () => {
-    const response = await visitProceduresApi.getAll(visitId);
-    const procedures = asArray<any>(response.data);
-    const activeProcedures = procedures.filter((p) => p?.status !== "cancelled");
-    const procedureLines = activeProcedures.map((p) => {
-      const procedureName = p?.procedure?.name || "Tindakan";
-      const status = p?.status ? ` (${p.status})` : "";
-      const note = p?.notes ? ` - ${p.notes}` : "";
-      return `- ${procedureName}${status}${note}`;
-    });
-
-    if (procedureLines.length === 0) return "";
-    return ["Rencana tindakan (diambil dari Tindakan):", ...procedureLines].join("\n");
-  };
-
-  const buildConsultationPlanFromOrders = async () => {
-    const response = await procedureOrdersApi.getBySourceVisit(visitId, "consultation");
-    const orders = asArray<any>(response.data);
-    const toTimestamp = (value?: string) => {
-      if (!value) return Number.NaN;
-      const time = new Date(value).getTime();
-      return Number.isNaN(time) ? Number.NaN : time;
-    };
-
-    const getConsultationOrderTime = (order: any) => {
-      const candidates = [
-        order?.completed_at,
-        order?.consultation?.updated_at,
-        order?.consultation?.created_at,
-        order?.updated_at,
-        order?.created_at,
-      ];
-
-      for (const candidate of candidates) {
-        const ts = toTimestamp(candidate);
-        if (!Number.isNaN(ts)) return ts;
-      }
-
-      return Number.POSITIVE_INFINITY;
-    };
-
-    const activeOrders = orders
-      .filter((order) => order?.status !== "cancelled")
-      .sort((a, b) => {
-        const ta = getConsultationOrderTime(a);
-        const tb = getConsultationOrderTime(b);
-        if (ta !== tb) return ta - tb;
-        return (a?.id || 0) - (b?.id || 0);
-      });
-
-    const consultationBlocks = activeOrders.map((order, index) => {
-      const targetRoom = order?.target_room?.name ? ` ke ${order.target_room.name}` : "";
-      const consultantName = order?.consultation?.consultant?.nama_lengkap;
-      const resultSummary = order?.result_summary?.trim?.() || "";
-      const subjective = order?.consultation?.subjective?.trim?.() || "";
-      const objective = order?.consultation?.objective?.trim?.() || "";
-      const plan = order?.consultation?.plan?.trim?.() || "";
-      const recommendation = order?.consultation?.recommendation?.trim?.() || "";
-      const assessment = order?.consultation?.assessment?.trim?.() || "";
-      const baseHeader = `- Konsultasi ${index + 1}${targetRoom}${consultantName ? ` (dr. ${consultantName})` : ""}`;
-
-      if (resultSummary) {
-        const formattedSummary = resultSummary
-          .split("\n")
-          .map((line: string) => line.trim())
-          .filter(Boolean)
-          .map((line: string) => `  ${line}`)
-          .join("\n");
-        return [baseHeader, formattedSummary].join("\n");
-      }
-
-      if (subjective || objective || assessment || plan || recommendation) {
-        const answerLines = [
-          subjective ? `  S: ${subjective}` : "",
-          objective ? `  O: ${objective}` : "",
-          assessment ? `  A: ${assessment}` : "",
-          plan ? `  P: ${plan}` : "",
-          recommendation ? `  Rekomendasi: ${recommendation}` : "",
-        ].filter(Boolean);
-        return [baseHeader, ...answerLines].join("\n");
-      }
-
-      const notes = order?.clinical_notes || order?.notes || "";
-      return `${baseHeader}${notes ? `\n  Catatan order: ${notes}` : ""}`;
-    });
-
-    if (consultationBlocks.length === 0) return "";
-    return [
-      "Rencana konsultasi (diambil dari jawaban dokter konsulen):",
-      "",
-      consultationBlocks.join("\n\n"),
-    ].join("\n");
-  };
-
-  const handleSyncMedicationPlanFromOrders = async () => {
-    setSyncingMedicationPlan(true);
-    try {
-      const medicationPlan = await buildMedicationPlanFromOrders();
-      if (!medicationPlan) {
-        toast({
-          title: "Data belum tersedia",
-          description: "Belum ada data Order Obat yang bisa diambil.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setFormData((prev) => ({ ...prev, medication_plan: medicationPlan }));
-      emitMedicalRecordTabSaved("assessment-plan", false);
-      toast({ title: "Berhasil", description: "Rencana Obat diambil dari Order Obat." });
-    } catch {
-      toast({
-        title: "Gagal sinkronisasi",
-        description: "Terjadi kendala saat mengambil Order Obat.",
-        variant: "destructive",
-      });
-    } finally {
-      setSyncingMedicationPlan(false);
-    }
-  };
-
-  const handleSyncProcedurePlanFromOrders = async () => {
-    setSyncingProcedurePlan(true);
-    try {
-      const procedurePlan = await buildProcedurePlanFromOrders();
-      if (!procedurePlan) {
-        toast({
-          title: "Data belum tersedia",
-          description: "Belum ada data Tindakan yang bisa diambil.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setFormData((prev) => ({ ...prev, procedure_plan: procedurePlan }));
-      emitMedicalRecordTabSaved("assessment-plan", false);
-      toast({ title: "Berhasil", description: "Rencana Tindakan diambil dari data Tindakan." });
-    } catch {
-      toast({
-        title: "Gagal sinkronisasi",
-        description: "Terjadi kendala saat mengambil data Tindakan.",
-        variant: "destructive",
-      });
-    } finally {
-      setSyncingProcedurePlan(false);
-    }
-  };
-
-  const handleSyncConsultationPlanFromOrders = async () => {
-    setSyncingConsultationPlan(true);
-    try {
-      const consultationPlan = await buildConsultationPlanFromOrders();
-      if (!consultationPlan) {
-        toast({
-          title: "Data belum tersedia",
-          description: "Belum ada data Order Konsultasi/Jawaban Konsulen yang bisa diambil.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setFormData((prev) => ({ ...prev, consultation_plan: consultationPlan }));
-      emitMedicalRecordTabSaved("assessment-plan", false);
-      toast({ title: "Berhasil", description: "Rencana Konsultasi diambil dari jawaban dokter konsulen." });
-    } catch {
-      toast({
-        title: "Gagal sinkronisasi",
-        description: "Terjadi kendala saat mengambil Order Konsultasi.",
-        variant: "destructive",
-      });
-    } finally {
-      setSyncingConsultationPlan(false);
-    }
-  };
-
   const handleGenerateTreatmentPlanFromDetails = () => {
     const sections = [
       { label: "Rencana Obat", value: formData.medication_plan },
@@ -907,9 +707,9 @@ export function AssessmentPlanForm({
                   </Tooltip>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div className="grid grid-cols-1 gap-4">
                   {/* Kesan Klinis */}
-                  <div className="lg:col-span-7 space-y-1.5">
+                  <div className="space-y-1.5">
                     <Label htmlFor="clinical_assessment" className="text-xs font-medium">
                       Kesan Klinis (Clinical Impression) <span className="text-destructive">*</span>
                     </Label>
@@ -924,7 +724,7 @@ export function AssessmentPlanForm({
                   </div>
 
                   {/* Prognosis */}
-                  <div className="lg:col-span-5 space-y-1.5">
+                  <div className="space-y-1.5">
                     <Label htmlFor="prognosis" className="text-xs font-medium">
                       Prognosis
                     </Label>
@@ -968,7 +768,7 @@ export function AssessmentPlanForm({
                   Rencana Terapi, Tindakan &amp; Konsultasi
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {/* Rencana Obat */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 min-h-[24px]">
@@ -976,26 +776,6 @@ export function AssessmentPlanForm({
                         <Heart className="h-3.5 w-3.5 text-muted-foreground" />
                         Rencana Obat
                       </Label>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="h-6 w-6 rounded-none"
-                            onClick={handleSyncMedicationPlanFromOrders}
-                            disabled={isFormDisabled || syncingMedicationPlan}
-                            aria-label="Ambil dari order obat"
-                          >
-                            {syncingMedicationPlan ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <WandSparkles className="h-3 w-3" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">Ambil dari Order Obat</TooltipContent>
-                      </Tooltip>
                     </div>
                     <Textarea
                       id="medication_plan"
@@ -1013,26 +793,6 @@ export function AssessmentPlanForm({
                         <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
                         Rencana Tindakan
                       </Label>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="h-6 w-6 rounded-none"
-                            onClick={handleSyncProcedurePlanFromOrders}
-                            disabled={isFormDisabled || syncingProcedurePlan}
-                            aria-label="Ambil dari tindakan"
-                          >
-                            {syncingProcedurePlan ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <WandSparkles className="h-3 w-3" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">Ambil dari Tindakan</TooltipContent>
-                      </Tooltip>
                     </div>
                     <Textarea
                       id="procedure_plan"
@@ -1050,26 +810,6 @@ export function AssessmentPlanForm({
                         <Users className="h-3.5 w-3.5 text-muted-foreground" />
                         Rencana Konsultasi
                       </Label>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="h-6 w-6 rounded-none"
-                            onClick={handleSyncConsultationPlanFromOrders}
-                            disabled={isFormDisabled || syncingConsultationPlan}
-                            aria-label="Ambil dari order konsultasi"
-                          >
-                            {syncingConsultationPlan ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <WandSparkles className="h-3 w-3" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">Ambil dari Order Konsultasi</TooltipContent>
-                      </Tooltip>
                     </div>
                     <Textarea
                       id="consultation_plan"
@@ -1088,7 +828,7 @@ export function AssessmentPlanForm({
                   Rencana Monitoring &amp; Aktivitas
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {/* Rencana Monitoring */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 min-h-[24px]">
@@ -1177,7 +917,7 @@ export function AssessmentPlanForm({
                   Rencana Diet &amp; Edukasi Pasien
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {/* Rencana Diet */}
                   <div className="space-y-2">
                     <Label htmlFor="diet_plan" className="text-xs font-medium flex items-center gap-1.5">

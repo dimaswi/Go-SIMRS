@@ -43,6 +43,8 @@ import {
 } from "@/components/sep/bpjs-sheet-chrome";
 import { cn } from "@/lib/utils";
 import { BedSelectionModal } from "@/components/medical-record/bed-selection-modal";
+import { BPJSControlSection } from "@/components/medical-record/bpjs-control-section";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { icd10Api } from "@/lib/api/icd";
 import { medicalRecordsApi, type DeathCertificate } from "@/lib/api/medical-records";
@@ -50,6 +52,7 @@ import { ppkApi } from "@/lib/api/ppk";
 import {
   vclaimApi,
   type SEPLocal,
+  type SuratKontrolResponse,
   type VClaimReferralLocal,
   type VClaimSPRIResponse,
 } from "@/lib/api/vclaim";
@@ -145,50 +148,67 @@ interface DispositionSheetShellProps {
   } | null;
   headerAction?: ReactNode;
   bodyClassName?: string;
+  contentClassName?: string;
 }
 
 function DispositionSheetShell({
   open,
   onOpenChange,
   title,
+  icon: Icon,
   metaLabel,
   footer,
   children,
   patientData,
   headerAction,
   bodyClassName,
+  contentClassName,
 }: DispositionSheetShellProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full max-w-full flex-col gap-0 p-0 sm:w-full sm:max-w-full">
-        <div className="flex flex-col border-b px-4 py-2">
-          <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
-            <div className="space-y-0.5 text-left">
-              <div className="flex items-center gap-2">
-                <h4 className="text-base font-bold leading-tight">{title}</h4>
-                <Badge variant="outline" className="text-[10px] h-5">{metaLabel}</Badge>
+      <SheetContent
+        className={cn(
+          "flex w-full flex-col gap-0 p-0 sm:max-w-[720px] border-l border-neutral-200 dark:border-neutral-800",
+          contentClassName
+        )}
+      >
+        <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 px-5 py-3.5">
+          <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0 gap-3">
+            <div className="flex items-center gap-3 min-w-0 text-left">
+              <div className="h-8 w-8 shrink-0 border border-neutral-300 dark:border-neutral-700 bg-background flex items-center justify-center text-foreground">
+                <Icon className="h-4 w-4" />
               </div>
-              <p className="text-xs text-muted-foreground">
-                {patientData ? `${patientData.nama_lengkap} • RM ${patientData.no_rm}` : "Data Pasien Tidak Tersedia"}
-              </p>
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-sm font-bold leading-tight tracking-tight truncate">{title}</h4>
+                  <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5 font-semibold tracking-wider">
+                    {metaLabel}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {patientData ? `${patientData.nama_lengkap} • RM ${patientData.no_rm}` : "Data Pasien Tidak Tersedia"}
+                </p>
+              </div>
             </div>
             {headerAction && <div className="flex-shrink-0">{headerAction}</div>}
           </SheetHeader>
         </div>
 
-        <ScrollArea className="flex-1">
-          <div className="px-4 pt-2 pb-4">
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="px-5 py-4">
             <div className={bodyClassName ?? DISPOSITION_BODY_CLASS}>{children}</div>
           </div>
         </ScrollArea>
 
-        <SheetFooter className="px-4 py-3 border-t sm:justify-end gap-2">{footer}</SheetFooter>
+        <SheetFooter className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 sm:justify-end gap-2">
+          {footer}
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );
 }
 
-// Props for the discharge drawer (pulang / kontrol / rujuk / aps)
+// Props for the discharge drawer (pulang / kontrol / aps)
 interface DischargeDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -207,10 +227,17 @@ interface DischargeDrawerProps {
     jenis_kelamin?: string;
   } | null;
   dischargeConditionOptions: { value: string; label: string }[];
-  detectedFollowUp?: {
-    type: "rawat_inap" | "rujuk" | "kontrol" | "pulang";
-    message: string;
-  } | null;
+  visitId?: number;
+  isBPJS?: boolean;
+  isRawatInap?: boolean;
+  activeSEP?: SEPLocal | null;
+  existingSuratKontrol?: SuratKontrolResponse | null;
+  onSuratKontrolCreated?: (skData: SuratKontrolResponse) => void;
+  onSuratKontrolCleared?: () => void;
+  autoUpdateTglPulangSEP?: boolean;
+  onAutoUpdateTglPulangSEPChange?: (checked: boolean) => void;
+  sepTglPulang?: string;
+  onSepTglPulangChange?: (value: string) => void;
 }
 
 const dischargeDrawerMeta: Record<string, { title: string; description: string; metaLabel: string; icon: LucideIcon }> = {
@@ -221,22 +248,10 @@ const dischargeDrawerMeta: Record<string, { title: string; description: string; 
     icon: Home,
   },
   kontrol: {
-    title: "Pemulangan Pasien (Kontrol)",
-    description: "Catat status pulang kontrol, jadwal kontrol SIMRS, dan kondisi pasien. Untuk Surat Kontrol BPJS VClaim dapat diterbitkan di tab BPJS.",
-    metaLabel: "KONTROL",
+    title: "Pemulangan Pasien (Pulang + Kontrol)",
+    description: "Catat kondisi pulang, terbitkan SKDP BPJS (jika BPJS), dan buat jadwal kontrol SIMRS dalam satu langkah.",
+    metaLabel: "PULANG + KONTROL",
     icon: Calendar,
-  },
-  rujuk: {
-    title: "Pemulangan Pasien (Rujuk)",
-    description: "Catat status pulang rujuk dan data surat rujuk pasien umum/non-BPJS. Untuk Rujukan BPJS VClaim dapat diterbitkan di tab BPJS.",
-    metaLabel: "RUJUK",
-    icon: Ambulance,
-  },
-  rawat_inap: {
-    title: "Pemulangan Pasien (Lanjut Rawat Inap)",
-    description: "Pasien memiliki SPRI aktif dan dilanjutkan ke perawatan rawat inap.",
-    metaLabel: "RAWAT INAP",
-    icon: Hospital,
   },
   aps: {
     title: "Atas Permintaan Sendiri (APS)",
@@ -256,22 +271,28 @@ export function DischargeDrawer({
   isDisabled,
   patientData,
   dischargeConditionOptions,
-  detectedFollowUp,
+  visitId,
+  isBPJS = false,
+  isRawatInap = false,
+  activeSEP,
+  existingSuratKontrol,
+  onSuratKontrolCreated,
+  onSuratKontrolCleared,
+  autoUpdateTglPulangSEP = true,
+  onAutoUpdateTglPulangSEPChange,
+  sepTglPulang,
+  onSepTglPulangChange,
 }: DischargeDrawerProps) {
   const isAPS = formData.disposition_type === "aps";
-  const selectedOutcome = isAPS
-    ? formData.discharge_status || "pulang"
-    : formData.discharge_status || formData.disposition_type || "pulang";
-  const meta =
-    dischargeDrawerMeta[isAPS ? "aps" : selectedOutcome] ||
-    dischargeDrawerMeta.pulang;
+  const isKontrol = formData.disposition_type === "kontrol";
+  const meta = dischargeDrawerMeta[isAPS ? "aps" : isKontrol ? "kontrol" : "pulang"];
 
   const [followUpRooms, setFollowUpRooms] = useState<Room[]>([]);
   const [availableDoctors, setAvailableDoctors] = useState<AvailableDoctor[]>([]);
   const [loadingDoctors, setLoadingDoctors] = useState(false);
 
   useEffect(() => {
-    if (!open || selectedOutcome !== "kontrol") return;
+    if (!open || !isKontrol) return;
     roomsApi
       .getAll({ limit: 1000, is_active: "true" })
       .then((res) => {
@@ -279,10 +300,10 @@ export function DischargeDrawer({
         setFollowUpRooms(all.filter((r: Room) => r.service_type === "rawat_jalan"));
       })
       .catch(() => setFollowUpRooms([]));
-  }, [open, selectedOutcome]);
+  }, [open, isKontrol]);
 
   useEffect(() => {
-    if (!open || selectedOutcome !== "kontrol" || !formData.follow_up_room_id || !formData.follow_up_date) {
+    if (!open || !isKontrol || !formData.follow_up_room_id || !formData.follow_up_date) {
       setAvailableDoctors([]);
       return;
     }
@@ -298,32 +319,22 @@ export function DischargeDrawer({
       })
       .catch(() => setAvailableDoctors([]))
       .finally(() => setLoadingDoctors(false));
-  }, [open, selectedOutcome, formData.follow_up_room_id, formData.follow_up_date]);
+  }, [open, isKontrol, formData.follow_up_room_id, formData.follow_up_date]);
 
-  const outcomeOptions = [
-    { value: "pulang", label: isAPS ? "Pulang (APS)" : "Pulang" },
-    { value: "kontrol", label: "Kontrol" },
-    { value: "rujuk", label: "Rujuk" },
-    { value: "rawat_inap", label: "Rawat Inap" },
-  ];
-
-  const handleOutcomeChange = (value: string) => {
-    if (isAPS) {
-      onFormChange("discharge_status", value);
-    } else {
-      onFormChange("disposition_type", value);
-      onFormChange("discharge_status", value);
-    }
-  };
+  const submitLabel = isKontrol
+    ? "Simpan & Buat Kontrol"
+    : isAPS
+      ? "Simpan Pulang APS"
+      : "Simpan & Pulangkan";
 
   const footer = (
     <div className="flex w-full justify-end gap-2">
-      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs">
+      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 rounded-none text-xs">
         Batal
       </Button>
-      <Button size="sm" onClick={onSubmit} disabled={saving || isDisabled} className="h-8 text-xs">
+      <Button size="sm" onClick={onSubmit} disabled={saving || isDisabled} className="h-8 rounded-none text-xs">
         {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-        Simpan &amp; Pulangkan
+        {submitLabel}
       </Button>
     </div>
   );
@@ -342,41 +353,77 @@ export function DischargeDrawer({
       railPoints={[]}
       footer={footer}
       patientData={patientData}
-      bodyClassName="flex w-full max-w-full flex-col divide-y divide-border/70"
+      contentClassName="sm:max-w-[640px]"
+      bodyClassName="flex w-full max-w-full flex-col space-y-4"
     >
-      {detectedFollowUp && detectedFollowUp.type !== "pulang" && (
-        <div className="py-2 first:pt-1">
-          <Alert className="rounded-none border-emerald-300 bg-emerald-50/70 py-2 dark:border-emerald-800 dark:bg-emerald-950/30">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <AlertDescription className="text-xs text-emerald-900 dark:text-emerald-200">
-              {detectedFollowUp.message}
-            </AlertDescription>
-          </Alert>
+      {isBPJS && isRawatInap && activeSEP?.no_sep && (
+        <div className="border border-blue-200 bg-blue-50/70 dark:bg-blue-950/30 dark:border-blue-800 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className={cn("h-4 w-4", activeSEP.tgl_pulang ? "text-emerald-600" : "text-blue-600")} />
+              <span className="text-xs font-semibold text-foreground">
+                SEP Rawat Inap: <span className="font-mono">{activeSEP.no_sep}</span>
+              </span>
+            </div>
+            {activeSEP.tgl_pulang ? (
+              <Badge variant="outline" className="rounded-none text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300">
+                Tgl Pulang SEP: {activeSEP.tgl_pulang}
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="rounded-none text-[10px] bg-amber-50 text-amber-800 border-amber-300">
+                Tgl Pulang SEP Belum Di-update
+              </Badge>
+            )}
+          </div>
+          {!activeSEP.tgl_pulang && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <Checkbox
+                  checked={autoUpdateTglPulangSEP}
+                  onCheckedChange={(checked) => onAutoUpdateTglPulangSEPChange?.(Boolean(checked))}
+                  disabled={isDisabled}
+                />
+                <span>Otomatis Update Tanggal Pulang SEP BPJS saat Simpan</span>
+              </label>
+              {autoUpdateTglPulangSEP && (
+                <div className="flex items-center gap-2">
+                  <Label className="text-[11px] text-muted-foreground whitespace-nowrap">Tgl Pulang SEP:</Label>
+                  <Input
+                    type="date"
+                    value={sepTglPulang || ""}
+                    onChange={(e) => onSepTglPulangChange?.(e.target.value)}
+                    disabled={isDisabled}
+                    className="h-7 w-[140px] rounded-none text-xs"
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
+
+      {isBPJS && isKontrol && visitId && (
+        <BPJSControlSection
+          dispositionType="pulang"
+          activeSEP={activeSEP || null}
+          patient={patientData}
+          visitId={visitId}
+          isDisabled={isDisabled}
+          existingSuratKontrol={existingSuratKontrol}
+          onSuratKontrolCreated={onSuratKontrolCreated}
+          onSuratKontrolCleared={onSuratKontrolCleared}
+          defaultEnabled={true}
+          controlMode="bpjs"
+        />
+      )}
+
       {/* Discharge Condition & Instructions */}
-      <div className="py-3 first:pt-1 last:pb-1 space-y-3">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="space-y-3">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
           Kondisi &amp; Catatan Pemulangan
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <Label className="text-xs font-medium">
-              Tindak Lanjut / Status Pulang
-            </Label>
-            <Combobox
-              options={outcomeOptions}
-              value={selectedOutcome}
-              onValueChange={handleOutcomeChange}
-              placeholder="Pilih status pulang..."
-              searchPlaceholder="Cari status..."
-              emptyText="Status tidak ditemukan"
-              disabled={isDisabled}
-              className="h-8 text-xs rounded-md"
-            />
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label className="text-xs font-medium">
               Kondisi Pasien Saat Pulang
@@ -389,7 +436,7 @@ export function DischargeDrawer({
               searchPlaceholder="Cari kondisi..."
               emptyText="Kondisi tidak ditemukan"
               disabled={isDisabled}
-              className="h-8 text-xs rounded-md"
+              className="h-8 text-xs rounded-none"
             />
           </div>
 
@@ -403,12 +450,12 @@ export function DischargeDrawer({
               value={formData.disposition_note}
               onChange={(e) => onFormChange("disposition_note", e.target.value)}
               disabled={isDisabled}
-              className="h-8 text-xs rounded-md"
+              className="h-8 text-xs rounded-none"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label htmlFor="discharge_instruction_drawer" className="text-xs font-medium">
               Instruksi untuk Pasien
@@ -418,7 +465,7 @@ export function DischargeDrawer({
               placeholder="Instruksi yang harus diikuti pasien setelah pulang..."
               value={formData.discharge_instruction}
               onChange={(e) => onFormChange("discharge_instruction", e.target.value)}
-              className="min-h-[72px] resize-y text-xs rounded-md"
+              className="min-h-[64px] resize-y text-xs rounded-none"
               disabled={isDisabled}
             />
           </div>
@@ -432,20 +479,20 @@ export function DischargeDrawer({
               placeholder="Daftar obat yang dibawa pulang beserta aturan pakai..."
               value={formData.discharge_medication}
               onChange={(e) => onFormChange("discharge_medication", e.target.value)}
-              className="min-h-[72px] resize-y text-xs rounded-md"
+              className="min-h-[64px] resize-y text-xs rounded-none"
               disabled={isDisabled}
             />
           </div>
         </div>
       </div>
 
-      {/* Jadwal Kontrol SIMRS (untuk Kontrol / Umum tanpa BPJS) */}
-      {selectedOutcome === "kontrol" && (
-        <div className="py-3 first:pt-1 last:pb-1 space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Jadwal Kontrol &amp; Surat Kontrol (SIMRS / Umum)
+      {/* Jadwal Kontrol SIMRS (untuk Pulang + Kontrol) */}
+      {isKontrol && (
+        <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 space-y-3">
+          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+            Jadwal Kontrol &amp; Antrean Kontrol SIMRS
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs font-medium">Tanggal Kontrol</Label>
               <Input
@@ -453,7 +500,7 @@ export function DischargeDrawer({
                 value={formData.follow_up_date || ""}
                 onChange={(e) => onFormChange("follow_up_date", e.target.value)}
                 disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
+                className="h-8 text-xs rounded-none"
               />
             </div>
             <div className="space-y-1">
@@ -468,25 +515,25 @@ export function DischargeDrawer({
                 placeholder="Pilih poli kontrol..."
                 searchPlaceholder="Cari poli..."
                 disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
+                className="h-8 text-xs rounded-none"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Dokter Tujuan</Label>
-              <Combobox
-                options={availableDoctors.map((d) => ({
-                  value: String(d.employee_id),
-                  label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
-                }))}
-                value={formData.follow_up_doctor_id ? String(formData.follow_up_doctor_id) : ""}
-                onValueChange={(val) => onFormChange("follow_up_doctor_id", val ? Number(val) : undefined)}
-                placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
-                searchPlaceholder="Cari dokter..."
-                emptyText="Tidak ada jadwal praktik pada tanggal tersebut"
-                disabled={isDisabled || loadingDoctors}
-                className="h-8 text-xs rounded-md"
-              />
-            </div>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">Dokter Tujuan</Label>
+            <Combobox
+              options={availableDoctors.map((d) => ({
+                value: String(d.employee_id),
+                label: `${d.employee_name} (${d.start_time}-${d.end_time})`,
+              }))}
+              value={formData.follow_up_doctor_id ? String(formData.follow_up_doctor_id) : ""}
+              onValueChange={(val) => onFormChange("follow_up_doctor_id", val ? Number(val) : undefined)}
+              placeholder={loadingDoctors ? "Memuat jadwal..." : "Pilih dokter (opsional)..."}
+              searchPlaceholder="Cari dokter..."
+              emptyText="Tidak ada jadwal praktik pada tanggal tersebut"
+              disabled={isDisabled || loadingDoctors}
+              className="h-8 text-xs rounded-none"
+            />
           </div>
           <div className="space-y-1">
             <Label className="text-xs font-medium">Instruksi / Catatan Kontrol</Label>
@@ -494,77 +541,9 @@ export function DischargeDrawer({
               placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
               value={formData.follow_up_instruction || ""}
               onChange={(e) => onFormChange("follow_up_instruction", e.target.value)}
-              className="min-h-[60px] resize-y text-xs rounded-md"
+              className="min-h-[56px] resize-y text-xs rounded-none"
               disabled={isDisabled}
             />
-          </div>
-        </div>
-      )}
-
-      {/* Surat Rujuk (Pasien Umum / Non-BPJS) */}
-      {selectedOutcome === "rujuk" && (
-        <div className="py-3 first:pt-1 last:pb-1 space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Surat Rujuk (Pasien Umum / Non-BPJS)
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Fasilitas / RS Tujuan</Label>
-              <Input
-                placeholder="Nama RS / Faskes tujuan"
-                value={formData.referral_facility || ""}
-                onChange={(e) => onFormChange("referral_facility", e.target.value)}
-                disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Poli / Spesialis Tujuan</Label>
-              <Input
-                placeholder="Contoh: Sp.PD, Bedah, dll"
-                value={formData.referral_specialist || ""}
-                onChange={(e) => onFormChange("referral_specialist", e.target.value)}
-                disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Urgensi</Label>
-              <Combobox
-                options={[
-                  { value: "elektif", label: "Elektif (Terjadwal)" },
-                  { value: "urgent", label: "Urgent" },
-                  { value: "cito", label: "CITO (Segera)" },
-                ]}
-                value={formData.referral_urgency || "elektif"}
-                onValueChange={(val) => onFormChange("referral_urgency", val || "elektif")}
-                placeholder="Pilih urgensi..."
-                disabled={isDisabled}
-                className="h-8 text-xs rounded-md"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Alasan Rujuk</Label>
-              <Textarea
-                placeholder="Alasan medis pasien dirujuk..."
-                value={formData.referral_reason || ""}
-                onChange={(e) => onFormChange("referral_reason", e.target.value)}
-                className="min-h-[60px] resize-y text-xs rounded-md"
-                disabled={isDisabled}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Alamat Faskes / Catatan Rujukan</Label>
-              <Textarea
-                placeholder="Alamat faskes atau ringkasan klinis rujukan..."
-                value={formData.referral_notes || ""}
-                onChange={(e) => onFormChange("referral_notes", e.target.value)}
-                className="min-h-[60px] resize-y text-xs rounded-md"
-                disabled={isDisabled}
-              />
-            </div>
           </div>
         </div>
       )}
@@ -591,6 +570,11 @@ interface AdmissionDrawerProps {
     jenis_kelamin?: string;
   } | null;
   spriResult?: VClaimSPRIResponse | null;
+  visitId?: number;
+  isBPJS?: boolean;
+  activeSEP?: SEPLocal | null;
+  onSPRICreated?: (spriData: VClaimSPRIResponse) => void;
+  onSPRICleared?: () => void;
 }
 
 export function AdmissionDrawer({
@@ -603,6 +587,11 @@ export function AdmissionDrawer({
   isDisabled,
   patientData,
   spriResult,
+  visitId,
+  isBPJS = false,
+  activeSEP,
+  onSPRICreated,
+  onSPRICleared,
 }: AdmissionDrawerProps) {
   const [bedModalOpen, setBedModalOpen] = useState(false);
 
@@ -624,27 +613,40 @@ export function AdmissionDrawer({
       onOpenChange={onOpenChange}
       eyebrow="Pasien Pulang"
       title="Lanjut Rawat Inap"
-      description="Konfirmasi status lanjut rawat inap, permintaan admisi kamar, serta SPRI lokal (untuk pasien umum). Untuk SPRI BPJS VClaim tersedia di tab BPJS."
+      description="Terbitkan SPRI BPJS (jika BPJS), konfirmasi status lanjut rawat inap, dan permintaan admisi kamar dalam satu langkah."
       icon={Hospital}
       metaLabel="RAWAT INAP"
       railTitle="Lanjut Rawat Inap"
-      railDescription="Permintaan Rawat Inap & SPRI Umum dibuat dari sini; SPRI BPJS VClaim di tab BPJS."
+      railDescription="SPRI BPJS VClaim, Permintaan Rawat Inap, dan SPRI Umum dapat diproses langsung dari sini."
       railPoints={[
-        "Pilih saran tempat tidur dan prioritas permintaan admisi bila diperlukan.",
-        "Isi alasan/indikasi rawat inap untuk bagian admisi.",
+        "Untuk pasien BPJS, terbitkan SPRI VClaim langsung di panel atas bila belum terbit.",
+        "Pilih saran tempat tidur dan isi alasan/indikasi rawat inap untuk bagian admisi.",
       ]}
       footer={footer}
       patientData={patientData}
     >
-      {spriResult && (
+      {isBPJS && visitId ? (
+        <BPJSControlSection
+          dispositionType="rawat_inap"
+          activeSEP={activeSEP || null}
+          patient={patientData}
+          visitId={visitId}
+          isDisabled={isDisabled}
+          existingSPRI={spriResult}
+          onSPRICreated={onSPRICreated}
+          onSPRICleared={onSPRICleared}
+          defaultEnabled={true}
+          controlMode="bpjs"
+        />
+      ) : spriResult ? (
         <Alert className="bg-emerald-50 border-emerald-200">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <AlertTitle className="text-emerald-700">SPRI Sudah Terbit di Tab RM</AlertTitle>
+          <AlertTitle className="text-emerald-700">SPRI Sudah Terbit</AlertTitle>
           <AlertDescription className="text-emerald-700 text-xs">
             No. SPRI: <strong>{spriResult.noSPRI}</strong> ({spriResult.tglRencanaKontrol})
           </AlertDescription>
         </Alert>
-      )}
+      ) : null}
 
       {/* Saran Bed Selection */}
       <div className="space-y-2">
@@ -766,6 +768,7 @@ interface ReferralDrawerProps {
   isDisabled: boolean;
   visitId: number;
   registrationId?: number;
+  isBPJS?: boolean;
   activeSEP: SEPLocal | null;
   patientData: {
     id: number;
@@ -788,11 +791,12 @@ export function ReferralDrawer({
   isDisabled,
   visitId,
   registrationId,
+  isBPJS = false,
   activeSEP,
   patientData,
 }: ReferralDrawerProps) {
   const { toast } = useToast();
-  const referralMode = formData.referral_mode || "manual";
+  const referralMode = isBPJS ? formData.referral_mode || "manual" : "manual";
   const [ppkOptions, setPpkOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [bpjsSubmitting, setBpjsSubmitting] = useState(false);
   const [bpjsReferral, setBpjsReferral] = useState<VClaimReferralLocal | null>(null);
@@ -1149,35 +1153,37 @@ export function ReferralDrawer({
         patientData={patientData}
         bodyClassName="mx-auto flex w-full max-w-[1320px] flex-col divide-y divide-border/70"
         headerAction={
-          <div className="inline-flex items-center rounded-md border border-border/60 bg-muted p-0.5">
-            {(
-              [
-                { value: "manual", label: "Manual SIMRS" },
-                { value: "bpjs_v1", label: "BPJS V1" },
-                { value: "bpjs_v2", label: "BPJS V2" },
-                { value: "bpjs_khusus", label: "BPJS Khusus" },
-              ] as const
-            ).map((opt) => {
-              const active = referralMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onFormChange("referral_mode", opt.value)}
-                  disabled={isDisabled}
-                  className={cn(
-                    "h-7 rounded-sm px-2.5 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                    isDisabled && "cursor-not-allowed opacity-50"
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          isBPJS ? (
+            <div className="inline-flex items-center rounded-none border border-border/60 bg-muted p-0.5">
+              {(
+                [
+                  { value: "manual", label: "Manual SIMRS" },
+                  { value: "bpjs_v1", label: "BPJS V1" },
+                  { value: "bpjs_v2", label: "BPJS V2" },
+                  { value: "bpjs_khusus", label: "BPJS Khusus" },
+                ] as const
+              ).map((opt) => {
+                const active = referralMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onFormChange("referral_mode", opt.value)}
+                    disabled={isDisabled}
+                    className={cn(
+                      "h-7 rounded-none px-2.5 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                      isDisabled && "cursor-not-allowed opacity-50"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : undefined
         }
       >
         {referralMode === "manual" && (

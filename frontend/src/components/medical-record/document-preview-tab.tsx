@@ -64,6 +64,8 @@ export function DocumentPreviewTab({ visitId, readOnly }: DocumentPreviewTabProp
           birthCertificates: [],
           leaveCertificates: [],
           mcuCertificates: [],
+          opnameCertificates: [],
+          companionCertificates: [],
           deathCertificates: [],
           unitTransfers: [],
           spriDoc: null,

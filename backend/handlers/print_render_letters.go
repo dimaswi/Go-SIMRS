@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"starter/backend/database"
@@ -13,6 +14,34 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jung-kurt/gofpdf"
 )
+
+// addLetterDoctorAndIntro renders the two-part letter body header:
+// top section with examining doctor info, followed by the intro leading into the patient section.
+func addLetterDoctorAndIntro(pdf *gofpdf.Fpdf, visit *models.Visit, labelWidth float64, introText string) {
+	doctorName := "-"
+	if visit != nil && visit.Doctor != nil {
+		doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, doctorName)
+	}
+
+	pdf.SetY(pdf.GetY() + 8)
+	pdf.SetFont("Arial", "", 11)
+	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini:", "", "", false)
+	pdf.SetY(pdf.GetY() + 2)
+
+	pdf.CellFormat(labelWidth, 6, "Nama Dokter", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.SetFont("Arial", "B", 11)
+	pdf.CellFormat(0, 6, doctorName, "", 1, "", false, 0, "")
+
+	pdf.SetFont("Arial", "", 11)
+	pdf.CellFormat(labelWidth, 6, "Jabatan", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(0, 6, "Dokter Pemeriksa", "", 1, "", false, 0, "")
+
+	pdf.SetY(pdf.GetY() + 4)
+	pdf.MultiCell(0, 6, introText, "", "", false)
+	pdf.SetY(pdf.GetY() + 3)
+}
 
 func printSickLetterImpl(c *gin.Context) {
 	visitID := c.Param("visitId")
@@ -72,10 +101,7 @@ func printSickLetterImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Sakit", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 40, "Dengan ini menerangkan bahwa:")
 
 	pdf.SetFont("Arial", "", 11)
 	pdf.CellFormat(40, 6, "Nama", "", 0, "", false, 0, "")
@@ -209,9 +235,6 @@ func printDeathCertificateImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Kematian", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-
 	deathTypeLabel := "Meninggal"
 	switch certificate.DeathType {
 	case "doa":
@@ -222,8 +245,7 @@ func printDeathCertificateImpl(c *gin.Context) {
 		deathTypeLabel = "Meninggal saat Rawat Inap"
 	}
 
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 50, "Dengan ini menerangkan bahwa:")
 
 	pdf.SetFont("Arial", "", 11)
 	pdf.CellFormat(50, 6, "Nama", "", 0, "", false, 0, "")
@@ -411,10 +433,7 @@ func printHealthCertificateImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Sehat", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 40, "Dengan ini menerangkan bahwa:")
 
 	pdf.SetFont("Arial", "", 11)
 	pdf.CellFormat(40, 6, "Nama", "", 0, "", false, 0, "")
@@ -457,6 +476,66 @@ func printHealthCertificateImpl(c *gin.Context) {
 	}
 	statement := fmt.Sprintf("Berdasarkan pemeriksaan yang dilakukan pada tanggal %s, yang bersangkutan dinyatakan %s.", examDateStr, resultText)
 	pdf.MultiCell(0, 6, statement, "", "", false)
+
+	vitals := loadVisitVitalsForLetter(visitID)
+	formatVal := func(val, unit string) string {
+		if strings.TrimSpace(val) == "" {
+			return "-"
+		}
+		if unit == "" || strings.Contains(strings.ToLower(val), strings.ToLower(strings.TrimSpace(unit))) {
+			return val
+		}
+		return val + " " + unit
+	}
+
+	pdf.SetY(pdf.GetY() + 4)
+	pdf.SetFont("Arial", "B", 10)
+	pdf.CellFormat(0, 6, "Hasil Pemeriksaan Tanda Vital & Antropometri:", "", 1, "", false, 0, "")
+	pdf.SetFont("Arial", "", 10)
+
+	startY := pdf.GetY() + 1
+	// Left column (TTV)
+	pdf.SetXY(15, startY)
+	pdf.CellFormat(32, 5.5, "Tekanan Darah", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(55, 5.5, formatVal(vitals.BloodPressure, "mmHg"), "", 1, "", false, 0, "")
+
+	pdf.SetX(15)
+	pdf.CellFormat(32, 5.5, "Nadi", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(55, 5.5, formatVal(vitals.HeartRate, "x/menit"), "", 1, "", false, 0, "")
+
+	pdf.SetX(15)
+	pdf.CellFormat(32, 5.5, "Pernapasan", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(55, 5.5, formatVal(vitals.RespiratoryRate, "x/menit"), "", 1, "", false, 0, "")
+
+	pdf.SetX(15)
+	pdf.CellFormat(32, 5.5, "Suhu Tubuh", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(55, 5.5, formatVal(vitals.Temperature, "C"), "", 1, "", false, 0, "")
+	leftEndY := pdf.GetY()
+
+	// Right column (BB, TB, SpO2)
+	pdf.SetXY(110, startY)
+	pdf.CellFormat(30, 5.5, "Berat Badan", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(50, 5.5, formatVal(vitals.Weight, "kg"), "", 1, "", false, 0, "")
+
+	pdf.SetX(110)
+	pdf.CellFormat(30, 5.5, "Tinggi Badan", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(50, 5.5, formatVal(vitals.Height, "cm"), "", 1, "", false, 0, "")
+
+	pdf.SetX(110)
+	pdf.CellFormat(30, 5.5, "SpO2", "", 0, "", false, 0, "")
+	pdf.CellFormat(4, 5.5, ":", "", 0, "", false, 0, "")
+	pdf.CellFormat(50, 5.5, formatVal(vitals.OxygenSaturation, "%"), "", 1, "", false, 0, "")
+
+	if leftEndY > pdf.GetY() {
+		pdf.SetY(leftEndY)
+	}
+	pdf.SetFont("Arial", "", 11)
 
 	if certificate.Result == "sehat_dengan_catatan" && certificate.Notes != "" {
 		pdf.SetY(pdf.GetY() + 3)
@@ -537,10 +616,7 @@ func printBirthCertificateImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Kelahiran", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa telah lahir seorang bayi dengan keterangan sebagai berikut:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 50, "Dengan ini menerangkan bahwa telah lahir seorang bayi dengan keterangan sebagai berikut:")
 
 	pdf.SetFont("Arial", "B", 11)
 	pdf.CellFormat(0, 6, "Data Bayi:", "", 1, "", false, 0, "")
@@ -699,10 +775,7 @@ func printLeaveCertificateImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Cuti", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 40, "Dengan ini menerangkan bahwa:")
 
 	pdf.SetFont("Arial", "", 11)
 	pdf.CellFormat(40, 6, "Nama", "", 0, "", false, 0, "")
@@ -841,10 +914,7 @@ func printMCUCertificateImpl(c *gin.Context) {
 	}
 	addHeader(pdf, hospitalInfo, "Surat Keterangan Medical Check-Up", headerSubtitle)
 
-	pdf.SetY(pdf.GetY() + 10)
-	pdf.SetFont("Arial", "", 11)
-	pdf.MultiCell(0, 6, "Yang bertanda tangan di bawah ini menerangkan bahwa:", "", "", false)
-	pdf.SetY(pdf.GetY() + 5)
+	addLetterDoctorAndIntro(pdf, &visit, 40, "Dengan ini menerangkan bahwa:")
 
 	pdf.SetFont("Arial", "", 11)
 	pdf.CellFormat(40, 6, "Nama", "", 0, "", false, 0, "")
@@ -947,4 +1017,358 @@ func printMCUCertificateImpl(c *gin.Context) {
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
+}
+
+func printOpnameCertificateImpl(c *gin.Context) {
+	visitID := c.Param("visitId")
+	certID := c.Query("cert_id")
+
+	var certificate models.OpnameCertificate
+	if certID != "" {
+		if err := database.DB.Preload("IssuedBy").First(&certificate, certID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Opname certificate not found"})
+			return
+		}
+	} else {
+		if err := database.DB.Preload("IssuedBy").Where("visit_id = ?", visitID).Order("created_at DESC").First(&certificate).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Opname certificate not found"})
+			return
+		}
+	}
+
+	var visit models.Visit
+	if err := database.DB.Preload("Registration.Patient").Preload("Doctor").Preload("Room").First(&visit, visitID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
+		return
+	}
+	if visit.Registration == nil || visit.Registration.Patient == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Patient data not found"})
+		return
+	}
+
+	patient := visit.Registration.Patient
+	hospitalInfo := getHospitalInfo()
+
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(15, 15, 15)
+	pdf.SetAutoPageBreak(false, 0)
+	pdf.AddPage()
+
+	headerSubtitle := ""
+	if certificate.LetterNumber != "" {
+		headerSubtitle = "No: " + certificate.LetterNumber
+	}
+	addHeader(pdf, hospitalInfo, "Surat Keterangan Opname", headerSubtitle)
+
+	addLetterDoctorAndIntro(pdf, &visit, 45, "Dengan ini menerangkan bahwa:")
+
+	pdf.SetFont("Arial", "", 11)
+	pdf.CellFormat(45, 6, "Nama", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.SetFont("Arial", "B", 11)
+	pdf.CellFormat(0, 6, patient.NamaLengkap, "", 1, "", false, 0, "")
+
+	pdf.SetFont("Arial", "", 11)
+	pdf.CellFormat(45, 6, "Tanggal Lahir", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	birthDate := "-"
+	if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
+		birthDate = formatDateIndonesian(patient.TanggalLahir.Time)
+	}
+	pdf.CellFormat(0, 6, birthDate, "", 1, "", false, 0, "")
+
+	pdf.CellFormat(45, 6, "NIK", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	nik := patient.NIK
+	if nik == "" {
+		nik = "-"
+	}
+	pdf.CellFormat(0, 6, nik, "", 1, "", false, 0, "")
+
+	pdf.CellFormat(45, 6, "Alamat", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
+
+	if certificate.Institution != "" {
+		pdf.CellFormat(45, 6, "Instansi", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(0, 6, certificate.Institution, "", 1, "", false, 0, "")
+	}
+
+	pdf.SetY(pdf.GetY() + 4)
+
+	roomName := certificate.RoomName
+	if roomName == "" && visit.Room != nil {
+		roomName = visit.Room.Name
+	}
+
+	stayText := fmt.Sprintf("Benar-benar sedang/telah menjalani perawatan inap (opname) di %s", hospitalInfo.Name)
+	if roomName != "" {
+		stayText += fmt.Sprintf(" (%s)", roomName)
+	}
+	stayText += fmt.Sprintf(" terhitung mulai tanggal %s", formatDateIndonesian(certificate.AdmissionDate))
+	if certificate.DischargeDate != nil && !certificate.DischargeDate.IsZero() {
+		stayText += fmt.Sprintf(" sampai dengan tanggal %s.", formatDateIndonesian(*certificate.DischargeDate))
+	} else {
+		stayText += " sampai dengan sekarang."
+	}
+	pdf.MultiCell(0, 6, stayText, "", "", false)
+	pdf.SetY(pdf.GetY() + 3)
+
+	if certificate.Diagnosis != "" {
+		pdf.CellFormat(45, 6, "Diagnosis", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.MultiCell(0, 6, certificate.Diagnosis, "", "L", false)
+	}
+	if certificate.Purpose != "" {
+		pdf.CellFormat(45, 6, "Keperluan", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.MultiCell(0, 6, certificate.Purpose, "", "L", false)
+	}
+	if certificate.Notes != "" {
+		pdf.SetY(pdf.GetY() + 2)
+		pdf.SetFont("Arial", "I", 10)
+		pdf.MultiCell(0, 5, "Catatan: "+certificate.Notes, "", "", false)
+		pdf.SetFont("Arial", "", 11)
+	}
+
+	pdf.SetY(pdf.GetY() + 5)
+	pdf.MultiCell(0, 6, "Demikian surat keterangan opname ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.", "", "", false)
+
+	doctorName := "-"
+	if visit.Doctor != nil {
+		doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, doctorName)
+	}
+	addDualSignature(pdf, hospitalInfo.City, doctorName, models.DocTypeOpnameCertificate, certificate.ID)
+
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate PDF"})
+		return
+	}
+
+	filename := fmt.Sprintf("Surat_Opname_%s.pdf", patient.NoRM)
+	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeOpnameCertificate, certificate.ID}); isSigned {
+		go storeCachedPDF(models.DocTypeOpnameCertificate, certificate.ID, buf.Bytes(), filename)
+	}
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
+}
+
+func printCompanionCertificateImpl(c *gin.Context) {
+	visitID := c.Param("visitId")
+	certID := c.Query("cert_id")
+
+	var certificate models.CompanionCertificate
+	if certID != "" {
+		if err := database.DB.Preload("IssuedBy").First(&certificate, certID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Companion certificate not found"})
+			return
+		}
+	} else {
+		if err := database.DB.Preload("IssuedBy").Where("visit_id = ?", visitID).Order("created_at DESC").First(&certificate).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Companion certificate not found"})
+			return
+		}
+	}
+
+	var visit models.Visit
+	if err := database.DB.Preload("Registration.Patient").Preload("Doctor").Preload("Room").First(&visit, visitID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Visit not found"})
+		return
+	}
+	if visit.Registration == nil || visit.Registration.Patient == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Patient data not found"})
+		return
+	}
+
+	patient := visit.Registration.Patient
+	hospitalInfo := getHospitalInfo()
+
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(15, 15, 15)
+	pdf.SetAutoPageBreak(false, 0)
+	pdf.AddPage()
+
+	headerSubtitle := ""
+	if certificate.LetterNumber != "" {
+		headerSubtitle = "No: " + certificate.LetterNumber
+	}
+	addHeader(pdf, hospitalInfo, "Surat Keterangan Menunggui Pasien", headerSubtitle)
+
+	addLetterDoctorAndIntro(pdf, &visit, 45, "Dengan ini menerangkan bahwa pasien:")
+
+	pdf.SetFont("Arial", "", 11)
+	pdf.CellFormat(45, 6, "Nama Pasien", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.SetFont("Arial", "B", 11)
+	pdf.CellFormat(0, 6, patient.NamaLengkap, "", 1, "", false, 0, "")
+
+	pdf.SetFont("Arial", "", 11)
+	pdf.CellFormat(45, 6, "Tanggal Lahir", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	birthDate := "-"
+	if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
+		birthDate = formatDateIndonesian(patient.TanggalLahir.Time)
+	}
+	pdf.CellFormat(0, 6, birthDate, "", 1, "", false, 0, "")
+
+	pdf.CellFormat(45, 6, "NIK", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	nik := patient.NIK
+	if nik == "" {
+		nik = "-"
+	}
+	pdf.CellFormat(0, 6, nik, "", 1, "", false, 0, "")
+
+	pdf.CellFormat(45, 6, "Alamat", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.MultiCell(0, 6, formatPatientFullAddress(patient), "", "L", false)
+
+	pdf.SetY(pdf.GetY() + 4)
+	pdf.MultiCell(0, 6, "Selama menjalani perawatan tersebut, pasien ditunggui oleh:", "", "", false)
+	pdf.SetY(pdf.GetY() + 2)
+
+	pdf.CellFormat(45, 6, "Nama Penunggu", "", 0, "", false, 0, "")
+	pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+	pdf.SetFont("Arial", "B", 11)
+	pdf.CellFormat(0, 6, certificate.CompanionName, "", 1, "", false, 0, "")
+	pdf.SetFont("Arial", "", 11)
+
+	if certificate.CompanionNIK != "" {
+		pdf.CellFormat(45, 6, "NIK Penunggu", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(0, 6, certificate.CompanionNIK, "", 1, "", false, 0, "")
+	}
+	if certificate.CompanionBirthDate != "" {
+		pdf.CellFormat(45, 6, "Tanggal Lahir", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(0, 6, certificate.CompanionBirthDate, "", 1, "", false, 0, "")
+	}
+	if certificate.Relationship != "" {
+		pdf.CellFormat(45, 6, "Hubungan", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(0, 6, certificate.Relationship, "", 1, "", false, 0, "")
+	}
+	if certificate.CompanionAddress != "" {
+		pdf.CellFormat(45, 6, "Alamat Penunggu", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.MultiCell(0, 6, certificate.CompanionAddress, "", "L", false)
+	}
+	if certificate.CompanionInstitution != "" {
+		pdf.CellFormat(45, 6, "Instansi", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 6, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(0, 6, certificate.CompanionInstitution, "", 1, "", false, 0, "")
+	}
+
+	pdf.SetY(pdf.GetY() + 4)
+	roomName := certificate.RoomName
+	if roomName == "" && visit.Room != nil {
+		roomName = visit.Room.Name
+	}
+
+	waitText := fmt.Sprintf("Yang bersangkutan benar-benar menunggui pasien tersebut selama dirawat di %s", hospitalInfo.Name)
+	if roomName != "" {
+		waitText += fmt.Sprintf(" (%s)", roomName)
+	}
+	waitText += fmt.Sprintf(" terhitung mulai tanggal %s", formatDateIndonesian(certificate.StartDate))
+	if certificate.EndDate != nil && !certificate.EndDate.IsZero() {
+		waitText += fmt.Sprintf(" sampai dengan tanggal %s.", formatDateIndonesian(*certificate.EndDate))
+	} else {
+		waitText += " sampai dengan sekarang."
+	}
+	pdf.MultiCell(0, 6, waitText, "", "", false)
+
+	if certificate.Notes != "" {
+		pdf.SetY(pdf.GetY() + 2)
+		pdf.SetFont("Arial", "I", 10)
+		pdf.MultiCell(0, 5, "Catatan: "+certificate.Notes, "", "", false)
+		pdf.SetFont("Arial", "", 11)
+	}
+
+	pdf.SetY(pdf.GetY() + 5)
+	pdf.MultiCell(0, 6, "Demikian surat keterangan menunggui pasien ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.", "", "", false)
+
+	doctorName := "-"
+	if visit.Doctor != nil {
+		doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, doctorName)
+	}
+	addDualSignature(pdf, hospitalInfo.City, doctorName, models.DocTypeCompanionCertificate, certificate.ID)
+
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate PDF"})
+		return
+	}
+
+	filename := fmt.Sprintf("Surat_Menunggui_%s.pdf", patient.NoRM)
+	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeCompanionCertificate, certificate.ID}); isSigned {
+		go storeCachedPDF(models.DocTypeCompanionCertificate, certificate.ID, buf.Bytes(), filename)
+	}
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
+	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
+}
+
+type letterVitals struct {
+	BloodPressure    string
+	HeartRate        string
+	RespiratoryRate  string
+	Temperature      string
+	OxygenSaturation string
+	Weight           string
+	Height           string
+}
+
+func loadVisitVitalsForLetter(visitID string) letterVitals {
+	var v letterVitals
+	var phys models.PhysicalExamination
+	if err := database.DB.Where("visit_id = ?", visitID).Order("id DESC").First(&phys).Error; err == nil {
+		v.BloodPressure = strings.TrimSpace(phys.BloodPressure)
+		if v.BloodPressure == "" && phys.Systolic > 0 && phys.Diastolic > 0 {
+			v.BloodPressure = fmt.Sprintf("%d/%d", phys.Systolic, phys.Diastolic)
+		}
+		v.HeartRate = strings.TrimSpace(phys.HeartRate)
+		v.RespiratoryRate = strings.TrimSpace(phys.RespiratoryRate)
+		v.Temperature = strings.TrimSpace(phys.Temperature)
+		v.OxygenSaturation = strings.TrimSpace(phys.OxygenSaturation)
+		v.Weight = strings.TrimSpace(phys.Weight)
+		v.Height = strings.TrimSpace(phys.Height)
+	}
+
+	var vs models.VitalSign
+	if err := database.DB.Where("visit_id = ?", visitID).Order("measured_at DESC, id DESC").First(&vs).Error; err == nil {
+		if v.BloodPressure == "" {
+			if strings.TrimSpace(vs.BloodPressure) != "" {
+				v.BloodPressure = strings.TrimSpace(vs.BloodPressure)
+			} else if vs.Systolic > 0 && vs.Diastolic > 0 {
+				v.BloodPressure = fmt.Sprintf("%d/%d", vs.Systolic, vs.Diastolic)
+			}
+		}
+		if v.HeartRate == "" && vs.HeartRate > 0 {
+			v.HeartRate = fmt.Sprintf("%d", vs.HeartRate)
+		}
+		if v.RespiratoryRate == "" && vs.RespiratoryRate > 0 {
+			v.RespiratoryRate = fmt.Sprintf("%d", vs.RespiratoryRate)
+		}
+		if v.Temperature == "" && strings.TrimSpace(vs.Temperature) != "" {
+			v.Temperature = strings.TrimSpace(vs.Temperature)
+		}
+		if v.OxygenSaturation == "" && vs.OxygenSaturation > 0 {
+			v.OxygenSaturation = fmt.Sprintf("%d", vs.OxygenSaturation)
+		}
+	}
+
+	var triage models.Triage
+	if err := database.DB.Where("visit_id = ?", visitID).Order("id DESC").First(&triage).Error; err == nil {
+		if v.BloodPressure == "" && strings.TrimSpace(triage.BloodPressure) != "" {
+			v.BloodPressure = strings.TrimSpace(triage.BloodPressure)
+		}
+		if v.Temperature == "" && strings.TrimSpace(triage.Temperature) != "" {
+			v.Temperature = strings.TrimSpace(triage.Temperature)
+		}
+	}
+
+	return v
 }

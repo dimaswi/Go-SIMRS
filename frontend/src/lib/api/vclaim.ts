@@ -574,6 +574,8 @@ export interface SEPLocal {
   no_telp: string;
   user_buat: string;
   status: string;
+  tgl_pulang?: string;
+  status_pulang?: string;
   created_at: string;
   updated_at: string;
   // Patient relation (from Preload)
@@ -634,6 +636,8 @@ export interface SPRILocal {
   sep_id?: number;
   user_buat: string;
   status: string;
+  tgl_pulang?: string;
+  status_pulang?: string;
   created_at: string;
   updated_at: string;
   // Enrichment: info pendaftaran rawat inap terkait
@@ -762,6 +766,8 @@ export interface SuratKontrolLocal {
   data_prb: string; // JSON string
   user_buat: string;
   status: string;
+  tgl_pulang?: string;
+  status_pulang?: string;
   created_at: string;
   updated_at: string;
 }

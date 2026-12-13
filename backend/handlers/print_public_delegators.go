@@ -106,6 +106,14 @@ func PrintMCUCertificate(c *gin.Context) {
 	printMCUCertificateImpl(c)
 }
 
+func PrintOpnameCertificate(c *gin.Context) {
+	printOpnameCertificateImpl(c)
+}
+
+func PrintCompanionCertificate(c *gin.Context) {
+	printCompanionCertificateImpl(c)
+}
+
 func PrintQueueTicket(c *gin.Context) {
 	printQueueTicketImpl(c)
 }

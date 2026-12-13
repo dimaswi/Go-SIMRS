@@ -78,7 +78,14 @@ export function formatRoomClassLabel(raw?: string): string {
 }
 
 export function formatVisitRoomBed(
-  visit?: { room?: any; bed?: any; inpatient_class?: string; billing_room_id?: number | null } | null,
+  visit?: {
+    room?: any;
+    bed?: any;
+    inpatient_class?: string;
+    billing_room_id?: number | null;
+    registration?: any;
+    sep?: any;
+  } | null,
   fallbackRoom?: string
 ): { location: string; roomClass: string; billingClass: string; isTitipKelas: boolean; full: string } {
   const roomName = visit?.room?.name || fallbackRoom || '';
@@ -88,7 +95,14 @@ export function formatVisitRoomBed(
   const location = parts.join(' / ');
   const rawRoomClass = visit?.bed?.room_unit?.class || visit?.room?.room_class || '';
   const roomClass = formatRoomClassLabel(rawRoomClass);
-  const billingClass = formatRoomClassLabel(visit?.inpatient_class || rawRoomClass);
+  const sepClass = visit?.sep?.kls_rawat_hak || visit?.registration?.sep?.kls_rawat_hak || '';
+  const bpjsClass = visit?.registration?.patient?.kelas_bpjs || '';
+  const rawBillingClass =
+    visit?.inpatient_class ||
+    (sepClass ? `kelas_${sepClass}` : '') ||
+    (bpjsClass ? `kelas_${bpjsClass}` : '') ||
+    rawRoomClass;
+  const billingClass = formatRoomClassLabel(rawBillingClass);
   const isTitipKelas = Boolean(
     (visit?.billing_room_id && visit.billing_room_id > 0) ||
       (visit?.inpatient_class && rawRoomClass && visit.inpatient_class !== rawRoomClass)

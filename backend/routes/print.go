@@ -102,6 +102,10 @@ func SetupPrintRoutes(api *gin.RouterGroup) {
 		print.GET("/leave-certificate/:visitId", handlers.PrintMR39LeaveCertificate)
 		// MCU certificate PDF (Surat Keterangan MCU)
 		print.GET("/mcu-certificate/:visitId", handlers.PrintMR39MCUCertificate)
+		// Opname certificate PDF (Surat Keterangan Opname)
+		print.GET("/opname-certificate/:visitId", handlers.PrintMR39OpnameCertificate)
+		// Companion certificate PDF (Surat Keterangan Menunggui)
+		print.GET("/companion-certificate/:visitId", handlers.PrintMR39CompanionCertificate)
 
 		// H. Billing & Kasir
 		// Billing/Invoice PDF (Kwitansi)

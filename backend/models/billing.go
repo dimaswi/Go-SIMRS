@@ -188,6 +188,9 @@ type BillingItem struct {
 
 	// Payer Type ('inherit' = ikut penjamin utama billing, 'bpjs' = ditanggung BPJS, 'self_pay' = bayar mandiri)
 	PayerType string `gorm:"size:20;default:'inherit'" json:"payer_type"`
+
+	// Original source event timestamp (procedure performed_at, medicine delivered_at, o2 start_time, visit check_in_time, etc.)
+	ItemTime *time.Time `json:"item_time,omitempty"`
 }
 
 // IsSelfPay menentukan apakah item ini dibayar mandiri oleh pasien/keluarga.

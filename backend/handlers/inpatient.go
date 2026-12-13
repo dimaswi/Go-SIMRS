@@ -1168,11 +1168,14 @@ func CreateBedTransfer(c *gin.Context) {
 		return
 	}
 
-	// Get visit with current bed info
+	// Get visit with current bed & registration info
 	var visit models.Visit
 	if err := database.DB.
 		Preload("Room").
 		Preload("Bed").
+		Preload("Bed.RoomUnit").
+		Preload("Registration").
+		Preload("Registration.Patient").
 		First(&visit, visitID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Kunjungan tidak ditemukan"})
 		return
@@ -1226,8 +1229,14 @@ func CreateBedTransfer(c *gin.Context) {
 	// Get target room class for billing (unless Titip Kelas keeps the existing billing class)
 	isTitipKelas := input.KeepBillingClass || input.TransferType == "titip_kelas"
 	oldClass := visit.InpatientClass
-	if oldClass == "" && visit.Room != nil {
+	if oldClass == "" && visit.Bed != nil && visit.Bed.RoomUnit != nil && visit.Bed.RoomUnit.Class != "" {
+		oldClass = visit.Bed.RoomUnit.Class
+	}
+	if oldClass == "" && visit.Room != nil && visit.Room.RoomClass != "" {
 		oldClass = visit.Room.RoomClass
+	}
+	if oldClass == "" && visit.Registration != nil && visit.Registration.PaymentMethod == "bpjs" && visit.Registration.Patient != nil && visit.Registration.Patient.KelasBPJS != "" {
+		oldClass = "kelas_" + visit.Registration.Patient.KelasBPJS
 	}
 	newInpatientClass := targetRoom.RoomClass
 	if input.ToBedID != 0 {
@@ -1309,6 +1318,8 @@ func CreateBedTransfer(c *gin.Context) {
 	}
 
 	tx.Commit()
+
+	syncExistingBillingForRegistration(visit.RegistrationID)
 
 	if !isInitialPlacement && transfer.FromRoomID > 0 {
 		bpjsService.UpdateRoomBedAvailability(transfer.FromRoomID, "inpatient_bed_transfer_from_room")

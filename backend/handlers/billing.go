@@ -248,8 +248,8 @@ func GenerateBilling(c *gin.Context) {
 		return
 	}
 
-	// Determine patient class based on payment method
-	patientClass := determinePatientClass(registration)
+	// Determine patient class (prioritize inpatient_class / BPJS class)
+	patientClass := determineBillingPatientClass(registration, allVisits)
 
 	// Generate billing number
 	billingNumber := generateBillingNumber()
@@ -355,6 +355,7 @@ func regenerateBillingItemsFromRegistration(c *gin.Context, billing *models.Bill
 	}
 
 	// Regenerate items from all visits
+	billing.PatientClass = determineBillingPatientClass(registration, allVisits)
 	if err := generateBillingItemsFromRegistration(tx, billing, registration, allVisits); err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to regenerate billing items: " + err.Error()})
@@ -376,6 +377,7 @@ func regenerateBillingItemsFromRegistration(c *gin.Context, billing *models.Bill
 
 	now := time.Now().Truncate(time.Second)
 	billing.TotalAmount = totalAmount
+	billing.PatientClass = determineBillingPatientClass(registration, allVisits)
 	billing.FinalAmount = totalAmount - billing.DiscountAmount + billing.AdjustAmount
 	billing.RemainingAmount = billing.FinalAmount - billing.PaidAmount
 	billing.GeneratedByID = &userID
@@ -406,6 +408,59 @@ func regenerateBillingItemsFromRegistration(c *gin.Context, billing *models.Bill
 		First(billing, billing.ID)
 
 	c.JSON(http.StatusOK, billing)
+}
+
+// syncExistingBillingForRegistration refreshes non-paid billing items when clinical state (e.g. discharge) changes.
+func syncExistingBillingForRegistration(registrationID uint) {
+	if registrationID == 0 {
+		return
+	}
+	var billing models.Billing
+	if err := database.DB.Where("registration_id = ?", registrationID).First(&billing).Error; err != nil {
+		return
+	}
+	if billing.Status == models.BillingStatusPaid {
+		return
+	}
+
+	var registration models.Registration
+	if err := database.DB.Preload("Patient").First(&registration, registrationID).Error; err != nil {
+		return
+	}
+
+	var allVisits []models.Visit
+	if err := database.DB.Preload("Room").Where("registration_id = ?", registrationID).Find(&allVisits).Error; err != nil {
+		return
+	}
+
+	tx := database.DB.Begin()
+	billing.PatientClass = determineBillingPatientClass(&registration, allVisits)
+	if err := tx.Where("billing_id = ? AND (reference_type IS NULL OR reference_type != ?)", billing.ID, "cashier_manual").Delete(&models.BillingItem{}).Error; err != nil {
+		tx.Rollback()
+		return
+	}
+	if err := generateBillingItemsFromRegistration(tx, &billing, &registration, allVisits); err != nil {
+		tx.Rollback()
+		return
+	}
+
+	var items []models.BillingItem
+	if err := tx.Where("billing_id = ?", billing.ID).Find(&items).Error; err != nil {
+		tx.Rollback()
+		return
+	}
+	var totalAmount float64
+	for _, item := range items {
+		totalAmount += item.Subtotal
+	}
+	billing.TotalAmount = totalAmount
+	billing.FinalAmount = totalAmount - billing.DiscountAmount + billing.AdjustAmount
+	billing.RemainingAmount = billing.FinalAmount - billing.PaidAmount
+	if err := tx.Save(&billing).Error; err != nil {
+		tx.Rollback()
+		return
+	}
+	tx.Commit()
 }
 
 // generateBillingItemsFromRegistration creates billing items from all visits in a registration
@@ -641,6 +696,15 @@ func generateAdministrasiFee(tx *gorm.DB, billing *models.Billing, visit *models
 		}
 	}
 
+	regTime := visit.CreatedAt
+	if visit.CheckInTime != nil && !visit.CheckInTime.IsZero() {
+		regTime = *visit.CheckInTime
+	} else if visit.StartTime != nil && !visit.StartTime.IsZero() {
+		regTime = *visit.StartTime
+	} else if !registration.CreatedAt.IsZero() {
+		regTime = registration.CreatedAt
+	}
+
 	if !foundTariff {
 		// No tariff found - create 0 amount administration item
 		item := models.BillingItem{
@@ -654,6 +718,7 @@ func generateAdministrasiFee(tx *gorm.DB, billing *models.Billing, visit *models
 			Unit:          "kali",
 			UnitPrice:     0,
 			Subtotal:      0,
+			ItemTime:      &regTime,
 		}
 		// Set registrar info
 		if registration.RegisteredBy != nil {
@@ -686,6 +751,7 @@ func generateAdministrasiFee(tx *gorm.DB, billing *models.Billing, visit *models
 		UnitPrice:     roomTariff.Administrasi,
 		Subtotal:      roomTariff.Administrasi,
 		Administrasi:  roomTariff.Administrasi,
+		ItemTime:      &regTime,
 	}
 	// Set registrar info
 	if registration.RegisteredBy != nil {
@@ -708,9 +774,28 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 		return nil
 	}
 
-	// Must have admission and discharge time
-	if visit.AdmissionTime == nil || visit.DischargeTime == nil {
-		fmt.Printf("[BILLING] Inpatient visit %d has no admission/discharge time\n", visit.ID)
+	// Determine admission time (fallback to CheckInTime / StartTime / CreatedAt if AdmissionTime is nil)
+	var admissionTime time.Time
+	if visit.AdmissionTime != nil {
+		admissionTime = *visit.AdmissionTime
+	} else if visit.CheckInTime != nil {
+		admissionTime = *visit.CheckInTime
+	} else if visit.StartTime != nil {
+		admissionTime = *visit.StartTime
+	} else {
+		admissionTime = visit.CreatedAt
+	}
+
+	// Determine discharge time (fallback to EndTime / UpdatedAt if visit is already completed)
+	var dischargeTime time.Time
+	if visit.DischargeTime != nil {
+		dischargeTime = *visit.DischargeTime
+	} else if visit.EndTime != nil {
+		dischargeTime = *visit.EndTime
+	} else if visit.Status == models.VisitStatusCompleted {
+		dischargeTime = visit.UpdatedAt
+	} else {
+		fmt.Printf("[BILLING] Inpatient visit %d has no discharge time yet\n", visit.ID)
 		return nil
 	}
 
@@ -736,9 +821,15 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 	// Get room tariff (if Titip Kelas, prioritize billing_room_id tariff first)
 	var roomTariff models.RoomTariff
 	var foundTariff bool
-	isTitipKelas := visit.BillingRoomID != nil && *visit.BillingRoomID > 0 && *visit.BillingRoomID != visit.RoomID
+	isTitipKelas := visit.BillingRoomID != nil && *visit.BillingRoomID > 0
+	if !isTitipKelas && visit.BedID != nil && *visit.BedID > 0 && visit.InpatientClass != "" {
+		var bed models.Bed
+		if err := tx.Preload("RoomUnit").First(&bed, *visit.BedID).Error; err == nil && bed.RoomUnit != nil && bed.RoomUnit.Class != "" && bed.RoomUnit.Class != visit.InpatientClass {
+			isTitipKelas = true
+		}
+	}
 	tariffRoomID := room.ID
-	if isTitipKelas {
+	if isTitipKelas && visit.BillingRoomID != nil && *visit.BillingRoomID > 0 {
 		tariffRoomID = *visit.BillingRoomID
 	}
 
@@ -762,7 +853,7 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 		}
 	}
 
-	effectiveAdmission := *visit.AdmissionTime
+	effectiveAdmission := admissionTime
 	priorTypes := []string{models.VisitTypeEmergency, models.VisitTypeOutpatient}
 	var priorVisit models.Visit
 	if visit.ReferralFrom != nil && *visit.ReferralFrom > 0 {
@@ -792,12 +883,20 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 		}
 	}
 
-	if !foundTariff {
-		// Use legacy tariff_per_day
-		if room.TariffPerDay > 0 {
-			days := calculateInpatientDays(effectiveAdmission, *visit.DischargeTime)
-			if days < 1 {
-				days = 1
+	days := calculateInpatientDays(effectiveAdmission, dischargeTime)
+	if days < 1 {
+		days = 1
+	}
+
+	if foundTariff {
+		// Per day charge = Akomodasi + Makan + Perawatan + Lainnya (NO Administrasi)
+		perDayCharge := roomTariff.Akomodasi + roomTariff.Makan + roomTariff.Perawatan + roomTariff.Lainnya
+		if perDayCharge > 0 {
+			subtotal := perDayCharge * float64(days)
+
+			roomDesc := fmt.Sprintf("Biaya Kamar %s - %s (%d hari)", room.Name, formatPatientClass(patientClass), days)
+			if isTitipKelas {
+				roomDesc = fmt.Sprintf("Biaya Kamar %s - %s (Titip Kelas) (%d hari)", room.Name, formatPatientClass(patientClass), days)
 			}
 
 			item := models.BillingItem{
@@ -806,61 +905,48 @@ func generateInpatientRoomCharges(tx *gorm.DB, billing *models.Billing, visit *m
 				ItemType:      models.BillingItemTypeRoom,
 				ReferenceID:   room.ID,
 				ReferenceType: "room",
-				Description:   fmt.Sprintf("Biaya Kamar %s (%d hari)", room.Name, days),
+				ReferenceCode: room.Code,
+				Description:   roomDesc,
 				Quantity:      days,
 				Unit:          "hari",
-				UnitPrice:     room.TariffPerDay,
-				Subtotal:      room.TariffPerDay * float64(days),
+				UnitPrice:     perDayCharge,
+				Subtotal:      subtotal,
+				Akomodasi:     roomTariff.Akomodasi * float64(days),
+				Makan:         roomTariff.Makan * float64(days),
+				Perawatan:     roomTariff.Perawatan * float64(days),
+				Lainnya:       roomTariff.Lainnya * float64(days),
+				ItemTime:      &dischargeTime,
 			}
+
 			if err := tx.Create(&item).Error; err != nil {
 				return err
 			}
-			fmt.Printf("[BILLING] Created legacy room charge: %.0f x %d days\n", room.TariffPerDay, days)
+			fmt.Printf("[BILLING] Created inpatient room charge: %.0f/day x %d days = %.0f\n", perDayCharge, days, subtotal)
+			return nil
 		}
-		return nil
 	}
 
-	// Calculate days
-	days := calculateInpatientDays(effectiveAdmission, *visit.DischargeTime)
-	if days < 1 {
-		days = 1
+	// Fallback to legacy tariff_per_day when no active RoomTariff or perDayCharge <= 0
+	if room.TariffPerDay > 0 {
+		item := models.BillingItem{
+			BillingID:     billing.ID,
+			SourceVisitID: &visit.ID,
+			ItemType:      models.BillingItemTypeRoom,
+			ReferenceID:   room.ID,
+			ReferenceType: "room",
+			ReferenceCode: room.Code,
+			Description:   fmt.Sprintf("Biaya Kamar %s (%d hari)", room.Name, days),
+			Quantity:      days,
+			Unit:          "hari",
+			UnitPrice:     room.TariffPerDay,
+			Subtotal:      room.TariffPerDay * float64(days),
+			ItemTime:      &dischargeTime,
+		}
+		if err := tx.Create(&item).Error; err != nil {
+			return err
+		}
+		fmt.Printf("[BILLING] Created legacy room charge: %.0f x %d days\n", room.TariffPerDay, days)
 	}
-
-	// Per day charge = Akomodasi + Makan + Perawatan + Lainnya (NO Administrasi)
-	perDayCharge := roomTariff.Akomodasi + roomTariff.Makan + roomTariff.Perawatan + roomTariff.Lainnya
-	if perDayCharge <= 0 {
-		return nil
-	}
-
-	subtotal := perDayCharge * float64(days)
-
-	roomDesc := fmt.Sprintf("Biaya Kamar %s - %s (%d hari)", room.Name, formatPatientClass(patientClass), days)
-	if isTitipKelas {
-		roomDesc = fmt.Sprintf("Biaya Kamar %s - %s (Titip Kelas) (%d hari)", room.Name, formatPatientClass(patientClass), days)
-	}
-
-	item := models.BillingItem{
-		BillingID:     billing.ID,
-		SourceVisitID: &visit.ID,
-		ItemType:      models.BillingItemTypeRoom,
-		ReferenceID:   room.ID,
-		ReferenceType: "room",
-		ReferenceCode: room.Code,
-		Description:   roomDesc,
-		Quantity:      days,
-		Unit:          "hari",
-		UnitPrice:     perDayCharge,
-		Subtotal:      subtotal,
-		Akomodasi:     roomTariff.Akomodasi * float64(days),
-		Makan:         roomTariff.Makan * float64(days),
-		Perawatan:     roomTariff.Perawatan * float64(days),
-		Lainnya:       roomTariff.Lainnya * float64(days),
-	}
-
-	if err := tx.Create(&item).Error; err != nil {
-		return err
-	}
-	fmt.Printf("[BILLING] Created inpatient room charge: %.0f/day x %d days = %.0f\n", perDayCharge, days, subtotal)
 
 	return nil
 }
@@ -914,6 +1000,10 @@ func generateVisitProcedureItems(tx *gorm.DB, billing *models.Billing, visit *mo
 		}
 
 		var unitPrice float64 = 0
+		procTime := vp.CreatedAt
+		if vp.PerformedAt != nil && !vp.PerformedAt.IsZero() {
+			procTime = *vp.PerformedAt
+		}
 		billingItem := models.BillingItem{
 			BillingID:     billing.ID,
 			SourceVisitID: &visit.ID,
@@ -924,6 +1014,7 @@ func generateVisitProcedureItems(tx *gorm.DB, billing *models.Billing, visit *mo
 			Description:   vp.Procedure.Name,
 			Quantity:      1,
 			Unit:          "kali",
+			ItemTime:      &procTime,
 		}
 
 		// Set performer info (who performed the procedure)
@@ -1129,6 +1220,14 @@ func generateMedicineOrderItems(tx *gorm.DB, billing *models.Billing, visit *mod
 		unitPrice := item.Medicine.SellingPrice
 		subtotal := unitPrice * float64(actualQty)
 
+		medTime := item.CreatedAt
+		if item.MedicineOrder != nil {
+			if item.MedicineOrder.DeliveredAt != nil && !item.MedicineOrder.DeliveredAt.IsZero() {
+				medTime = *item.MedicineOrder.DeliveredAt
+			} else if !item.MedicineOrder.CreatedAt.IsZero() {
+				medTime = item.MedicineOrder.CreatedAt
+			}
+		}
 		billingItem := models.BillingItem{
 			BillingID:     billing.ID,
 			SourceVisitID: &visit.ID,
@@ -1141,6 +1240,7 @@ func generateMedicineOrderItems(tx *gorm.DB, billing *models.Billing, visit *mod
 			Unit:          item.Unit,
 			UnitPrice:     unitPrice,
 			Subtotal:      subtotal,
+			ItemTime:      &medTime,
 		}
 
 		// Set performer info - for medicines, show who delivered
@@ -1178,6 +1278,7 @@ func generateVisitMedicineItems(tx *gorm.DB, billing *models.Billing, visit *mod
 		unitPrice := item.Medicine.SellingPrice
 		subtotal := unitPrice * float64(item.Quantity)
 
+		directMedTime := item.CreatedAt
 		billingItem := models.BillingItem{
 			BillingID:     billing.ID,
 			SourceVisitID: &visit.ID,
@@ -1191,6 +1292,7 @@ func generateVisitMedicineItems(tx *gorm.DB, billing *models.Billing, visit *mod
 			UnitPrice:     unitPrice,
 			Subtotal:      subtotal,
 			Notes:         item.Notes,
+			ItemTime:      &directMedTime,
 		}
 
 		if err := tx.Create(&billingItem).Error; err != nil {
@@ -1225,6 +1327,7 @@ func generateVisitBHPUsageItems(tx *gorm.DB, billing *models.Billing, visit *mod
 			referenceCode = usage.Inventory.Code
 		}
 
+		bhpTime := usage.CreatedAt
 		item := models.BillingItem{
 			BillingID:     billing.ID,
 			SourceVisitID: &visit.ID,
@@ -1238,6 +1341,7 @@ func generateVisitBHPUsageItems(tx *gorm.DB, billing *models.Billing, visit *mod
 			UnitPrice:     usage.UnitPrice,
 			Subtotal:      usage.Subtotal,
 			Notes:         usage.Notes,
+			ItemTime:      &bhpTime,
 		}
 
 		if usage.CreatedByID != nil {
@@ -1268,6 +1372,10 @@ func generateO2UsageItems(tx *gorm.DB, billing *models.Billing, visit *models.Vi
 			continue
 		}
 
+		o2Time := record.CreatedAt
+		if !record.StartedAt.IsZero() {
+			o2Time = record.StartedAt
+		}
 		item := models.BillingItem{
 			BillingID:     billing.ID,
 			SourceVisitID: &visit.ID,
@@ -1279,6 +1387,7 @@ func generateO2UsageItems(tx *gorm.DB, billing *models.Billing, visit *models.Vi
 			Unit:          "menit",
 			UnitPrice:     record.BasePrice * record.FlowRate,
 			Subtotal:      record.TotalCharge,
+			ItemTime:      &o2Time,
 		}
 
 		if record.CreatedByID != nil {
@@ -1531,9 +1640,17 @@ func CreatePayment(c *gin.Context) {
 	switch input.PaymentMethod {
 	case models.PaymentMethodBPJS:
 		// BPJS payment - tidak perlu validasi field karena BPJS tidak dibayar pasien
-		// Hanya cek apakah billing adalah BPJS
-		if billing.PaymentMethod != "bpjs" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Metode pembayaran BPJS hanya untuk tagihan dengan metode pembayaran BPJS"})
+		// Cek apakah billing adalah BPJS atau memiliki item dengan penjamin BPJS
+		hasBPJS := billing.PaymentMethod == "bpjs"
+		if !hasBPJS {
+			var bpjsItemCount int64
+			database.DB.Model(&models.BillingItem{}).
+				Where("billing_id = ? AND payer_type = ?", billing.ID, "bpjs").
+				Count(&bpjsItemCount)
+			hasBPJS = bpjsItemCount > 0
+		}
+		if !hasBPJS {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Metode pembayaran BPJS hanya untuk tagihan BPJS atau tagihan yang memiliki item penjamin BPJS"})
 			return
 		}
 
@@ -1942,12 +2059,24 @@ func determinePatientClass(registration *models.Registration) string {
 
 	switch registration.PaymentMethod {
 	case "bpjs":
+		if registration.Patient != nil && registration.Patient.KelasBPJS != "" {
+			return "kelas_" + registration.Patient.KelasBPJS
+		}
 		// For BPJS, default to kelas_3 (can be adjusted based on BPJS class)
 		return models.PatientClassKelas3
 	default:
 		// For non-BPJS (cash, insurance), use non_kelas
 		return models.PatientClassNonKelas
 	}
+}
+
+func determineBillingPatientClass(registration *models.Registration, visits []models.Visit) string {
+	for _, v := range visits {
+		if v.InpatientClass != "" {
+			return v.InpatientClass
+		}
+	}
+	return determinePatientClass(registration)
 }
 
 // BillableVisitResponse is the response for billable visits
@@ -2485,6 +2614,7 @@ func AddBillingItem(c *gin.Context) {
 		}
 	}
 
+	nowItem := time.Now()
 	item := models.BillingItem{
 		BillingID:       billing.ID,
 		SourceVisitID:   billing.VisitID,
@@ -2495,6 +2625,7 @@ func AddBillingItem(c *gin.Context) {
 		PerformedByRole: "kasir",
 		PayerType:       payerType,
 		Notes:           strings.TrimSpace(input.Notes),
+		ItemTime:        &nowItem,
 	}
 
 	if input.ProcedureID != nil && *input.ProcedureID > 0 {

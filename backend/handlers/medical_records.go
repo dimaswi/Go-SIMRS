@@ -1960,6 +1960,7 @@ func SaveDisposition(c *gin.Context) {
 		if visit.RegistrationID != 0 && input.DispositionType != "rawat_inap" && input.DispositionType != "rawat_jalan" {
 			database.DB.Exec(`UPDATE registrations SET status = ?, updated_at = ? WHERE id = ?`,
 				models.RegistrationStatusCompleted, now, visit.RegistrationID)
+			syncExistingBillingForRegistration(visit.RegistrationID)
 		}
 	}
 
@@ -2154,10 +2155,11 @@ func CancelDisposition(c *gin.Context) {
 		fmt.Printf("[CancelDisposition] Cancelled outpatient visit %d\n", *disposition.OutpatientVisitID)
 	}
 
-	// Cancel scheduled follow-up registration if exists
-	if dispositionFound && disposition.FollowUpRegistrationID != nil {
+	// Cancel scheduled follow-up registration, visit, room queue, and BPJSQueue if requested (default true)
+	cancelFollowUp := c.DefaultQuery("cancel_follow_up", "true") != "false"
+	cancelScheduledReg := func(regID uint) {
 		var followUpReg models.Registration
-		if err := database.DB.First(&followUpReg, *disposition.FollowUpRegistrationID).Error; err == nil {
+		if err := database.DB.First(&followUpReg, regID).Error; err == nil {
 			if followUpReg.Status == models.RegistrationStatusScheduled {
 				var followUpVisit models.Visit
 				if err := database.DB.Where("registration_id = ? AND status IN ?", followUpReg.ID,
@@ -2168,6 +2170,35 @@ func CancelDisposition(c *gin.Context) {
 				}
 				followUpReg.Status = models.RegistrationStatusCancelled
 				database.DB.Save(&followUpReg)
+			}
+		}
+		database.DB.Model(&models.BPJSQueue{}).
+			Where("registration_id = ? AND status NOT IN ?", regID, []string{"selesai", "batal"}).
+			Updates(map[string]interface{}{"status": "batal", "updated_at": now})
+	}
+
+	if cancelFollowUp {
+		if dispositionFound && disposition.FollowUpRegistrationID != nil {
+			cancelScheduledReg(*disposition.FollowUpRegistrationID)
+		}
+
+		// Also cancel any scheduled follow-up linked via SuratKontrol -> BPJSQueue for this visit
+		var skList []models.SuratKontrol
+		if err := database.DB.Where("visit_id = ? AND no_surat_kontrol <> ''", visit.ID).Find(&skList).Error; err == nil && len(skList) > 0 {
+			noSKs := make([]string, 0, len(skList))
+			for _, sk := range skList {
+				noSKs = append(noSKs, sk.NoSuratKontrol)
+			}
+			var bpjsQueues []models.BPJSQueue
+			if err := database.DB.Where("nomor_referensi IN ?", noSKs).Find(&bpjsQueues).Error; err == nil {
+				for _, bq := range bpjsQueues {
+					if bq.RegistrationID != nil && *bq.RegistrationID != visit.RegistrationID {
+						cancelScheduledReg(*bq.RegistrationID)
+					}
+					if bq.Status != "selesai" && bq.Status != "batal" {
+						database.DB.Model(&bq).Updates(map[string]interface{}{"status": "batal", "updated_at": now})
+					}
+				}
 			}
 		}
 	}
@@ -4105,6 +4136,247 @@ func generateMCUCertificateNumber() string {
 	var count int64
 	database.DB.Model(&models.MCUCertificate{}).Where("DATE(created_at) = DATE(?)", now).Count(&count)
 	return fmt.Sprintf("MCU/%s/%04d", now.Format("20060102"), count+1)
+}
+
+// ===========================================================================
+// OPNAME CERTIFICATE (SURAT KETERANGAN OPNAME) HANDLERS
+// ===========================================================================
+
+func GetOpnameCertificates(c *gin.Context) {
+	visitID := c.Param("id")
+	var certs []models.OpnameCertificate
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	c.JSON(http.StatusOK, certs)
+}
+
+func SaveOpnameCertificate(c *gin.Context) {
+	visitID := c.Param("id")
+	userID := c.GetUint("user_id")
+
+	var input struct {
+		ID            uint   `json:"id"`
+		AdmissionDate string `json:"admission_date"`
+		DischargeDate string `json:"discharge_date"`
+		RoomName      string `json:"room_name"`
+		Diagnosis     string `json:"diagnosis"`
+		Purpose       string `json:"purpose"`
+		Institution   string `json:"institution"`
+		Notes         string `json:"notes"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	admissionDate, err := ParseLocalDate(input.AdmissionDate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format tanggal masuk opname tidak valid"})
+		return
+	}
+	var dischargeDate *time.Time
+	if strings.TrimSpace(input.DischargeDate) != "" {
+		parsedDischarge, err := ParseLocalDate(input.DischargeDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Format tanggal keluar opname tidak valid"})
+			return
+		}
+		dischargeDate = &parsedDischarge
+	}
+
+	var employeeID *uint
+	var user models.User
+	if err := database.DB.Preload("Employee").First(&user, userID).Error; err == nil {
+		if user.Employee != nil {
+			employeeID = &user.Employee.ID
+		}
+	}
+
+	var cert models.OpnameCertificate
+	if input.ID > 0 {
+		if err := database.DB.First(&cert, input.ID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Surat opname tidak ditemukan"})
+			return
+		}
+		cert.AdmissionDate = admissionDate
+		cert.DischargeDate = dischargeDate
+		cert.RoomName = input.RoomName
+		cert.Diagnosis = input.Diagnosis
+		cert.Purpose = input.Purpose
+		cert.Institution = input.Institution
+		cert.Notes = input.Notes
+	} else {
+		var visitIDUint uint
+		fmt.Sscanf(visitID, "%d", &visitIDUint)
+		cert = models.OpnameCertificate{
+			VisitID:         visitIDUint,
+			IsCasemix:       requestUsesCasemix(c),
+			CasemixEklaimID: getCasemixEklaimID(c),
+			LetterNumber:    generateOpnameCertificateNumber(),
+			AdmissionDate:   admissionDate,
+			DischargeDate:   dischargeDate,
+			RoomName:        input.RoomName,
+			Diagnosis:       input.Diagnosis,
+			Purpose:         input.Purpose,
+			Institution:     input.Institution,
+			Notes:           input.Notes,
+			Status:          "active",
+			IssuedByID:      employeeID,
+			IssuedAt:        time.Now(),
+		}
+	}
+
+	if err := database.DB.Save(&cert).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	database.DB.Preload("IssuedBy").First(&cert, cert.ID)
+	c.JSON(http.StatusOK, cert)
+}
+
+func DeleteOpnameCertificate(c *gin.Context) {
+	certID := c.Param("certId")
+	var cert models.OpnameCertificate
+	if err := database.DB.First(&cert, certID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Surat opname tidak ditemukan"})
+		return
+	}
+	if err := database.DB.Delete(&cert).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Surat opname berhasil dihapus"})
+}
+
+func generateOpnameCertificateNumber() string {
+	now := time.Now()
+	var count int64
+	database.DB.Model(&models.OpnameCertificate{}).Where("DATE(created_at) = DATE(?)", now).Count(&count)
+	return fmt.Sprintf("SKO/%s/%04d", now.Format("20060102"), count+1)
+}
+
+// ===========================================================================
+// COMPANION CERTIFICATE (SURAT KETERANGAN MENUNGGUI) HANDLERS
+// ===========================================================================
+
+func GetCompanionCertificates(c *gin.Context) {
+	visitID := c.Param("id")
+	var certs []models.CompanionCertificate
+	scopedRMQuery(c, visitID).Preload("IssuedBy").Order("created_at DESC").Find(&certs)
+	c.JSON(http.StatusOK, certs)
+}
+
+func SaveCompanionCertificate(c *gin.Context) {
+	visitID := c.Param("id")
+	userID := c.GetUint("user_id")
+
+	var input struct {
+		ID                   uint   `json:"id"`
+		CompanionName        string `json:"companion_name" binding:"required"`
+		CompanionNIK         string `json:"companion_nik"`
+		CompanionBirthDate   string `json:"companion_birth_date"`
+		CompanionAddress     string `json:"companion_address"`
+		Relationship         string `json:"relationship"`
+		CompanionInstitution string `json:"companion_institution"`
+		StartDate            string `json:"start_date"`
+		EndDate              string `json:"end_date"`
+		RoomName             string `json:"room_name"`
+		Notes                string `json:"notes"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	startDate, err := ParseLocalDate(input.StartDate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format tanggal mulai menunggui tidak valid"})
+		return
+	}
+	var endDate *time.Time
+	if strings.TrimSpace(input.EndDate) != "" {
+		parsedEnd, err := ParseLocalDate(input.EndDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Format tanggal selesai menunggui tidak valid"})
+			return
+		}
+		endDate = &parsedEnd
+	}
+
+	var employeeID *uint
+	var user models.User
+	if err := database.DB.Preload("Employee").First(&user, userID).Error; err == nil {
+		if user.Employee != nil {
+			employeeID = &user.Employee.ID
+		}
+	}
+
+	var cert models.CompanionCertificate
+	if input.ID > 0 {
+		if err := database.DB.First(&cert, input.ID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Surat menunggui tidak ditemukan"})
+			return
+		}
+		cert.CompanionName = input.CompanionName
+		cert.CompanionNIK = input.CompanionNIK
+		cert.CompanionBirthDate = input.CompanionBirthDate
+		cert.CompanionAddress = input.CompanionAddress
+		cert.Relationship = input.Relationship
+		cert.CompanionInstitution = input.CompanionInstitution
+		cert.StartDate = startDate
+		cert.EndDate = endDate
+		cert.RoomName = input.RoomName
+		cert.Notes = input.Notes
+	} else {
+		var visitIDUint uint
+		fmt.Sscanf(visitID, "%d", &visitIDUint)
+		cert = models.CompanionCertificate{
+			VisitID:              visitIDUint,
+			IsCasemix:            requestUsesCasemix(c),
+			CasemixEklaimID:      getCasemixEklaimID(c),
+			LetterNumber:         generateCompanionCertificateNumber(),
+			CompanionName:        input.CompanionName,
+			CompanionNIK:         input.CompanionNIK,
+			CompanionBirthDate:   input.CompanionBirthDate,
+			CompanionAddress:     input.CompanionAddress,
+			Relationship:         input.Relationship,
+			CompanionInstitution: input.CompanionInstitution,
+			StartDate:            startDate,
+			EndDate:              endDate,
+			RoomName:             input.RoomName,
+			Notes:                input.Notes,
+			Status:               "active",
+			IssuedByID:           employeeID,
+			IssuedAt:             time.Now(),
+		}
+	}
+
+	if err := database.DB.Save(&cert).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	database.DB.Preload("IssuedBy").First(&cert, cert.ID)
+	c.JSON(http.StatusOK, cert)
+}
+
+func DeleteCompanionCertificate(c *gin.Context) {
+	certID := c.Param("certId")
+	var cert models.CompanionCertificate
+	if err := database.DB.First(&cert, certID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Surat menunggui tidak ditemukan"})
+		return
+	}
+	if err := database.DB.Delete(&cert).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Surat menunggui berhasil dihapus"})
+}
+
+func generateCompanionCertificateNumber() string {
+	now := time.Now()
+	var count int64
+	database.DB.Model(&models.CompanionCertificate{}).Where("DATE(created_at) = DATE(?)", now).Count(&count)
+	return fmt.Sprintf("SKMP/%s/%04d", now.Format("20060102"), count+1)
 }
 
 // ===========================================================================

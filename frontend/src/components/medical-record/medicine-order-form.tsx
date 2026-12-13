@@ -62,6 +62,8 @@ import {
   MEDICINE_ORDER_ITEM_TYPE_NON_RACIKAN,
   MEDICINE_ORDER_ITEM_TYPE_RACIKAN,
   RACIKAN_TYPE_OPTIONS,
+  RACIKAN_UNIT_OPTIONS,
+  normalizeRacikanUnit,
 } from "@/lib/medicine-order-racikan";
 
 const FOOTER_ACTION_EVENT = "medical-record-footer-action";
@@ -436,7 +438,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     name: "",
     type: RACIKAN_TYPE_OPTIONS[0],
     quantity: 1,
-    unit: "bungkus",
+    unit: "Non-DTD",
     dosage: "",
     frequency: "",
     route: "",
@@ -455,7 +457,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     name: "",
     type: RACIKAN_TYPE_OPTIONS[0],
     qty: 1,
-    unit: "bungkus",
+    unit: "Non-DTD",
     dosage: "",
     frequency: "",
     route: "",
@@ -487,35 +489,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     { value: "otic", label: "Otic (Telinga)" },
     { value: "ophthalmic", label: "Ophthalmic (Mata)" },
   ];
-
-  const signaOptions = [
-    "3 x 1 Setelah Makan",
-    "3 x 1 Sebelum Makan",
-    "3 x 1 Bersama Makan",
-    "2 x 1 Setelah Makan",
-    "2 x 1 Sebelum Makan",
-    "2 x 1 Pagi & Malam",
-    "1 x 1 Pagi Hari Setelah Makan",
-    "1 x 1 Malam Hari Setelah Makan",
-    "1 x 1 Sebelum Tidur",
-    "4 x 1 Setelah Makan",
-    "1 x 1 Tablet Bila Perlu (PRN)",
-    "3 x 1 Sendok Takar (5 ml)",
-    "2 x 1 Sendok Takar (5 ml)",
-    "1 x 1 Sendok Takar (5 ml)",
-    "1 x 1 Tetes Pada Mata/Telinga",
-    "2 x 1 Tetes Pada Mata/Telinga",
-    "3 x 1 Tetes Pada Mata/Telinga",
-    "Oleskan Tipis 2x Sehari (Topikal)",
-    "Oleskan Tipis 3x Sehari (Topikal)",
-    "Bila Perlu / Jika Demam (P.R.N)",
-    "Bila Nyeri (P.R.N)",
-    "Sebelum Makan",
-    "Setelah Makan",
-    "1x Sehari",
-    "2x Sehari",
-    "3x Sehari",
-  ].map((o) => ({ value: o, label: o }));
 
   // Only pharmacy rooms with service_type 'farmasi' (exclude depo_farmasi)
   // const isPharmacyRoom = (room: any) =>
@@ -797,18 +770,18 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       toast({ variant: "destructive", title: "Jumlah melebihi stok" });
       return;
     }
-    if (!editingItemDraft.dosage?.trim() || !editingItemDraft.instructions?.trim()) {
+    if (!editingItemDraft.dosage?.trim() || !editingItemDraft.frequency?.trim()) {
       toast({
         variant: "destructive",
         title: "Data resep belum lengkap",
-        description: "Lengkapi dosis dan signa.",
+        description: "Lengkapi dosis dan Signa 1.",
       });
       return;
     }
 
     const finalDraft = {
       ...editingItemDraft,
-      frequency: editingItemDraft.frequency || editingItemDraft.instructions,
+      frequency: editingItemDraft.frequency,
     };
 
     if (editingItemIndex === -1) {
@@ -830,7 +803,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       name: group.racikanName || "",
       type: group.racikanType || RACIKAN_TYPE_OPTIONS[0],
       qty: group.racikanQty || 1,
-      unit: group.racikanUnit || "bungkus",
+      unit: normalizeRacikanUnit(group.racikanUnit),
       dosage: group.sharedFields.dosage || "",
       frequency: group.sharedFields.frequency || "",
       route: group.sharedFields.route || "",
@@ -898,11 +871,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       toast({ variant: "destructive", title: "Nama racikan wajib diisi" });
       return;
     }
-    if (!editingRacikanMeta.instructions.trim()) {
+    if (!editingRacikanMeta.frequency.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi signa / aturan pakai racikan.",
+        description: "Lengkapi Signa 1 racikan.",
       });
       return;
     }
@@ -933,7 +906,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
         racikan_name: editingRacikanMeta.name,
         racikan_type: editingRacikanMeta.type,
         racikan_qty: Math.max(1, editingRacikanMeta.qty || 1),
-        racikan_unit: editingRacikanMeta.unit.trim() || "bungkus",
+        racikan_unit: normalizeRacikanUnit(editingRacikanMeta.unit),
         dosage: item.dosage,
         frequency: editingRacikanMeta.frequency,
         route: "",
@@ -977,11 +950,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       });
       return;
     }
-    if (!racikanDraft.instructions.trim()) {
+    if (!racikanDraft.frequency.trim()) {
       toast({
         variant: "destructive",
         title: "Data racikan belum lengkap",
-        description: "Lengkapi signa / aturan pakai racikan.",
+        description: "Lengkapi Signa 1 racikan.",
       });
       return;
     }
@@ -1004,7 +977,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
         racikan_name: name,
         racikan_type: racikanDraft.type,
         racikan_qty: Math.max(1, racikanDraft.quantity || 1),
-        racikan_unit: racikanDraft.unit.trim() || "bungkus",
+        racikan_unit: normalizeRacikanUnit(racikanDraft.unit),
         dosage: item.dosage,
         frequency: racikanDraft.frequency,
         route: "",
@@ -1222,7 +1195,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       if (!item.quantity || item.quantity <= 0) rowErrors.push("Jumlah harus lebih dari 0");
       if (item.quantity > item.available_stock) rowErrors.push("Jumlah melebihi stok");
       if (!item.dosage?.trim()) rowErrors.push("Dosis wajib diisi");
-      if (!item.instructions?.trim()) rowErrors.push("Signa wajib diisi");
+      if (!item.frequency?.trim()) rowErrors.push("Signa 1 wajib diisi");
 
       if (rowErrors.length > 0) {
         errors[index] = rowErrors;
@@ -1784,19 +1757,20 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                                 />
                                               </td>
                                               <td className="py-2 px-2">
-                                                <Combobox
-                                                  allowCustomValue
-                                                  options={signaOptions}
-                                                  value={item.instructions}
-                                                  onValueChange={(value) => {
-                                                    handleUpdateTemplateItemField(index, "instructions", value);
-                                                    handleUpdateTemplateItemField(index, "frequency", value);
-                                                  }}
-                                                  placeholder="Pilih/ketik signa"
-                                                  searchPlaceholder="Cari/ketik signa..."
-                                                  emptyText="Gunakan signa ini"
-                                                  className="!h-8 text-xs"
-                                                />
+                                                <div className="grid grid-cols-2 gap-1.5 min-w-[200px]">
+                                                  <Input
+                                                    value={item.frequency}
+                                                    onChange={(e) => handleUpdateTemplateItemField(index, "frequency", e.target.value)}
+                                                    placeholder="Signa 1 (3 x 1)"
+                                                    className="h-8 rounded-none text-xs"
+                                                  />
+                                                  <Input
+                                                    value={item.instructions}
+                                                    onChange={(e) => handleUpdateTemplateItemField(index, "instructions", e.target.value)}
+                                                    placeholder="Signa 2 (Setelah Makan)"
+                                                    className="h-8 rounded-none text-xs"
+                                                  />
+                                                </div>
                                               </td>
                                               <td className="py-2 px-2">
                                                 <Select
@@ -2051,7 +2025,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
 
                                 <div className="grid grid-cols-2 gap-3">
                                   <div className="space-y-1.5">
-                                    <Label className="text-xs font-medium">Jumlah Hasil</Label>
+                                    <Label className="text-xs font-medium">Hasil yang Diinginkan</Label>
                                     <Input
                                       type="number"
                                       min={1}
@@ -2061,28 +2035,41 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   </div>
                                   <div className="space-y-1.5">
                                     <Label className="text-xs font-medium">Satuan Hasil</Label>
-                                    <Input
-                                      value={racikanDraft.unit}
-                                      onChange={(e) => handleUpdateRacikanDraft("unit", e.target.value)}
-                                    />
+                                    <Select
+                                      value={normalizeRacikanUnit(racikanDraft.unit)}
+                                      onValueChange={(value) => handleUpdateRacikanDraft("unit", value)}
+                                    >
+                                      <SelectTrigger className="h-9 rounded-none text-xs">
+                                        <SelectValue placeholder="Pilih satuan" />
+                                      </SelectTrigger>
+                                      <SelectContent className="rounded-none">
+                                        {RACIKAN_UNIT_OPTIONS.map((option) => (
+                                          <SelectItem key={`racikan-unit-${option}`} value={option} className="text-xs">
+                                            {option}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
                                   </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                   <div className="space-y-1.5">
-                                    <Label className="text-xs font-medium">Signa / Aturan Pakai</Label>
-                                    <Combobox
-                                      allowCustomValue
-                                      options={signaOptions}
+                                    <Label className="text-xs font-medium">Signa 1</Label>
+                                    <Input
+                                      value={racikanDraft.frequency}
+                                      onChange={(e) => handleUpdateRacikanDraft("frequency", e.target.value)}
+                                      placeholder="Contoh: 3 x 1"
+                                      className="h-9 rounded-none text-xs"
+                                    />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium">Signa 2</Label>
+                                    <Input
                                       value={racikanDraft.instructions}
-                                      onValueChange={(value) => {
-                                        handleUpdateRacikanDraft("instructions", value);
-                                        handleUpdateRacikanDraft("frequency", value);
-                                      }}
-                                      placeholder="Pilih atau ketik signa"
-                                      searchPlaceholder="Cari signa..."
-                                      emptyText="Tekan enter"
-                                      className="w-full"
+                                      onChange={(e) => handleUpdateRacikanDraft("instructions", e.target.value)}
+                                      placeholder="Contoh: Setelah Makan"
+                                      className="h-9 rounded-none text-xs"
                                     />
                                   </div>
                                   <div className="space-y-1.5">
@@ -2538,21 +2525,32 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   placeholder="Misal: 500 mg / 1 tablet"
                                 />
                               </div>
-                              <div className="space-y-1.5 md:col-span-2">
-                                <Label className="text-xs font-medium">Signa / Aturan Pakai *</Label>
-                                <Combobox
-                                  allowCustomValue
-                                  options={signaOptions}
-                                  value={editingItemDraft.instructions}
-                                  onValueChange={(value) =>
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-medium">Signa 1 *</Label>
+                                <Input
+                                  value={editingItemDraft.frequency}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
                                     setEditingItemDraft((prev) =>
-                                      prev ? { ...prev, instructions: value, frequency: value } : prev,
-                                    )
-                                  }
-                                  placeholder="Pilih atau ketik signa (contoh: 3 x 1 Setelah Makan)"
-                                  searchPlaceholder="Cari atau ketik signa..."
-                                  emptyText="Tekan enter untuk menggunakan signa ini"
-                                  className="w-full"
+                                      prev ? { ...prev, frequency: value } : prev,
+                                    );
+                                  }}
+                                  placeholder="Contoh: 3 x 1"
+                                  className="h-9 rounded-none text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-medium">Signa 2</Label>
+                                <Input
+                                  value={editingItemDraft.instructions}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    setEditingItemDraft((prev) =>
+                                      prev ? { ...prev, instructions: value } : prev,
+                                    );
+                                  }}
+                                  placeholder="Contoh: Setelah Makan"
+                                  className="h-9 rounded-none text-xs"
                                 />
                               </div>
                               <div className="space-y-1.5 md:col-span-2">
@@ -2663,7 +2661,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
 
                             <div className="grid grid-cols-2 gap-3">
                               <div className="space-y-1.5">
-                                <Label className="text-xs font-medium">Jumlah Hasil</Label>
+                                <Label className="text-xs font-medium">Hasil yang Diinginkan</Label>
                                 <Input
                                   type="number"
                                   min={1}
@@ -2675,27 +2673,49 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-xs font-medium">Satuan Hasil</Label>
-                                <Input
-                                  value={editingRacikanMeta.unit}
-                                  onChange={(e) => setEditingRacikanMeta((prev) => ({ ...prev, unit: e.target.value }))}
-                                />
+                                <Select
+                                  value={normalizeRacikanUnit(editingRacikanMeta.unit)}
+                                  onValueChange={(value) =>
+                                    setEditingRacikanMeta((prev) => ({ ...prev, unit: value }))
+                                  }
+                                >
+                                  <SelectTrigger className="h-9 rounded-none text-xs">
+                                    <SelectValue placeholder="Pilih satuan" />
+                                  </SelectTrigger>
+                                  <SelectContent className="rounded-none">
+                                    {RACIKAN_UNIT_OPTIONS.map((option) => (
+                                      <SelectItem key={`edit-racikan-unit-${option}`} value={option} className="text-xs">
+                                        {option}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <div className="space-y-1.5">
-                                <Label className="text-xs font-medium">Signa / Aturan Pakai</Label>
-                                <Combobox
-                                  allowCustomValue
-                                  options={signaOptions}
+                                <Label className="text-xs font-medium">Signa 1</Label>
+                                <Input
+                                  value={editingRacikanMeta.frequency}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    setEditingRacikanMeta((prev) => ({ ...prev, frequency: value }));
+                                  }}
+                                  placeholder="Contoh: 3 x 1"
+                                  className="h-9 rounded-none text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-medium">Signa 2</Label>
+                                <Input
                                   value={editingRacikanMeta.instructions}
-                                  onValueChange={(value) =>
-                                    setEditingRacikanMeta((prev) => ({ ...prev, instructions: value, frequency: value }))
-                                  }
-                                  placeholder="Pilih atau ketik signa"
-                                  searchPlaceholder="Cari signa..."
-                                  emptyText="Tekan enter"
-                                  className="w-full"
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    setEditingRacikanMeta((prev) => ({ ...prev, instructions: value }));
+                                  }}
+                                  placeholder="Contoh: Setelah Makan"
+                                  className="h-9 rounded-none text-xs"
                                 />
                               </div>
                               <div className="space-y-1.5">

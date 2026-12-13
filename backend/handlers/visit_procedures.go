@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -213,6 +214,12 @@ func CreateVisitProcedure(c *gin.Context) {
 		Preload("CreatedBy").
 		First(&visitProcedure, visitProcedure.ID)
 
+	procName := ""
+	if visitProcedure.Procedure != nil {
+		procName = visitProcedure.Procedure.Name
+	}
+	logCompletedVisitProcedureEdit(c, visit.ID, visitProcedure.ID, "create", procName)
+
 	c.JSON(http.StatusCreated, gin.H{"data": visitProcedure})
 }
 
@@ -339,6 +346,12 @@ func SaveVisitProcedureResults(c *gin.Context) {
 		Preload("FilledBy").
 		First(&visitProcedure, visitProcedure.ID)
 
+	procName := ""
+	if visitProcedure.Procedure != nil {
+		procName = visitProcedure.Procedure.Name
+	}
+	logCompletedVisitProcedureEdit(c, visitProcedure.VisitID, visitProcedure.ID, "edit", procName)
+
 	c.JSON(http.StatusOK, gin.H{"data": visitProcedure})
 }
 
@@ -370,6 +383,8 @@ func DeleteVisitProcedure(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menghapus tindakan"})
 		return
 	}
+
+	logCompletedVisitProcedureEdit(c, visitProcedure.VisitID, visitProcedure.ID, "delete", "")
 
 	c.JSON(http.StatusOK, gin.H{"message": "Tindakan berhasil dihapus"})
 }
@@ -442,5 +457,49 @@ func UpdateVisitProcedureStatus(c *gin.Context) {
 		Preload("FilledBy").
 		First(&visitProcedure, visitProcedure.ID)
 
+	procName := ""
+	if visitProcedure.Procedure != nil {
+		procName = visitProcedure.Procedure.Name
+	}
+	logCompletedVisitProcedureEdit(c, visitProcedure.VisitID, visitProcedure.ID, "edit", procName)
+
 	c.JSON(http.StatusOK, gin.H{"data": visitProcedure})
+}
+
+func logCompletedVisitProcedureEdit(c *gin.Context, visitID uint, recordID uint, action string, procedureName string) {
+	if visitID == 0 || c.Query("is_casemix") == "true" {
+		return
+	}
+	var visit models.Visit
+	if err := database.DB.Preload("Registration").First(&visit, visitID).Error; err != nil {
+		return
+	}
+	isCompleted := visit.Status == models.VisitStatusCompleted ||
+		(visit.Registration != nil && (visit.Registration.Status == "completed" || visit.Registration.Status == "discharged"))
+	if !isCompleted {
+		return
+	}
+
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
+	notes := "Perubahan tindakan pada kunjungan selesai"
+	if procedureName != "" {
+		notes = fmt.Sprintf("Tindakan (%s): %s", action, procedureName)
+	}
+	editLog := models.MedicalRecordEditLog{
+		VisitID:    visitID,
+		RecordType: "procedure",
+		RecordID:   recordID,
+		Action:     action,
+		Notes:      notes,
+		EditedByID: userID,
+		EditedAt:   time.Now(),
+		IPAddress:  c.ClientIP(),
+	}
+	database.DB.Create(&editLog)
+
+	if visit.RegistrationID > 0 {
+		syncExistingBillingForRegistration(visit.RegistrationID)
+	}
 }

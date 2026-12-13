@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/layout/page-shell";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 import { visitsApi, medicalRecordsApi, cpptApi, fluidBalanceApi, nursingCareApi, fallRiskApi, o2UsageApi, bhpUsageApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi, vclaimApi } from "@/lib/api";
 import { PatientInfo } from "@/components/medical-record/patient-info";
+import { MedicalRecordEditGate } from "@/components/medical-record/edit-mode-controller";
 import { MedicalRecordTabs } from "@/components/medical-record/medical-record-tabs";
 import { BersalinForm } from "@/components/medical-record/bersalin-form";
 import { TriageForm } from "@/components/medical-record/triage-form";
@@ -1511,7 +1512,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <ProcedureForm key={`procedure-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="procedure" recordTypeLabel="Tindakan" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <ProcedureForm key={`procedure-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "bhp-usage":
         if (!isBHPEnabledVisit) {
           return renderWrongVisitTypeMessage("Rawat Jalan / Rawat Inap / UGD / Laboratorium / Radiologi");
@@ -1525,7 +1530,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <BHPUsageForm key={`bhp-usage-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="bhp_usage" recordTypeLabel="Pemakaian BHP" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <BHPUsageForm key={`bhp-usage-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "cppt":
         // CPPT for all visit types
         if (!hasPermission("medical_records.cppt")) {
@@ -1537,7 +1546,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <CPPTForm key={`cppt-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="cppt" recordTypeLabel="CPPT" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <CPPTForm key={`cppt-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "nursing-care":
         // Nursing care for all visit types
         if (!hasPermission("medical_records.nursing_care")) {
@@ -1549,7 +1562,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <NursingCareForm key={`nursing-care-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="nursing_care" recordTypeLabel="Asuhan Keperawatan" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <NursingCareForm key={`nursing-care-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "fall-risk":
         if (!allowsInpatientOrEmergencyCare) {
           return renderWrongVisitTypeMessage("Rawat Inap / UGD");
@@ -1568,7 +1585,11 @@ export default function VisitShow() {
         if (!allowsInpatientOrEmergencyCare) {
           return renderWrongVisitTypeMessage("Rawat Inap / UGD");
         }
-        return <O2UsageForm key={`o2-usage-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="o2_usage" recordTypeLabel="Pemakaian Oksigen" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <O2UsageForm key={`o2-usage-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "fluid-balance":
         // Fluid balance for all visit types
         if (!hasPermission("medical_records.fluid_balance")) {
@@ -1580,7 +1601,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <FluidBalanceForm key={`fluid-balance-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="fluid_balance" recordTypeLabel="Balance Cairan" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <FluidBalanceForm key={`fluid-balance-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
       case "discharge-planning":
         // Discharge planning only for inpatient visits
         if (!isInpatient) {
@@ -1596,11 +1621,15 @@ export default function VisitShow() {
           );
         }
         return (
-          <DischargePlanningForm
-            key={`discharge-planning-${visit.id}`}
-            visitId={visit.id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="discharge_planning" recordTypeLabel="Discharge Planning" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <DischargePlanningForm
+                key={`discharge-planning-${visit.id}`}
+                visitId={visit.id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "bed-transfer":
         // Bed transfer only for inpatient visits
@@ -1666,11 +1695,15 @@ export default function VisitShow() {
           );
         }
         return (
-          <NutritionOrderForm
-            key={`nutrition-order-${visit.id}`}
-            visitId={visit.id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="nutrition_order" recordTypeLabel="Order Gizi" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <NutritionOrderForm
+                key={`nutrition-order-${visit.id}`}
+                visitId={visit.id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "medicine-order":
         // Medicine order only for clinical visits (not support visits)
@@ -1687,13 +1720,17 @@ export default function VisitShow() {
           );
         }
         return (
-          <MedicineOrderForm
-            visitId={visit.id}
-            registrationId={visit.registration_id}
-            sourceRoomId={visit.room_id}
-            sourceServiceType={visit.room?.service_type}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="medicine_order" recordTypeLabel="Order Obat" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <MedicineOrderForm
+                visitId={visit.id}
+                registrationId={visit.registration_id}
+                sourceRoomId={visit.room_id}
+                sourceServiceType={visit.room?.service_type}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "medicine-timesheet":
         // Medicine timesheet only for clinical visits (not support visits)
@@ -1710,10 +1747,14 @@ export default function VisitShow() {
           );
         }
         return (
-          <MedicineTimesheetForm
-            visitId={visit.id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="medicine_timesheet" recordTypeLabel="Timesheet Obat" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <MedicineTimesheetForm
+                visitId={visit.id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "informed-consent":
         // Informed Consent only for clinical visits
@@ -1750,12 +1791,16 @@ export default function VisitShow() {
           );
         }
         return (
-          <RadiologyOrderForm
-            visitId={visit.id}
-            registrationId={visit.registration_id}
-            sourceRoomId={visit.room_id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="radiology_order" recordTypeLabel="Order Radiologi" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <RadiologyOrderForm
+                visitId={visit.id}
+                registrationId={visit.registration_id}
+                sourceRoomId={visit.room_id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "laboratory-order":
         // Laboratory order only for clinical visits (not support visits)
@@ -1772,12 +1817,16 @@ export default function VisitShow() {
           );
         }
         return (
-          <LaboratoryOrderForm
-            visitId={visit.id}
-            registrationId={visit.registration_id}
-            sourceRoomId={visit.room_id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="laboratory_order" recordTypeLabel="Order Laboratorium" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <LaboratoryOrderForm
+                visitId={visit.id}
+                registrationId={visit.registration_id}
+                sourceRoomId={visit.room_id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
       case "consultation-order":
         // Consultation order only for clinical visits (not support visits)
@@ -1794,12 +1843,16 @@ export default function VisitShow() {
           );
         }
         return (
-          <ConsultationOrderForm
-            visitId={visit.id}
-            registrationId={visit.registration_id}
-            sourceRoomId={visit.room_id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="consultation_order" recordTypeLabel="Order Konsultasi" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <ConsultationOrderForm
+                visitId={visit.id}
+                registrationId={visit.registration_id}
+                sourceRoomId={visit.room_id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
 
       case "surgery-order":
@@ -1817,12 +1870,16 @@ export default function VisitShow() {
           );
         }
         return (
-          <SurgeryOrderForm
-            visitId={visit.id}
-            registrationId={visit.registration_id}
-            sourceRoomId={visit.room_id}
-            readOnly={isPatientDischarged}
-          />
+          <MedicalRecordEditGate visitId={visit.id} recordType="surgery_order" recordTypeLabel="Order Operasi" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => (
+              <SurgeryOrderForm
+                visitId={visit.id}
+                registrationId={visit.registration_id}
+                sourceRoomId={visit.room_id}
+                readOnly={readOnly}
+              />
+            )}
+          </MedicalRecordEditGate>
         );
 
       // Surgery edit order tab - ONLY for surgery visits
@@ -1874,7 +1931,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <ConsultationForm key={`consultation-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="consultation" recordTypeLabel="Konsultasi" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <ConsultationForm key={`consultation-${visit.id}`} visitId={visit.id} readOnly={readOnly} />}
+          </MedicalRecordEditGate>
+        );
 
       case "consultation-final":
         if (!hasPermission("procedure_orders.final")) {
@@ -1902,7 +1963,11 @@ export default function VisitShow() {
             </Card>
           );
         }
-        return <SuratForm key={`surat-${visit.id}`} visitId={visit.id} readOnly={isPatientDischarged} initialType={suratInitialType} />;
+        return (
+          <MedicalRecordEditGate visitId={visit.id} recordType="surat" recordTypeLabel="Surat Keterangan" isLocked={isPatientDischarged && !isCasemixMode}>
+            {(readOnly) => <SuratForm key={`surat-${visit.id}`} visitId={visit.id} readOnly={readOnly} initialType={suratInitialType} />}
+          </MedicalRecordEditGate>
+        );
 
       case "document-preview":
         if (!hasPermission("medical_records.cppt")) {
@@ -2277,7 +2342,7 @@ export default function VisitShow() {
                   </Tooltip>
                 )}
 
-                {isInpatient && !isCasemixMode && (
+                {isInpatient && !isCasemixMode && visit.registration?.payment_method === "bpjs" && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -2365,6 +2430,7 @@ export default function VisitShow() {
                 isConsultation={isConsultation}
                 isSurgery={isSurgery}
                 showProcedureTab={showProcedureTab}
+                isBPJS={visit.registration?.payment_method === "bpjs"}
                 isInpatient={isInpatient}
                 isFemale={isFemale}
               />

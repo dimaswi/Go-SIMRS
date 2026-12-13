@@ -40,6 +40,8 @@ var documentSignatureCatalog = []string{
 	models.DocTypeBirthCertificate,
 	models.DocTypeLeaveCertificate,
 	models.DocTypeMCUCertificate,
+	models.DocTypeOpnameCertificate,
+	models.DocTypeCompanionCertificate,
 	models.DocTypeDeathCertificate,
 	models.DocTypeReferralLetter,
 	models.DocTypeGeneralConsent,
@@ -971,8 +973,14 @@ func humanDocTypeName(dt string) string {
 		models.DocTypePrescription:       "Resep Obat",
 		models.DocTypeLabResult:          "Hasil Laboratorium",
 		models.DocTypeRadiologyResult:    "Hasil Radiologi",
-		models.DocTypeSickLetter:         "Surat Keterangan Sakit",
-		models.DocTypeDeathCertificate:   "Surat Kematian",
+		models.DocTypeSickLetter:           "Surat Keterangan Sakit",
+		models.DocTypeHealthCertificate:    "Surat Keterangan Sehat",
+		models.DocTypeBirthCertificate:     "Surat Keterangan Kelahiran",
+		models.DocTypeLeaveCertificate:     "Surat Keterangan Cuti",
+		models.DocTypeMCUCertificate:       "Surat Keterangan MCU",
+		models.DocTypeOpnameCertificate:    "Surat Keterangan Opname",
+		models.DocTypeCompanionCertificate: "Surat Keterangan Menunggui",
+		models.DocTypeDeathCertificate:     "Surat Kematian",
 		models.DocTypeReferralLetter:     "Surat Rujukan",
 		models.DocTypeGeneralConsent:     "General Consent",
 		"general_consent_inpatient":      "Persetujuan Umum (General Consent) Rawat Inap",
@@ -1658,8 +1666,9 @@ func buildDefaultDocumentSignatureRules() []DocumentSignatureRule {
 			slots = []string{"lab_staff"}
 		case models.DocTypeRadiologyResult, models.DocTypeRMDupRadResult:
 			slots = []string{"radiology_doctor"}
-		case models.DocTypeSickLetter, models.DocTypeHealthCertificate, models.DocTypeBirthCertificate, models.DocTypeLeaveCertificate, models.DocTypeMCUCertificate, models.DocTypeDeathCertificate:
-			slots = []string{"doctor_dpjp"}
+		case models.DocTypeSickLetter, models.DocTypeHealthCertificate, models.DocTypeBirthCertificate, models.DocTypeLeaveCertificate, models.DocTypeMCUCertificate, models.DocTypeOpnameCertificate, models.DocTypeCompanionCertificate, models.DocTypeDeathCertificate:
+			slots = []string{"patient", "doctor_dpjp"}
+			layoutHint = "2 kolom: kiri dan kanan dapat dipilih fleksibel (Kiri / Kanan)."
 		case models.DocTypeReferralLetter, models.DocTypeRMDupReferral, models.DocTypeInpatientCert, models.DocTypeRMDupInpatientCert:
 			slots = []string{"doctor_dpjp"}
 		case models.DocTypeInformedConsent, models.DocTypeRMDupConsent:

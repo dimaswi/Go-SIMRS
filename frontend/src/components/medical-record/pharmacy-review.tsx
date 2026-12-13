@@ -956,7 +956,7 @@ export function PharmacyReview({
         }}
       >
         <DialogContent
-          className="w-[calc(100vw-1rem)] sm:max-w-[96vw] 2xl:max-w-[1400px] max-h-[94vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col"
+          className="w-[calc(100vw-1rem)] sm:w-[75vw] sm:max-w-[75vw] h-[75vh] max-h-[75vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col"
         >
           <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
             <div className="flex items-center gap-2.5 pr-6">
@@ -974,12 +974,12 @@ export function PharmacyReview({
             </div>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
-            <div className="lg:col-span-7 xl:col-span-8 min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            <div className="min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
               {renderMedicineListPanel()}
             </div>
 
-            <div className="lg:col-span-5 xl:col-span-4 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+            <div className="min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
               <div className="p-4 sm:p-5 space-y-3">
                 <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
                   Identitas Order
@@ -1049,12 +1049,12 @@ export function PharmacyReview({
             </div>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
-            <div className="lg:col-span-7 xl:col-span-8 min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
+            <div className="min-h-0 max-h-[40vh] lg:max-h-none flex flex-col overflow-hidden">
               {renderMedicineListPanel()}
             </div>
 
-            <div className="lg:col-span-5 xl:col-span-4 min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+            <div className="min-h-0 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
               <div className="p-4 sm:p-5 space-y-3">
                 <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
                   Identitas Order
