@@ -245,11 +245,11 @@ export function PatientCreateFormFields({
           setFormData((prev) => ({
             ...prev,
             jenis_kelamin: gender,
-            tanggal_lahir: prev.tanggal_lahir || dob,
-            tempat_lahir: prev.tempat_lahir || tempatLahir,
+            tanggal_lahir: dob,
+            tempat_lahir: tempatLahir || prev.tempat_lahir,
           }));
 
-          calculateAgeFromDOB(formData.tanggal_lahir || dob);
+          calculateAgeFromDOB(dob);
         }
       } catch (e) {
         console.error("Failed to parse NIK:", e);
@@ -299,17 +299,17 @@ export function PatientCreateFormFields({
 
     setFormData((prev) => ({
       ...prev,
-      nama_lengkap: prev.nama_lengkap || bpjsData.nama || "",
+      nama_lengkap: bpjsData.nama || prev.nama_lengkap || "",
       jenis_kelamin: bpjsData.sex === "P" ? "P" : "L",
-      tanggal_lahir: prev.tanggal_lahir || bpjsData.tglLahir || "",
+      tanggal_lahir: bpjsData.tglLahir || prev.tanggal_lahir || "",
       jenis_jaminan: "BPJS",
       no_bpjs: bpjsData.noKartu || "",
       kelas_bpjs: kelasMap[bpjsData.hakKelas?.kode] || bpjsData.hakKelas?.keterangan || "",
       faskes_tingkat_1: bpjsData.provUmum?.nmProvider || "",
-      no_telepon: prev.no_telepon || bpjsData.mr?.noTelepon || "",
+      no_telepon: bpjsData.mr?.noTelepon || prev.no_telepon || "",
     }));
 
-    if (!formData.tanggal_lahir && bpjsData.tglLahir) {
+    if (bpjsData.tglLahir) {
       calculateAgeFromDOB(bpjsData.tglLahir);
     }
 

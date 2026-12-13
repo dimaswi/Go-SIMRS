@@ -2873,7 +2873,8 @@ func GetScheduledRegistrations(c *gin.Context) {
 	var registrations []models.Registration
 	query.Order("scheduled_date ASC, created_at ASC").Find(&registrations)
 
-	// Manual load SuratKontrol based on SourceVisitID
+	// Manual load SourceVisit (with Room) & SuratKontrol based on SourceVisitID
+	// Note: Registration.SourceVisit cannot rely on GORM Preload because Visit also has a SourceVisitID column (casemix).
 	var sourceVisitIDs []uint
 	for _, reg := range registrations {
 		if reg.SourceVisitID != nil {
@@ -2882,6 +2883,13 @@ func GetScheduledRegistrations(c *gin.Context) {
 	}
 
 	if len(sourceVisitIDs) > 0 {
+		var sourceVisits []models.Visit
+		database.DB.Preload("Room").Where("id IN ?", sourceVisitIDs).Find(&sourceVisits)
+		svMap := make(map[uint]*models.Visit, len(sourceVisits))
+		for i := range sourceVisits {
+			svMap[sourceVisits[i].ID] = &sourceVisits[i]
+		}
+
 		var suratKontrols []models.SuratKontrol
 		database.DB.Where("visit_id IN ? AND status = 'active'", sourceVisitIDs).Find(&suratKontrols)
 
@@ -2894,6 +2902,9 @@ func GetScheduledRegistrations(c *gin.Context) {
 
 		for i := range registrations {
 			if registrations[i].SourceVisitID != nil {
+				if sv, ok := svMap[*registrations[i].SourceVisitID]; ok {
+					registrations[i].SourceVisit = sv
+				}
 				if sk, ok := skMap[*registrations[i].SourceVisitID]; ok {
 					registrations[i].SuratKontrol = sk
 				}

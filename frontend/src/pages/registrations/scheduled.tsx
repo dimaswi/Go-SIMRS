@@ -257,38 +257,44 @@ export default function ScheduledRegistrationsPage() {
 
   // Handle Reschedule Click
   const handleRescheduleClick = async (reg: ScheduledRegistration) => {
-    console.log("handleRescheduleClick called for:", reg);
     const regId = reg.ID || reg.id || 0;
 
+    // Untuk pasien BPJS: buka drawer edit Surat Kontrol BPJS
     if (reg.payment_method === "bpjs") {
+      if (reg.surat_kontrol?.no_surat_kontrol) {
+        setEditSuratKontrolNo(reg.surat_kontrol.no_surat_kontrol);
+        setSuratKontrolPatient(reg.patient);
+        setEditingBpjsReg(reg);
+        setSuratKontrolDrawerOpen(true);
+        return;
+      }
+
       setActionLoading(true);
       try {
-        console.log("Fetching kontrol info for regId:", regId);
         const res = await api.get<any>(`/registrations/${regId}/kontrol-info`);
-        console.log("kontrol-info response:", res.data);
-
         const sk = res.data.data?.suratKontrol || res.data.data?.surat_kontrol;
-        console.log("Extracted sk:", sk);
 
         if (sk && sk.no_surat_kontrol) {
-          console.log("Opening BPJS drawer with SK:", sk.no_surat_kontrol);
           setEditSuratKontrolNo(sk.no_surat_kontrol);
           setSuratKontrolPatient(reg.patient);
           setEditingBpjsReg(reg);
           setSuratKontrolDrawerOpen(true);
           setActionLoading(false);
           return;
-        } else {
-          console.log("SK not found or invalid:", sk);
         }
       } catch (e) {
         console.error("Gagal mendapatkan kontrol info:", e);
       }
       setActionLoading(false);
+      toast({
+        title: "Surat Kontrol BPJS Tidak Ditemukan",
+        description: "Reschedule pasien BPJS memerlukan Surat Kontrol BPJS yang aktif.",
+        variant: "destructive",
+      });
+      return;
     }
 
-    console.log("Falling back to normal reschedule for regId:", regId);
-    // Normal reschedule
+    // Untuk pasien Umum / Non-BPJS: langsung buka dialog reschedule SIMRS tanpa BPJS
     setRescheduleData({
       id: regId,
       currentDate: reg.scheduled_date || "",
@@ -407,11 +413,20 @@ export default function ScheduledRegistrationsPage() {
     {
       id: "source_visit",
       header: "Dari Kunjungan",
-      cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">
-          {row.original.source_visit?.visit_number || "-"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const sv = row.original.source_visit as any;
+        if (!sv?.visit_number) {
+          return <span className="text-sm text-muted-foreground">-</span>;
+        }
+        return (
+          <div>
+            <div className="text-xs font-mono font-medium text-foreground">{sv.visit_number}</div>
+            {sv.room?.name && (
+              <div className="text-[11px] text-muted-foreground">{sv.room.name}</div>
+            )}
+          </div>
+        );
+      },
     },
     {
       id: "status",
@@ -705,17 +720,16 @@ export default function ScheduledRegistrationsPage() {
           patient={suratKontrolPatient as any}
           editNoSuratKontrol={editSuratKontrolNo}
           onSuratKontrolUpdated={async (data) => {
-            // Ketika BPJS update sukses, sinkronisasikan tanggal ke SIMRS lokal
+            // Backend VClaimUpdateSuratKontrol sudah otomatis sinkronkan tanggal, poli, dokter, & antrean kontrol SIMRS saat BPJS 200 OK
             if (editingBpjsReg) {
-              try {
-                const regId = editingBpjsReg.ID || editingBpjsReg.id || 0;
-                await registrationApi.reschedule(regId, {
-                  new_date: data.tglRencanaKontrol,
-                });
-                toast({ title: "Berhasil", description: "Jadwal kontrol dan Surat Kontrol berhasil diperbarui" });
+              toast({
+                title: "Berhasil",
+                description: `Surat Kontrol BPJS & jadwal kontrol diperbarui ke tanggal ${data.tglRencanaKontrol}`,
+              });
+              if (selectedDate && data.tglRencanaKontrol && selectedDate !== data.tglRencanaKontrol) {
+                setSelectedDate(data.tglRencanaKontrol);
+              } else {
                 loadData();
-              } catch (e) {
-                console.error("Gagal sinkronisasi reschedule", e);
               }
             }
           }}

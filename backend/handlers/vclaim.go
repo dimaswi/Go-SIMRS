@@ -3404,8 +3404,115 @@ func VClaimUpdateSuratKontrol(c *gin.Context) {
 		fmt.Printf("Warning: Surat Kontrol updated di BPJS tapi gagal update lokal: %v\n", err)
 	}
 
+	// Sinkronisasi otomatis jadwal kontrol SIMRS (Registration, Visit, RoomQueue, BPJSQueue, Disposition)
+	// setelah BPJS VClaim merespons 200 OK
+	if newDate, parseErr := ParseLocalDate(input.TglRencanaKontrol); parseErr == nil {
+		var targetReg models.Registration
+		foundReg := false
+		if sk.VisitID != nil && *sk.VisitID > 0 {
+			if err := database.DB.Preload("Visit").Preload("Visit.RoomQueue").
+				Where("source_visit_id = ? AND is_follow_up = ? AND status IN ?",
+					*sk.VisitID, true, []string{models.RegistrationStatusScheduled, models.RegistrationStatusNoShow}).
+				Order("id DESC").
+				First(&targetReg).Error; err == nil {
+				foundReg = true
+			}
+		}
+		if !foundReg && sk.PatientID > 0 {
+			if err := database.DB.Preload("Visit").Preload("Visit.RoomQueue").
+				Where("patient_id = ? AND is_follow_up = ? AND status IN ?",
+					sk.PatientID, true, []string{models.RegistrationStatusScheduled, models.RegistrationStatusNoShow}).
+				Order("id DESC").
+				First(&targetReg).Error; err == nil {
+				foundReg = true
+			}
+		}
+
+		if foundReg {
+			newRoomID := targetReg.DestinationRoomID
+			newDoctorID := targetReg.DoctorID
+
+			// Map BPJS poli & dokter ke SIMRS jika tersedia
+			var poliMap models.BPJSPoliMapping
+			if strings.TrimSpace(input.PoliKontrol) != "" {
+				if err := database.DB.Where("kode_poli_bpjs = ? AND is_active = ?", input.PoliKontrol, true).First(&poliMap).Error; err == nil && poliMap.RoomID > 0 {
+					newRoomID = poliMap.RoomID
+				}
+			}
+			if strings.TrimSpace(input.KodeDokter) != "" {
+				var docMap models.BPJSDoctorMapping
+				docQ := database.DB.Where("kode_dokter_bpjs = ? AND is_active = ?", input.KodeDokter, true)
+				if poliMap.ID > 0 {
+					docQ = docQ.Where("poli_mapping_id = ?", poliMap.ID)
+				}
+				if err := docQ.First(&docMap).Error; err == nil && docMap.EmployeeID > 0 {
+					eid := docMap.EmployeeID
+					newDoctorID = &eid
+				}
+			}
+
+			tx := database.DB.Begin()
+			targetReg.ScheduledDate = &newDate
+			targetReg.RegistrationDate = newDate
+			targetReg.Status = models.RegistrationStatusScheduled
+			targetReg.DestinationRoomID = newRoomID
+			targetReg.DoctorID = newDoctorID
+			if err := tx.Save(&targetReg).Error; err == nil {
+				if targetReg.Visit != nil {
+					targetReg.Visit.RoomID = newRoomID
+					targetReg.Visit.DoctorID = newDoctorID
+					tx.Save(targetReg.Visit)
+
+					if targetReg.Visit.RoomQueue != nil {
+						rq := targetReg.Visit.RoomQueue
+						var room models.Room
+						tx.First(&room, newRoomID)
+						queueCode := room.QueueCode
+						if queueCode == "" {
+							queueCode = "Q"
+						}
+						var lastQueue models.RoomQueue
+						queueNum := 1
+						if qErr := tx.Where("room_id = ? AND queue_date = ? AND id != ?", newRoomID, newDate, rq.ID).
+							Order("queue_number DESC").First(&lastQueue).Error; qErr == nil {
+							var lastNum int
+							fmt.Sscanf(lastQueue.QueueNumber, queueCode+"%d", &lastNum)
+							queueNum = lastNum + 1
+						}
+						rq.QueueNumber = fmt.Sprintf("%s%03d", queueCode, queueNum)
+						rq.QueueCode = queueCode
+						rq.QueueDate = newDate
+						rq.RoomID = newRoomID
+						tx.Save(rq)
+					}
+				}
+
+				if sk.VisitID != nil && *sk.VisitID > 0 {
+					tx.Model(&models.Disposition{}).
+						Where("visit_id = ?", *sk.VisitID).
+						Updates(map[string]interface{}{
+							"follow_up_date":    &newDate,
+							"follow_up_room_id": newRoomID,
+						})
+				}
+
+				tx.Model(&models.BPJSQueue{}).
+					Where("nomor_referensi = ? AND status NOT IN ?", noSuratKontrol, []string{"selesai", "batal"}).
+					Updates(map[string]interface{}{
+						"tanggal_periksa": newDate,
+						"kode_poli":       input.PoliKontrol,
+						"kode_dokter":     input.KodeDokter,
+					})
+
+				tx.Commit()
+			} else {
+				tx.Rollback()
+			}
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message": "Surat Kontrol berhasil diupdate",
+		"message": "Surat Kontrol dan jadwal kontrol berhasil diupdate",
 		"data":    result,
 	})
 }
