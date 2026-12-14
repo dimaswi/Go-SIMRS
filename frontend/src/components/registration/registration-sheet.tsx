@@ -25,7 +25,7 @@ import {
   mergeRoomMedicinesWithClinicalPackage,
   mergeRoomProceduresWithClinicalPackage,
 } from "@/lib/clinical-package-utils";
-import { Loader2, UserPlus, FileText, CheckCircle2, AlertCircle, ExternalLink, AlertTriangle, Pencil, Trash2, Unlink2, Printer } from "lucide-react";
+import { Loader2, UserPlus, FileText, CheckCircle2, AlertCircle, ExternalLink, AlertTriangle, Pencil, Trash2, Unlink2, Printer, Search } from "lucide-react";
 import { SEPFormSheet } from "@/components/sep/sep-form-sheet";
 import { vclaimApi } from "@/lib/api/vclaim";
 import { printApi } from "@/lib/api/print";
@@ -72,6 +72,9 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
   const [doctorId, setDoctorId] = useState<number | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bpjs" | "insurance">("cash");
   const [bpjsNumber, setBpjsNumber] = useState("");
+  const [searchingBpjsByNik, setSearchingBpjsByNik] = useState(false);
+  const [bpjsHakKelas, setBpjsHakKelas] = useState("");
+  const [bpjsStatusPeserta, setBpjsStatusPeserta] = useState("");
   const [insuranceName, setInsuranceName] = useState("");
   const [insuranceNumber, setInsuranceNumber] = useState("");
   const [complaint, setComplaint] = useState("");
@@ -336,50 +339,76 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
     };
   }, [selectedMedicineIds]);
 
-  const loadLatestActiveSEP = async (cardNumber: string) => {
-    if (!cardNumber) {
-      setSepNumber("");
-      setSepData(null);
-      return;
-    }
-
-    try {
-      const res = await api.get(`/bpjs/vclaim/sep/list?no_kartu=${cardNumber}&limit=10`);
-      const seps = res.data.data || [];
-      const activeSeps = seps.filter((s: any) => s.status !== "deleted");
-      if (activeSeps.length > 0) {
-        const latestSEP = activeSeps[0];
-        setSepNumber(latestSEP.no_sep);
-        setSepData({
-          id: latestSEP.id,
-          no_sep: latestSEP.no_sep,
-          poli: { nama: latestSEP.nama_poli },
-          dokter: { nama: latestSEP.nama_dpjp },
-          diagnosa: { nama: latestSEP.nama_diagnosa },
-        });
-      } else {
-        setSepNumber("");
-        setSepData(null);
-      }
-    } catch {
-      setSepNumber("");
-      setSepData(null);
-    }
-  };
-
   // Check active registration and load rooms when sheet opens
   useEffect(() => {
     if (open && patient) {
       checkActiveRegistration();
       loadRooms();
 
-      // Pre-fill BPJS number if available
+      // Pre-fill BPJS number if available, but always default payment method to Umum ("cash")
+      setPaymentMethod("cash");
       if (patient.no_bpjs) {
         setBpjsNumber(patient.no_bpjs);
-        setPaymentMethod("bpjs");
+      } else {
+        setBpjsNumber("");
       }
+      setBpjsHakKelas(patient.kelas_bpjs || "");
+      setBpjsStatusPeserta("");
     }
   }, [open, patient]);
+
+  const handleSearchBPJSByNIK = async () => {
+    const cleanNik = (patient?.nik || "").replace(/\D/g, "");
+    if (!cleanNik || cleanNik.length !== 16) {
+      toast({
+        variant: "destructive",
+        title: "NIK Tidak Valid",
+        description: "NIK pasien belum terisi atau bukan 16 digit.",
+      });
+      return;
+    }
+
+    setSearchingBpjsByNik(true);
+    try {
+      const tglSEP = (registrationDate ? registrationDate.split("T")[0] : "") || new Date().toISOString().split("T")[0];
+      const res = await vclaimApi.getPesertaByNIK(cleanNik, tglSEP);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const raw = res.data as any;
+      const peserta = raw?.data?.peserta || raw?.data || raw?.peserta;
+      const noKartu = peserta?.noKartu;
+
+      if (!noKartu) {
+        toast({
+          variant: "destructive",
+          title: "Tidak Ditemukan",
+          description: "Nomor kartu BPJS tidak ditemukan untuk NIK pasien ini.",
+        });
+        return;
+      }
+
+      setBpjsNumber(noKartu);
+      if (peserta?.hakKelas?.keterangan) {
+        setBpjsHakKelas(peserta.hakKelas.keterangan);
+      }
+      if (peserta?.statusPeserta?.keterangan) {
+        setBpjsStatusPeserta(peserta.statusPeserta.keterangan);
+      }
+
+      toast({
+        title: "Data BPJS Ditemukan",
+        description: `No. Kartu: ${noKartu}${peserta?.statusPeserta?.keterangan ? ` (${peserta.statusPeserta.keterangan})` : ""}`,
+      });
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error?: string; message?: string } } };
+      toast({
+        variant: "destructive",
+        title: "Gagal Cari BPJS by NIK",
+        description: err.response?.data?.error || err.response?.data?.message || "Peserta BPJS tidak ditemukan untuk NIK tersebut.",
+      });
+    } finally {
+      setSearchingBpjsByNik(false);
+    }
+  };
 
   const formatScheduledDate = (date?: string) => {
     if (!date) return "-";
@@ -410,7 +439,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
       setSelectedServiceType("");
       setDestinationRoomId(null);
       setDoctorId(null);
-      setPaymentMethod(patient?.no_bpjs ? "bpjs" : "cash");
+      setPaymentMethod("cash");
       setBpjsNumber(patient?.no_bpjs || "");
       setInsuranceName("");
       setInsuranceNumber("");
@@ -434,20 +463,59 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
     }
   }, [open, patient]);
 
-  // Auto-load SEP data when payment method is BPJS
+  // Recover only unlinked SEP created today (e.g. if page refreshed after creating SEP before saving registration)
   useEffect(() => {
-    if (paymentMethod === "bpjs") {
-      if (patient && bpjsNumber) {
-        loadLatestActiveSEP(bpjsNumber);
-      } else {
-        setSepNumber("");
-        setSepData(null);
-      }
-    } else {
+    if (!open || paymentMethod !== "bpjs") {
       setSepNumber("");
       setSepData(null);
+      return;
     }
-  }, [paymentMethod, patient, bpjsNumber]);
+    if (!patient || !bpjsNumber) {
+      setSepNumber("");
+      setSepData(null);
+      return;
+    }
+
+    let cancelled = false;
+    const today = new Date().toISOString().split("T")[0];
+    api
+      .get(`/bpjs/vclaim/sep/list?no_kartu=${bpjsNumber}&limit=10`)
+      .then((res) => {
+        if (cancelled) return;
+        const seps = res.data.data || [];
+        const unlinkedToday = seps.filter(
+          (s: any) =>
+            s.status !== "deleted" &&
+            !s.registration_id &&
+            !s.visit_id &&
+            String(s.tgl_sep || "").slice(0, 10) === today
+        );
+        if (unlinkedToday.length > 0) {
+          const latestSEP = unlinkedToday[0];
+          setSepNumber(latestSEP.no_sep);
+          setSepData({
+            id: latestSEP.id,
+            no_sep: latestSEP.no_sep,
+            poli: { nama: latestSEP.nama_poli },
+            dokter: { nama: latestSEP.nama_dpjp },
+            diagnosa: { nama: latestSEP.nama_diagnosa },
+          });
+        } else {
+          setSepNumber("");
+          setSepData(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSepNumber("");
+          setSepData(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, paymentMethod, patient, bpjsNumber]);
 
   const checkActiveRegistration = async () => {
     setCheckingRegistration(true);
@@ -857,7 +925,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
   if (checkingRegistration) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex w-[80vw] flex-col p-0 sm:max-w-[80vw]">
+        <SheetContent className="flex w-full flex-col p-0 sm:max-w-[640px]">
           <BPJSSheetHero
             eyebrow="Registrasi"
             title="Pendaftaran Pasien"
@@ -906,7 +974,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
 
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex w-[80vw] max-w-[80vw] flex-col p-0 sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="flex w-full flex-col p-0 sm:max-w-[640px]">
           <BPJSSheetHero
             eyebrow="Registrasi"
             title="Pasien Sudah Terdaftar"
@@ -994,7 +1062,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex w-[80vw] max-w-[80vw] flex-col p-0 sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="flex w-full flex-col p-0 sm:max-w-[640px]">
           <BPJSSheetHero
             eyebrow="Registrasi"
             title="Pendaftaran Pasien"
@@ -1002,22 +1070,21 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
             icon={UserPlus}
             meta={
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="rounded-none px-2 py-1 text-[10px] uppercase tracking-[0.24em]" style={{ fontFamily: BPJS_SHEET_MONO_FAMILY }}>
-                  {paymentMethod.toUpperCase()}
+                <Badge variant="outline" className="rounded-none px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold">
+                  {paymentMethod === "cash" ? "UMUM" : paymentMethod === "bpjs" ? "BPJS" : "ASURANSI"}
                 </Badge>
                 {scheduledFollowUps.length > 0 && (
                   <Button 
                     type="button"
                     variant="outline"
-                    className="h-auto border-amber-200 bg-amber-50 px-2 py-1 text-amber-900 hover:bg-amber-100 hover:text-amber-950 rounded-none text-[10px] uppercase tracking-[0.24em]"
-                    style={{ fontFamily: BPJS_SHEET_MONO_FAMILY }}
+                    className="h-auto border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-900 hover:bg-amber-100 hover:text-amber-950 rounded-none text-[10px] uppercase tracking-wider"
                     onClick={(e) => {
                       e.preventDefault();
                       setFollowUpAlertOpen(true);
                     }}
                   >
-                    <AlertTriangle className="mr-1.5 h-3 w-3" />
-                    Jadwal Kontrol Aktif
+                    <AlertTriangle className="mr-1 h-3 w-3" />
+                    Kontrol Aktif
                   </Button>
                 )}
               </div>
@@ -1025,16 +1092,47 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
           />
 
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
               <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
 
-                <div className="px-6 py-4 space-y-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-5 py-4 space-y-3.5">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Detail Registrasi
                   </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+
+                  {/* Metode Pembayaran Segmented Selector */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Metode Pembayaran *</Label>
+                    <div className="grid grid-cols-3 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-0.5 gap-0.5">
+                      {(
+                        [
+                          { value: "cash", label: "Umum (Tunai)" },
+                          { value: "bpjs", label: "BPJS" },
+                          { value: "insurance", label: "Asuransi" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = paymentMethod === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setPaymentMethod(opt.value)}
+                            className={`h-8 text-xs font-medium transition-colors ${
+                              active
+                                ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                                : "text-muted-foreground hover:text-foreground hover:bg-background/60"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {/* Tipe Layanan */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <Label className="text-xs font-medium">Tipe Layanan *</Label>
                       <Combobox
                         options={[
@@ -1047,12 +1145,12 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                         value={selectedServiceType}
                         onValueChange={handleServiceTypeChange}
                         placeholder="Pilih tipe layanan"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-none text-xs"
                       />
                     </div>
 
                     {/* Ruangan Tujuan */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <Label className="text-xs font-medium">Ruangan Tujuan *</Label>
                       <Combobox
                         options={filteredRooms.map(room => ({
@@ -1064,28 +1162,23 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                         placeholder={!selectedServiceType ? "Pilih tipe layanan dulu" : "Pilih ruangan"}
                         disabled={!selectedServiceType}
                         loading={loadingRooms}
-                        className="h-9 text-xs"
+                        className="h-8 rounded-none text-xs"
                       />
                     </div>
 
-                    {/* Metode Pembayaran */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Metode Pembayaran *</Label>
-                      <Combobox
-                        options={[
-                          { value: "cash", label: "Tunai" },
-                          { value: "bpjs", label: "BPJS" },
-                          { value: "insurance", label: "Asuransi" },
-                        ]}
-                        value={paymentMethod}
-                        onValueChange={(value) => setPaymentMethod(value as any)}
-                        placeholder="Pilih metode"
-                        className="h-9 text-xs"
+                    {/* Tanggal & Jam Masuk Manual */}
+                    <div className="space-y-1">
+                      <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
+                      <Input
+                        type="datetime-local"
+                        value={registrationDate}
+                        onChange={(e) => setRegistrationDate(e.target.value)}
+                        className="h-8 rounded-none text-xs"
                       />
                     </div>
 
                     {/* Prioritas */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <Label className="text-xs font-medium">Prioritas</Label>
                       <Combobox
                         options={[
@@ -1096,24 +1189,13 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                         value={priority}
                         onValueChange={(value) => setPriority(value as any)}
                         placeholder="Pilih prioritas"
-                        className="h-9 text-xs"
-                      />
-                    </div>
-
-                    {/* Tanggal & Jam Masuk Manual */}
-                    <div className="space-y-1.5 md:col-span-2">
-                      <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
-                      <Input
-                        type="datetime-local"
-                        value={registrationDate}
-                        onChange={(e) => setRegistrationDate(e.target.value)}
-                        className="h-9 text-xs"
+                        className="h-8 rounded-none text-xs"
                       />
                     </div>
 
                     {/* Dokter */}
                     {destinationRoomId && (
-                      <div className="space-y-1.5 md:col-span-2">
+                      <div className="space-y-1 sm:col-span-2">
                         <Label className="text-xs font-medium">Dokter {doctorRequired ? "*" : "(Opsional)"}</Label>
                         {roomStaff.length > 0 ? (
                           <Combobox
@@ -1124,13 +1206,13 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                             value={doctorId?.toString() || ""}
                             onValueChange={(value) => setDoctorId(value ? Number(value) : null)}
                             placeholder="Pilih dokter"
-                            className="h-9 text-xs"
+                            className="h-8 rounded-none text-xs"
                           />
                         ) : (
                           <Input
                             disabled
                             placeholder={doctorRequired ? "Tidak ada dokter di ruangan ini" : "Dokter tidak wajib untuk layanan ini"}
-                            className="h-9 bg-muted text-xs"
+                            className="h-8 rounded-none bg-muted text-xs"
                           />
                         )}
                       </div>
@@ -1141,9 +1223,9 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
 
                 {/* Clinical Package & Procedures/Medicines Section */}
                 {destinationRoomId && (
-                  <div className="px-6 py-4 space-y-3">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Paket Pemeriksaan & Layanan
+                  <div className="px-5 py-4 space-y-3">
+                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                      Paket Pemeriksaan &amp; Layanan
                     </div>
                     <ClinicalPackageSelector
                       assignments={roomClinicalPackages}
@@ -1174,61 +1256,91 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
 
                 {/* BPJS Fields */}
                 {paymentMethod === "bpjs" && (
-                  <div className="px-6 py-4 space-y-3">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Pembayaran BPJS & SEP
+                  <div className="px-5 py-4 space-y-3">
+                    <div className="border-l-2 border-blue-600 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                      Pembayaran BPJS &amp; SEP
                     </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
                         <Label className="text-xs font-medium">Nomor BPJS *</Label>
-                        <Input
-                          value={bpjsNumber}
-                          onChange={(e) => setBpjsNumber(e.target.value)}
-                          placeholder={patient?.no_bpjs || "Nomor BPJS"}
-                          className="h-9 text-xs"
-                        />
-                      </div>
-                      {patient?.kelas_bpjs && (
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-medium">Kelas</Label>
+                        <div className="flex gap-1.5">
                           <Input
-                            value={patient.kelas_bpjs}
+                            value={bpjsNumber}
+                            onChange={(e) => setBpjsNumber(e.target.value)}
+                            placeholder={patient?.no_bpjs || "Nomor BPJS"}
+                            className="h-8 rounded-none text-xs font-mono flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleSearchBPJSByNIK}
+                            disabled={searchingBpjsByNik || !patient?.nik}
+                            title={
+                              patient?.nik
+                                ? `Cari Nomor BPJS via NIK (${patient.nik})`
+                                : "NIK pasien belum diisi"
+                            }
+                            className="h-8 px-2.5 rounded-none text-xs shrink-0"
+                          >
+                            {searchingBpjsByNik ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <Search className="h-3.5 w-3.5 mr-1.5" />
+                                Cari NIK
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                        {bpjsStatusPeserta && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Status Kepesertaan:{" "}
+                            <span className="font-medium text-foreground">{bpjsStatusPeserta}</span>
+                          </p>
+                        )}
+                      </div>
+                      {(bpjsHakKelas || patient?.kelas_bpjs) && (
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Hak Kelas</Label>
+                          <Input
+                            value={bpjsHakKelas || patient.kelas_bpjs}
                             disabled
-                            className="h-9 bg-muted text-xs"
+                            className="h-8 rounded-none bg-muted text-xs"
                           />
                         </div>
                       )}
                     </div>
 
-                    {/* SEP Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-neutral-200 dark:border-neutral-800 pt-3">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-blue-600" />
+                    {/* SEP Card */}
+                    <div className="border border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                           <span className="text-xs font-semibold text-foreground">SEP (Surat Eligibilitas Peserta)</span>
                           {sepNumber ? (
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-[11px]">
+                            <Badge variant="outline" className="rounded-none bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] font-mono">
                               <CheckCircle2 className="h-3 w-3 mr-1" />
                               {sepNumber}
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="border-orange-300 text-orange-600 text-[11px]">
+                            <Badge variant="outline" className="rounded-none border-amber-300 bg-amber-50 text-amber-800 text-[10px]">
                               Belum Ada
                             </Badge>
                           )}
                         </div>
                         {sepNumber && sepData ? (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-[11px] text-muted-foreground">
                             Poli: {sepData.poli?.nama || "-"} · Dokter: {sepData.dokter?.nama || "-"} · Diagnosa: {sepData.diagnosa?.nama || "-"}
                           </div>
                         ) : (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground">
                             SEP wajib dibuat untuk pasien BPJS
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {sepNumber ? (
                           <TooltipProvider>
                             <div className="flex items-center gap-1">
@@ -1238,11 +1350,11 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    className="h-8 w-8"
+                                    className="h-7 w-7 rounded-none bg-background"
                                     onClick={handlePrintSEP}
                                     disabled={printingSEP || deletingSEP || unlinkingSEP}
                                   >
-                                    {printingSEP ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+                                    {printingSEP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Cetak SEP</TooltipContent>
@@ -1254,11 +1366,11 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    className="h-8 w-8"
+                                    className="h-7 w-7 rounded-none bg-background"
                                     onClick={() => setSepSheetOpen(true)}
                                     disabled={!bpjsNumber}
                                   >
-                                    <Pencil className="h-4 w-4" />
+                                    <Pencil className="h-3.5 w-3.5" />
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Lihat / Edit SEP</TooltipContent>
@@ -1270,11 +1382,11 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                                     type="button"
                                     variant="destructive"
                                     size="icon"
-                                    className="h-8 w-8"
+                                    className="h-7 w-7 rounded-none"
                                     onClick={() => setDeleteSEPOpen(true)}
                                     disabled={deletingSEP || unlinkingSEP}
                                   >
-                                    {deletingSEP ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                    {deletingSEP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Hapus SEP ke BPJS</TooltipContent>
@@ -1286,11 +1398,11 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    className="h-8 w-8"
+                                    className="h-7 w-7 rounded-none bg-background"
                                     onClick={() => setUnlinkSEPOpen(true)}
                                     disabled={deletingSEP || unlinkingSEP}
                                   >
-                                    {unlinkingSEP ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink2 className="h-4 w-4" />}
+                                    {unlinkingSEP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink2 className="h-3.5 w-3.5" />}
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Unlink SEP lokal</TooltipContent>
@@ -1302,7 +1414,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                             type="button"
                             variant="default"
                             size="sm"
-                            className="h-8 text-xs px-3"
+                            className="h-7 rounded-none text-xs px-3"
                             onClick={() => setSepSheetOpen(true)}
                             disabled={!bpjsNumber}
                           >
@@ -1317,27 +1429,27 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
 
                 {/* Insurance Fields */}
                 {paymentMethod === "insurance" && (
-                  <div className="px-6 py-4 space-y-3">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="px-5 py-4 space-y-3">
+                    <div className="border-l-2 border-purple-600 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                       Pembayaran Asuransi
                     </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
                         <Label className="text-xs font-medium">Nama Asuransi *</Label>
                         <Input
                           value={insuranceName}
                           onChange={(e) => setInsuranceName(e.target.value)}
                           placeholder="Nama asuransi"
-                          className="h-9 text-xs"
+                          className="h-8 rounded-none text-xs"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-1">
                         <Label className="text-xs font-medium">Nomor Polis *</Label>
                         <Input
                           value={insuranceNumber}
                           onChange={(e) => setInsuranceNumber(e.target.value)}
                           placeholder="Nomor polis"
-                          className="h-9 text-xs"
+                          className="h-8 rounded-none text-xs"
                         />
                       </div>
                     </div>
@@ -1345,24 +1457,24 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
                 )}
 
                 {/* Keluhan */}
-                <div className="px-6 py-4 space-y-1.5">
+                <div className="px-5 py-4 space-y-1.5">
                   <Label className="text-xs font-medium">Keluhan (Opsional)</Label>
                   <Textarea
                     value={complaint}
                     onChange={(e) => setComplaint(e.target.value)}
-                    placeholder="Keluhan pasien"
+                    placeholder="Keluhan singkat pasien..."
                     rows={2}
-                    className="text-xs"
+                    className="min-h-[60px] rounded-none text-xs"
                   />
                 </div>
               </div>
             </ScrollArea>
 
             <SheetFooter className={BPJS_FOOTER_CLASS}>
-              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 rounded-none text-xs">
                 Batal
               </Button>
-              <Button type="submit" size="sm" disabled={loading || loadingRooms} className="h-8 text-xs">
+              <Button type="submit" size="sm" disabled={loading || loadingRooms} className="h-8 rounded-none text-xs">
                 {loading ? (
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                 ) : (
@@ -1388,7 +1500,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
           tanggal_lahir: patient.tanggal_lahir,
           jenis_kelamin: patient.jenis_kelamin,
           no_telepon: patient.no_telepon,
-          kelas_bpjs: patient.kelas_bpjs,
+          kelas_bpjs: bpjsHakKelas || patient.kelas_bpjs,
         }}
         registrationId={undefined}
         initialValues={{

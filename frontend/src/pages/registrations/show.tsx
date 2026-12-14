@@ -174,6 +174,7 @@ export default function RegistrationShow() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [registration, setRegistration] = useState<Registration | null>(null);
+  const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [bpjsQueue, setBpjsQueue] = useState<BPJSQueue | null>(null);
   const [sepData, setSepData] = useState<SEPLocal | null>(null);
   const [spriData, setSpriData] = useState<SPRILocal | null>(null);
@@ -230,17 +231,25 @@ export default function RegistrationShow() {
 
   const loadRegistration = async () => {
     if (!id) return;
+    const parsedId = parseInt(id, 10);
+    if (Number.isNaN(parsedId) || parsedId <= 0) {
+      setNotFoundError("ID pendaftaran tidak valid.");
+      setRegistration(null);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
+    setNotFoundError(null);
     try {
-      const response = await registrationApi.getById(parseInt(id));
+      const response = await registrationApi.getById(parsedId);
       const regData = response.data.data;
       setRegistration(regData);
 
       // Try to load BPJS Queue if payment method is BPJS
       if (regData.payment_method === 'bpjs') {
         try {
-          const bpjsResponse = await bpjsApi.getQueueByRegistration(parseInt(id));
+          const bpjsResponse = await bpjsApi.getQueueByRegistration(parsedId);
           setBpjsQueue(bpjsResponse.data.data);
         } catch {
           // No BPJS queue found, that's okay
@@ -249,7 +258,7 @@ export default function RegistrationShow() {
 
         // Load SEP data - first try by registration, then by sep_number
         try {
-          const sepResponse = await api.get(`/bpjs/vclaim/sep/registration/${id}`);
+          const sepResponse = await api.get(`/bpjs/vclaim/sep/registration/${parsedId}`);
           if (sepResponse.data.data) {
             setSepData(sepResponse.data.data);
           }
@@ -259,7 +268,7 @@ export default function RegistrationShow() {
 
         // Load SPRI data
         try {
-          const spriResponse = await api.get(`/bpjs/vclaim/spri/registration/${id}`);
+          const spriResponse = await api.get(`/bpjs/vclaim/spri/registration/${parsedId}`);
           if (spriResponse.data.data) {
             setSpriData(spriResponse.data.data);
           }
@@ -268,12 +277,14 @@ export default function RegistrationShow() {
         }
       }
     } catch (error: any) {
+      const msg = error.response?.data?.error || "Data pendaftaran tidak ditemukan";
+      setRegistration(null);
+      setNotFoundError(msg);
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.response?.data?.error || "Gagal memuat data pendaftaran",
+        description: msg,
       });
-      navigate("/registrations");
     } finally {
       setLoading(false);
     }
@@ -587,7 +598,35 @@ export default function RegistrationShow() {
   }
 
   if (!registration) {
-    return null;
+    return (
+      <PageShell>
+        <PageHeader
+          icon={FileText}
+          title="Detail Pendaftaran"
+          description="Data pendaftaran tidak ditemukan"
+          onBack={() => navigate(-1)}
+        />
+        <PageContent>
+          <div className="border border-neutral-200 dark:border-neutral-800 bg-background p-8 text-center space-y-3 max-w-lg mx-auto mt-8">
+            <AlertCircle className="h-8 w-8 mx-auto text-muted-foreground" />
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold">Pendaftaran Tidak Ditemukan</h3>
+              <p className="text-xs text-muted-foreground">
+                {notFoundError || "Data pendaftaran yang dicari tidak tersedia atau sudah dihapus."}
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <Button variant="outline" size="sm" className="rounded-none text-xs" onClick={() => navigate(-1)}>
+                Kembali
+              </Button>
+              <Button size="sm" className="rounded-none text-xs" onClick={() => navigate("/registrations")}>
+                Ke Daftar Pendaftaran
+              </Button>
+            </div>
+          </div>
+        </PageContent>
+      </PageShell>
+    );
   }
 
   const statusColors: Record<string, string> = {

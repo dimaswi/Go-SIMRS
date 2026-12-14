@@ -38,6 +38,7 @@ func GetAdmissionRequests(c *gin.Context) {
 		Preload("SuggestedBed.RoomUnit.Room").
 		Preload("ApprovedRoom").
 		Preload("ApprovedBed").
+		Preload("ApprovedBed.RoomUnit").
 		Preload("Doctor").
 		Preload("ProcessedBy").
 		Preload("InpatientVisit")
@@ -93,6 +94,31 @@ func GetAdmissionRequests(c *gin.Context) {
 	if err := query.Offset(offset).Limit(limit).Find(&requests).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+
+	// Manually load SourceVisit (with Room & Doctor) by ID because Visit also has a SourceVisitID column (casemix)
+	sourceVisitIDs := make([]uint, 0, len(requests))
+	for _, req := range requests {
+		if req.SourceVisitID > 0 {
+			sourceVisitIDs = append(sourceVisitIDs, req.SourceVisitID)
+		}
+	}
+	if len(sourceVisitIDs) > 0 {
+		var sourceVisits []models.Visit
+		database.DB.Unscoped().
+			Preload("Room", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+			Preload("Doctor").
+			Where("id IN ?", sourceVisitIDs).
+			Find(&sourceVisits)
+		svMap := make(map[uint]*models.Visit, len(sourceVisits))
+		for i := range sourceVisits {
+			svMap[sourceVisits[i].ID] = &sourceVisits[i]
+		}
+		for i := range requests {
+			if sv, ok := svMap[requests[i].SourceVisitID]; ok {
+				requests[i].SourceVisit = sv
+			}
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -413,6 +439,7 @@ func ProcessAdmissionRequest(c *gin.Context) {
 		Preload("Registration.Patient").
 		Preload("ApprovedRoom").
 		Preload("ApprovedBed").
+		Preload("ApprovedBed.RoomUnit").
 		Preload("Doctor").
 		Preload("ProcessedBy").
 		Preload("InpatientVisit").

@@ -491,7 +491,8 @@ export default function KioskIndex() {
           } as Patient)
           : null
       );
-      setSelectedQueueType(matched?.is_bpjs ? "bpjs" : "general");
+      // KIOSK selalu untuk antrean Umum (tidak pernah otomatis mengubah ke BPJS meski pasien punya RM/BPJS)
+      setSelectedQueueType("general");
       setNikChecked(true);
     } catch {
       setFoundPatient(null);

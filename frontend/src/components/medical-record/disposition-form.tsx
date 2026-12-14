@@ -308,12 +308,14 @@ export function DispositionForm({
           "";
         setVisitServiceType(svcType);
 
+        let isRegBPJS = false;
         if (visitRes?.data?.registration_id) {
           setRegistrationId(visitRes.data.registration_id);
           try {
             const regRes = await registrationApi.getById(visitRes.data.registration_id);
             const registration = regRes.data?.data;
-            setIsBPJS(registration?.payment_method === "bpjs");
+            isRegBPJS = registration?.payment_method === "bpjs";
+            setIsBPJS(isRegBPJS);
             if (registration?.patient) {
               const p = registration.patient as Record<string, unknown>;
               setPatientData({
@@ -321,10 +323,11 @@ export function DispositionForm({
                 no_rm: (p.no_rm as string) || (p.medical_record_number as string) || "",
                 nama_lengkap: (p.nama_lengkap as string) || (p.name as string) || "",
                 nik: p.nik as string,
-                no_bpjs:
-                  registration.bpjs_number ||
-                  (p.no_bpjs as string) ||
-                  (p.bpjs_number as string),
+                no_bpjs: isRegBPJS
+                  ? (registration.bpjs_number ||
+                    (p.no_bpjs as string) ||
+                    (p.bpjs_number as string))
+                  : undefined,
                 tanggal_lahir: (p.tanggal_lahir as string) || (p.date_of_birth as string),
                 jenis_kelamin: (p.jenis_kelamin as string) || (p.gender as string),
               });
@@ -345,75 +348,85 @@ export function DispositionForm({
           (svcType === "rawat_inap" ||
             svcType === "inpatient" ||
             pendingRes?.data?.visit_type === "inpatient");
-        const [spriSettled, skSettled, refSettled, sepSettled] = await Promise.allSettled([
-          // SPRI terikat strictly ke visit_id (hanya UGD / Rawat Jalan)
-          isInpatientLoaded
-            ? Promise.reject(new Error("SPRI only applies to UGD/Rawat Jalan"))
-            : vclaimApi.getSPRIByVisit(visitId),
-          // SKDP / Surat Kontrol terikat strictly ke visit_id (hanya Rawat Jalan / Rawat Inap)
-          isEmergencyLoaded
-            ? Promise.reject(new Error("SKDP does not apply to UGD"))
-            : vclaimApi.getSuratKontrolByVisit(visitId),
-          // Rujukan terikat strictly ke visit_id
-          vclaimApi.getRujukanByVisit(visitId),
-          vclaimApi.getSEPByVisit(visitId).catch(() =>
-            regId ? vclaimApi.getSEPByRegistration(regId) : Promise.reject()
-          ),
-        ]);
 
-        if (sepSettled.status === "fulfilled" && sepSettled.value?.data?.data && sepSettled.value.data.data.status !== "deleted") {
-          setActiveSEP(sepSettled.value.data.data);
-        } else {
+        if (!isRegBPJS) {
+          // Pasien pembayaran Umum / Non-BPJS: jangan hit API BPJS / VClaim sama sekali
           setActiveSEP(null);
-        }
-
-        let detectedSpri: (VClaimSPRIResponse & { id?: number }) | null = null;
-        if (spriSettled.status === "fulfilled" && spriSettled.value?.data?.data && spriSettled.value.data.data.status !== "cancelled") {
-          const spriData = spriSettled.value.data.data;
-          detectedSpri = {
-            id: spriData.id,
-            noSPRI: spriData.no_spri,
-            tglRencanaKontrol: spriData.tgl_rencana_kontrol,
-            namaDokter: spriData.nama_dokter,
-            noKartu: spriData.no_kartu,
-            nama: spriData.nama,
-            kelamin: spriData.kelamin,
-            tglLahir: spriData.tgl_lahir,
-            namaDiagnosa: spriData.nama_diagnosa,
-          };
-        }
-        setSpriResult(detectedSpri);
-
-        const activeSKData =
-          skSettled.status === "fulfilled" && skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled"
-            ? skSettled.value.data.data
-            : null;
-        if (activeSKData) {
-          setActiveSuratKontrol({
-            noSuratKontrol: activeSKData.no_surat_kontrol,
-            tglRencanaKontrol: activeSKData.tgl_rencana_kontrol,
-            namaDokter: activeSKData.nama_dokter,
-            noKartu: activeSKData.no_kartu,
-            nama: activeSKData.nama,
-            kelamin: activeSKData.kelamin,
-            tglLahir: activeSKData.tgl_lahir,
-            namaDiagnosa: activeSKData.nama_diagnosa,
-          });
-        } else {
+          setSpriResult(null);
           setActiveSuratKontrol(null);
-        }
-        const activeRefData =
-          refSettled.status === "fulfilled" && refSettled.value?.data?.data && refSettled.value.data.data.status !== "cancelled"
-            ? refSettled.value.data.data
-            : null;
-        setActiveRujukanNo(activeRefData?.no_rujukan || "");
-        setActiveRujukanKhususId(activeRefData?.khusus_id_rujukan || "");
+          setActiveRujukanNo("");
+          setActiveRujukanKhususId("");
+        } else {
+          const [spriSettled, skSettled, refSettled, sepSettled] = await Promise.allSettled([
+            // SPRI terikat strictly ke visit_id (hanya UGD / Rawat Jalan)
+            isInpatientLoaded
+              ? Promise.reject(new Error("SPRI only applies to UGD/Rawat Jalan"))
+              : vclaimApi.getSPRIByVisit(visitId),
+            // SKDP / Surat Kontrol terikat strictly ke visit_id (hanya Rawat Jalan / Rawat Inap)
+            isEmergencyLoaded
+              ? Promise.reject(new Error("SKDP does not apply to UGD"))
+              : vclaimApi.getSuratKontrolByVisit(visitId),
+            // Rujukan terikat strictly ke visit_id
+            vclaimApi.getRujukanByVisit(visitId),
+            vclaimApi.getSEPByVisit(visitId).catch(() =>
+              regId ? vclaimApi.getSEPByRegistration(regId) : Promise.reject()
+            ),
+          ]);
 
-        if (activeSKData?.tgl_rencana_kontrol) {
-          setFormData((prev) => ({
-            ...prev,
-            follow_up_date: prev.follow_up_date || activeSKData.tgl_rencana_kontrol || "",
-          }));
+          if (sepSettled.status === "fulfilled" && sepSettled.value?.data?.data && sepSettled.value.data.data.status !== "deleted") {
+            setActiveSEP(sepSettled.value.data.data);
+          } else {
+            setActiveSEP(null);
+          }
+
+          let detectedSpri: (VClaimSPRIResponse & { id?: number }) | null = null;
+          if (spriSettled.status === "fulfilled" && spriSettled.value?.data?.data && spriSettled.value.data.data.status !== "cancelled") {
+            const spriData = spriSettled.value.data.data;
+            detectedSpri = {
+              id: spriData.id,
+              noSPRI: spriData.no_spri,
+              tglRencanaKontrol: spriData.tgl_rencana_kontrol,
+              namaDokter: spriData.nama_dokter,
+              noKartu: spriData.no_kartu,
+              nama: spriData.nama,
+              kelamin: spriData.kelamin,
+              tglLahir: spriData.tgl_lahir,
+              namaDiagnosa: spriData.nama_diagnosa,
+            };
+          }
+          setSpriResult(detectedSpri);
+
+          const activeSKData =
+            skSettled.status === "fulfilled" && skSettled.value?.data?.data && skSettled.value.data.data.status !== "cancelled"
+              ? skSettled.value.data.data
+              : null;
+          if (activeSKData) {
+            setActiveSuratKontrol({
+              noSuratKontrol: activeSKData.no_surat_kontrol,
+              tglRencanaKontrol: activeSKData.tgl_rencana_kontrol,
+              namaDokter: activeSKData.nama_dokter,
+              noKartu: activeSKData.no_kartu,
+              nama: activeSKData.nama,
+              kelamin: activeSKData.kelamin,
+              tglLahir: activeSKData.tgl_lahir,
+              namaDiagnosa: activeSKData.nama_diagnosa,
+            });
+          } else {
+            setActiveSuratKontrol(null);
+          }
+          const activeRefData =
+            refSettled.status === "fulfilled" && refSettled.value?.data?.data && refSettled.value.data.data.status !== "cancelled"
+              ? refSettled.value.data.data
+              : null;
+          setActiveRujukanNo(activeRefData?.no_rujukan || "");
+          setActiveRujukanKhususId(activeRefData?.khusus_id_rujukan || "");
+
+          if (activeSKData?.tgl_rencana_kontrol) {
+            setFormData((prev) => ({
+              ...prev,
+              follow_up_date: prev.follow_up_date || activeSKData.tgl_rencana_kontrol || "",
+            }));
+          }
         }
       } finally {
         setLoading(false);
@@ -730,7 +743,7 @@ export function DispositionForm({
       };
 
       const ensureLocalSPRIIfNeeded = async () => {
-        if (spriResult) return;
+        if (!isBPJS || spriResult) return;
         try {
           const spriRes = await vclaimApi.createLocalSPRI({
             no_kartu: patientData?.no_bpjs || patientData?.nik || patientData?.no_rm || "UMUM",

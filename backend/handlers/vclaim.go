@@ -5041,7 +5041,22 @@ func GetSEPList(c *gin.Context) {
 
 	// Filter by patient_id (REQUIRED for security)
 	if patientID := c.Query("patient_id"); patientID != "" {
-		query = query.Where("patient_id = ?", patientID)
+		var patient models.Patient
+		if err := database.DB.Select("id, no_rm, no_bpjs, nik").First(&patient, patientID).Error; err == nil {
+			cond := database.DB.Where("patient_id = ?", patient.ID)
+			if patient.NoRM != "" {
+				cond = cond.Or("no_mr = ?", patient.NoRM)
+			}
+			if patient.NoBPJS != "" {
+				cond = cond.Or("no_kartu = ?", patient.NoBPJS)
+			}
+			if patient.NIK != "" {
+				cond = cond.Or("nik = ?", patient.NIK)
+			}
+			query = query.Where(cond)
+		} else {
+			query = query.Where("patient_id = ?", patientID)
+		}
 	}
 
 	// Filter by registration_id

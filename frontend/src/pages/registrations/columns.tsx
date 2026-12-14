@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -13,7 +14,19 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Eye, XCircle, Printer, Loader2, Ticket, User, CheckCircle, Stethoscope, BedDouble, Pencil, GitBranch } from "lucide-react";
+import {
+  Eye,
+  XCircle,
+  Loader2,
+  Ticket,
+  User,
+  CheckCircle,
+  BedDouble,
+  Pencil,
+  GitBranch,
+  MoreHorizontal,
+  Shield,
+} from "lucide-react";
 import type { Registration } from "@/lib/api/queue";
 import type { BPJSQueue } from "@/lib/api/bpjs";
 import {
@@ -35,41 +48,36 @@ interface ColumnOptions {
   onCancelMjkn: (queueId: number) => void;
   onActivateMjkn: (reg: Registration, queueId: number) => void;
   onEditPayment: (registration: Registration) => void;
-  onCreateSPRI: (registration: Registration) => void;
-  onCreateSEPRanap: (registration: Registration) => void;
-  onViewSPRI: (registration: Registration) => void;
-  onViewSEPRanap: (registration: Registration) => void;
-  onViewSEPOutpatient: (registration: Registration) => void;
+  onOpenBPJSDocs: (registration: Registration) => void;
   onCheckInScheduled: (registration: Registration) => void;
   hasViewPermission: boolean;
   hasDeletePermission: boolean;
-  printingType?: { regId: number; type: 'queue' | 'label' } | null;
+  printingType?: { regId: number; type: "queue" | "label" } | null;
   mjknQueueMap: Map<number, BPJSQueue>;
   activatingCheckin: number | null;
   spriMap: Map<number, { no_spri: string; is_bpjs: boolean }>;
   sepRanapMap: Map<number, string>;
 }
 
-// Helper to get ID from registration (handles both ID and id)
 const getRegistrationId = (reg: Registration): number => {
   return reg.ID || reg.id || 0;
 };
 
 const statusColors: Record<string, string> = {
-  registered: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  scheduled: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
-  in_queue: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  in_progress: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  completed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  discharged: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-  cancelled: "bg-red-100 text-red-500 dark:bg-red-800 dark:text-red-400",
-  no_show: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  registered: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
+  scheduled: "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-800",
+  in_queue: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
+  in_progress: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800",
+  completed: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
+  discharged: "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800",
+  cancelled: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800",
+  no_show: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800",
 };
 
 const paymentColors: Record<string, string> = {
-  cash: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  bpjs: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  insurance: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
+  cash: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
+  bpjs: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
+  insurance: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800",
 };
 
 const columnHeader = (label: string, className = "") => (
@@ -82,17 +90,12 @@ export function createRegistrationColumns(
   return [
     {
       accessorKey: "registration_number",
-      header: () => columnHeader("No. Registrasi", "w-[200px]"),
+      header: () => columnHeader("Registrasi", "w-[185px]"),
       cell: ({ row }) => {
         const reg = row.original;
         const regId = getRegistrationId(reg);
         const mjknQueue = options.mjknQueueMap.get(regId);
-
-        const status = reg.status;
-        const statusColorClass = statusColors[status] || "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
-        const statusLabel = registrationStatusLabels[status] || status || "-";
-
-        const canEditPayment = reg.status !== "cancelled" && reg.status !== "completed";
+        const queueNumber = reg.visit?.room_queue?.queue_number;
 
         const regSource =
           reg.registration_source ||
@@ -101,267 +104,145 @@ export function createRegistrationColumns(
             : reg.queue_id
               ? "kiosk"
               : "manual");
-        const sourceLabel = registrationSourceLabels[regSource] || regSource;
-        const sourceColorClass =
+        const sourceShort =
           regSource === "mjkn"
-            ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
+            ? "MJKN"
             : regSource === "kiosk"
-              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+              ? "Kiosk"
+              : registrationSourceLabels[regSource] || "Loket";
+
+        const dateStr = format(new Date(reg.registration_date), "dd MMM yyyy", {
+          locale: localeId,
+        });
 
         return (
-          <div className="flex flex-col min-w-0 gap-1.5">
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-medium break-all">
-                {reg.registration_number}
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+              {reg.registration_number}
+            </div>
+            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+              <span className="whitespace-nowrap">{dateStr}</span>
+              <span>•</span>
+              <span
+                title={regSource === "mjkn" && mjknQueue ? `Mobile JKN - ${mjknQueue.kode_booking}` : sourceShort}
+                className="whitespace-nowrap"
+              >
+                {sourceShort}
               </span>
+              {queueNumber && (
+                <>
+                  <span>•</span>
+                  <span className="font-mono text-foreground/80 whitespace-nowrap">{queueNumber}</span>
+                </>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge className={cn(statusColorClass, "rounded-none h-5 px-1.5 text-[10px] py-0 leading-none")}>
-                {statusLabel}
-              </Badge>
-              <Badge
-                className={cn(
-                  paymentColors[reg.payment_method],
-                  canEditPayment ? "cursor-pointer hover:opacity-80" : "",
-                  "rounded-none h-5 w-fit px-1.5 text-[10px] py-0 leading-none"
-                )}
-                onClick={canEditPayment ? () => options.onEditPayment(reg) : undefined}
-              >
-                {paymentMethodLabels[reg.payment_method]}
-                {canEditPayment && <Pencil className="h-2.5 w-2.5 ml-1" />}
-              </Badge>
-              <Badge
-                variant="outline"
-                title={regSource === "mjkn" && mjknQueue ? `Mobile JKN - ${mjknQueue.kode_booking}` : sourceLabel}
-                className={cn(sourceColorClass, "rounded-none h-5 px-1.5 text-[10px] py-0 leading-none font-medium")}
-              >
-                {sourceLabel}
-              </Badge>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "registration_date",
-      header: () => columnHeader("Tanggal", "w-[112px]"),
-      cell: ({ row }) => {
-        const reg = row.original;
-        const queueNumber = reg.visit?.room_queue?.queue_number;
-        return (
-          <div className="min-w-0">
-            <div className="text-sm">
-              {format(new Date(reg.registration_date), "dd MMM yyyy", {
-                locale: localeId,
-              })}
-            </div>
-            {queueNumber && (
-              <div className="text-xs text-muted-foreground font-mono">
-                Antrian: {queueNumber}
-              </div>
-            )}
           </div>
         );
       },
     },
     {
       accessorKey: "patient",
-      header: () => columnHeader("Pasien", "w-[280px]"),
+      header: () => columnHeader("Pasien", "w-[260px]"),
       cell: ({ row }) => {
         const reg = row.original;
         const patient = reg.patient;
         const regId = getRegistrationId(reg);
-        const sepRanapNo = options.sepRanapMap.get(regId);
         if (!patient) return "-";
-        const name = formatPatientName(patient.nama_lengkap || patient.name, patient.jenis_kelamin, undefined, patient.tanggal_lahir) || "-";
+
+        const name =
+          formatPatientName(
+            patient.nama_lengkap || patient.name,
+            patient.jenis_kelamin,
+            undefined,
+            patient.tanggal_lahir
+          ) || "-";
         const mrn = patient.no_rm || patient.medical_record_number || "";
+        const activeSepNo = options.sepRanapMap.get(regId) || reg.sep_number || "";
+        const spriData = options.spriMap.get(regId);
+
         return (
-          <div className="min-w-0 max-w-[320px] space-y-0.5">
-            <div className="font-medium text-sm leading-5 break-words">{name}</div>
-            {mrn && (
-              <div className="text-xs text-muted-foreground font-mono truncate">
-                {mrn}
-              </div>
-            )}
-            {sepRanapNo && (
-              <div className="text-[11px] leading-4 text-muted-foreground break-all">
-                No. SEP: <span className="font-mono">{sepRanapNo}</span>
-              </div>
-            )}
+          <div className="min-w-0 max-w-[300px] space-y-0.5">
+            <div className="font-medium text-xs leading-snug text-foreground truncate" title={name}>
+              {name}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-muted-foreground">
+              {mrn && <span className="font-mono">{mrn}</span>}
+              <Badge
+                variant="outline"
+                className={cn(
+                  paymentColors[reg.payment_method],
+                  "rounded-none h-4 px-1.5 text-[10px] py-0 leading-none font-medium whitespace-nowrap"
+                )}
+              >
+                {paymentMethodLabels[reg.payment_method] || reg.payment_method}
+              </Badge>
+              {reg.payment_method === "bpjs" && activeSepNo && (
+                <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate max-w-[155px]" title={`SEP: ${activeSepNo}`}>
+                  SEP: {activeSepNo}
+                </span>
+              )}
+              {reg.payment_method === "bpjs" && !activeSepNo && spriData && (
+                <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400 whitespace-nowrap" title={`SPRI: ${spriData.no_spri}`}>
+                  SPRI ✓
+                </span>
+              )}
+            </div>
           </div>
         );
       },
     },
     {
       accessorKey: "destination_room",
-      header: () => columnHeader("Poli/Ruangan", "w-[190px]"),
+      header: () => columnHeader("Ruangan & Dokter", "w-[230px]"),
       cell: ({ row }) => {
         const room = row.original.destination_room;
-        if (!room) return "-";
-
-        // Check if this registration has an inpatient visit
+        const doctor = row.original.doctor;
+        const doctorName = doctor?.nama_lengkap || doctor?.nama || doctor?.name || "";
         const inpatientVisit = row.original.visits?.find(
           (v) => v.visit_type === "inpatient" && v.status !== "cancelled"
         );
 
         return (
-          <div className="min-w-0 max-w-[220px]">
-            <div className="text-sm leading-5 truncate">{room.name}</div>
+          <div className="min-w-0 max-w-[260px] space-y-0.5">
             {inpatientVisit ? (
-              <div className="text-xs text-orange-600 dark:text-orange-400 font-medium flex items-center gap-1 leading-4">
+              <div className="text-xs font-medium text-orange-700 dark:text-orange-400 flex items-center gap-1 leading-snug">
                 <BedDouble className="h-3 w-3 shrink-0" />
-                <span className="truncate">{room.name} → {inpatientVisit.room?.name || "Rawat Inap"}</span>
+                <span className="truncate">
+                  {room?.name || "-"} → {inpatientVisit.room?.name || "Rawat Inap"}
+                </span>
               </div>
             ) : (
-              room.code && (
-                <div className="text-xs text-muted-foreground truncate">{room.code}</div>
-              )
+              <div className="text-xs font-medium text-foreground leading-snug truncate">
+                {room?.name || "-"}
+              </div>
             )}
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "doctor",
-      header: () => columnHeader("Dokter", "w-[170px]"),
-      cell: ({ row }) => {
-        const doctor = row.original.doctor;
-        if (!doctor) return <span className="text-muted-foreground">-</span>;
-        const name = doctor.nama_lengkap || doctor.nama || doctor.name || "-";
-        return (
-          <div className="flex min-w-0 max-w-[190px] items-center gap-1.5">
-            <Stethoscope className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-            <span className="text-sm leading-5 truncate">{name}</span>
-          </div>
-        );
-      },
-    },
-    {
-      id: "bpjs_triggers",
-      header: () => columnHeader("Doc", "w-[100px]"),
-      cell: ({ row }) => {
-        const reg = row.original;
-        // If not BPJS, don't show the triggers at all
-        if (reg.payment_method !== "bpjs") return <span className="text-muted-foreground">-</span>;
-
-        const regId = getRegistrationId(reg);
-        const isInpatient = reg.registration_type === "inpatient" || reg.destination_room?.service_type === "rawat_inap";
-
-        if (!isInpatient) {
-          const sepNo = reg.sep_number;
-          return (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {sepNo ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => options.onViewSEPOutpatient(reg)}
-                        className="inline-flex items-center rounded-sm"
-                      >
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] px-1.5 py-0 h-5 gap-0.5 cursor-pointer hover:bg-green-100">
-                          <CheckCircle className="h-3 w-3" />
-                          SEP
-                        </Badge>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>Lihat detail SEP: {sepNo}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                <Badge variant="outline" className="text-[10px] text-muted-foreground border-muted px-1.5 py-0 h-5">
-                  SEP
-                </Badge>
-              )}
+            <div className="text-[11px] text-muted-foreground truncate" title={doctorName || undefined}>
+              {doctorName || "-"}
             </div>
-          );
-        }
-
-        const spriData = options.spriMap.get(regId);
-        const sepRanapNo = options.sepRanapMap.get(regId);
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "status",
+      header: () => columnHeader("Status", "w-[125px]"),
+      cell: ({ row }) => {
+        const status = row.original.status;
+        const statusColorClass =
+          statusColors[status] ||
+          "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-300";
+        const statusLabel = registrationStatusLabels[status] || status || "-";
 
         return (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {spriData ? (
-              (spriData.is_bpjs || !spriData.no_spri.startsWith("LOCAL-")) ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => options.onViewSPRI(reg)}
-                        className="inline-flex items-center rounded-sm"
-                      >
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] px-1.5 py-0 h-5 gap-0.5 cursor-pointer hover:bg-green-100">
-                          <CheckCircle className="h-3 w-3" />
-                          SPRI
-                        </Badge>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>Lihat detail SPRI: {spriData.no_spri}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => options.onCreateSPRI(reg)}
-                        className="inline-flex items-center rounded-sm"
-                      >
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] px-1.5 py-0 h-5 gap-0.5 cursor-pointer hover:bg-amber-100">
-                          SPRI
-                        </Badge>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>Draft Lokal — belum terkirim ke BPJS</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )
-            ) : (
-              <button
-                type="button"
-                onClick={() => options.onCreateSPRI(reg)}
-                className="text-blue-600 hover:text-blue-800 underline text-[10px] leading-none cursor-pointer"
-              >
-                SPRI
-              </button>
+          <Badge
+            variant="outline"
+            className={cn(
+              statusColorClass,
+              "rounded-none h-5 px-2 text-[10px] font-medium whitespace-nowrap"
             )}
-            {sepRanapNo ? (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => options.onViewSEPRanap(reg)}
-                      className="inline-flex items-center rounded-sm"
-                    >
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] px-1.5 py-0 h-5 gap-0.5 cursor-pointer hover:bg-green-100">
-                        <CheckCircle className="h-3 w-3" />
-                        SEP
-                      </Badge>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>Lihat detail SEP: {sepRanapNo}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ) : spriData ? (
-              <button
-                type="button"
-                onClick={() => options.onCreateSEPRanap(reg)}
-                className="text-blue-600 hover:text-blue-800 underline text-[10px] leading-none cursor-pointer"
-              >
-                SEP
-              </button>
-            ) : (
-              <Badge variant="outline" className="text-[10px] text-muted-foreground border-muted px-1.5 py-0 h-5">
-                SEP
-              </Badge>
-            )}
-          </div>
+          >
+            {statusLabel}
+          </Badge>
         );
       },
     },
@@ -370,33 +251,42 @@ export function createRegistrationColumns(
       header: () => <div className="w-[100px] text-right">Aksi</div>,
       cell: ({ row }) => {
         const reg = row.original;
-        const hasRoomQueue = reg.visit?.room_queue;
-        const hasPatient = reg.patient;
+        const hasRoomQueue = Boolean(reg.visit?.room_queue);
+        const hasPatient = Boolean(reg.patient);
         const regId = getRegistrationId(reg);
         const mjknQueue = options.mjknQueueMap.get(regId);
-        const isMjknPending = mjknQueue && mjknQueue.status === "booking" && reg.status !== "cancelled";
+        const isMjknPending = Boolean(
+          mjknQueue && mjknQueue.status === "booking" && reg.status !== "cancelled"
+        );
+        const canEditPayment = reg.status !== "cancelled" && reg.status !== "completed";
+        const canCancel =
+          reg.status !== "cancelled" &&
+          reg.status !== "completed" &&
+          options.hasDeletePermission;
+        const isBPJS = reg.payment_method === "bpjs";
 
-        const isPrintingQueue = options.printingType?.regId === regId && options.printingType?.type === 'queue';
-        const isPrintingLabel = options.printingType?.regId === regId && options.printingType?.type === 'label';
+        const isPrintingQueue =
+          options.printingType?.regId === regId && options.printingType?.type === "queue";
+        const isPrintingLabel =
+          options.printingType?.regId === regId && options.printingType?.type === "label";
         const isPrinting = isPrintingQueue || isPrintingLabel;
 
         return (
           <TooltipProvider delayDuration={300}>
-            <div className="flex justify-end gap-1">
-              {/* Aktivasi button for pending MJKN */}
-              {isMjknPending && (
+            <div className="flex items-center justify-end gap-1">
+              {isMjknPending && mjknQueue && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       size="icon"
                       onClick={() => options.onActivateMjkn(reg, mjknQueue.id)}
                       disabled={options.activatingCheckin === mjknQueue.id}
-                      className="bg-blue-600 hover:bg-blue-700 h-8 w-8"
+                      className="bg-blue-600 hover:bg-blue-700 h-7 w-7 rounded-none"
                     >
                       {options.activatingCheckin === mjknQueue.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <CheckCircle className="h-4 w-4" />
+                        <CheckCircle className="h-3.5 w-3.5" />
                       )}
                     </Button>
                   </TooltipTrigger>
@@ -404,7 +294,6 @@ export function createRegistrationColumns(
                 </Tooltip>
               )}
 
-              {/* Check-in button for non-MJKN scheduled registrations */}
               {reg.status === "scheduled" && !isMjknPending && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -412,76 +301,16 @@ export function createRegistrationColumns(
                       size="icon"
                       onClick={() => options.onCheckInScheduled(reg)}
                       disabled={options.activatingCheckin === regId}
-                      className="bg-green-600 hover:bg-green-700 h-8 w-8"
+                      className="bg-emerald-600 hover:bg-emerald-700 h-7 w-7 rounded-none"
                     >
                       {options.activatingCheckin === regId ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <CheckCircle className="h-4 w-4" />
+                        <CheckCircle className="h-3.5 w-3.5" />
                       )}
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Check-in Kunjungan</TooltipContent>
-                </Tooltip>
-              )}
-
-              {/* Print Dropdown */}
-              {(hasRoomQueue || hasPatient) && reg.status !== "scheduled" && (
-                <DropdownMenu>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled={isPrinting}
-                          className="h-8 w-8"
-                        >
-                          {isPrinting ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Printer className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </DropdownMenuTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent>Cetak</TooltipContent>
-                  </Tooltip>
-                  <DropdownMenuContent align="end">
-                    {hasRoomQueue && (
-                      <DropdownMenuItem
-                        onClick={() => options.onPrintQueueTicket(reg)}
-                        disabled={isPrintingQueue}
-                      >
-                        <Ticket className="h-4 w-4 mr-2" />
-                        Tiket Antrian
-                      </DropdownMenuItem>
-                    )}
-                    {hasPatient && (
-                      <DropdownMenuItem
-                        onClick={() => options.onPrintPatientLabel(reg)}
-                        disabled={isPrintingLabel}
-                      >
-                        <User className="h-4 w-4 mr-2" />
-                        Label Pasien
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {options.hasViewPermission && reg.status !== "scheduled" && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => options.onViewJourney(reg)}
-                      className="h-8 w-8"
-                    >
-                      <GitBranch className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Perjalanan Pasien</TooltipContent>
                 </Tooltip>
               )}
 
@@ -492,38 +321,94 @@ export function createRegistrationColumns(
                       variant="outline"
                       size="icon"
                       onClick={() => options.onView(regId)}
-                      className="h-8 w-8"
+                      className="h-7 w-7 rounded-none"
                     >
-                      <Eye className="h-4 w-4" />
+                      <Eye className="h-3.5 w-3.5" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Lihat Detail</TooltipContent>
                 </Tooltip>
               )}
-              {/* Cancel: MJKN queue or regular registration */}
-              {reg.status !== "cancelled" &&
-                reg.status !== "completed" &&
-                options.hasDeletePermission && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={isPrinting}
+                    className="h-7 w-7 rounded-none"
+                  >
+                    {isPrinting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <MoreHorizontal className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 rounded-none">
+                  {isBPJS && (
+                    <DropdownMenuItem onClick={() => options.onOpenBPJSDocs(reg)}>
+                      <Shield className="h-3.5 w-3.5 mr-2 text-blue-600" />
+                      BPJS
+                    </DropdownMenuItem>
+                  )}
+                  {canEditPayment && (
+                    <DropdownMenuItem onClick={() => options.onEditPayment(reg)}>
+                      <Pencil className="h-3.5 w-3.5 mr-2" />
+                      Ubah Penjamin
+                    </DropdownMenuItem>
+                  )}
+                  {options.hasViewPermission && reg.status !== "scheduled" && (
+                    <DropdownMenuItem onClick={() => options.onViewJourney(reg)}>
+                      <GitBranch className="h-3.5 w-3.5 mr-2" />
+                      Perjalanan Pasien
+                    </DropdownMenuItem>
+                  )}
+
+                  {(hasRoomQueue || hasPatient) && reg.status !== "scheduled" && (
+                    <>
+                      <DropdownMenuSeparator />
+                      {hasRoomQueue && (
+                        <DropdownMenuItem
+                          onClick={() => options.onPrintQueueTicket(reg)}
+                          disabled={isPrintingQueue}
+                        >
+                          <Ticket className="h-3.5 w-3.5 mr-2" />
+                          Cetak Tiket Antrian
+                        </DropdownMenuItem>
+                      )}
+                      {hasPatient && (
+                        <DropdownMenuItem
+                          onClick={() => options.onPrintPatientLabel(reg)}
+                          disabled={isPrintingLabel}
+                        >
+                          <User className="h-3.5 w-3.5 mr-2" />
+                          Cetak Label Pasien
+                        </DropdownMenuItem>
+                      )}
+                    </>
+                  )}
+
+                  {canCancel && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
                         onClick={() => {
-                          if (isMjknPending) {
+                          if (isMjknPending && mjknQueue) {
                             options.onCancelMjkn(mjknQueue.id);
                           } else {
                             options.onCancel(regId);
                           }
                         }}
-                        className="h-8 w-8"
                       >
-                        <XCircle className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{isMjknPending ? "Batalkan Antrian MJKN" : "Batalkan"}</TooltipContent>
-                  </Tooltip>
-                )}
+                        <XCircle className="h-3.5 w-3.5 mr-2" />
+                        {isMjknPending ? "Batalkan Antrian MJKN" : "Batalkan Pendaftaran"}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </TooltipProvider>
         );

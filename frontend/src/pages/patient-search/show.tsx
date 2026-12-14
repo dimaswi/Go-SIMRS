@@ -2,9 +2,14 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { type ColumnDef } from "@/components/ui/data-table-utils";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
@@ -28,6 +33,8 @@ import { mergePdfs } from "@/lib/pdf-merge";
 import { setPageTitle } from "@/lib/page-title";
 import { RegistrationSheet } from "@/components/registration/registration-sheet";
 import { SEPDetailSheet } from "@/components/sep/sep-detail-sheet";
+import { EditPaymentDialog } from "@/pages/registrations/edit-payment-dialog";
+import { UpdateTglPulangDialog } from "@/components/medical-record/update-tgl-pulang-dialog";
 import { PatientIntegrationActions } from "@/components/patient/patient-integration-actions";
 import {
   FingerprintBridgeDialog,
@@ -38,9 +45,7 @@ import {
   User,
   Loader2,
   MapPin,
-  Phone,
   Shield,
-  Heart,
   ChevronDown,
   ChevronRight,
   FileText,
@@ -68,12 +73,10 @@ import {
   ListChecks,
   Merge,
   X,
-
   FolderOpen,
   Briefcase,
-  Dna,
   Fingerprint,
-
+  CalendarCheck,
 } from "lucide-react";
 import { format, parseISO, differenceInYears } from "date-fns";
 import { id } from "date-fns/locale";
@@ -344,6 +347,16 @@ export default function PatientSearchShow() {
   const [deletingSep, setDeletingSep] = useState(false);
   const [selectedSep, setSelectedSep] = useState<SEPLocal | null>(null);
   const [sepDetailOpen, setSepDetailOpen] = useState(false);
+  const [visitModalContext, setVisitModalContext] = useState<{
+    registration: Registration;
+    visit: Visit;
+  } | null>(null);
+  const [editPaymentReg, setEditPaymentReg] = useState<Registration | null>(null);
+  const [updateTglPulangVisit, setUpdateTglPulangVisit] = useState<{
+    visitId: number;
+    registrationId?: number;
+    dischargeDate?: string;
+  } | null>(null);
   // === Rekam Medis State ===
   const [rmVisits, setRmVisits] = useState<Visit[]>([]);
   const [loadingRm, setLoadingRm] = useState(false);
@@ -388,15 +401,21 @@ export default function PatientSearchShow() {
 
   // === Rekam Medis Logic ===
   const rmRegistrationGroups = useMemo((): RegistrationGroup[] => {
+    const regLookup = new Map<number, Registration>();
+    for (const r of registrations) {
+      const rId = r.id || (r as any).ID;
+      if (rId) regLookup.set(rId, r);
+    }
     const groupMap = new Map<number, RegistrationGroup>();
     for (const visit of rmVisits) {
       const regId = visit.registration_id;
+      const linkedReg = visit.registration || regLookup.get(regId);
       if (!groupMap.has(regId)) {
         groupMap.set(regId, {
           registrationId: regId,
-          registrationNumber: visit.registration?.registration_number || `REG-${regId}`,
-          registrationDate: visit.registration?.registration_date || visit.start_time || "",
-          registrationType: visit.registration?.registration_type || visit.visit_type,
+          registrationNumber: linkedReg?.registration_number || `REG-${regId}`,
+          registrationDate: linkedReg?.registration_date || visit.start_time || "",
+          registrationType: linkedReg?.registration_type || visit.visit_type,
           visits: [],
         });
       }
@@ -405,7 +424,7 @@ export default function PatientSearchShow() {
     return Array.from(groupMap.values()).sort(
       (a, b) => new Date(b.registrationDate).getTime() - new Date(a.registrationDate).getTime()
     );
-  }, [rmVisits]);
+  }, [rmVisits, registrations]);
 
   const loadRmVisits = useCallback(async () => {
     if (!patientId || rmLoaded) return;
@@ -413,10 +432,14 @@ export default function PatientSearchShow() {
     try {
       const visitsRes = await visitsApi.getAll({
         patient_id: Number(patientId),
-        status: "completed",
       });
-      const mainVisits = (visitsRes.data || []).filter(
-        (v: Visit) => !["lab", "radiology", "pharmacy", "surgery", "consultation", "procedure"].includes(v.visit_type)
+      const rawVisits: Visit[] = Array.isArray(visitsRes.data)
+        ? visitsRes.data
+        : ((visitsRes.data as any)?.data || []);
+      const mainVisits = rawVisits.filter(
+        (v: Visit) =>
+          v.status !== "cancelled" &&
+          !["lab", "radiology", "pharmacy", "surgery", "consultation", "procedure"].includes(v.visit_type)
       );
       setRmVisits(mainVisits);
       setRmLoaded(true);
@@ -430,6 +453,11 @@ export default function PatientSearchShow() {
       setLoadingRm(false);
     }
   }, [patientId, rmLoaded, toast]);
+
+  useEffect(() => {
+    setRmLoaded(false);
+    setRmVisits([]);
+  }, [patientId]);
 
   useEffect(() => {
     if (activeTab === "rekam-medis") {
@@ -712,6 +740,17 @@ export default function PatientSearchShow() {
     }
   };
 
+  const refreshPatientVisitData = useCallback(() => {
+    if (!patientId) return;
+    const pId = Number(patientId);
+    loadRegistrations(pId);
+    loadVisits(pId);
+    loadSeps(pId);
+    if (patient?.no_rm) {
+      loadBillings(patient.no_rm);
+    }
+  }, [patientId, patient?.no_rm]);
+
   const loadAdmissionRequests = async (pId: number) => {
     setLoadingAdmissionRequests(true);
     try {
@@ -779,24 +818,88 @@ export default function PatientSearchShow() {
     }
   };
 
-  const getVisitStatusVariant = (status: string) => {
-    switch (status) {
-      case "completed": return "default";
-      case "in_progress": return "secondary";
+  const getPaymentMethodLabel = (method?: string) => {
+    switch ((method || "").toLowerCase()) {
+      case "bpjs":
+        return "BPJS";
+      case "insurance":
+      case "asuransi":
+        return "Asuransi";
+      case "cash":
+      case "umum":
+      case "general":
+        return "Umum";
+      default:
+        return method || "Umum";
+    }
+  };
+
+  const getStatusBadgeClass = (status?: string) => {
+    switch ((status || "").toLowerCase()) {
+      case "discharged":
+      case "discharge":
+        return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
+      case "completed":
+        return "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800";
+      case "in_progress":
+      case "active":
+        return "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800";
+      case "registered":
       case "waiting":
-      case "in_queue": return "outline";
-      case "cancelled": return "destructive";
-      default: return "outline";
+      case "in_queue":
+      case "scheduled":
+      case "pending":
+        return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
+      case "cancelled":
+      case "canceled":
+      case "no_show":
+        return "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800";
+      default:
+        return "bg-muted text-muted-foreground border-border";
+    }
+  };
+
+  const getStatusTooltip = (status?: string) => {
+    switch ((status || "").toLowerCase()) {
+      case "discharged":
+      case "discharge":
+        return "Pelayanan selesai dan tagihan kasir sudah lunas";
+      case "completed":
+        return "Pelayanan medis selesai, menunggu penyelesaian kasir";
+      case "in_progress":
+      case "active":
+        return "Pasien sedang dalam pelayanan";
+      case "registered":
+        return "Pasien sudah terdaftar";
+      case "waiting":
+        return "Pasien menunggu dipanggil";
+      case "in_queue":
+        return "Pasien dalam antrean";
+      case "scheduled":
+        return "Kunjungan kontrol terjadwal";
+      case "cancelled":
+      case "canceled":
+        return "Pendaftaran / kunjungan dibatalkan";
+      case "no_show":
+        return "Pasien tidak hadir";
+      default:
+        return "";
     }
   };
 
   const getVisitStatusLabel = (status: string) => {
-    switch (status) {
-      case "completed": return "Selesai";
-      case "in_progress": return "Aktif";
+    switch ((status || "").toLowerCase()) {
+      case "completed": return "Selesai Medis";
+      case "discharged":
+      case "discharge": return "Pulang (Lunas)";
+      case "in_progress": return "Sedang Dilayani";
+      case "active": return "Aktif";
       case "waiting": return "Menunggu";
-      case "in_queue": return "Antrian";
-      case "cancelled": return "Batal";
+      case "in_queue": return "Antrean";
+      case "scheduled": return "Terjadwal";
+      case "cancelled":
+      case "canceled": return "Dibatalkan";
+      case "no_show": return "Tidak Hadir";
       default: return status;
     }
   };
@@ -815,28 +918,20 @@ export default function PatientSearchShow() {
     }
   };
 
-  const getRegistrationStatusVariant = (status: string) => {
-    switch (status) {
-      case "completed": return "default";
-      case "in_progress": return "secondary";
-      case "registered":
-      case "in_queue": return "outline";
-      case "cancelled": return "destructive";
-      case "discharge": return "success";
-      default: return "outline";
-    }
-  };
-
   const getRegistrationStatusLabel = (status: string) => {
-    switch (status) {
-      case "completed": return "Selesai";
-      case "in_progress": return "Aktif";
+    switch ((status || "").toLowerCase()) {
+      case "completed": return "Selesai Medis";
+      case "discharged":
+      case "discharge": return "Pulang (Lunas)";
+      case "in_progress": return "Sedang Dilayani";
+      case "active": return "Aktif";
       case "registered": return "Terdaftar";
-      case "in_queue": return "Antrian";
-      case "cancelled": return "Batal";
+      case "in_queue": return "Antrean";
+      case "waiting": return "Menunggu";
+      case "cancelled":
+      case "canceled": return "Dibatalkan";
       case "scheduled": return "Terjadwal";
       case "no_show": return "Tidak Hadir";
-      case "discharge": return "Pulang";
       default: return status;
     }
   };
@@ -866,7 +961,7 @@ export default function PatientSearchShow() {
       await api.delete(`/bpjs/vclaim/sep/${deleteSepId.no_sep}`);
       toast({ title: "Berhasil", description: "SEP berhasil dihapus" });
       setDeleteSepId(null);
-      loadSeps(Number(patientId));
+      refreshPatientVisitData();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.response?.data?.error || "Gagal menghapus SEP" });
@@ -1108,13 +1203,24 @@ export default function PatientSearchShow() {
     {
       accessorKey: "payment_method",
       header: "Jaminan",
-      cell: ({ row }) => <Badge variant="outline" className="text-[10px] uppercase">{row.original.payment_method}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant="outline" className="text-[10px] uppercase rounded-none">
+          {getPaymentMethodLabel(row.original.payment_method)}
+        </Badge>
+      ),
     },
     {
       accessorKey: "status",
       header: "Status",
       cell: ({ row }) => (
-        <Badge variant={getRegistrationStatusVariant(row.original.status)} className="text-[10px] uppercase tracking-wider">
+        <Badge
+          variant="outline"
+          title={getStatusTooltip(row.original.status)}
+          className={cn(
+            "text-[10px] uppercase font-semibold tracking-wider rounded-none",
+            getStatusBadgeClass(row.original.status)
+          )}
+        >
           {getRegistrationStatusLabel(row.original.status)}
         </Badge>
       ),
@@ -1132,76 +1238,122 @@ export default function PatientSearchShow() {
 
       return (
         <tr key={`sub-${regId}`}>
-          <td colSpan={8} className="p-0 border-b">
-            <div className="bg-muted/20 pl-12 pr-4 py-3">
+          <td colSpan={8} className="p-0 border-b border-neutral-200 dark:border-neutral-800">
+            <div className="bg-neutral-50/80 dark:bg-neutral-900/40 px-4 py-2 space-y-2">
               {loadingVisits ? (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground py-2"><Loader2 className="h-3 w-3 animate-spin" /> Memuat kunjungan...</div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground py-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Memuat kunjungan...
+                </div>
               ) : regVisits.length === 0 ? (
-                <div className="text-[11px] text-muted-foreground italic py-1">Belum ada kunjungan terkait registrasi ini.</div>
+                <div className="text-[11px] text-muted-foreground italic py-0.5">
+                  Belum ada kunjungan terkait registrasi ini.
+                </div>
               ) : (
-                <div className="space-y-3">
-                  {/* Main visits as compact table rows */}
+                <>
+                  {/* Main visits — compact single-line rows */}
                   {mainVisits.length > 0 && (
-                    <div>
-                      <p className="text-[9px] font-bold text-muted-foreground/60 uppercase tracking-[0.15em] mb-1.5">Kunjungan</p>
-                      <div className="border divide-y bg-background">
-                        {mainVisits.map((visit) => (
-                          <div key={visit.id} className="flex items-center gap-3 px-3 h-9 text-xs group hover:bg-muted/30 transition-colors">
-                            <Badge variant="secondary" className={cn("text-[9px] uppercase tracking-wider shrink-0 h-5 rounded-none", getRmVisitTypeBadgeColor(visit.visit_type))}>
+                    <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+                      {mainVisits.map((visit) => {
+                        const docName =
+                          (visit.doctor as any)?.nama_lengkap ||
+                          visit.doctor?.user?.name ||
+                          visit.doctor?.name ||
+                          "";
+                        return (
+                          <div
+                            key={visit.id}
+                            onClick={() => setVisitModalContext({ registration: row, visit })}
+                            className="flex items-center gap-2.5 px-2.5 h-8 text-xs hover:bg-muted/40 transition-colors cursor-pointer"
+                          >
+                            <Badge
+                              variant="secondary"
+                              className={cn(
+                                "text-[9px] uppercase tracking-wider shrink-0 h-4 px-1.5 rounded-none",
+                                getRmVisitTypeBadgeColor(visit.visit_type)
+                              )}
+                            >
                               {getVisitTypeLabel(visit.visit_type)}
                             </Badge>
-                            <span className="font-medium truncate">{visit.room?.name || '-'}</span>
-                            <span className="text-muted-foreground truncate hidden lg:inline">—</span>
-                            <span className="text-muted-foreground truncate hidden lg:inline flex-1">{visit.doctor?.user?.name || visit.doctor?.name || '-'}</span>
-                            <Badge variant={getVisitStatusVariant(visit.status)} className="text-[9px] uppercase tracking-wider shrink-0 h-5 rounded-none">{getVisitStatusLabel(visit.status)}</Badge>
-                            <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-none" onClick={() => navigate(`/visits/${visit.id}`)}><Eye className="h-3 w-3" /></Button>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-6 w-6 rounded-none"><MoreHorizontal className="h-3 w-3" /></Button></DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => { if (regId) printApi.admissionDischargeSummary(regId, visit.id); }} className="text-xs"><FileText className="mr-2 h-3.5 w-3.5" /> MR.1 Ringkasan</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => printApi.dpjpRequest(visit.id)} className="text-xs"><UserCheck className="mr-2 h-3.5 w-3.5" /> Permohonan DPJP</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => printApi.informedConsentReceipt(visit.id)} className="text-xs"><FileSignature className="mr-2 h-3.5 w-3.5" /> Informed Consent</DropdownMenuItem>
-                                  {visit.visit_type === 'outpatient' && <DropdownMenuItem onClick={() => printApi.outpatientResume(visit.id)} className="text-xs"><ClipboardList className="mr-2 h-3.5 w-3.5" /> Resume Rawat Jalan</DropdownMenuItem>}
-                                  {visit.visit_type === 'emergency' && <DropdownMenuItem onClick={() => printApi.emergencySummary(visit.id)} className="text-xs"><ClipboardList className="mr-2 h-3.5 w-3.5" /> Resume IGD</DropdownMenuItem>}
-                                  {visit.visit_type === 'inpatient' && <DropdownMenuItem onClick={() => printApi.inpatientResume(visit.id)} className="text-xs"><ClipboardList className="mr-2 h-3.5 w-3.5" /> Resume Rawat Inap</DropdownMenuItem>}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                            <span className="font-medium text-xs truncate">
+                              {visit.room?.name || "-"}
+                            </span>
+                            {docName && (
+                              <>
+                                <span className="text-muted-foreground/60 hidden lg:inline">•</span>
+                                <span className="text-[11px] text-muted-foreground truncate hidden lg:inline">
+                                  {docName}
+                                </span>
+                              </>
+                            )}
+                            <div className="ml-auto flex items-center gap-1.5 shrink-0">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-[9px] uppercase font-semibold tracking-wider shrink-0 h-4 px-1.5 rounded-none",
+                                  getStatusBadgeClass(visit.status)
+                                )}
+                              >
+                                {getVisitStatusLabel(visit.status)}
+                              </Badge>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-6 px-2 rounded-none text-[10px] font-medium"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setVisitModalContext({ registration: row, visit });
+                                }}
+                                title="Kelola Kunjungan & Cetakan"
+                              >
+                                Kelola
+                              </Button>
                             </div>
                           </div>
-                        ))}
-                      </div>
+                        );
+                      })}
                     </div>
                   )}
 
-                  {/* Order visits as compact inline items */}
-                  {orderVisits.length > 0 && (
-                    <div>
-                      <p className="text-[9px] font-bold text-muted-foreground/60 uppercase tracking-[0.15em] mb-1.5">Penunjang</p>
-                      <div className="border divide-y bg-background">
-                        {orderVisits.map((visit) => (
-                          <div key={visit.id} className="flex items-center gap-3 px-3 h-9 text-xs group hover:bg-muted/30 transition-colors">
-                            {visit.visit_type === 'lab' ? <FlaskConical className="h-3 w-3 text-cyan-600 shrink-0" /> : visit.visit_type === 'pharmacy' ? <Pill className="h-3 w-3 text-amber-600 shrink-0" /> : <Activity className="h-3 w-3 shrink-0" />}
-                            <Badge variant="outline" className="text-[9px] uppercase px-1 h-5 rounded-none shrink-0">{getVisitTypeLabel(visit.visit_type)}</Badge>
-                            <span className="font-medium truncate flex-1">{visit.room?.name || '-'}</span>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 rounded-none opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={() => navigate(`/visits/${visit.id}`)}>
-                              <Eye className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
+                  {/* Order / Penunjang visits + SEP — compact inline chip strip */}
+                  {(orderVisits.length > 0 || row.sep_number) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {orderVisits.length > 0 && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
+                          Penunjang:
+                        </span>
+                      )}
+                      {orderVisits.map((visit) => (
+                        <button
+                          key={visit.id}
+                          type="button"
+                          onClick={() => setVisitModalContext({ registration: row, visit })}
+                          className="inline-flex items-center gap-1.5 h-6 px-2 border border-neutral-200 dark:border-neutral-800 bg-background hover:border-neutral-400 text-[11px] transition-colors"
+                          title={`Kelola ${getVisitTypeLabel(visit.visit_type)} - ${visit.room?.name || "-"}`}
+                        >
+                          {visit.visit_type === "lab" ? (
+                            <FlaskConical className="h-3 w-3 text-cyan-600 shrink-0" />
+                          ) : visit.visit_type === "pharmacy" ? (
+                            <Pill className="h-3 w-3 text-amber-600 shrink-0" />
+                          ) : (
+                            <Activity className="h-3 w-3 text-muted-foreground shrink-0" />
+                          )}
+                          <span className="text-[9px] font-bold uppercase text-muted-foreground">
+                            {getVisitTypeLabel(visit.visit_type)}
+                          </span>
+                          <span className="font-medium text-foreground">
+                            {visit.room?.name || "-"}
+                          </span>
+                        </button>
+                      ))}
+                      {row.sep_number && (
+                        <span className="inline-flex items-center gap-1 h-6 px-2 border border-neutral-200 dark:border-neutral-800 bg-background text-[11px] font-mono text-foreground ml-auto">
+                          <Shield className="h-3 w-3 text-muted-foreground" />
+                          SEP: {row.sep_number}
+                        </span>
+                      )}
                     </div>
                   )}
-
-                  {/* SEP info inline */}
-                  {row.sep_number && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground pt-0.5">
-                      <Shield className="h-3 w-3" />
-                      <span>SEP:</span>
-                      <span className="font-mono font-semibold text-primary">{row.sep_number}</span>
-                    </div>
-                  )}
-                </div>
+                </>
               )}
             </div>
           </td>
@@ -1241,6 +1393,38 @@ export default function PatientSearchShow() {
       setLaunchingFingerprint(false);
     }
   }, [patient?.no_bpjs, toast]);
+
+  const modalVisit = useMemo(() => {
+    if (!visitModalContext) return null;
+    return visits.find((v) => v.id === visitModalContext.visit.id) || visitModalContext.visit;
+  }, [visitModalContext, visits]);
+
+  const modalSep = useMemo(() => {
+    if (!visitModalContext) return null;
+    const { registration, visit } = visitModalContext;
+    const regId = registration.id || (registration as any).ID;
+    return (
+      seps.find((s) => s.visit_id === visit.id) ||
+      seps.find((s) => registration.sep_number && s.no_sep === registration.sep_number) ||
+      (regId ? seps.find((s) => s.registration_id === regId) : undefined) ||
+      null
+    );
+  }, [visitModalContext, seps]);
+
+  const modalSiblingVisits = useMemo((): Visit[] => {
+    if (!visitModalContext) return [];
+    const regId = visitModalContext.registration.id || (visitModalContext.registration as any).ID;
+    return regId ? visitsByRegistration.get(regId) || [] : [];
+  }, [visitModalContext, visitsByRegistration]);
+
+  const modalRegistration = useMemo(() => {
+    if (!visitModalContext) return null;
+    const regId = visitModalContext.registration.id || (visitModalContext.registration as any).ID;
+    return (
+      registrations.find((r) => (r.id || (r as any).ID) === regId) ||
+      visitModalContext.registration
+    );
+  }, [visitModalContext, registrations]);
 
   if (loading) {
     return (
@@ -1312,93 +1496,136 @@ export default function PatientSearchShow() {
       </div>
 
       <PageContent>
-        <div className="grid grid-cols-12 gap-6 items-start">
-          {/* Sidebar Info */}
-          <div className="col-span-12 lg:col-span-3 lg:border-r lg:border-neutral-200 dark:lg:border-neutral-800 lg:pr-6 flex flex-col">
-            <div className="flex flex-col">
-              <div className="h-32 flex-none bg-muted/30 relative flex items-center justify-center border border-neutral-200 dark:border-neutral-800">
-                {patient.foto ? (
-                  <img src={`/${patient.foto}`} alt={patient.nama_lengkap} className="w-full h-full object-cover" />
-                ) : (
-                  <User className="h-12 w-12 text-muted-foreground/20" />
-                )}
-                <Badge variant={getStatusVariant(patient.status)} className="absolute top-2 right-2 uppercase tracking-wider text-[9px] rounded-none px-1.5 h-4">
-                  {patient.status}
-                </Badge>
+        <div className="grid grid-cols-12 gap-5 items-start">
+          {/* Sidebar Info — Compact Monochrome Identity Card */}
+          <div className="col-span-12 lg:col-span-3 flex flex-col">
+            <div className="border border-neutral-200 dark:border-neutral-800 bg-background">
+              {/* Compact Header: Avatar + Name + RM/NIK */}
+              <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 flex items-center gap-3">
+                <div className="h-11 w-11 shrink-0 border border-neutral-200 dark:border-neutral-800 bg-muted/40 flex items-center justify-center overflow-hidden">
+                  {patient.foto ? (
+                    <img src={`/${patient.foto}`} alt={patient.nama_lengkap} className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="h-5 w-5 text-muted-foreground/50" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <h2 className="font-bold text-sm leading-tight truncate" title={patient.nama_lengkap}>
+                      {patient.nama_lengkap}
+                    </h2>
+                    <Badge
+                      variant={getStatusVariant(patient.status)}
+                      className="uppercase tracking-wider text-[9px] rounded-none px-1.5 h-4 shrink-0"
+                    >
+                      {patient.status}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono text-muted-foreground">
+                    <span>RM {patient.no_rm}</span>
+                  </div>
+                  <p className="text-[10px] font-mono text-muted-foreground truncate mt-0.5">
+                    {patient.nik || "Tanpa NIK"}
+                  </p>
+                </div>
               </div>
-              <div className="pt-4 space-y-3">
-                <div className="space-y-0.5">
-                  <h2 className="font-bold text-base leading-tight truncate">{patient.nama_lengkap}</h2>
-                  <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">{patient.nik || "TIDAK ADA NIK"}</p>
+
+              {/* Compact Key-Value Table */}
+              <div className="divide-y divide-neutral-100 dark:divide-neutral-800/80 text-xs">
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0">
+                    Gender / Umur
+                  </span>
+                  <span className="font-medium text-right truncate">
+                    {patient.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"} • {calculateAge(patient.tanggal_lahir)}
+                  </span>
                 </div>
-
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center gap-2.5 text-sm">
-                    <div className="h-7 w-7 rounded-none bg-primary/10 flex items-center justify-center shrink-0">
-                      <Dna className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-muted-foreground uppercase font-bold leading-none mb-1">Gender / Umur</p>
-                      <p className="font-medium text-[11px]">{patient.jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan'} • {calculateAge(patient.tanggal_lahir)}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-sm">
-                    <div className="h-7 w-7 rounded-none bg-primary/10 flex items-center justify-center shrink-0">
-                      <Phone className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-muted-foreground uppercase font-bold leading-none mb-1">Kontak</p>
-                      <p className="font-medium text-[11px]">{patient.no_hp || patient.no_telepon || "-"}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-sm">
-                    <div className="h-7 w-7 rounded-none bg-primary/10 flex items-center justify-center shrink-0">
-                      <MapPin className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] text-muted-foreground uppercase font-bold leading-none mb-1">Domisili</p>
-                      <p className="font-medium text-[11px] truncate" title={patient.alamat_domisili || patient.alamat_ktp}>
-                        {patient.alamat_domisili || patient.alamat_ktp || "-"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-sm">
-                    <div className="h-7 w-7 rounded-none bg-primary/10 flex items-center justify-center shrink-0">
-                      <Shield className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-muted-foreground uppercase font-bold leading-none mb-1">Jaminan Utama</p>
-                      <p className="font-medium text-[11px] capitalize">{patient.jenis_jaminan || "UMUM"}</p>
-                    </div>
-                  </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0">
+                    Tgl. Lahir
+                  </span>
+                  <span className="font-medium text-right truncate">{formatDate(patient.tanggal_lahir)}</span>
                 </div>
-
-                <Separator />
-
-                <div className="space-y-2">
-                  <h4 className="text-[9px] font-bold uppercase text-red-600 flex items-center gap-1">
-                    <Heart className="h-2.5 w-2.5" /> Peringatan Medis
-                  </h4>
-                  <div className="space-y-1.5">
-                    <div className="p-1.5 rounded-none bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30">
-                      <p className="text-[9px] font-bold text-red-700 dark:text-red-400 leading-none mb-0.5 uppercase">ALERGI OBAT</p>
-                      <p className="text-[10px] font-medium text-red-800 dark:text-red-300 line-clamp-1">{patient.alergi_obat || "Tidak ada data"}</p>
-                    </div>
-                    <div className="p-1.5 rounded-none bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30">
-                      <p className="text-[9px] font-bold text-red-700 dark:text-red-400 leading-none mb-0.5 uppercase">PENYAKIT KRONIS</p>
-                      <p className="text-[10px] font-medium text-red-800 dark:text-red-300 line-clamp-1">{patient.penyakit_kronis || "Tidak ada data"}</p>
-                    </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0">
+                    Telepon
+                  </span>
+                  <span className="font-mono text-[11px] font-medium text-right truncate">
+                    {patient.no_hp || patient.no_telepon || "-"}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2 px-3 py-2">
+                  <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0 pt-0.5">
+                    Domisili
+                  </span>
+                  <span
+                    className="font-medium text-right line-clamp-2"
+                    title={patient.alamat_domisili || patient.alamat_ktp || "-"}
+                  >
+                    {patient.alamat_domisili || patient.alamat_ktp || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0">
+                    Jaminan
+                  </span>
+                  <span className="font-medium uppercase text-right">{patient.jenis_jaminan || "UMUM"}</span>
+                </div>
+                {patient.no_bpjs && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
+                    <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground shrink-0">
+                      No. BPJS
+                    </span>
+                    <span className="font-mono text-[11px] font-medium text-right">{patient.no_bpjs}</span>
                   </div>
-                </div>
+                )}
+              </div>
 
-                <div className="pt-1">
-                  <Button variant="outline" className="w-full h-7 text-[10px] rounded-none" onClick={handlePrintLabel}>
-                    <Printer className="h-3 w-3 mr-1.5" /> Cetak Label
-                  </Button>
+              {/* Subtle Peringatan Medis — only red if data exists */}
+              <div className="p-3 border-t border-neutral-200 dark:border-neutral-800 bg-muted/15 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold uppercase tracking-wider flex items-center gap-1",
+                      patient.alergi_obat || patient.penyakit_kronis
+                        ? "text-red-600 dark:text-red-400"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    <AlertTriangle className="h-3 w-3" /> Peringatan Medis
+                  </span>
                 </div>
+                {patient.alergi_obat || patient.penyakit_kronis ? (
+                  <div className="space-y-1">
+                    {patient.alergi_obat && (
+                      <div className="px-2 py-1 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-[11px]">
+                        <span className="font-bold text-red-700 dark:text-red-400 uppercase text-[9px] block">
+                          Alergi Obat
+                        </span>
+                        <span className="text-red-800 dark:text-red-300 font-medium">{patient.alergi_obat}</span>
+                      </div>
+                    )}
+                    {patient.penyakit_kronis && (
+                      <div className="px-2 py-1 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-[11px]">
+                        <span className="font-bold text-red-700 dark:text-red-400 uppercase text-[9px] block">
+                          Penyakit Kronis
+                        </span>
+                        <span className="text-red-800 dark:text-red-300 font-medium">{patient.penyakit_kronis}</span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    Tidak ada catatan alergi atau penyakit kronis.
+                  </p>
+                )}
+              </div>
+
+              {/* Footer Action */}
+              <div className="p-2.5 border-t border-neutral-200 dark:border-neutral-800">
+                <Button variant="outline" className="w-full h-7 text-[11px] rounded-none" onClick={handlePrintLabel}>
+                  <Printer className="h-3 w-3 mr-1.5" /> Cetak Label Pasien
+                </Button>
               </div>
             </div>
           </div>
@@ -1407,7 +1634,7 @@ export default function PatientSearchShow() {
           <div className="col-span-12 lg:col-span-9 h-full flex flex-col overflow-hidden">
             <Tabs value={activeTab} onValueChange={handleTabChange} variant="inline" className="w-full flex-1 flex flex-col overflow-hidden">
               <div className="flex-none">
-                <TabsList className="bg-transparent h-10 w-full justify-start border-b rounded-none mb-4 p-0 gap-6">
+                <TabsList className="bg-transparent h-10 w-full justify-start border-b rounded-none mb-3 p-0 gap-6">
                   <TabsTrigger value="detail" className="h-10 text-xs gap-1.5 bg-transparent border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent rounded-none px-1">
                     <User className="h-3.5 w-3.5" /> Detail Profil
                   </TabsTrigger>
@@ -1432,100 +1659,110 @@ export default function PatientSearchShow() {
                 </TabsList>
               </div>
 
-              <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
-                {/* Detail Pasien Tab */}
+              <div className="flex-1 overflow-y-auto custom-scrollbar">
+                {/* Detail Pasien Tab — Crisp Monochrome Sections */}
                 <TabsContent value="detail" className="m-0 focus-visible:outline-none pb-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="rounded-none border bg-card shadow-sm p-6 space-y-6">
-                      <div className="flex items-center gap-2 mb-2">
-                        <User className="h-4 w-4 text-primary" />
-                        <h3 className="font-bold text-sm uppercase tracking-wider">Identitas Lengkap</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background">
+                      <div className="flex items-center gap-2 px-3.5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-muted/30">
+                        <User className="h-3.5 w-3.5 text-muted-foreground" />
+                        <h3 className="font-bold text-[11px] uppercase tracking-wider">Identitas Lengkap</h3>
                       </div>
-                      <div className="grid grid-cols-2 gap-y-4 gap-x-6">
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Tempat Lahir</Label>
-                          <p className="text-sm font-medium">{patient.tempat_lahir || "-"}</p>
+                      <div className="p-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Tempat Lahir</p>
+                          <p className="font-medium mt-0.5">{patient.tempat_lahir || "-"}</p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Tanggal Lahir</Label>
-                          <p className="text-sm font-medium">{formatDate(patient.tanggal_lahir)}</p>
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Tanggal Lahir</p>
+                          <p className="font-medium mt-0.5">{formatDate(patient.tanggal_lahir)}</p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Golongan Darah</Label>
-                          <p className="text-sm font-medium">{patient.golongan_darah || "-"} ({patient.rhesus || "-"})</p>
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Golongan Darah</p>
+                          <p className="font-medium mt-0.5">{patient.golongan_darah || "-"} ({patient.rhesus || "-"})</p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Agama</Label>
-                          <p className="text-sm font-medium">{patient.agama || "-"}</p>
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Agama</p>
+                          <p className="font-medium mt-0.5">{patient.agama || "-"}</p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Pekerjaan</Label>
-                          <p className="text-sm font-medium">{patient.pekerjaan || "-"}</p>
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Pekerjaan</p>
+                          <p className="font-medium mt-0.5">{patient.pekerjaan || "-"}</p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Status Kawin</Label>
-                          <p className="text-sm font-medium">{patient.status_perkawinan || "-"}</p>
+                        <div>
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Status Kawin</p>
+                          <p className="font-medium mt-0.5">{patient.status_perkawinan || "-"}</p>
                         </div>
-                        <div className="space-y-1 col-span-2">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Pendidikan</Label>
-                          <p className="text-sm font-medium">{patient.pendidikan_terakhir || "-"}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-none border bg-card shadow-sm p-6 space-y-6">
-                      <div className="flex items-center gap-2 mb-2">
-                        <MapPin className="h-4 w-4 text-primary" />
-                        <h3 className="font-bold text-sm uppercase tracking-wider">Informasi Alamat</h3>
-                      </div>
-                      <div className="space-y-4">
-                        <div className="p-3 rounded-none bg-muted/20 border border-border/50">
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Alamat KTP</p>
-                          <p className="text-xs leading-relaxed">{patient.alamat_ktp || "-"}</p>
-                          <p className="text-[11px] text-muted-foreground mt-1.5">
-                            {patient.kelurahan_ktp}, {patient.kecamatan_ktp}, {patient.kota_ktp}, {patient.provinsi_ktp}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-none bg-muted/20 border border-border/50">
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Alamat Domisili</p>
-                          <p className="text-xs leading-relaxed">{patient.alamat_domisili || patient.alamat_ktp || "-"}</p>
-                          <p className="text-[11px] text-muted-foreground mt-1.5">
-                            {patient.kelurahan_domisili || patient.kelurahan_ktp}, {patient.kecamatan_domisili || patient.kecamatan_ktp}
-                          </p>
+                        <div className="col-span-2">
+                          <p className="text-[10px] uppercase text-muted-foreground font-semibold">Pendidikan</p>
+                          <p className="font-medium mt-0.5">{patient.pendidikan_terakhir || "-"}</p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="col-span-1 md:col-span-2 rounded-none border bg-card shadow-sm p-6">
-                      <div className="flex items-center gap-2 mb-4">
-                        <Briefcase className="h-4 w-4 text-primary" />
-                        <h3 className="font-bold text-sm uppercase tracking-wider">Keluarga & Penanggung Jawab</h3>
+                    <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background">
+                      <div className="flex items-center gap-2 px-3.5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-muted/30">
+                        <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                        <h3 className="font-bold text-[11px] uppercase tracking-wider">Informasi Alamat</h3>
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Nama Ayah</Label>
-                          <p className="text-sm font-medium">{patient.nama_ayah || "-"}</p>
+                      <div className="p-3.5 space-y-2.5 text-xs">
+                        <div className="p-2.5 border border-neutral-200 dark:border-neutral-800 bg-muted/15">
+                          <p className="text-[10px] font-semibold text-muted-foreground uppercase mb-0.5">Alamat KTP</p>
+                          <p className="font-medium leading-snug">{patient.alamat_ktp || "-"}</p>
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            {[patient.kelurahan_ktp, patient.kecamatan_ktp, patient.kota_ktp, patient.provinsi_ktp]
+                              .filter(Boolean)
+                              .join(", ") || "-"}
+                          </p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Nama Ibu</Label>
-                          <p className="text-sm font-medium">{patient.nama_ibu || "-"}</p>
+                        <div className="p-2.5 border border-neutral-200 dark:border-neutral-800 bg-muted/15">
+                          <p className="text-[10px] font-semibold text-muted-foreground uppercase mb-0.5">Alamat Domisili</p>
+                          <p className="font-medium leading-snug">{patient.alamat_domisili || patient.alamat_ktp || "-"}</p>
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            {[
+                              patient.kelurahan_domisili || patient.kelurahan_ktp,
+                              patient.kecamatan_domisili || patient.kecamatan_ktp,
+                            ]
+                              .filter(Boolean)
+                              .join(", ") || "-"}
+                          </p>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Nama Pasangan</Label>
-                          <p className="text-sm font-medium">{patient.nama_suami_istri || "-"}</p>
+                      </div>
+                    </div>
+
+                    <div className="col-span-1 md:col-span-2 rounded-none border border-neutral-200 dark:border-neutral-800 bg-background">
+                      <div className="flex items-center gap-2 px-3.5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-muted/30">
+                        <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
+                        <h3 className="font-bold text-[11px] uppercase tracking-wider">Keluarga & Penanggung Jawab</h3>
+                      </div>
+                      <div className="p-3.5 space-y-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">Nama Ayah</p>
+                            <p className="font-medium mt-0.5">{patient.nama_ayah || "-"}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">Nama Ibu</p>
+                            <p className="font-medium mt-0.5">{patient.nama_ibu || "-"}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">Nama Pasangan</p>
+                            <p className="font-medium mt-0.5">{patient.nama_suami_istri || "-"}</p>
+                          </div>
                         </div>
-                        <Separator className="md:col-span-3" />
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Nama Penanggung Jawab</Label>
-                          <p className="text-sm font-medium">{patient.nama_pj || "-"}</p>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Hubungan PJ</Label>
-                          <p className="text-sm font-medium">{patient.hubungan_pj || "-"}</p>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">No. Telp PJ</Label>
-                          <p className="text-sm font-medium">{patient.no_telepon_pj || "-"}</p>
+                        <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">Nama Penanggung Jawab</p>
+                            <p className="font-medium mt-0.5">{patient.nama_pj || "-"}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">Hubungan PJ</p>
+                            <p className="font-medium mt-0.5">{patient.hubungan_pj || "-"}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-muted-foreground font-semibold">No. Telp PJ</p>
+                            <p className="font-mono text-[11px] font-medium mt-0.5">{patient.no_telepon_pj || "-"}</p>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1534,7 +1771,7 @@ export default function PatientSearchShow() {
 
                 {/* Riwayat Pendaftaran Tab */}
                 <TabsContent value="pendaftaran" className="m-0 focus-visible:outline-none">
-                  <div className="rounded-none overflow-hidden">
+                  <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background overflow-hidden">
                     <div className="relative">
                       {loadingRegistrations && (
                         <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
@@ -1554,7 +1791,7 @@ export default function PatientSearchShow() {
 
                 {/* Riwayat SEP Tab */}
                 <TabsContent value="sep" className="m-0 focus-visible:outline-none">
-                  <div className="rounded-none overflow-hidden">
+                  <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background overflow-hidden">
                     <div className="relative">
                       {loadingSeps && (
                         <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
@@ -1729,7 +1966,7 @@ export default function PatientSearchShow() {
 
                 {/* Admisi Tab */}
                 <TabsContent value="rawat-inap" className="m-0 focus-visible:outline-none">
-                  <div className="rounded-none bg-card shadow-sm overflow-hidden">
+                  <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background overflow-hidden">
                     <div className="relative">
                       {loadingAdmissionRequests && (
                         <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
@@ -1748,7 +1985,7 @@ export default function PatientSearchShow() {
 
                 {/* Pembayaran Tab */}
                 <TabsContent value="pembayaran" className="m-0 focus-visible:outline-none">
-                  <div className="rounded-none bg-card shadow-sm overflow-hidden">
+                  <div className="rounded-none border border-neutral-200 dark:border-neutral-800 bg-background overflow-hidden">
                     <div className="relative">
                       {loadingBillings && (
                         <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
@@ -1770,6 +2007,456 @@ export default function PatientSearchShow() {
         </div>
       </PageContent>
 
+      {/* Visit Action Modal (Large 2-Column: Summary Left, Complete Actions & Print Stacks Right) */}
+      <Dialog
+        open={!!visitModalContext && !editPaymentReg && !sepDetailOpen && !updateTglPulangVisit && !deleteSepId}
+        onOpenChange={(open) => {
+          if (!open) setVisitModalContext(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[85vw] w-[85vw] p-0 gap-0 rounded-none overflow-hidden">
+          {visitModalContext && modalRegistration && modalVisit && (() => {
+            const activeVisit = modalVisit;
+            const activeReg = modalRegistration;
+            const activeRegId = activeReg.id || (activeReg as any).ID;
+            const visitDocName =
+              (activeVisit.doctor as any)?.nama_lengkap ||
+              activeVisit.doctor?.user?.name ||
+              activeVisit.doctor?.name ||
+              (activeReg.doctor as any)?.nama_lengkap ||
+              "-";
+            const isBpjs = activeReg.payment_method === "bpjs";
+            const isInpatient = activeVisit.visit_type === "inpatient" || modalSep?.jns_pelayanan === "1";
+            const bpjsNo = activeReg.bpjs_number || modalSep?.no_kartu || patient.no_bpjs;
+            const sepNo = modalSep?.no_sep || activeReg.sep_number;
+            const sepKelas = modalSep?.kls_rawat_hak ? `Kelas ${modalSep.kls_rawat_hak}` : null;
+
+            const warnUmumOrNoSep = (actionLabel: string): boolean => {
+              if (!isBpjs) {
+                toast({
+                  variant: "destructive",
+                  title: "Pasien Penjamin Umum / Non-BPJS",
+                  description: `${actionLabel} hanya berlaku untuk penjamin BPJS. Silakan klik "Ubah Penjamin" ke BPJS terlebih dahulu.`,
+                });
+                return false;
+              }
+              if (!modalSep) {
+                toast({
+                  variant: "destructive",
+                  title: "SEP Belum Tersedia",
+                  description: `SEP belum diterbitkan atau belum terhubung untuk kunjungan ini. Silakan buat atau assign SEP melalui "Ubah Penjamin".`,
+                });
+                return false;
+              }
+              return true;
+            };
+
+            return (
+              <>
+                <DialogHeader className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 bg-muted/20 text-left space-y-0.5">
+                  <DialogTitle className="text-base font-bold tracking-tight flex items-center gap-2">
+                    <span>No. Pendaftaran:</span>
+                    <span className="font-mono">{activeReg.registration_number}</span>
+                  </DialogTitle>
+                  <DialogDescription className="text-xs font-mono">
+                    {activeVisit.visit_number || `Kunjungan #${activeVisit.id}`} • {patient.nama_lengkap} (RM {patient.no_rm})
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 max-h-[82vh] overflow-y-auto">
+                  {/* Left Column — Registration & Visit Summary */}
+                  <div className="md:col-span-7 p-6 flex flex-col justify-between gap-5 md:border-r border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-5">
+                      {/* Timestamp & Unit / Doctor */}
+                      <div className="space-y-1.5">
+                        <p className="text-xs text-muted-foreground">
+                          Tgl. Pendaftaran:{" "}
+                          <span className="font-semibold text-foreground">
+                            {formatDateTime(activeReg.registration_date || activeVisit.start_time)}
+                          </span>
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="text-base font-bold tracking-tight">
+                            {activeVisit.room?.name || activeReg.destination_room?.name || "-"}
+                          </span>
+                          <span className="text-muted-foreground">•</span>
+                          <span className="text-sm font-medium text-muted-foreground">{visitDocName}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <Badge
+                            variant="secondary"
+                            className={cn(
+                              "text-[10px] uppercase tracking-wider h-5 px-2 rounded-none",
+                              getRmVisitTypeBadgeColor(activeVisit.visit_type)
+                            )}
+                          >
+                            {getVisitTypeLabel(activeVisit.visit_type)}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] uppercase font-semibold tracking-wider h-5 px-2 rounded-none",
+                              getStatusBadgeClass(activeVisit.status)
+                            )}
+                          >
+                            {getVisitStatusLabel(activeVisit.status)}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] uppercase font-semibold tracking-wider h-5 px-2 rounded-none",
+                              getStatusBadgeClass(activeReg.status)
+                            )}
+                          >
+                            Reg: {getRegistrationStatusLabel(activeReg.status)}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      {/* Penjamin & SEP Highlight Box */}
+                      <div className="border border-neutral-200 dark:border-neutral-800 bg-muted/15 p-4 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Penjamin / Pembayaran
+                          </p>
+                          <Badge variant="outline" className="rounded-none text-[10px] uppercase">
+                            {getPaymentMethodLabel(activeReg.payment_method)}
+                          </Badge>
+                        </div>
+                        <p className="text-lg font-bold tracking-tight font-mono">
+                          {isBpjs
+                            ? `${bpjsNo || "-"} - BPJS / JKN`
+                            : activeReg.payment_method === "insurance"
+                              ? `${activeReg.insurance_number || "-"} - ${activeReg.insurance_name || "ASURANSI"}`
+                              : "UMUM / TUNAI"}
+                        </p>
+                        {isBpjs ? (
+                          <div className="text-xs font-mono text-muted-foreground space-y-0.5">
+                            <p>
+                              {[sepKelas, sepNo ? `SEP: ${sepNo}` : "SEP belum terbit"].filter(Boolean).join(" • ")}
+                            </p>
+                            {modalSep?.nama_diagnosa && (
+                              <p className="font-sans text-[11px]">
+                                Diagnosa Awal: <span className="text-foreground">{modalSep.diag_awal} - {modalSep.nama_diagnosa}</span>
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            Pasien non-BPJS. Menu BPJS/SEP di samping kanan tetap tersedia dan akan menampilkan peringatan jika dipilih.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Structured Visit Metadata Grid */}
+                      <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800 text-xs">
+                        <div className="grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-800">
+                          <div className="p-2.5">
+                            <p className="text-[10px] uppercase font-semibold text-muted-foreground">No. Kunjungan</p>
+                            <p className="font-mono font-medium mt-0.5">{activeVisit.visit_number || `#${activeVisit.id}`}</p>
+                          </div>
+                          <div className="p-2.5">
+                            <p className="text-[10px] uppercase font-semibold text-muted-foreground">Waktu Masuk</p>
+                            <p className="font-medium mt-0.5">{formatDateTime(activeVisit.start_time || activeReg.registration_date)}</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-800">
+                          <div className="p-2.5">
+                            <p className="text-[10px] uppercase font-semibold text-muted-foreground">Waktu Selesai / Pulang</p>
+                            <p className="font-medium mt-0.5">{activeVisit.end_time ? formatDateTime(activeVisit.end_time) : "-"}</p>
+                          </div>
+                          <div className="p-2.5">
+                            <p className="text-[10px] uppercase font-semibold text-muted-foreground">Keluhan Awal</p>
+                            <p className="font-medium mt-0.5 truncate" title={activeReg.complaint || "-"}>
+                              {activeReg.complaint || "-"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sibling Visits Switcher */}
+                      {modalSiblingVisits.length > 1 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Kunjungan dalam Registrasi Ini ({modalSiblingVisits.length})
+                          </p>
+                          <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800 max-h-40 overflow-y-auto">
+                            {modalSiblingVisits.map((sib) => {
+                              const isCurrent = sib.id === activeVisit.id;
+                              return (
+                                <button
+                                  key={sib.id}
+                                  type="button"
+                                  onClick={() => setVisitModalContext({ registration: activeReg, visit: sib })}
+                                  className={cn(
+                                    "w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors",
+                                    isCurrent
+                                      ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 font-semibold"
+                                      : "bg-background hover:bg-muted/40"
+                                  )}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-[9px] uppercase tracking-wider opacity-75 shrink-0">
+                                      {getVisitTypeLabel(sib.visit_type)}
+                                    </span>
+                                    <span className="truncate">{sib.room?.name || "-"}</span>
+                                  </div>
+                                  <span className="text-[10px] opacity-75 shrink-0">
+                                    {getVisitStatusLabel(sib.status)}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Primary CTA */}
+                    <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800">
+                      <Button
+                        className="w-full h-10 rounded-none text-xs font-semibold"
+                        onClick={() => {
+                          setVisitModalContext(null);
+                          navigate(`/visits/${activeVisit.id}`);
+                        }}
+                      >
+                        <Eye className="h-4 w-4 mr-2" /> Buka Rekam Medis Kunjungan
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Right Column — Complete 2 Vertical Action Stacks (All buttons always shown) */}
+                  <div className="md:col-span-5 p-5 bg-muted/10 flex flex-col justify-between gap-6">
+                    {/* Group 1: Aksi & BPJS */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-0.5">
+                        Aksi & Penjamin BPJS
+                      </p>
+                      <div className="flex flex-col gap-1.5">
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => setEditPaymentReg(activeReg)}
+                        >
+                          <CreditCard className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Ubah Penjamin
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => {
+                            if (!activeRegId) {
+                              toast({
+                                variant: "destructive",
+                                title: "ID Pendaftaran Tidak Valid",
+                                description: "Pendaftaran ini tidak memiliki ID yang valid.",
+                              });
+                              return;
+                            }
+                            setVisitModalContext(null);
+                            navigate(`/registrations/${activeRegId}`);
+                          }}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Detail Pendaftaran
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full h-8 justify-start rounded-none text-xs bg-background",
+                            (!isBpjs || !modalSep) && "text-muted-foreground"
+                          )}
+                          onClick={() => {
+                            if (!warnUmumOrNoSep("Update / Lihat SEP")) return;
+                            setSelectedSep(modalSep);
+                            setSepDetailOpen(true);
+                          }}
+                        >
+                          <Shield className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Update / Lihat SEP
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full h-8 justify-start rounded-none text-xs bg-background",
+                            (!isBpjs || !modalSep || !isInpatient) && "text-muted-foreground"
+                          )}
+                          onClick={() => {
+                            if (!warnUmumOrNoSep("Update Tanggal Pulang SEP")) return;
+                            if (!isInpatient) {
+                              toast({
+                                variant: "destructive",
+                                title: "Bukan Kunjungan Rawat Inap",
+                                description: "Update tanggal pulang SEP hanya berlaku untuk layanan Rawat Inap.",
+                              });
+                              return;
+                            }
+                            setUpdateTglPulangVisit({
+                              visitId: activeVisit.id,
+                              registrationId: activeRegId,
+                              dischargeDate: activeVisit.end_time,
+                            });
+                          }}
+                        >
+                          <CalendarCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Update Tanggal Pulang SEP
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full h-8 justify-start rounded-none text-xs bg-background",
+                            isBpjs && modalSep
+                              ? "text-destructive hover:text-destructive"
+                              : "text-muted-foreground"
+                          )}
+                          onClick={() => {
+                            if (!warnUmumOrNoSep("Hapus SEP")) return;
+                            setDeleteSepId(modalSep);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-2" /> Hapus SEP
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Group 2: Cetakan Dokumen */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-0.5">
+                        Cetakan Dokumen
+                      </p>
+                      <div className="flex flex-col gap-1.5">
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => {
+                            if (activeRegId) printApi.admissionDischargeSummary(activeRegId, activeVisit.id);
+                          }}
+                        >
+                          <FileText className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak MR.1 (Ringkasan)
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => {
+                            if (activeRegId) printApi.registrationReceipt(activeRegId);
+                          }}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Bukti Pendaftaran
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => {
+                            if (activeRegId) printApi.registrationTicket(activeRegId);
+                          }}
+                        >
+                          <FileText className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Tiket Registrasi
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={handlePrintLabel}
+                        >
+                          <Printer className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Barcode / Label Pasien
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full h-8 justify-start rounded-none text-xs bg-background",
+                            (!isBpjs || !modalSep) && "text-muted-foreground"
+                          )}
+                          onClick={() => {
+                            if (!warnUmumOrNoSep("Cetak SEP")) return;
+                            if (modalSep) printApi.sep(modalSep.id);
+                          }}
+                        >
+                          <FileCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak SEP
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => printApi.dpjpRequest(activeVisit.id)}
+                        >
+                          <UserCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Permohonan DPJP
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => printApi.informedConsent(patient.id)}
+                        >
+                          <FileSignature className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Persetujuan Umum
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => printApi.informedConsentReceipt(activeVisit.id)}
+                        >
+                          <FileSignature className="h-3.5 w-3.5 mr-2 text-muted-foreground" /> Cetak Bukti Pemberian Informasi
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full h-8 justify-start rounded-none text-xs bg-background"
+                          onClick={() => {
+                            if (activeVisit.visit_type === "inpatient") {
+                              printApi.inpatientResume(activeVisit.id);
+                            } else if (activeVisit.visit_type === "emergency") {
+                              printApi.emergencySummary(activeVisit.id);
+                            } else {
+                              printApi.outpatientResume(activeVisit.id);
+                            }
+                          }}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5 mr-2 text-muted-foreground" />{" "}
+                          {activeVisit.visit_type === "inpatient"
+                            ? "Cetak Resume Rawat Inap"
+                            : activeVisit.visit_type === "emergency"
+                              ? "Cetak Resume IGD"
+                              : "Cetak Resume Rawat Jalan"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Penjamin Dialog */}
+      {editPaymentReg && (editPaymentReg.id || (editPaymentReg as any).ID) && (
+        <EditPaymentDialog
+          open={!!editPaymentReg}
+          onOpenChange={(open) => {
+            if (!open) setEditPaymentReg(null);
+          }}
+          registrationId={(editPaymentReg.id || (editPaymentReg as any).ID) as number}
+          currentPaymentMethod={editPaymentReg.payment_method || "cash"}
+          currentBpjsNumber={editPaymentReg.bpjs_number}
+          currentInsuranceName={editPaymentReg.insurance_name}
+          currentInsuranceNumber={editPaymentReg.insurance_number}
+          patientBpjsNumber={patient.no_bpjs}
+          onSuccess={() => {
+            setEditPaymentReg(null);
+            refreshPatientVisitData();
+          }}
+        />
+      )}
+
+      {/* Update Tanggal Pulang SEP Dialog */}
+      {updateTglPulangVisit && (
+        <UpdateTglPulangDialog
+          open={!!updateTglPulangVisit}
+          onOpenChange={(open) => {
+            if (!open) setUpdateTglPulangVisit(null);
+          }}
+          visitId={updateTglPulangVisit.visitId}
+          registrationId={updateTglPulangVisit.registrationId}
+          defaultDischargeDate={updateTglPulangVisit.dischargeDate}
+          onSuccess={() => {
+            setUpdateTglPulangVisit(null);
+            refreshPatientVisitData();
+          }}
+        />
+      )}
+
       {/* Sheets & Dialogs */}
       <RegistrationSheet
         open={registrationSheetOpen}
@@ -1777,8 +2464,7 @@ export default function PatientSearchShow() {
         patient={patient}
         onSuccess={() => {
           setRegistrationSheetOpen(false);
-          loadRegistrations(Number(patientId));
-          loadVisits(Number(patientId));
+          refreshPatientVisitData();
         }}
       />
 
@@ -1786,6 +2472,8 @@ export default function PatientSearchShow() {
         open={sepDetailOpen}
         onOpenChange={setSepDetailOpen}
         sep={selectedSep}
+        onUpdate={refreshPatientVisitData}
+        onDelete={refreshPatientVisitData}
       />
 
       <FingerprintBridgeDialog

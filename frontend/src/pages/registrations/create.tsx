@@ -296,19 +296,25 @@ export default function RegistrationCreate() {
     }
   };
 
-  // Auto-load BPJS data when payment method is BPJS
+  // Pre-fill BPJS number & recover only unlinked SEP created today (never pull previous visit's SEP)
   useEffect(() => {
     if (paymentMethod === "bpjs" && existingPatient) {
       if (existingPatient.no_bpjs) {
         setBpjsNumber(existingPatient.no_bpjs);
-
-        // Cek SEP lokal berdasarkan no_kartu (hanya yang aktif)
-        const checkLocalSEP = async () => {
-          try {
-            const res = await api.get(`/bpjs/vclaim/sep/list?no_kartu=${existingPatient.no_bpjs}&status=active&limit=1`);
+        const today = new Date().toISOString().split("T")[0];
+        api
+          .get(`/bpjs/vclaim/sep/list?no_kartu=${existingPatient.no_bpjs}&status=active&limit=10`)
+          .then((res) => {
             const seps = res.data.data || [];
-            if (seps.length > 0) {
-              const latestSEP = seps[0];
+            const unlinkedToday = seps.filter(
+              (s: any) =>
+                s.status !== "deleted" &&
+                !s.registration_id &&
+                !s.visit_id &&
+                String(s.tgl_sep || "").slice(0, 10) === today
+            );
+            if (unlinkedToday.length > 0) {
+              const latestSEP = unlinkedToday[0];
               setSepNumber(latestSEP.no_sep);
               setSepData({
                 poli: { nama: latestSEP.nama_poli || "-" },
@@ -316,12 +322,12 @@ export default function RegistrationCreate() {
                 diagnosa: { nama: latestSEP.nama_diagnosa || "-" },
               });
             }
-          } catch (error) {
-            console.log("No local SEP found");
-          }
-        };
-        checkLocalSEP();
+          })
+          .catch(() => {});
       }
+    } else if (paymentMethod !== "bpjs") {
+      setSepNumber("");
+      setSepData(null);
     }
   }, [paymentMethod, existingPatient]);
 

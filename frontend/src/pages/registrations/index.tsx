@@ -40,6 +40,7 @@ import {
   Pencil,
   Trash2,
   Save,
+  Shield,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -193,6 +194,7 @@ export default function RegistrationIndex() {
 
   const [scheduledTodayCount, setScheduledTodayCount] = useState(0);
   const [editPaymentReg, setEditPaymentReg] = useState<Registration | null>(null);
+  const [bpjsDocModalReg, setBpjsDocModalReg] = useState<Registration | null>(null);
   const [admissionRequests, setAdmissionRequests] = useState<AdmissionRequest[]>([]);
   const [pendingAdmissionCount, setPendingAdmissionCount] = useState(0);
   const [journeyDialogOpen, setJourneyDialogOpen] = useState(false);
@@ -1061,11 +1063,7 @@ export default function RegistrationIndex() {
     onCancelMjkn: setCancelMjknId,
     onActivateMjkn: handleActivateCheckin,
     onEditPayment: (reg: Registration) => setEditPaymentReg(reg),
-    onCreateSPRI: handleOpenSPRI,
-    onCreateSEPRanap: handleOpenSEPRanap,
-    onViewSPRI: handleViewSPRI,
-    onViewSEPRanap: handleViewSEPRanap,
-    onViewSEPOutpatient: handleViewSEPOutpatient,
+    onOpenBPJSDocs: (reg: Registration) => setBpjsDocModalReg(reg),
     onCheckInScheduled: handleCheckInScheduled,
     hasViewPermission: hasPermission("registrations.view"),
     hasDeletePermission: hasPermission("registrations.delete"),
@@ -1108,92 +1106,205 @@ export default function RegistrationIndex() {
   const admissionColumns: ColumnDef<AdmissionRequest>[] = [
     {
       accessorKey: "request_number",
-      header: "No. Request",
-      cell: ({ row }) => <span className="font-mono text-sm">{row.original.request_number}</span>,
+      header: () => <div className="w-[185px]">No. Request</div>,
+      cell: ({ row }) => {
+        const req = row.original;
+        const dateStr = req.requested_at
+          ? format(new Date(req.requested_at), "dd MMM yyyy HH:mm", { locale: idLocale })
+          : "-";
+        const typeLabel = req.admission_type
+          ? req.admission_type.charAt(0).toUpperCase() + req.admission_type.slice(1)
+          : "-";
+        return (
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+              {req.request_number}
+            </div>
+            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+              <span className="whitespace-nowrap">{dateStr}</span>
+              <span>•</span>
+              <span className="capitalize whitespace-nowrap">{typeLabel}</span>
+              {req.priority && req.priority !== "normal" && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-none h-4 px-1 text-[9px] uppercase leading-none",
+                    req.priority === "emergency"
+                      ? "bg-red-50 text-red-700 border-red-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200"
+                  )}
+                >
+                  {req.priority === "emergency" ? "Darurat" : "Mendesak"}
+                </Badge>
+              )}
+            </div>
+          </div>
+        );
+      },
     },
     {
       id: "patient",
-      header: "Pasien",
+      header: () => <div className="w-[240px]">Pasien</div>,
       cell: ({ row }) => {
-        const patient = row.original.patient || row.original.registration?.patient || row.original.source_visit?.registration?.patient;
+        const req = row.original;
+        const patient = req.patient || req.registration?.patient || req.source_visit?.registration?.patient;
+        const paymentMethod = req.registration?.payment_method || "cash";
+        const paymentLabel =
+          paymentMethod === "bpjs" ? "BPJS" : paymentMethod === "insurance" ? "Asuransi" : "Tunai";
+        const paymentBadgeClass =
+          paymentMethod === "bpjs"
+            ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
+            : paymentMethod === "insurance"
+              ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300"
+              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300";
+
         return (
-          <div>
+          <div className="min-w-0 max-w-[260px] space-y-0.5">
             <Link
               to={`/patient-search/${patient?.id}`}
-              className="font-medium hover:underline hover:text-primary"
+              className="font-medium text-xs leading-snug hover:underline hover:text-primary block truncate"
             >
               {patient?.name || patient?.nama_lengkap || "N/A"}
             </Link>
-            <p className="text-xs text-muted-foreground">RM: {patient?.medical_record_number || patient?.no_rm || "N/A"}</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="font-mono">{patient?.medical_record_number || patient?.no_rm || "-"}</span>
+              <Badge
+                variant="outline"
+                className={cn(paymentBadgeClass, "rounded-none h-4 px-1.5 text-[10px] py-0 leading-none font-medium")}
+              >
+                {paymentLabel}
+              </Badge>
+            </div>
           </div>
         );
       },
     },
     {
       accessorKey: "source_visit",
-      header: "Asal Unit",
+      header: () => <div className="w-[200px]">Asal Unit &amp; Dokter</div>,
       cell: ({ row }) => {
-        const visit = row.original.source_visit;
-        return visit?.id ? (
-          <Link to={`/visits/${visit.id}`} className="hover:underline hover:text-primary flex items-center gap-1">
-            {visit?.room?.name || "N/A"}
-            <ExternalLink className="h-3 w-3" />
-          </Link>
-        ) : (
-          <span>{visit?.room?.name || "N/A"}</span>
+        const req = row.original;
+        const visit = req.source_visit;
+        const unitName =
+          visit?.room?.name || req.registration?.destination_room?.name || "-";
+        const visitIdLink = visit?.id || req.source_visit_id;
+        const doctorName =
+          (req.doctor as any)?.nama_lengkap ||
+          (req.doctor as any)?.name ||
+          (visit as any)?.doctor?.nama_lengkap ||
+          req.requested_by?.name ||
+          req.requested_by?.username ||
+          "-";
+
+        return (
+          <div className="min-w-0 max-w-[220px] space-y-0.5">
+            {visitIdLink ? (
+              <Link
+                to={`/visits/${visitIdLink}`}
+                className="text-xs font-medium text-foreground hover:underline hover:text-primary inline-flex items-center gap-1 max-w-full"
+              >
+                <span className="truncate">{unitName}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" />
+              </Link>
+            ) : (
+              <div className="text-xs font-medium text-foreground truncate">{unitName}</div>
+            )}
+            <div className="text-[11px] text-muted-foreground truncate" title={doctorName}>
+              {doctorName}
+            </div>
+          </div>
         );
       },
     },
     {
-      accessorKey: "admission_type",
-      header: "Tipe",
-      cell: ({ row }) => <span className="capitalize">{row.original.admission_type}</span>,
-    },
-    {
-      accessorKey: "requested_at",
-      header: "Tanggal Request",
-      cell: ({ row }) => (
-        <div className="text-sm">
-          {row.original.requested_at
-            ? format(new Date(row.original.requested_at), "dd MMM yyyy HH:mm", { locale: idLocale })
-            : "N/A"}
-        </div>
-      ),
+      id: "target_room_bed",
+      header: () => <div className="w-[230px]">Kamar / Bed &amp; Alasan</div>,
+      cell: ({ row }) => {
+        const req = row.original;
+        const approvedRoom = req.approved_room?.name;
+        const approvedBed = req.approved_bed?.bed_number;
+        const approvedUnit = (req.approved_bed as any)?.room_unit?.name;
+        const suggestedRoom = req.suggested_bed?.room_unit?.room?.name;
+        const suggestedUnit = req.suggested_bed?.room_unit?.name;
+        const suggestedBed = req.suggested_bed?.bed_number;
+
+        let bedSummary = "";
+        let isSuggested = false;
+        if (approvedRoom) {
+          bedSummary = [approvedRoom, approvedUnit, approvedBed ? `Bed ${approvedBed}` : ""]
+            .filter(Boolean)
+            .join(" • ");
+        } else if (suggestedRoom || suggestedBed) {
+          isSuggested = true;
+          bedSummary = [suggestedRoom, suggestedUnit, suggestedBed ? `Bed ${suggestedBed}` : ""]
+            .filter(Boolean)
+            .join(" • ");
+        } else if (req.preferred_class) {
+          isSuggested = true;
+          bedSummary = `Kelas: ${req.preferred_class.replace(/_/g, " ")}`;
+        }
+
+        const reason = req.admission_reason || req.diagnosis || "";
+
+        return (
+          <div className="min-w-0 max-w-[250px] space-y-0.5">
+            {bedSummary ? (
+              <div className="text-xs font-medium text-foreground truncate" title={bedSummary}>
+                {isSuggested && (
+                  <span className="text-[10px] font-normal text-muted-foreground mr-1">Saran:</span>
+                )}
+                {bedSummary}
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground">Belum dipilih</div>
+            )}
+            <div className="text-[11px] text-muted-foreground truncate" title={reason || undefined}>
+              {reason || "-"}
+            </div>
+          </div>
+        );
+      },
     },
     {
       accessorKey: "status",
-      header: "Status",
+      header: () => <div className="w-[115px]">Status</div>,
       cell: ({ row }) => getAdmissionStatusBadge(row.original.status),
     },
     {
       id: "actions",
-      header: "Aksi",
+      header: () => <div className="w-[100px] text-right">Aksi</div>,
       cell: ({ row }) => {
         const request = row.original;
         if (request.status === "pending") {
           return (
-            <Button size="sm" asChild>
-              <Link to={`/admisi/${request.id}`}>
-                <ArrowRight className="h-4 w-4 mr-1" />
-                Proses
-              </Link>
-            </Button>
+            <div className="flex justify-end">
+              <Button size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
+                <Link to={`/admisi/${request.id}`}>
+                  <ArrowRight className="h-3.5 w-3.5 mr-1" />
+                  Proses
+                </Link>
+              </Button>
+            </div>
           );
         }
-        return request.inpatient_visit_id ? (
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`/visits/${request.inpatient_visit_id}`}>
-              <Eye className="h-4 w-4 mr-1" />
-              Lihat
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`/admisi/${request.id}`}>
-              <Eye className="h-4 w-4 mr-1" />
-              Detail
-            </Link>
-          </Button>
+        return (
+          <div className="flex justify-end">
+            {request.inpatient_visit_id ? (
+              <Button variant="outline" size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
+                <Link to={`/visits/${request.inpatient_visit_id}`}>
+                  <Eye className="h-3.5 w-3.5 mr-1" />
+                  Kunjungan
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
+                <Link to={`/admisi/${request.id}`}>
+                  <Eye className="h-3.5 w-3.5 mr-1" />
+                  Detail
+                </Link>
+              </Button>
+            )}
+          </div>
         );
       },
     },
@@ -1587,6 +1698,260 @@ export default function RegistrationIndex() {
           onSuccess={() => { loadData(true); }}
         />
       )}
+
+      {/* BPJS Documents Flow Modal (SEP RJ/UGD → SPRI → SEP Rawat Inap) */}
+      <Dialog open={!!bpjsDocModalReg} onOpenChange={(open) => !open && setBpjsDocModalReg(null)}>
+        <DialogContent className="sm:max-w-[560px] p-0 gap-0 rounded-none overflow-hidden border-neutral-300 dark:border-neutral-700">
+          {bpjsDocModalReg && (() => {
+            const reg = bpjsDocModalReg;
+            const regId = reg.ID || reg.id || 0;
+            const destServiceType = reg.destination_room?.service_type || "";
+            const isUGD = destServiceType === "gawat_darurat" || reg.registration_type === "emergency";
+            const isDirectInpatient = destServiceType === "rawat_inap";
+            const inpatientVisit = reg.visits?.find(
+              (v) => v.visit_type === "inpatient" && v.status !== "cancelled"
+            );
+            const hasInpatientFlow = Boolean(
+              inpatientVisit ||
+                reg.registration_type === "inpatient" ||
+                isDirectInpatient
+            );
+
+            const spriData = spriMap.get(regId);
+            const sepRanapNo = sepRanapMap.get(regId) || "";
+            const sepInitialNo =
+              reg.sep_number && reg.sep_number !== sepRanapNo ? reg.sep_number : "";
+            const hasBpjsSpri = Boolean(
+              spriData && (spriData.is_bpjs || !spriData.no_spri.startsWith("LOCAL-"))
+            );
+
+            const patientName = reg.patient?.nama_lengkap || reg.patient?.name || "-";
+            const patientRM = reg.patient?.no_rm || reg.patient?.medical_record_number || "-";
+            const routeLabel = inpatientVisit
+              ? `${reg.destination_room?.name || "UGD/Poli"} → ${inpatientVisit.room?.name || "Rawat Inap"}`
+              : reg.destination_room?.name || "-";
+
+            type DocStep = {
+              key: string;
+              title: string;
+              subtitle: string;
+              docNumber?: string;
+              status: "done" | "draft" | "pending";
+              statusLabel: string;
+              accent: "blue" | "orange" | "emerald";
+              actionLabel: string;
+              actionVariant: "default" | "outline";
+              actionDisabled?: boolean;
+              onAction: () => void;
+            };
+
+            const steps: DocStep[] = [];
+
+            // Step 1: SEP UGD / Rawat Jalan (untuk semua pendaftaran non-rawat-inap langsung)
+            if (!isDirectInpatient) {
+              steps.push({
+                key: "sep-initial",
+                title: isUGD ? "SEP UGD / IGD" : "SEP Rawat Jalan",
+                subtitle: sepInitialNo
+                  ? "SEP pelayanan awal sudah terbit di BPJS VClaim."
+                  : isUGD
+                    ? "SEP kunjungan gawat darurat (opsional jika langsung lanjut rawat inap)."
+                    : "SEP kunjungan poliklinik rawat jalan.",
+                docNumber: sepInitialNo || undefined,
+                status: sepInitialNo ? "done" : "pending",
+                statusLabel: sepInitialNo ? "Terbit" : "Belum Terbit",
+                accent: "blue",
+                actionLabel: sepInitialNo ? "Lihat Detail" : "Kelola SEP",
+                actionVariant: "outline",
+                onAction: () => {
+                  setBpjsDocModalReg(null);
+                  if (sepInitialNo) {
+                    handleViewSEPOutpatient(reg);
+                  } else {
+                    handleView(regId);
+                  }
+                },
+              });
+            }
+
+            // Step 2: SPRI (untuk UGD, pendaftaran yang lanjut/langsung Rawat Inap, atau yang sudah punya SPRI)
+            if (isUGD || hasInpatientFlow || spriData) {
+              steps.push({
+                key: "spri",
+                title: "SPRI (Surat Perintah Rawat Inap)",
+                subtitle: hasBpjsSpri
+                  ? "SPRI BPJS aktif dan siap digunakan untuk penerbitan SEP Rawat Inap."
+                  : spriData
+                    ? "Draft SPRI lokal tersimpan — kirim ke BPJS VClaim untuk aktivasi."
+                    : "Syarat wajib dari UGD / Rawat Jalan sebelum menerbitkan SEP Rawat Inap.",
+                docNumber: spriData?.no_spri,
+                status: hasBpjsSpri ? "done" : spriData ? "draft" : "pending",
+                statusLabel: hasBpjsSpri ? "Terbit BPJS" : spriData ? "Draft Lokal" : "Belum Terbit",
+                accent: "orange",
+                actionLabel: hasBpjsSpri
+                  ? "Lihat / Edit"
+                  : spriData
+                    ? "Kirim ke BPJS"
+                    : "Buat SPRI",
+                actionVariant: hasBpjsSpri ? "outline" : "default",
+                onAction: () => {
+                  setBpjsDocModalReg(null);
+                  if (hasBpjsSpri) {
+                    handleViewSPRI(reg);
+                  } else {
+                    handleOpenSPRI(reg);
+                  }
+                },
+              });
+            }
+
+            // Step 3: SEP Rawat Inap (jika lanjut Rawat Inap, Rawat Inap langsung, atau sudah punya SEP Ranap)
+            if (hasInpatientFlow || sepRanapNo) {
+              steps.push({
+                key: "sep-ranap",
+                title: "SEP Rawat Inap",
+                subtitle: sepRanapNo
+                  ? "SEP Rawat Inap aktif dan terhubung dengan pendaftaran ini."
+                  : spriData
+                    ? "SPRI tersedia — lanjutkan penerbitan SEP Rawat Inap."
+                    : "Terbitkan SPRI terlebih dahulu untuk membuat SEP Rawat Inap.",
+                docNumber: sepRanapNo || undefined,
+                status: sepRanapNo ? "done" : "pending",
+                statusLabel: sepRanapNo ? "Terbit" : "Belum Terbit",
+                accent: "emerald",
+                actionLabel: sepRanapNo ? "Lihat Detail" : "Buat SEP RI",
+                actionVariant: sepRanapNo ? "outline" : "default",
+                actionDisabled: !sepRanapNo && !spriData,
+                onAction: () => {
+                  setBpjsDocModalReg(null);
+                  if (sepRanapNo) {
+                    handleViewSEPRanap(reg);
+                  } else {
+                    handleOpenSEPRanap(reg);
+                  }
+                },
+              });
+            }
+
+            const completedCount = steps.filter((s) => s.status === "done").length;
+
+            return (
+              <>
+                {/* Clean Monochrome Header */}
+                <DialogHeader className="px-5 py-4 border-b bg-background space-y-1.5 text-left">
+                  <div className="flex items-center justify-between gap-3 pr-6">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-8 w-8 shrink-0 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center text-foreground">
+                        <Shield className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
+                          Dokumen BPJS
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground truncate">
+                          <span className="font-medium text-foreground">{patientName}</span> • RM{" "}
+                          <span className="font-mono">{patientRM}</span>
+                        </DialogDescription>
+                      </div>
+                    </div>
+                    <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                      {completedCount}/{steps.length} Terbit
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground pt-0.5">
+                    <span className="font-mono text-foreground">{reg.registration_number}</span>
+                    <span>•</span>
+                    <span>{routeLabel}</span>
+                  </div>
+                </DialogHeader>
+
+                {/* Clean Monochrome List */}
+                <div className="p-5 bg-background">
+                  <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {steps.map((step, idx) => {
+                      const isDone = step.status === "done";
+
+                      return (
+                        <div key={step.key} className="p-3.5 flex items-center justify-between gap-4">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div
+                              className={cn(
+                                "h-6 w-6 shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-mono font-semibold border",
+                                isDone
+                                  ? "bg-neutral-900 border-neutral-900 text-white dark:bg-neutral-100 dark:border-neutral-100 dark:text-neutral-900"
+                                  : "bg-neutral-50 border-neutral-200 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-800"
+                              )}
+                            >
+                              {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                            </div>
+
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-foreground">
+                                  {step.title}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "rounded-none h-4 px-1.5 text-[10px] font-normal",
+                                    isDone
+                                      ? "border-neutral-900 text-neutral-900 dark:border-neutral-200 dark:text-neutral-200"
+                                      : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
+                                  )}
+                                >
+                                  {step.statusLabel}
+                                </Badge>
+                              </div>
+
+                              {step.docNumber ? (
+                                <div className="text-[11px] font-mono font-medium text-foreground">
+                                  {step.docNumber}
+                                </div>
+                              ) : (
+                                <p className="text-[11px] text-muted-foreground leading-snug">
+                                  {step.subtitle}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={step.actionVariant}
+                            disabled={step.actionDisabled}
+                            onClick={step.onAction}
+                            className="h-8 rounded-none text-xs px-3 shrink-0 gap-1.5"
+                          >
+                            {isDone ? (
+                              <Eye className="h-3.5 w-3.5" />
+                            ) : (
+                              <Plus className="h-3.5 w-3.5" />
+                            )}
+                            {step.actionLabel}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="px-5 py-3 border-t bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setBpjsDocModalReg(null)}
+                    className="h-8 rounded-none text-xs"
+                  >
+                    Tutup
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={journeyDialogOpen} onOpenChange={setJourneyDialogOpen}>
         <DialogContent className="max-w-2xl">

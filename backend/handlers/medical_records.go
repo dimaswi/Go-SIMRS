@@ -1919,9 +1919,23 @@ func SaveDisposition(c *gin.Context) {
 		disposition.TransferReason = input.TransferReason
 	}
 
+	// Cek apakah pendaftaran kunjungan ini menggunakan pembayaran BPJS
+	isRegBPJS := false
+	if visit.RegistrationID != 0 {
+		var regPayment struct {
+			PaymentMethod string
+		}
+		if err := database.DB.Model(&models.Registration{}).
+			Select("payment_method").
+			Where("id = ?", visit.RegistrationID).
+			First(&regPayment).Error; err == nil {
+			isRegBPJS = strings.EqualFold(regPayment.PaymentMethod, "bpjs")
+		}
+	}
+
 	// Handle kontrol/follow-up registration
 	isKontrolDisposition := input.DispositionType == "kontrol" || input.DischargeStatus == "kontrol"
-	if !isCasemix && isKontrolDisposition && (followUpDate == nil || input.FollowUpRoomID == nil) {
+	if !isCasemix && isRegBPJS && isKontrolDisposition && (followUpDate == nil || input.FollowUpRoomID == nil) {
 		var activeSK models.SuratKontrol
 		skQuery := database.DB.Where("status = ? AND visit_id = ?", "active", visit.ID)
 		if err := skQuery.Order("created_at DESC").First(&activeSK).Error; err == nil && activeSK.ID > 0 {
@@ -2041,17 +2055,19 @@ func SaveDisposition(c *gin.Context) {
 		database.DB.Exec(`UPDATE room_queues SET status = ?, completed_at = ?, updated_at = ? WHERE visit_id = ?`,
 			models.RoomQueueStatusCompleted, now, now, visit.ID)
 
-		// Trigger BPJS Task 5 (selesai periksa) — cari via room_queue_id atau visit_id
-		go func() {
-			// Coba cari room queue ID untuk trigger via UpdateBPJSQueueFromRoomQueueStatus
-			var roomQueue models.RoomQueue
-			if err := database.DB.Where("visit_id = ?", visit.ID).First(&roomQueue).Error; err == nil {
-				bpjs.UpdateBPJSQueueFromRoomQueueStatus(roomQueue.ID, models.RoomQueueStatusCompleted, &now)
-			} else {
-				// Fallback: trigger via visit_id langsung
-				bpjs.TriggerTask5FromVisit(visit.ID, now)
-			}
-		}()
+		// Trigger BPJS Task 5 (selesai periksa) HANYA jika pembayaran pendaftaran adalah BPJS
+		if isRegBPJS {
+			go func() {
+				// Coba cari room queue ID untuk trigger via UpdateBPJSQueueFromRoomQueueStatus
+				var roomQueue models.RoomQueue
+				if err := database.DB.Where("visit_id = ?", visit.ID).First(&roomQueue).Error; err == nil {
+					bpjs.UpdateBPJSQueueFromRoomQueueStatus(roomQueue.ID, models.RoomQueueStatusCompleted, &now)
+				} else {
+					// Fallback: trigger via visit_id langsung
+					bpjs.TriggerTask5FromVisit(visit.ID, now)
+				}
+			}()
+		}
 
 		// Update SEP status to 'deleted' (visit is now discharged)
 		database.DB.Exec(`UPDATE seps SET status = 'deleted', updated_at = ? WHERE visit_id = ?`, now, visit.ID)

@@ -61,6 +61,7 @@ import { employeesApi } from "@/lib/api/employees";
 import { patientsApi, type Patient, api } from "@/lib/api";
 import { vclaimApi, type SEPLocal, type SPRILocal, type VClaimSEP } from "@/lib/api/vclaim";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SEPFormSheet } from "@/components/sep/sep-form-sheet";
 import { SEPInapFormSheet } from "@/components/sep/sep-inap-form-sheet";
 import { SPRIFormSheet } from "@/components/sep/spri-form-sheet";
 import { EditPaymentDialog } from "@/pages/registrations/edit-payment-dialog";
@@ -134,7 +135,9 @@ export default function AdmissionRequestShowPage() {
   const [editPaymentOpen, setEditPaymentOpen] = useState(false);
 
   // Assign SEP
+  const [outpatientSepSheetOpen, setOutpatientSepSheetOpen] = useState(false);
   const [assignSepOpen, setAssignSepOpen] = useState(false);
+  const [assignSepTarget, setAssignSepTarget] = useState<"outpatient" | "inpatient">("inpatient");
   const [sepInputNumber, setSepInputNumber] = useState("");
   const [searchingSEP, setSearchingSEP] = useState(false);
   const [savingSEP, setSavingSEP] = useState(false);
@@ -522,6 +525,13 @@ export default function AdmissionRequestShowPage() {
     setSavingSEP(true);
     try {
       const patientId = patientDetail?.id || getPatient(request)?.id || 0;
+      const targetJnsPelayanan =
+        foundSEP.jnsPelayanan || (assignSepTarget === "inpatient" ? "1" : "2");
+      const targetVisitId =
+        assignSepTarget === "inpatient"
+          ? inpatientVisitId || request.source_visit_id
+          : request.source_visit_id;
+
       await api.post("/bpjs/vclaim/sep/import", {
         no_sep: foundSEP.noSep,
         no_kartu: foundSEP.peserta?.noKartu || "",
@@ -530,7 +540,7 @@ export default function AdmissionRequestShowPage() {
         tgl_lahir: foundSEP.peserta?.tglLahir || "",
         jenis_kelamin: foundSEP.peserta?.jnsKelamin || "",
         tgl_sep: foundSEP.tglSep || "",
-        jns_pelayanan: foundSEP.jnsPelayanan || "",
+        jns_pelayanan: targetJnsPelayanan,
         kls_rawat_hak: foundSEP.peserta?.klsRawat?.klsRawatHak || "",
         no_mr: foundSEP.peserta?.noMr || "",
         kode_poli: foundSEP.poli || "",
@@ -540,13 +550,20 @@ export default function AdmissionRequestShowPage() {
         catatan: foundSEP.catatan || "",
         patient_id: patientId,
         registration_id: request.registration_id,
-        visit_id: request.source_visit_id,
+        visit_id: targetVisitId,
       });
 
-      setSepNumber(foundSEP.noSep);
+      if (assignSepTarget === "outpatient" || targetJnsPelayanan === "2") {
+        await fetchOutpatientSEP(request.source_visit_id, request.registration_id);
+      } else {
+        setSepNumber(foundSEP.noSep);
+      }
+
       toast({
         title: "Berhasil",
-        description: `SEP ${foundSEP.noSep} berhasil ditambahkan`,
+        description: `SEP ${foundSEP.noSep} berhasil ditautkan ke ${
+          assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama"
+        }`,
       });
       setAssignSepOpen(false);
       setFoundSEP(null);
@@ -922,67 +939,180 @@ export default function AdmissionRequestShowPage() {
                   )}
                 </div>
               </div>
-              {isBPJS && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">SPRI</span>
-                  {spriNumber ? (
-                    <span className="font-medium font-mono text-green-600">{spriNumber}</span>
-                  ) : existingOutpatientSEP ? (
-                    <button
-                      type="button"
-                      onClick={() => setSpriSheetOpen(true)}
-                      className="text-blue-600 underline hover:text-blue-800 font-medium"
-                    >
-                      Buat SPRI
-                    </button>
-                  ) : (
-                    <span className="text-amber-600 text-xs">Perlu SEP Rajal/UGD dahulu</span>
-                  )}
-                </div>
-              )}
-              {isBPJS && (
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">SEP Ranap</span>
-                  {sepNumber ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-medium font-mono text-green-600">{sepNumber}</span>
-                      {isPending && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteSEPOpen(true)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
-                          title="Hapus SEP"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      {spriNumber && (
-                        <button
-                          type="button"
-                          onClick={() => setSepSheetOpen(true)}
-                          className="text-blue-600 underline hover:text-blue-800 font-medium text-xs"
-                        >
-                          Buat SEP
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setAssignSepOpen(true)}
-                        className="text-blue-600 underline hover:text-blue-800 font-medium text-xs"
-                      >
-                        Tambahkan SEP
-                      </button>
-                      {!spriNumber && (
-                        <span className="text-muted-foreground text-xs">/ Buat SPRI dahulu</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
+
+            {/* Structured BPJS Document Sections (Section 1: Kunjungan Pertama -> Section 2: Rawat Inap) */}
+            {isBPJS && (
+              <div className="border-t pt-4 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
+                  Dokumen BPJS
+                </div>
+
+                {/* Section 1: Kunjungan Pertama (UGD / Rawat Jalan) */}
+                <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+                  <div className="px-3 py-2 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                      1. Kunjungan Pertama ({request.source_visit?.room?.name || request.registration?.destination_room?.name || "UGD / Rajal"})
+                    </span>
+                  </div>
+
+                  {/* 1A: SEP Kunjungan Pertama (UGD / Rawat Jalan) */}
+                  <div className="p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">SEP UGD / Rawat Jalan</span>
+                      {existingOutpatientSEP?.no_sep ? (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                          Terbit
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                          Belum Ada
+                        </Badge>
+                      )}
+                    </div>
+                    {existingOutpatientSEP?.no_sep ? (
+                      <div className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                        {existingOutpatientSEP.no_sep}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setOutpatientSepSheetOpen(true)}
+                          disabled={!patientDetail}
+                          className="h-7 text-xs px-2.5"
+                        >
+                          Buat SEP UGD/Rajal
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setAssignSepTarget("outpatient");
+                            setAssignSepOpen(true);
+                          }}
+                          className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                        >
+                          <Search className="h-3 w-3 mr-1" />
+                          Assign No. SEP
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 1B: SPRI (Surat Perintah Rawat Inap) */}
+                  <div className="p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">SPRI (Surat Perintah Rawat Inap)</span>
+                      {spriNumber ? (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                          Terbit
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                          Belum Ada
+                        </Badge>
+                      )}
+                    </div>
+                    {spriNumber ? (
+                      <div className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                        {spriNumber}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSpriSheetOpen(true)}
+                          disabled={!patientDetail}
+                          className="h-7 text-xs px-2.5"
+                        >
+                          Buat SPRI
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Section 2: Rawat Inap */}
+                <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+                  <div className="px-3 py-2 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                      2. Rawat Inap
+                    </span>
+                  </div>
+
+                  <div className="p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">SEP Rawat Inap</span>
+                      {sepNumber ? (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                          Terbit
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                          Belum Ada
+                        </Badge>
+                      )}
+                    </div>
+                    {sepNumber ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                          {sepNumber}
+                        </span>
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteSEPOpen(true)}
+                            className="text-muted-foreground hover:text-destructive transition-colors"
+                            title="Hapus SEP Rawat Inap"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="default"
+                            onClick={() => setSepSheetOpen(true)}
+                            disabled={!patientDetail || !spriNumber}
+                            className="h-7 text-xs px-2.5"
+                          >
+                            Buat SEP Ranap
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setAssignSepTarget("inpatient");
+                              setAssignSepOpen(true);
+                            }}
+                            className="h-7 text-xs px-2.5"
+                          >
+                            <Search className="h-3 w-3 mr-1" />
+                            Assign No. SEP
+                          </Button>
+                        </div>
+                        {!spriNumber && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Buat SPRI pada section 1 untuk mengaktifkan tombol Buat SEP Ranap, atau gunakan Assign No. SEP jika sudah terbit dari luar.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Reason & Notes */}
             {(request.admission_reason ||
@@ -1557,6 +1687,37 @@ export default function AdmissionRequestShowPage() {
         </DialogContent>
       </Dialog>
 
+      {/* SEP Kunjungan Pertama (UGD / Rawat Jalan) Form Sheet */}
+      {patientDetail && (
+        <SEPFormSheet
+          open={outpatientSepSheetOpen}
+          onOpenChange={setOutpatientSepSheetOpen}
+          patient={{
+            id: patientDetail.id,
+            no_rm: patientDetail.no_rm,
+            nama_lengkap: patientDetail.nama_lengkap,
+            nik: patientDetail.nik,
+            no_bpjs: patientDetail.no_bpjs,
+            tanggal_lahir: patientDetail.tanggal_lahir,
+            jenis_kelamin: patientDetail.jenis_kelamin,
+            no_telepon: patientDetail.no_telepon,
+            kelas_bpjs: patientDetail.kelas_bpjs,
+          }}
+          visitId={request?.source_visit_id || undefined}
+          registrationId={request?.registration_id}
+          initialValues={{
+            jenisPelayanan: "2",
+          }}
+          onSEPCreated={(noSEP) => {
+            fetchOutpatientSEP(request?.source_visit_id, request?.registration_id);
+            toast({
+              title: "Berhasil",
+              description: `SEP Kunjungan Pertama berhasil dibuat: ${noSEP}`,
+            });
+          }}
+        />
+      )}
+
       {/* SEP Rawat Inap Form Sheet */}
       {patientDetail && (
         <SEPInapFormSheet
@@ -1611,9 +1772,12 @@ export default function AdmissionRequestShowPage() {
       }}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Tambahkan SEP</DialogTitle>
+            <DialogTitle>
+              Assign SEP ({assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama UGD / Rajal"})
+            </DialogTitle>
             <DialogDescription>
-              Masukkan nomor SEP yang sudah ada untuk ditambahkan ke kunjungan ini.
+              Cari nomor SEP dari BPJS VClaim lalu tautkan ke{" "}
+              {assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama"} ini.
             </DialogDescription>
           </DialogHeader>
 
@@ -1703,7 +1867,7 @@ export default function AdmissionRequestShowPage() {
       </Dialog>
 
       {/* SPRI Form Sheet */}
-      {patientDetail && existingOutpatientSEP && (
+      {patientDetail && (
         <SPRIFormSheet
           open={spriSheetOpen}
           onOpenChange={setSpriSheetOpen}
@@ -1718,6 +1882,7 @@ export default function AdmissionRequestShowPage() {
             jenis_kelamin: patientDetail.jenis_kelamin,
           }}
           visitId={request?.source_visit_id || 0}
+          registrationId={request?.registration_id}
           onSPRICreated={(spriData) => {
             setSpriNumber(spriData.noSPRI);
             fetchExistingSPRI(request?.registration_id, request?.source_visit_id);

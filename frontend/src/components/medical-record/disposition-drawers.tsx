@@ -897,7 +897,10 @@ export function ReferralDrawer({
   };
 
   const loadExistingReferral = async () => {
-    if (!visitId) return;
+    if (!isBPJS || !visitId) {
+      setBpjsReferral(null);
+      return;
+    }
     try {
       const res = await vclaimApi.getRujukanByVisit(visitId);
       const local = res.data.data;
@@ -928,10 +931,14 @@ export function ReferralDrawer({
 
   useEffect(() => {
     if (!open) return;
-    if (!formData.referral_mode) {
+    if (!isBPJS) {
+      if (formData.referral_mode !== "manual") {
+        onFormChange("referral_mode", "manual");
+      }
+    } else if (!formData.referral_mode) {
       onFormChange("referral_mode", activeSEP?.no_sep ? "bpjs_v2" : "manual");
     }
-    if (!formData.referral_no_sep && activeSEP?.no_sep) {
+    if (isBPJS && !formData.referral_no_sep && activeSEP?.no_sep) {
       onFormChange("referral_no_sep", activeSEP.no_sep);
     }
     if (!formData.referral_tgl_rujukan) {
@@ -941,8 +948,12 @@ export function ReferralDrawer({
       onFormChange("referral_faskes", "2");
     }
     loadPPK();
-    loadExistingReferral();
-  }, [open, visitId]);
+    if (isBPJS) {
+      loadExistingReferral();
+    } else {
+      setBpjsReferral(null);
+    }
+  }, [open, visitId, isBPJS]);
 
   const searchReferralDiagnosa = async (keyword: string) => {
     try {
