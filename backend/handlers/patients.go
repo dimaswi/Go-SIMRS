@@ -168,11 +168,20 @@ func SearchPatients(c *gin.Context) {
 			searchPattern, searchPattern, searchPattern, searchPattern)
 	}
 
-	// Search by address (alamat_ktp or alamat_domisili)
+	// Search by address across all address fields (alamat, RT, RW, desa/kelurahan, kecamatan, kab/kota, provinsi — KTP & domisili)
 	if address != "" {
-		addressPattern := "%" + strings.ToLower(address) + "%"
-		db = db.Where("LOWER(alamat_ktp) LIKE ? OR LOWER(alamat_domisili) LIKE ?",
-			addressPattern, addressPattern)
+		ns := database.DB.NamingStrategy
+		rtKTPCol := ns.ColumnName("", "RTKTP")
+		rwKTPCol := ns.ColumnName("", "RWKTP")
+		rtDomCol := ns.ColumnName("", "RTDomisili")
+		rwDomCol := ns.ColumnName("", "RWDomisili")
+
+		fullAddrExpr := "LOWER(CONCAT_WS(' ', alamat_ktp, " + rtKTPCol + ", " + rwKTPCol + ", kelurahan_ktp, kecamatan_ktp, kota_ktp, provinsi_ktp, alamat_domisili, " + rtDomCol + ", " + rwDomCol + ", kelurahan_domisili, kecamatan_domisili, kota_domisili, provinsi_domisili))"
+
+		for _, token := range strings.Fields(strings.ToLower(address)) {
+			tokenPattern := "%" + token + "%"
+			db = db.Where(fullAddrExpr+" LIKE ?", tokenPattern)
+		}
 	}
 
 	// Search by kabupaten/kota
@@ -191,11 +200,11 @@ func SearchPatients(c *gin.Context) {
 		}
 	}
 
-	// Search by parent name (nama_ayah or nama_ibu)
+	// Search by parent / penanggung jawab name (nama_ayah, nama_ibu, or nama_penanggung_jawab)
 	if parentName != "" {
 		parentPattern := "%" + strings.ToLower(parentName) + "%"
-		db = db.Where("LOWER(nama_ayah) LIKE ? OR LOWER(nama_ibu) LIKE ?",
-			parentPattern, parentPattern)
+		db = db.Where("LOWER(nama_ayah) LIKE ? OR LOWER(nama_ibu) LIKE ? OR LOWER(nama_penanggung_jawab) LIKE ?",
+			parentPattern, parentPattern, parentPattern)
 	}
 
 	db.Where("status = ?", models.PatientStatusActive).

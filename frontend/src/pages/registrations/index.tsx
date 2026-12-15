@@ -41,6 +41,7 @@ import {
   Trash2,
   Save,
   Shield,
+  Link2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -205,13 +206,18 @@ export default function RegistrationIndex() {
   const [journeyNodeLimit, setJourneyNodeLimit] = useState(8);
   const [journeyExpandedNodes, setJourneyExpandedNodes] = useState<Set<string>>(new Set());
 
-  // SPRI & SEP Ranap state
+  // SPRI & SEP state
   const [spriMap, setSpriMap] = useState<Map<number, { no_spri: string; is_bpjs: boolean }>>(new Map());
   const [sepRanapMap, setSepRanapMap] = useState<Map<number, string>>(new Map());
   const [spriSheetReg, setSpriSheetReg] = useState<Registration | null>(null);
+  const [sepOutpatientSheetReg, setSepOutpatientSheetReg] = useState<Registration | null>(null);
+  const [sepOutpatientPatient, setSepOutpatientPatient] = useState<Patient | null>(null);
   const [sepRanapSheetReg, setSepRanapSheetReg] = useState<Registration | null>(null);
   const [spriPatient, setSpriPatient] = useState<Patient | null>(null);
   const [sepRanapPatient, setSepRanapPatient] = useState<Patient | null>(null);
+  const [bpjsAssignTarget, setBpjsAssignTarget] = useState<"sep-initial" | "spri" | "sep-ranap" | null>(null);
+  const [bpjsAssignNumber, setBpjsAssignNumber] = useState("");
+  const [bpjsAssignSaving, setBpjsAssignSaving] = useState(false);
   const [spriDetailData, setSpriDetailData] = useState<SPRILocal | null>(null);
   const [spriDetailOpen, setSpriDetailOpen] = useState(false);
   const [spriIsEditing, setSpriIsEditing] = useState(false);
@@ -616,6 +622,17 @@ export default function RegistrationIndex() {
     setSpriSheetReg(reg);
   };
 
+  const handleOpenSEPOutpatient = async (reg: Registration) => {
+    try {
+      const patRes = await patientsApi.getById(reg.patient_id);
+      setSepOutpatientPatient(patRes.data);
+    } catch {
+      toast({ variant: "destructive", title: "Error", description: "Gagal memuat data pasien" });
+      return;
+    }
+    setSepOutpatientSheetReg(reg);
+  };
+
   const handleOpenSEPRanap = async (reg: Registration) => {
     try {
       const patRes = await patientsApi.getById(reg.patient_id);
@@ -625,6 +642,102 @@ export default function RegistrationIndex() {
       return;
     }
     setSepRanapSheetReg(reg);
+  };
+
+  const handleAssignBPJSDoc = async (
+    reg: Registration,
+    target: "sep-initial" | "spri" | "sep-ranap"
+  ) => {
+    const docNo = bpjsAssignNumber.trim();
+    if (!docNo) {
+      toast({
+        variant: "destructive",
+        title: "Nomor Wajib Diisi",
+        description: target === "spri" ? "Masukkan nomor SPRI terlebih dahulu." : "Masukkan nomor SEP terlebih dahulu.",
+      });
+      return;
+    }
+
+    const regId = reg.ID || reg.id || 0;
+    const initialVisit = reg.visits?.find(
+      (v) => v.visit_type !== "inpatient" && v.status !== "cancelled"
+    );
+    const inpatientVisit = reg.visits?.find(
+      (v) => v.visit_type === "inpatient" && v.status !== "cancelled"
+    );
+    const initialVisitId = initialVisit?.id || initialVisit?.ID || undefined;
+    const inpatientVisitId = inpatientVisit?.id || inpatientVisit?.ID || undefined;
+    const bpjsNo = reg.bpjs_number || reg.patient?.no_bpjs || "";
+    const patientName = reg.patient?.nama_lengkap || reg.patient?.name || "";
+
+    setBpjsAssignSaving(true);
+    try {
+      if (target === "spri") {
+        await vclaimApi.importSPRI({
+          no_spri: docNo,
+          no_kartu: bpjsNo,
+          nama: patientName,
+          patient_id: reg.patient_id,
+          registration_id: regId,
+          visit_id: initialVisitId,
+        });
+        setSpriMap((prev) => new Map(prev).set(regId, { no_spri: docNo, is_bpjs: true }));
+        toast({
+          title: "SPRI Berhasil Di-assign",
+          description: `Nomor SPRI ${docNo} berhasil dihubungkan ke pendaftaran ini.`,
+        });
+      } else {
+        const jnsPelayanan = target === "sep-ranap" ? "1" : "2";
+        let vclaimDetail: any = null;
+        try {
+          const res = await vclaimApi.getSEP(docNo);
+          vclaimDetail = res.data?.data || null;
+        } catch {
+          // Tetap lanjutkan import lokal meskipun lookup VClaim gagal
+        }
+
+        await vclaimApi.importSEP({
+          no_sep: docNo,
+          no_kartu: vclaimDetail?.peserta?.noKartu || bpjsNo,
+          nama_pasien: vclaimDetail?.peserta?.nama || patientName,
+          tgl_sep: vclaimDetail?.tglSep || new Date().toISOString().split("T")[0],
+          jns_pelayanan: jnsPelayanan,
+          kls_rawat_hak: vclaimDetail?.klsRawat?.klsRawatHak || "",
+          no_mr: vclaimDetail?.peserta?.noMr || reg.patient?.no_rm || "",
+          no_rujukan: vclaimDetail?.noRujukan || "",
+          nama_poli: vclaimDetail?.poli || "",
+          nama_dpjp: vclaimDetail?.dpjp?.nmDPJP || "",
+          kode_dpjp: vclaimDetail?.dpjp?.kdDPJP || "",
+          nama_diagnosa: vclaimDetail?.diagnosa || "",
+          catatan: vclaimDetail?.catatan || "",
+          patient_id: reg.patient_id,
+          registration_id: regId,
+          visit_id: target === "sep-ranap" ? inpatientVisitId : initialVisitId,
+        });
+
+        if (target === "sep-ranap") {
+          setSepRanapMap((prev) => new Map(prev).set(regId, docNo));
+        } else {
+          setBpjsDocModalReg((prev) => (prev ? { ...prev, sep_number: docNo } : prev));
+        }
+        toast({
+          title: target === "sep-ranap" ? "SEP Rawat Inap Di-assign" : "SEP Berhasil Di-assign",
+          description: `Nomor SEP ${docNo} berhasil dihubungkan ke pendaftaran ini.`,
+        });
+      }
+
+      setBpjsAssignTarget(null);
+      setBpjsAssignNumber("");
+      loadData(true);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Assign Dokumen",
+        description: error.response?.data?.error || "Tidak dapat menyimpan nomor dokumen BPJS.",
+      });
+    } finally {
+      setBpjsAssignSaving(false);
+    }
   };
 
   const handleViewSPRI = async (reg: Registration) => {
@@ -1700,10 +1813,21 @@ export default function RegistrationIndex() {
       )}
 
       {/* BPJS Documents Flow Modal (SEP RJ/UGD → SPRI → SEP Rawat Inap) */}
-      <Dialog open={!!bpjsDocModalReg} onOpenChange={(open) => !open && setBpjsDocModalReg(null)}>
-        <DialogContent className="sm:max-w-[560px] p-0 gap-0 rounded-none overflow-hidden border-neutral-300 dark:border-neutral-700">
+      <Dialog
+        open={!!bpjsDocModalReg}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBpjsDocModalReg(null);
+            setBpjsAssignTarget(null);
+            setBpjsAssignNumber("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[600px] p-0 gap-0 rounded-none overflow-hidden border-neutral-300 dark:border-neutral-700">
           {bpjsDocModalReg && (() => {
-            const reg = bpjsDocModalReg;
+            const modalRegId = bpjsDocModalReg.ID || bpjsDocModalReg.id || 0;
+            const reg =
+              registrations.find((r) => (r.ID || r.id) === modalRegId) || bpjsDocModalReg;
             const regId = reg.ID || reg.id || 0;
             const destServiceType = reg.destination_room?.service_type || "";
             const isUGD = destServiceType === "gawat_darurat" || reg.registration_type === "emergency";
@@ -1732,22 +1856,22 @@ export default function RegistrationIndex() {
               : reg.destination_room?.name || "-";
 
             type DocStep = {
-              key: string;
+              key: "sep-initial" | "spri" | "sep-ranap";
               title: string;
               subtitle: string;
               docNumber?: string;
               status: "done" | "draft" | "pending";
               statusLabel: string;
-              accent: "blue" | "orange" | "emerald";
               actionLabel: string;
               actionVariant: "default" | "outline";
               actionDisabled?: boolean;
+              assignPlaceholder: string;
               onAction: () => void;
             };
 
             const steps: DocStep[] = [];
 
-            // Step 1: SEP UGD / Rawat Jalan (untuk semua pendaftaran non-rawat-inap langsung)
+            // Step 1: SEP UGD / Rawat Jalan
             if (!isDirectInpatient) {
               steps.push({
                 key: "sep-initial",
@@ -1760,21 +1884,23 @@ export default function RegistrationIndex() {
                 docNumber: sepInitialNo || undefined,
                 status: sepInitialNo ? "done" : "pending",
                 statusLabel: sepInitialNo ? "Terbit" : "Belum Terbit",
-                accent: "blue",
-                actionLabel: sepInitialNo ? "Lihat Detail" : "Kelola SEP",
-                actionVariant: "outline",
+                actionLabel: sepInitialNo ? "Lihat Detail" : "Buat SEP",
+                actionVariant: sepInitialNo ? "outline" : "default",
+                assignPlaceholder: "Tempel nomor SEP UGD / Rawat Jalan...",
                 onAction: () => {
                   setBpjsDocModalReg(null);
+                  setBpjsAssignTarget(null);
+                  setBpjsAssignNumber("");
                   if (sepInitialNo) {
                     handleViewSEPOutpatient(reg);
                   } else {
-                    handleView(regId);
+                    handleOpenSEPOutpatient(reg);
                   }
                 },
               });
             }
 
-            // Step 2: SPRI (untuk UGD, pendaftaran yang lanjut/langsung Rawat Inap, atau yang sudah punya SPRI)
+            // Step 2: SPRI
             if (isUGD || hasInpatientFlow || spriData) {
               steps.push({
                 key: "spri",
@@ -1787,15 +1913,17 @@ export default function RegistrationIndex() {
                 docNumber: spriData?.no_spri,
                 status: hasBpjsSpri ? "done" : spriData ? "draft" : "pending",
                 statusLabel: hasBpjsSpri ? "Terbit BPJS" : spriData ? "Draft Lokal" : "Belum Terbit",
-                accent: "orange",
                 actionLabel: hasBpjsSpri
-                  ? "Lihat / Edit"
+                  ? "Lihat Detail"
                   : spriData
                     ? "Kirim ke BPJS"
                     : "Buat SPRI",
                 actionVariant: hasBpjsSpri ? "outline" : "default",
+                assignPlaceholder: "Tempel nomor SPRI dari VClaim...",
                 onAction: () => {
                   setBpjsDocModalReg(null);
+                  setBpjsAssignTarget(null);
+                  setBpjsAssignNumber("");
                   if (hasBpjsSpri) {
                     handleViewSPRI(reg);
                   } else {
@@ -1805,7 +1933,7 @@ export default function RegistrationIndex() {
               });
             }
 
-            // Step 3: SEP Rawat Inap (jika lanjut Rawat Inap, Rawat Inap langsung, atau sudah punya SEP Ranap)
+            // Step 3: SEP Rawat Inap
             if (hasInpatientFlow || sepRanapNo) {
               steps.push({
                 key: "sep-ranap",
@@ -1814,16 +1942,18 @@ export default function RegistrationIndex() {
                   ? "SEP Rawat Inap aktif dan terhubung dengan pendaftaran ini."
                   : spriData
                     ? "SPRI tersedia — lanjutkan penerbitan SEP Rawat Inap."
-                    : "Terbitkan SPRI terlebih dahulu untuk membuat SEP Rawat Inap.",
+                    : "Terbitkan SPRI terlebih dahulu untuk membuat SEP Rawat Inap, atau assign nomor SEP RI.",
                 docNumber: sepRanapNo || undefined,
                 status: sepRanapNo ? "done" : "pending",
                 statusLabel: sepRanapNo ? "Terbit" : "Belum Terbit",
-                accent: "emerald",
                 actionLabel: sepRanapNo ? "Lihat Detail" : "Buat SEP RI",
                 actionVariant: sepRanapNo ? "outline" : "default",
                 actionDisabled: !sepRanapNo && !spriData,
+                assignPlaceholder: "Tempel nomor SEP Rawat Inap...",
                 onAction: () => {
                   setBpjsDocModalReg(null);
+                  setBpjsAssignTarget(null);
+                  setBpjsAssignNumber("");
                   if (sepRanapNo) {
                     handleViewSEPRanap(reg);
                   } else {
@@ -1870,66 +2000,137 @@ export default function RegistrationIndex() {
                   <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                     {steps.map((step, idx) => {
                       const isDone = step.status === "done";
+                      const isAssignOpen = bpjsAssignTarget === step.key;
 
                       return (
-                        <div key={step.key} className="p-3.5 flex items-center justify-between gap-4">
-                          <div className="flex items-start gap-3 min-w-0">
-                            <div
-                              className={cn(
-                                "h-6 w-6 shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-mono font-semibold border",
-                                isDone
-                                  ? "bg-neutral-900 border-neutral-900 text-white dark:bg-neutral-100 dark:border-neutral-100 dark:text-neutral-900"
-                                  : "bg-neutral-50 border-neutral-200 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-800"
-                              )}
-                            >
-                              {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
-                            </div>
-
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-semibold text-foreground">
-                                  {step.title}
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "rounded-none h-4 px-1.5 text-[10px] font-normal",
-                                    isDone
-                                      ? "border-neutral-900 text-neutral-900 dark:border-neutral-200 dark:text-neutral-200"
-                                      : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
-                                  )}
-                                >
-                                  {step.statusLabel}
-                                </Badge>
+                        <div key={step.key} className="p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div
+                                className={cn(
+                                  "h-6 w-6 shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-mono font-semibold border",
+                                  isDone
+                                    ? "bg-neutral-900 border-neutral-900 text-white dark:bg-neutral-100 dark:border-neutral-100 dark:text-neutral-900"
+                                    : "bg-neutral-50 border-neutral-200 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-800"
+                                )}
+                              >
+                                {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
                               </div>
 
-                              {step.docNumber ? (
-                                <div className="text-[11px] font-mono font-medium text-foreground">
-                                  {step.docNumber}
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-semibold text-foreground">
+                                    {step.title}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "rounded-none h-4 px-1.5 text-[10px] font-normal",
+                                      isDone
+                                        ? "border-neutral-900 text-neutral-900 dark:border-neutral-200 dark:text-neutral-200"
+                                        : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
+                                    )}
+                                  >
+                                    {step.statusLabel}
+                                  </Badge>
                                 </div>
-                              ) : (
-                                <p className="text-[11px] text-muted-foreground leading-snug">
-                                  {step.subtitle}
-                                </p>
+
+                                {step.docNumber ? (
+                                  <div className="text-[11px] font-mono font-medium text-foreground">
+                                    {step.docNumber}
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] text-muted-foreground leading-snug">
+                                    {step.subtitle}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!isDone && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    if (isAssignOpen) {
+                                      setBpjsAssignTarget(null);
+                                      setBpjsAssignNumber("");
+                                    } else {
+                                      setBpjsAssignTarget(step.key);
+                                      setBpjsAssignNumber("");
+                                    }
+                                  }}
+                                  className="h-8 rounded-none text-xs px-2.5 gap-1"
+                                  title="Assign nomor yang dibuat di luar sistem"
+                                >
+                                  <Link2 className="h-3.5 w-3.5" />
+                                  Assign
+                                </Button>
                               )}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={step.actionVariant}
+                                disabled={step.actionDisabled}
+                                onClick={step.onAction}
+                                className="h-8 rounded-none text-xs px-3 gap-1.5"
+                              >
+                                {isDone ? (
+                                  <Eye className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Plus className="h-3.5 w-3.5" />
+                                )}
+                                {step.actionLabel}
+                              </Button>
                             </div>
                           </div>
 
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={step.actionVariant}
-                            disabled={step.actionDisabled}
-                            onClick={step.onAction}
-                            className="h-8 rounded-none text-xs px-3 shrink-0 gap-1.5"
-                          >
-                            {isDone ? (
-                              <Eye className="h-3.5 w-3.5" />
-                            ) : (
-                              <Plus className="h-3.5 w-3.5" />
-                            )}
-                            {step.actionLabel}
-                          </Button>
+                          {/* Inline Assign Input Bar */}
+                          {!isDone && isAssignOpen && (
+                            <div className="pl-9 flex items-center gap-1.5">
+                              <Input
+                                value={bpjsAssignNumber}
+                                onChange={(e) => setBpjsAssignNumber(e.target.value)}
+                                placeholder={step.assignPlaceholder}
+                                className="h-8 rounded-none text-xs font-mono flex-1"
+                                disabled={bpjsAssignSaving}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAssignBPJSDoc(reg, step.key);
+                                  }
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={bpjsAssignSaving || !bpjsAssignNumber.trim()}
+                                onClick={() => handleAssignBPJSDoc(reg, step.key)}
+                                className="h-8 rounded-none text-xs px-3 shrink-0"
+                              >
+                                {bpjsAssignSaving ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  "Simpan"
+                                )}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={bpjsAssignSaving}
+                                onClick={() => {
+                                  setBpjsAssignTarget(null);
+                                  setBpjsAssignNumber("");
+                                }}
+                                className="h-8 w-8 p-0 rounded-none shrink-0"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1941,7 +2142,11 @@ export default function RegistrationIndex() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setBpjsDocModalReg(null)}
+                    onClick={() => {
+                      setBpjsDocModalReg(null);
+                      setBpjsAssignTarget(null);
+                      setBpjsAssignNumber("");
+                    }}
                     className="h-8 rounded-none text-xs"
                   >
                     Tutup
@@ -2412,6 +2617,45 @@ export default function RegistrationIndex() {
             toast({ title: "Berhasil", description: `SPRI berhasil dibuat: ${spriData.noSPRI}` });
             setSpriSheetReg(null);
             setSpriPatient(null);
+          }}
+        />
+      )}
+
+      {/* SEP UGD / Rawat Jalan Form Sheet */}
+      {sepOutpatientSheetReg && sepOutpatientPatient && (
+        <SEPFormSheet
+          open={!!sepOutpatientSheetReg}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSepOutpatientSheetReg(null);
+              setSepOutpatientPatient(null);
+            }
+          }}
+          patient={{
+            id: sepOutpatientPatient.id,
+            no_rm: sepOutpatientPatient.no_rm,
+            nama_lengkap: sepOutpatientPatient.nama_lengkap,
+            nik: sepOutpatientPatient.nik,
+            no_bpjs: sepOutpatientSheetReg.bpjs_number || sepOutpatientPatient.no_bpjs,
+            tanggal_lahir: sepOutpatientPatient.tanggal_lahir,
+            jenis_kelamin: sepOutpatientPatient.jenis_kelamin,
+            no_telepon: sepOutpatientPatient.no_telepon,
+            kelas_bpjs: sepOutpatientPatient.kelas_bpjs,
+          }}
+          visitId={
+            sepOutpatientSheetReg.visits?.find((v) => v.visit_type !== "inpatient" && v.status !== "cancelled")?.id ||
+            sepOutpatientSheetReg.visits?.find((v) => v.visit_type !== "inpatient" && v.status !== "cancelled")?.ID ||
+            undefined
+          }
+          registrationId={sepOutpatientSheetReg.ID || sepOutpatientSheetReg.id}
+          initialValues={{
+            jenisPelayanan: "2",
+          }}
+          onSEPCreated={(noSEP) => {
+            toast({ title: "Berhasil", description: `SEP berhasil dibuat: ${noSEP}` });
+            setSepOutpatientSheetReg(null);
+            setSepOutpatientPatient(null);
+            loadData(true);
           }}
         />
       )}

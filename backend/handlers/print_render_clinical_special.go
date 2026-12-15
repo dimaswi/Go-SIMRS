@@ -50,6 +50,38 @@ func printPatientLabelImpl(c *gin.Context) {
 	startX := 1.0
 	startY := 1.0
 
+	// Check if patient has allergies once outside the print loop
+	var allergyCount int64
+	database.DB.Model(&models.PatientAllergy{}).Where("patient_id = ? AND is_active = ?", patient.ID, true).Count(&allergyCount)
+
+	// Build concise address (prioritize domisili, fallback to KTP)
+	addrStreet := strings.TrimSpace(patient.AlamatDomisili)
+	if addrStreet == "" {
+		addrStreet = strings.TrimSpace(patient.AlamatKTP)
+	}
+	addrKel := strings.TrimSpace(patient.KelurahanDomisili)
+	if addrKel == "" {
+		addrKel = strings.TrimSpace(patient.KelurahanKTP)
+	}
+	addrKec := strings.TrimSpace(patient.KecamatanDomisili)
+	if addrKec == "" {
+		addrKec = strings.TrimSpace(patient.KecamatanKTP)
+	}
+	var addrParts []string
+	if addrStreet != "" {
+		addrParts = append(addrParts, addrStreet)
+	}
+	if addrKel != "" && !strings.Contains(strings.ToLower(addrStreet), strings.ToLower(addrKel)) {
+		addrParts = append(addrParts, addrKel)
+	}
+	if addrKec != "" && !strings.Contains(strings.ToLower(addrStreet), strings.ToLower(addrKec)) {
+		addrParts = append(addrParts, addrKec)
+	}
+	addressText := strings.Join(addrParts, ", ")
+	if addressText == "" {
+		addressText = "-"
+	}
+
 	// Each page has 2 labels (2 columns x 1 row)
 	for i := 0; i < copies; i++ {
 		pdf.AddPage()
@@ -68,49 +100,78 @@ func printPatientLabelImpl(c *gin.Context) {
 			// Content
 			contentX := x + 1.5
 			contentY := y + 0.5
+			innerW := labelWidth - 3
 
-			// Patient name
-			pdf.SetFont("Arial", "B", 8)
+			// Patient name (auto-fit font size so name is not truncated)
+			name := strings.TrimSpace(patient.NamaLengkap)
+			nameFontSize := 7.5
+			for _, sz := range []float64{7.5, 6.8, 6.2, 5.6, 5.0} {
+				pdf.SetFont("Arial", "B", sz)
+				nameFontSize = sz
+				if pdf.GetStringWidth(name) <= innerW {
+					break
+				}
+			}
+			pdf.SetFont("Arial", "B", nameFontSize)
 			pdf.SetXY(contentX, contentY)
-			name := patient.NamaLengkap
-			if len(name) > 18 {
-				name = name[:18] + "..."
-			}
-			pdf.CellFormat(labelWidth-3, 3.5, name, "", 1, "", false, 0, "")
+			pdf.CellFormat(innerW, 3.2, name, "", 1, "", false, 0, "")
 
-			// No RM
-			pdf.SetXY(contentX, contentY+3.5)
-			pdf.SetFont("Arial", "B", 7)
-			pdf.CellFormat(labelWidth-3, 3, "RM: "+patient.NoRM, "", 1, "", false, 0, "")
-
-			// Birth date and age
-			pdf.SetXY(contentX, contentY+6.5)
-			pdf.SetFont("Arial", "", 6)
-			birthInfo := "-"
-			if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
-				age := calculateAgeYears(patient.TanggalLahir.Time)
-				birthInfo = fmt.Sprintf("%s (%d th)", patient.TanggalLahir.Format("02-01-2006"), age)
-			}
-			pdf.CellFormat(labelWidth-3, 2.5, birthInfo, "", 1, "", false, 0, "")
-
-			// Gender and blood type
-			pdf.SetXY(contentX, contentY+9)
+			// No RM + Gender + Blood Type
 			gender := string(patient.JenisKelamin)
 			bloodType := string(patient.GolonganDarah)
 			if bloodType == "" {
 				bloodType = "-"
 			}
-			pdf.CellFormat(labelWidth-3, 2.5, gender+" | "+bloodType, "", 1, "", false, 0, "")
+			pdf.SetXY(contentX, contentY+3.2)
+			pdf.SetFont("Arial", "B", 6.5)
+			pdf.CellFormat(innerW, 2.8, fmt.Sprintf("RM: %s | %s | %s", patient.NoRM, gender, bloodType), "", 1, "", false, 0, "")
 
-			// Check if patient has allergies
-			var allergyCount int64
-			database.DB.Model(&models.PatientAllergy{}).Where("patient_id = ? AND is_active = ?", patient.ID, true).Count(&allergyCount)
+			// Birth date and age
+			pdf.SetXY(contentX, contentY+6.0)
+			pdf.SetFont("Arial", "", 5.8)
+			birthInfo := "-"
+			if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
+				age := calculateAgeYears(patient.TanggalLahir.Time)
+				birthInfo = fmt.Sprintf("%s (%d th)", patient.TanggalLahir.Format("02-01-2006"), age)
+			}
+			pdf.CellFormat(innerW, 2.4, birthInfo, "", 1, "", false, 0, "")
+
+			// Address (auto-fit font size & line height so full address fits cleanly without truncation)
+			maxAddrHeight := 8.2
 			if allergyCount > 0 {
-				pdf.SetXY(contentX, contentY+12)
+				maxAddrHeight = 5.2
+			}
+			addrFontSize := 5.5
+			addrLineHeight := 2.1
+			for _, cfg := range []struct {
+				sz float64
+				lh float64
+			}{
+				{5.5, 2.1},
+				{5.0, 1.9},
+				{4.6, 1.75},
+				{4.2, 1.6},
+				{3.8, 1.45},
+			} {
+				pdf.SetFont("Arial", "", cfg.sz)
+				lines := pdf.SplitLines([]byte(addressText), innerW)
+				addrFontSize = cfg.sz
+				addrLineHeight = cfg.lh
+				if float64(len(lines))*cfg.lh <= maxAddrHeight {
+					break
+				}
+			}
+			pdf.SetXY(contentX, contentY+8.5)
+			pdf.SetFont("Arial", "", addrFontSize)
+			pdf.MultiCell(innerW, addrLineHeight, addressText, "", "L", false)
+
+			// Allergy badge if applicable
+			if allergyCount > 0 {
+				pdf.SetXY(contentX, contentY+14.0)
 				pdf.SetFont("Arial", "B", 5)
 				pdf.SetTextColor(198, 40, 40)
 				pdf.SetFillColor(255, 235, 238)
-				pdf.CellFormat(labelWidth-3, 2.5, "!! ALERGI !!", "", 0, "C", true, 0, "")
+				pdf.CellFormat(innerW, 2.4, "!! ALERGI !!", "", 0, "C", true, 0, "")
 				pdf.SetTextColor(0, 0, 0)
 			}
 		}

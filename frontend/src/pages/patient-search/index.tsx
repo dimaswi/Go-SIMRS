@@ -3,7 +3,6 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { DataTable } from '@/components/ui/data-table';
 import { type ColumnDef } from '@/components/ui/data-table-utils';
 import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
@@ -16,14 +15,13 @@ import {
   Filter,
   X,
   Search,
+  ChevronDown,
+  ChevronUp,
+  Calendar,
 } from 'lucide-react';
-import { differenceInYears, parseISO } from 'date-fns';
+import { format, intervalToDuration, parseISO } from 'date-fns';
+import { id as idLocale } from 'date-fns/locale';
 import { formatPatientName } from '@/lib/print-utils';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 export default function PatientSearchIndex() {
   const [searchParams] = useSearchParams();
@@ -32,10 +30,10 @@ export default function PatientSearchIndex() {
 
   const [results, setResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(true);
+  const [birthDateFocused, setBirthDateFocused] = useState(false);
   const [filters, setFilters] = useState({
     address: '',
-    kabupaten: '',
     birthDate: '',
     parentName: '',
   });
@@ -44,39 +42,50 @@ export default function PatientSearchIndex() {
     setPageTitle('Pencarian Pasien');
   }, []);
 
-  const performSearch = useCallback(async (searchQuery: string, activeFilters = filters) => {
-    if (!searchQuery.trim()) return;
+  const performSearch = useCallback(
+    async (
+      searchQuery: string,
+      activeFilters: { address: string; birthDate: string; parentName: string }
+    ) => {
+      if (!searchQuery.trim()) return;
 
-    setLoading(true);
-    try {
-      const hasFilters = activeFilters.address || activeFilters.kabupaten || activeFilters.birthDate || activeFilters.parentName;
-      const response = await patientsApi.search(
-        searchQuery.trim(),
-        100,
-        hasFilters ? {
-          address: activeFilters.address || undefined,
-          kabupaten: activeFilters.kabupaten || undefined,
-          birthDate: activeFilters.birthDate || undefined,
-          parentName: activeFilters.parentName || undefined,
-        } : undefined
-      );
-      const patients: Patient[] = response.data || [];
-      setResults(patients);
+      setLoading(true);
+      try {
+        const hasFilters = Boolean(
+          activeFilters.address || activeFilters.birthDate || activeFilters.parentName
+        );
+        const response = await patientsApi.search(
+          searchQuery.trim(),
+          100,
+          hasFilters
+            ? {
+                address: activeFilters.address || undefined,
+                birthDate: activeFilters.birthDate || undefined,
+                parentName: activeFilters.parentName || undefined,
+              }
+            : undefined
+        );
+        const patients: Patient[] = response.data || [];
+        setResults(patients);
 
-      if (patients.length === 1) {
-        navigate(`/patient-search/${patients[0].id}?q=${encodeURIComponent(searchQuery)}`, { replace: true });
+        if (patients.length === 1 && !hasFilters) {
+          navigate(`/patient-search/${patients[0].id}?q=${encodeURIComponent(searchQuery)}`, { replace: true });
+        }
+      } catch (error) {
+        console.error('Error searching patients:', error);
+        setResults([]);
+      } finally {
+        setLoading(false);
       }
-    } catch (error) {
-      console.error('Error searching patients:', error);
-      setResults([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, navigate]);
+    },
+    [navigate]
+  );
 
   useEffect(() => {
     if (query) {
-      performSearch(query);
+      const emptyFilters = { address: '', birthDate: '', parentName: '' };
+      setFilters(emptyFilters);
+      performSearch(query, emptyFilters);
     }
   }, [query, performSearch]);
 
@@ -87,27 +96,55 @@ export default function PatientSearchIndex() {
   };
 
   const handleResetFilters = () => {
-    const emptyFilters = { address: '', kabupaten: '', birthDate: '', parentName: '' };
+    const emptyFilters = { address: '', birthDate: '', parentName: '' };
     setFilters(emptyFilters);
     if (query) {
       performSearch(query, emptyFilters);
     }
   };
 
-  const hasActiveFilters = !!(filters.address || filters.kabupaten || filters.birthDate || filters.parentName);
+  const activeFilterCount = [
+    filters.address,
+    filters.birthDate,
+    filters.parentName,
+  ].filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const handleViewPatient = (patient: Patient) => {
     navigate(`/patient-search/${patient.id}?q=${encodeURIComponent(query)}`);
   };
 
-  const calculateAge = (birthDate?: string) => {
+  const formatBirthDate = (birthDate?: string) => {
     if (!birthDate) return '-';
     try {
-      const age = differenceInYears(new Date(), parseISO(birthDate));
-      return `${age} tahun`;
+      return format(parseISO(birthDate), 'dd MMM yyyy', { locale: idLocale });
     } catch {
       return '-';
     }
+  };
+
+  const calculateDetailedAge = (birthDate?: string) => {
+    if (!birthDate) return '-';
+    try {
+      const start = parseISO(birthDate);
+      const end = new Date();
+      if (start > end) return '0 thn 0 bln 0 hr';
+      const dur = intervalToDuration({ start, end });
+      return `${dur.years || 0} thn ${dur.months || 0} bln ${dur.days || 0} hr`;
+    } catch {
+      return '-';
+    }
+  };
+
+  const formatAddressSummary = (p: Patient) => {
+    const street = p.alamat_domisili || p.alamat_ktp || '';
+    const rt = p.rt_domisili || p.rt_ktp || '';
+    const rw = p.rw_domisili || p.rw_ktp || '';
+    const rtRw = rt || rw ? `RT ${rt || '-'}/RW ${rw || '-'}` : '';
+    const kel = p.kelurahan_domisili || p.kelurahan_ktp || '';
+    const kec = p.kecamatan_domisili || p.kecamatan_ktp || '';
+    const kota = p.kota_domisili || p.kota_ktp || '';
+    return [street, rtRw, kel, kec, kota].filter(Boolean).join(', ') || '-';
   };
 
   const getStatusVariant = (status: string) => {
@@ -127,7 +164,9 @@ export default function PatientSearchIndex() {
     {
       accessorKey: 'no_rm',
       header: 'No. RM',
-      cell: ({ row }) => <span className="font-mono font-medium">{row.original.no_rm}</span>,
+      cell: ({ row }) => (
+        <span className="font-mono font-medium text-xs">{row.original.no_rm}</span>
+      ),
     },
     {
       accessorKey: 'nama_lengkap',
@@ -135,50 +174,101 @@ export default function PatientSearchIndex() {
       cell: ({ row }) => {
         const patient = row.original;
         return (
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <User className="h-4 w-4 text-primary" />
+          <div className="flex items-center gap-2.5">
+            <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <User className="h-3.5 w-3.5 text-primary" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-medium truncate">
+              <span className="font-medium text-xs truncate">
                 {formatPatientName(patient.nama_lengkap, patient.jenis_kelamin, patient.status_perkawinan, patient.tanggal_lahir)}
               </span>
-              {patient.alamat_ktp && (
-                <span className="text-[11px] text-muted-foreground truncate max-w-[200px]">
-                  {patient.alamat_ktp}
-                </span>
-              )}
+              <span className="text-[11px] text-muted-foreground">
+                {patient.jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan'}
+              </span>
             </div>
           </div>
         );
-      }
+      },
     },
     {
-      accessorKey: 'jenis_kelamin',
-      header: 'L/P',
-      cell: ({ row }) => row.original.jenis_kelamin === 'L' ? 'L' : 'P',
+      id: 'ttl_age',
+      header: 'TTL & Umur',
+      cell: ({ row }) => {
+        const p = row.original;
+        const birthPlace = p.tempat_lahir?.trim();
+        const birthDateStr = formatBirthDate(p.tanggal_lahir);
+        const ttl = birthPlace ? `${birthPlace}, ${birthDateStr}` : birthDateStr;
+        return (
+          <div className="flex flex-col min-w-[145px]">
+            <span className="text-xs font-medium text-foreground">{ttl}</span>
+            <span className="text-[11px] text-muted-foreground">
+              {calculateDetailedAge(p.tanggal_lahir)}
+            </span>
+          </div>
+        );
+      },
     },
     {
-      id: 'age',
-      header: 'Umur',
-      cell: ({ row }) => calculateAge(row.original.tanggal_lahir),
+      id: 'address',
+      header: 'Alamat',
+      cell: ({ row }) => {
+        const addr = formatAddressSummary(row.original);
+        return (
+          <span
+            className="text-xs text-foreground line-clamp-2 max-w-[230px]"
+            title={addr}
+          >
+            {addr}
+          </span>
+        );
+      },
+    },
+    {
+      id: 'parent_pj',
+      header: 'Orang Tua / PJ',
+      cell: ({ row }) => {
+        const p = row.original;
+        const pj = p.nama_pj || p.nama_penanggung_jawab || '';
+        const parents = [
+          p.nama_ayah ? `Ayah: ${p.nama_ayah}` : '',
+          p.nama_ibu ? `Ibu: ${p.nama_ibu}` : '',
+        ].filter(Boolean);
+
+        if (!pj && parents.length === 0) {
+          return <span className="text-xs text-muted-foreground">-</span>;
+        }
+
+        return (
+          <div className="flex flex-col min-w-[140px] max-w-[200px]">
+            {pj && (
+              <span className="text-xs font-medium truncate" title={`PJ: ${pj}`}>
+                PJ: {pj}
+              </span>
+            )}
+            {parents.length > 0 && (
+              <span
+                className="text-[11px] text-muted-foreground truncate"
+                title={parents.join(' • ')}
+              >
+                {parents.join(' • ')}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       accessorKey: 'jenis_jaminan',
-      header: 'Jaminan',
+      header: 'Jaminan / Status',
       cell: ({ row }) => (
-        <Badge variant="outline" className="text-[10px] font-normal">
-          {row.original.jenis_jaminan}
-        </Badge>
-      ),
-    },
-    {
-      accessorKey: 'status',
-      header: 'Status',
-      cell: ({ row }) => (
-        <Badge variant={getStatusVariant(row.original.status)} className="text-[10px]">
-          {row.original.status}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          <Badge variant="outline" className="text-[10px] font-normal rounded-none">
+            {row.original.jenis_jaminan || 'Umum'}
+          </Badge>
+          <Badge variant={getStatusVariant(row.original.status)} className="text-[10px] rounded-none">
+            {row.original.status}
+          </Badge>
+        </div>
       ),
     },
     {
@@ -203,6 +293,114 @@ export default function PatientSearchIndex() {
     },
   ], [query]);
 
+  const filterToggleButton = (
+    <div className="flex items-center gap-1.5">
+      <Button
+        type="button"
+        variant={showFilters || hasActiveFilters ? 'default' : 'outline'}
+        size="sm"
+        onClick={() => setShowFilters((prev) => !prev)}
+        className="rounded-none h-8 px-3 text-xs font-semibold shadow-none"
+      >
+        <Filter className="h-3.5 w-3.5 mr-1.5" />
+        Filter
+        {hasActiveFilters && (
+          <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-none bg-background px-1 text-[10px] font-bold text-foreground">
+            {activeFilterCount}
+          </span>
+        )}
+        {showFilters ? (
+          <ChevronUp className="h-3.5 w-3.5 ml-1.5" />
+        ) : (
+          <ChevronDown className="h-3.5 w-3.5 ml-1.5" />
+        )}
+      </Button>
+      {hasActiveFilters && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleResetFilters}
+          className="rounded-none h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+          title="Reset semua filter"
+        >
+          <X className="h-3.5 w-3.5 mr-1" />
+          Reset
+        </Button>
+      )}
+    </div>
+  );
+
+  const handleFilterKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleApplyFilters();
+    }
+  };
+
+  const inlineFilterFields = showFilters ? (
+    <>
+      <span className="hidden sm:block h-5 w-px bg-neutral-200 dark:bg-neutral-800 mx-0.5 shrink-0" />
+      <Input
+        id="filter-address"
+        placeholder="Alamat (RT/RW, desa, kec, kab/kota, prov)..."
+        value={filters.address}
+        onChange={(e) => setFilters(prev => ({ ...prev, address: e.target.value }))}
+        onKeyDown={handleFilterKeyDown}
+        className="h-8 flex-[2] min-w-[200px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+      />
+      <div className="relative flex-1 min-w-[150px]">
+        {!birthDateFocused && !filters.birthDate && (
+          <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+        )}
+        <Input
+          id="filter-birthdate"
+          type={birthDateFocused || filters.birthDate ? 'date' : 'text'}
+          placeholder="Tanggal lahir..."
+          title="Tanggal Lahir"
+          value={filters.birthDate}
+          onFocus={() => setBirthDateFocused(true)}
+          onBlur={() => setBirthDateFocused(false)}
+          onChange={(e) => setFilters(prev => ({ ...prev, birthDate: e.target.value }))}
+          onKeyDown={handleFilterKeyDown}
+          className={`h-8 w-full rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none ${
+            !birthDateFocused && !filters.birthDate ? 'pl-8' : ''
+          }`}
+        />
+      </div>
+      <Input
+        id="filter-parent"
+        placeholder="Nama orang tua / PJ..."
+        value={filters.parentName}
+        onChange={(e) => setFilters(prev => ({ ...prev, parentName: e.target.value }))}
+        onKeyDown={handleFilterKeyDown}
+        className="h-8 flex-1 min-w-[150px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+      />
+    </>
+  ) : undefined;
+
+  const inlineFilterActions = showFilters ? (
+    <div className="flex items-center gap-1.5">
+      <Button
+        type="button"
+        size="sm"
+        onClick={handleApplyFilters}
+        className="h-8 rounded-none text-xs px-3 shadow-none"
+      >
+        Terapkan
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleResetFilters}
+        className="h-8 rounded-none text-xs px-2.5 bg-background shadow-none"
+      >
+        Reset
+      </Button>
+    </div>
+  ) : undefined;
+
   return (
     <PageShell>
       <PageHeader
@@ -213,91 +411,12 @@ export default function PatientSearchIndex() {
           : "Gunakan fitur pencarian di header untuk mencari data pasien"
         }
         count={results.length}
-        actions={
-          <div className="flex items-center gap-2">
-            <Popover open={showFilters} onOpenChange={setShowFilters}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant={hasActiveFilters ? 'default' : 'outline'}
-                  size="sm"
-                  className="rounded-none h-8 px-3 text-xs font-semibold shadow-none"
-                >
-                  <Filter className="h-3.5 w-3.5 mr-1.5" />
-                  Filter
-                  {hasActiveFilters && (
-                    <span className="ml-1.5 flex h-4 w-4 items-center justify-center rounded-none bg-primary-foreground text-[10px] text-primary">
-                      !
-                    </span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-[340px] p-4">
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="filter-address" className="text-xs">Alamat</Label>
-                    <Input
-                      id="filter-address"
-                      placeholder="Alamat..."
-                      value={filters.address}
-                      onChange={(e) => setFilters(prev => ({ ...prev, address: e.target.value }))}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="filter-kabupaten" className="text-xs">Kabupaten / Kota</Label>
-                    <Input
-                      id="filter-kabupaten"
-                      placeholder="Kabupaten..."
-                      value={filters.kabupaten}
-                      onChange={(e) => setFilters(prev => ({ ...prev, kabupaten: e.target.value }))}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="filter-birthdate" className="text-xs">Tanggal Lahir</Label>
-                    <Input
-                      id="filter-birthdate"
-                      type="date"
-                      value={filters.birthDate}
-                      onChange={(e) => setFilters(prev => ({ ...prev, birthDate: e.target.value }))}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="filter-parent" className="text-xs">Nama Orang Tua</Label>
-                    <Input
-                      id="filter-parent"
-                      placeholder="Ayah/Ibu..."
-                      value={filters.parentName}
-                      onChange={(e) => setFilters(prev => ({ ...prev, parentName: e.target.value }))}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t">
-                    <Button variant="ghost" size="sm" onClick={handleResetFilters} className="h-8 text-xs">
-                      <X className="h-3.5 w-3.5 mr-1.5" />
-                      Reset
-                    </Button>
-                    <Button size="sm" onClick={() => { handleApplyFilters(); setShowFilters(false); }} className="h-8 text-xs px-4">
-                      Terapkan Filter
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-        }
+        actions={filterToggleButton}
       />
 
-      <PageContent noPadding={!!query && !loading && results.length > 0}>
-        <div className="">
-
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-muted/20 rounded-lg border border-dashed">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-              <p className="text-sm text-muted-foreground font-medium">Mencari data pasien...</p>
-            </div>
-          ) : !query ? (
+      <PageContent noPadding={!!query}>
+        <div className="relative">
+          {!query ? (
             <div className="flex flex-col items-center justify-center py-24 bg-muted/10 rounded-lg border border-dashed">
               <div className="h-16 w-16 rounded-full bg-primary/5 flex items-center justify-center mb-4">
                 <Search className="h-8 w-8 text-primary/40" />
@@ -307,27 +426,27 @@ export default function PatientSearchIndex() {
                 Gunakan kotak pencarian di bagian atas untuk menemukan data pasien berdasarkan nama, No. RM, atau NIK.
               </p>
             </div>
-          ) : results.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 bg-muted/10 rounded-lg border border-dashed">
-              <div className="h-16 w-16 rounded-full bg-destructive/5 flex items-center justify-center mb-4">
-                <User className="h-8 w-8 text-destructive/40" />
-              </div>
-              <h3 className="text-lg font-semibold text-foreground mb-1">Pasien Tidak Ditemukan</h3>
-              <p className="text-sm text-muted-foreground text-center max-w-sm">
-                Tidak ada data yang cocok dengan kriteria pencarian Anda. Pastikan ejaan benar atau coba gunakan filter tambahan.
-              </p>
-              <Button variant="outline" size="sm" onClick={handleResetFilters} className="mt-4">
-                Reset Semua Filter
-              </Button>
-            </div>
           ) : (
-            <DataTable
-              columns={columns}
-              data={results}
-              searchPlaceholder="Filter hasil..."
-              pageSize={10}
-              tableId="patient-search-results"
-            />
+            <div className="relative">
+              {loading && (
+                <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                  <div className="flex items-center gap-2 bg-background border border-neutral-200 dark:border-neutral-800 px-3 py-2 text-xs font-medium text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    Mencari data pasien...
+                  </div>
+                </div>
+              )}
+              <DataTable
+                columns={columns}
+                data={results}
+                searchPlaceholder="Filter hasil..."
+                pageSize={10}
+                tableId="patient-search-results"
+                searchSlot={inlineFilterFields}
+                toolbarRight={inlineFilterActions}
+                hideRowCount={showFilters}
+              />
+            </div>
           )}
         </div>
       </PageContent>
