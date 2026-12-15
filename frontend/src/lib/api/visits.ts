@@ -28,6 +28,8 @@ export interface Visit {
   doctor?: any;
   room_queue?: any;
   referral_visit?: any;
+  order_room?: any;
+  order_doctor?: any;
   created_at: string;
   updated_at: string;
 }

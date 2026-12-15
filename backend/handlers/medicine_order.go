@@ -880,9 +880,9 @@ func AddMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow add items if order is pending, reviewed, or cancelled (cancelled because all items were removed)
-	if order.Status != models.OrderStatusPending && order.Status != models.OrderStatusReviewed && order.Status != models.OrderStatusCancelled {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menambah obat, order sudah diproses"})
+	// Allow add items while order has not been fully delivered
+	if order.Status == models.OrderStatusDelivered {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menambah obat, order sudah diserahkan"})
 		return
 	}
 
@@ -1015,9 +1015,9 @@ func UpdateMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow update items if order is pending or reviewed (before dispense)
-	if order.Status != models.OrderStatusPending && order.Status != models.OrderStatusReviewed {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah obat, order sudah diproses"})
+	// Allow update items while order has not been fully delivered (individual dispensed items are still blocked below)
+	if order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah obat, order sudah selesai atau dibatalkan"})
 		return
 	}
 
@@ -1191,9 +1191,9 @@ func DeleteMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow delete items if order is pending or reviewed (before dispense)
-	if order.Status != models.OrderStatusPending && order.Status != models.OrderStatusReviewed {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus obat, order sudah diproses"})
+	// Allow delete items while order has not been fully delivered (individual dispensed items are still blocked below)
+	if order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus obat, order sudah selesai atau dibatalkan"})
 		return
 	}
 

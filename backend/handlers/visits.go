@@ -97,7 +97,9 @@ func GetVisits(c *gin.Context) {
 
 	query := database.DB.Preload("Registration").Preload("Registration.Patient").Preload("Registration.Queue").
 		Preload("SEP"). // Preload SEP by visit_id (not registration_id)
-		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed").Preload("Bed.RoomUnit")
+		Preload("Room").Preload("Doctor").Preload("RoomQueue").Preload("Bed").Preload("Bed.RoomUnit").
+		Preload("ReferralVisit").Preload("ReferralVisit.Room").Preload("ReferralVisit.Doctor").
+		Preload("ReferralVisit.Bed").Preload("ReferralVisit.Bed.RoomUnit")
 
 	if !requestUsesCasemix(c) {
 		query = query.Where("(visits.is_casemix = ? OR visits.is_casemix IS NULL)", false)
@@ -174,7 +176,83 @@ func GetVisits(c *gin.Context) {
 		return
 	}
 
+	// Batch-resolve ruangan asal order & dokter pengorder untuk kunjungan farmasi, lab, dan radiologi
+	var pharmacyVisitIDs []uint
+	var procTargetVisitIDs []uint
 	for i := range visits {
+		v := &visits[i]
+		roomType := ""
+		serviceType := ""
+		if v.Room != nil {
+			roomType = strings.ToLower(v.Room.RoomType)
+			serviceType = strings.ToLower(v.Room.ServiceType)
+		}
+		if v.VisitType == models.VisitTypePharmacy || serviceType == "farmasi" {
+			pharmacyVisitIDs = append(pharmacyVisitIDs, v.ID)
+		} else if v.VisitType == models.VisitTypeLab || v.VisitType == models.VisitTypeRadiology ||
+			roomType == "laboratorium" || roomType == "radiologi" {
+			procTargetVisitIDs = append(procTargetVisitIDs, v.ID)
+		}
+	}
+
+	medOrderByVisitID := make(map[uint]models.MedicineOrder)
+	if len(pharmacyVisitIDs) > 0 {
+		var medOrders []models.MedicineOrder
+		database.DB.Preload("SourceRoom").Preload("Prescriber").
+			Where("pharmacy_visit_id IN ?", pharmacyVisitIDs).
+			Order("id DESC").
+			Find(&medOrders)
+		for _, mo := range medOrders {
+			if mo.PharmacyVisitID != nil {
+				if _, exists := medOrderByVisitID[*mo.PharmacyVisitID]; !exists {
+					medOrderByVisitID[*mo.PharmacyVisitID] = mo
+				}
+			}
+		}
+	}
+
+	procOrderByVisitID := make(map[uint]models.ProcedureOrder)
+	if len(procTargetVisitIDs) > 0 {
+		var procOrders []models.ProcedureOrder
+		database.DB.Preload("SourceRoom").Preload("OrderedBy").
+			Where("target_visit_id IN ?", procTargetVisitIDs).
+			Order("id DESC").
+			Find(&procOrders)
+		for _, po := range procOrders {
+			if po.TargetVisitID != nil {
+				if _, exists := procOrderByVisitID[*po.TargetVisitID]; !exists {
+					procOrderByVisitID[*po.TargetVisitID] = po
+				}
+			}
+		}
+	}
+
+	for i := range visits {
+		v := &visits[i]
+		if mo, ok := medOrderByVisitID[v.ID]; ok {
+			if mo.SourceRoom != nil {
+				v.OrderRoom = mo.SourceRoom
+			}
+			if mo.Prescriber != nil {
+				v.OrderDoctor = mo.Prescriber
+			}
+		} else if po, ok := procOrderByVisitID[v.ID]; ok {
+			if po.SourceRoom != nil {
+				v.OrderRoom = po.SourceRoom
+			}
+			if po.OrderedBy != nil {
+				v.OrderDoctor = po.OrderedBy
+			}
+		}
+		if v.ReferralVisit != nil {
+			if v.OrderRoom == nil && v.ReferralVisit.Room != nil {
+				v.OrderRoom = v.ReferralVisit.Room
+			}
+			if v.OrderDoctor == nil && v.ReferralVisit.Doctor != nil {
+				v.OrderDoctor = v.ReferralVisit.Doctor
+			}
+		}
+
 		sep, err := resolveAssignedSEP(&visits[i].RegistrationID, &visits[i].ID)
 		if err == nil {
 			visits[i].SEP = sep

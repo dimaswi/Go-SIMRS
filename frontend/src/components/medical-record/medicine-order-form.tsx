@@ -361,7 +361,7 @@ function OrderCollapsible({ order, onCancel, canCancel }: { order: MedicineOrder
                                       </div>
                                     </td>
                                     <td className="py-2 px-3 text-[11px] text-muted-foreground">
-                                      {item.dosage ? `Dosis: ${item.dosage}` : "Komponen racikan"}
+                                      Komponen racikan
                                     </td>
                                     <td className="py-2 px-3">{item.quantity} {item.unit}</td>
                                   </tr>
@@ -706,11 +706,114 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     return `racikan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   };
 
-  const toggleRacikanGroup = (groupKey: string) => {
-    setExpandedRacikanGroups((prev) => ({
+  const handleInlineAddRacikanGroup = () => {
+    const groupKey = createRacikanGroupKey();
+    setOrderItems((prev) => [
       ...prev,
-      [groupKey]: !prev[groupKey],
-    }));
+      {
+        medicine_id: 0,
+        medicine_name: "",
+        medicine_code: "",
+        item_type: MEDICINE_ORDER_ITEM_TYPE_RACIKAN,
+        racikan_group: groupKey,
+        racikan_name: "",
+        racikan_type: RACIKAN_TYPE_OPTIONS[0],
+        racikan_qty: 1,
+        racikan_unit: "Non-DTD",
+        quantity: 1,
+        unit: "",
+        dosage: "",
+        frequency: "",
+        route: "",
+        duration: "",
+        instructions: "",
+        notes: "",
+        available_stock: 0,
+        unit_price: 0,
+      },
+    ]);
+    setExpandedRacikanGroups((prev) => ({ ...prev, [groupKey]: true }));
+    setItemErrors({});
+  };
+
+  const handleInlineUpdateRacikanGroup = (groupKey: string, patch: Partial<OrderItem>) => {
+    setOrderItems((prev) =>
+      prev.map((item) => (item.racikan_group === groupKey ? { ...item, ...patch } : item)),
+    );
+    setItemErrors({});
+  };
+
+  const handleInlineAddRacikanComponent = (groupKey: string, medicineIdStr: string) => {
+    const selected = pharmacyMedicines.find((pm) => pm.medicine.id === Number(medicineIdStr));
+    if (!selected) return;
+    const baseItem = createOrderItemFromMedicine(selected);
+    setOrderItems((prev) => {
+      const existingGroupItems = prev.filter((item) => item.racikan_group === groupKey);
+      const ref = existingGroupItems[0];
+      const newComponent: OrderItem = {
+        ...baseItem,
+        item_type: MEDICINE_ORDER_ITEM_TYPE_RACIKAN,
+        racikan_group: groupKey,
+        racikan_name: ref?.racikan_name || "",
+        racikan_type: ref?.racikan_type || RACIKAN_TYPE_OPTIONS[0],
+        racikan_qty: ref?.racikan_qty || 1,
+        racikan_unit: ref?.racikan_unit || "bungkus",
+        frequency: ref?.frequency || "",
+        instructions: ref?.instructions || "",
+        notes: ref?.notes || "",
+      };
+      if (existingGroupItems.length === 1 && existingGroupItems[0].medicine_id === 0) {
+        return prev.map((item) => (item.racikan_group === groupKey ? newComponent : item));
+      }
+      let lastIdx = -1;
+      prev.forEach((item, idx) => {
+        if (item.racikan_group === groupKey) lastIdx = idx;
+      });
+      if (lastIdx < 0) return [...prev, newComponent];
+      return [...prev.slice(0, lastIdx + 1), newComponent, ...prev.slice(lastIdx + 1)];
+    });
+    setItemErrors({});
+  };
+
+  const handleInlineQuickAddMedicine = (medicineIdStr: string) => {
+    const selected = pharmacyMedicines.find((pm) => pm.medicine.id === Number(medicineIdStr));
+    if (!selected) return;
+    const item = createOrderItemFromMedicine(selected);
+    setOrderItems((prev) => [...prev, item]);
+    setItemErrors({});
+  };
+
+  const handleInlineSelectMedicine = (index: number, medicineIdStr: string) => {
+    const selected = pharmacyMedicines.find((pm) => pm.medicine.id === Number(medicineIdStr));
+    if (!selected) return;
+    const nextItem = createOrderItemFromMedicine(selected);
+    setOrderItems((prev) =>
+      prev.map((item, idx) =>
+        idx === index
+          ? {
+            ...item,
+            medicine_id: nextItem.medicine_id,
+            medicine_name: nextItem.medicine_name,
+            medicine_code: nextItem.medicine_code,
+            unit: nextItem.unit,
+            available_stock: nextItem.available_stock,
+            unit_price: nextItem.unit_price,
+            quantity: Math.min(Math.max(1, item.quantity || 1), Math.max(1, nextItem.available_stock)),
+          }
+          : item,
+      ),
+    );
+    setItemErrors({});
+  };
+
+  const handleInlineUpdateItem = (index: number, patch: Partial<OrderItem>) => {
+    setOrderItems((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
+    setItemErrors((prev) => {
+      if (!prev[index]) return prev;
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
   };
 
   const handleAddItem = (medicine: PharmacyMedicine) => {
@@ -719,7 +822,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     setItemErrors({});
     setSearchTerm("");
     setShowAddDialog(false);
-    
+
     // Open edit dialog immediately for the newly selected item, but don't add to list yet
     setEditingItemIndex(-1); // -1 signifies a new pending item
     setEditingItemDraft(item);
@@ -743,22 +846,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     setRacikanDraft((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleUpdateRacikanItemDosage = (index: number, dosage: string) => {
-    setRacikanItems((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], dosage };
-      return next;
-    });
-  };
-
-  const openEditItemDialog = (index: number) => {
-    const item = orderItems[index];
-    if (!item) return;
-    setEditingItemIndex(index);
-    setEditingItemDraft({ ...item });
-    setShowEditItemDialog(true);
-  };
-
   const handleSaveEditedItem = () => {
     if (editingItemIndex === null || !editingItemDraft) return;
 
@@ -770,11 +857,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
       toast({ variant: "destructive", title: "Jumlah melebihi stok" });
       return;
     }
-    if (!editingItemDraft.dosage?.trim() || !editingItemDraft.frequency?.trim()) {
+    if (!editingItemDraft.frequency?.trim()) {
       toast({
         variant: "destructive",
         title: "Data resep belum lengkap",
-        description: "Lengkapi dosis dan Signa 1.",
+        description: "Lengkapi Signa 1.",
       });
       return;
     }
@@ -789,31 +876,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     } else {
       setOrderItems((prev) => prev.map((item, idx) => (idx === editingItemIndex ? finalDraft : item)));
     }
-    
+
     setItemErrors({});
     setShowEditItemDialog(false);
     setEditingItemIndex(null);
     setEditingItemDraft(null);
-  };
-
-  const openEditRacikanDialog = (group: any) => {
-    const groupKey = group.racikanGroup || group.key;
-    setEditingRacikanKey(groupKey);
-    setEditingRacikanMeta({
-      name: group.racikanName || "",
-      type: group.racikanType || RACIKAN_TYPE_OPTIONS[0],
-      qty: group.racikanQty || 1,
-      unit: normalizeRacikanUnit(group.racikanUnit),
-      dosage: group.sharedFields.dosage || "",
-      frequency: group.sharedFields.frequency || "",
-      route: group.sharedFields.route || "",
-      duration: group.sharedFields.duration || "",
-      instructions: group.sharedFields.instructions || "",
-      notes: group.sharedFields.notes || "",
-    });
-    setEditingRacikanComponents(group.items.map((item: OrderItem) => ({ ...item })));
-    setEditingRacikanSearch("");
-    setShowEditRacikanDialog(true);
   };
 
   const handleAddEditingRacikanComponent = (medicine: PharmacyMedicine) => {
@@ -852,14 +919,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     setEditingRacikanSearch("");
   };
 
-  const handleEditRacikanComponentDosage = (index: number, dosage: string) => {
-    setEditingRacikanComponents((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], dosage };
-      return next;
-    });
-  };
-
   const handleRemoveEditingRacikanComponent = (index: number) => {
     setEditingRacikanComponents((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
   };
@@ -884,14 +943,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
         variant: "destructive",
         title: "Komponen racikan belum ada",
         description: "Tambahkan minimal satu obat ke racikan.",
-      });
-      return;
-    }
-    if (editingRacikanComponents.some((item) => !item.dosage?.trim())) {
-      toast({
-        variant: "destructive",
-        title: "Dosis bahan belum lengkap",
-        description: "Lengkapi dosis pada setiap bahan racikan.",
       });
       return;
     }
@@ -955,14 +1006,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
         variant: "destructive",
         title: "Data racikan belum lengkap",
         description: "Lengkapi Signa 1 racikan.",
-      });
-      return;
-    }
-    if (racikanItems.some((item) => !item.dosage?.trim())) {
-      toast({
-        variant: "destructive",
-        title: "Dosis bahan belum lengkap",
-        description: "Lengkapi dosis pada setiap bahan racikan.",
       });
       return;
     }
@@ -1192,9 +1235,17 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
 
     orderItems.forEach((item, index) => {
       const rowErrors: string[] = [];
-      if (!item.quantity || item.quantity <= 0) rowErrors.push("Jumlah harus lebih dari 0");
-      if (item.quantity > item.available_stock) rowErrors.push("Jumlah melebihi stok");
-      if (!item.dosage?.trim()) rowErrors.push("Dosis wajib diisi");
+      const isRacikan = item.item_type === MEDICINE_ORDER_ITEM_TYPE_RACIKAN;
+      if (isRacikan && !item.racikan_name?.trim()) {
+        rowErrors.push("Nama racikan wajib diisi");
+      }
+      if (!item.medicine_id || item.medicine_id <= 0) rowErrors.push("Pilih obat terlebih dahulu");
+      if (!isRacikan) {
+        if (!item.quantity || item.quantity <= 0) rowErrors.push("Jumlah harus lebih dari 0");
+        if (item.medicine_id > 0 && item.available_stock > 0 && item.quantity > item.available_stock) {
+          rowErrors.push("Jumlah melebihi stok");
+        }
+      }
       if (!item.frequency?.trim()) rowErrors.push("Signa 1 wajib diisi");
 
       if (rowErrors.length > 0) {
@@ -1227,10 +1278,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
     const validationErrors = validateItems();
     if (Object.keys(validationErrors).length > 0) {
       setItemErrors(validationErrors);
+      const firstErr = Object.values(validationErrors)[0]?.[0];
       toast({
         variant: "destructive",
         title: "Validasi gagal",
-        description: "Pastikan jumlah, dosis, dan signa sudah diisi dengan benar.",
+        description: firstErr || "Pastikan jumlah dan Signa 1 sudah diisi dengan benar.",
       });
       return;
     }
@@ -1331,7 +1383,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
 
   const handleConfirmCancelOrder = async () => {
     if (!cancelConfirmOrderId) return;
-    
+
     try {
       await medicineOrdersApi.cancel(cancelConfirmOrderId);
       toast({
@@ -1413,21 +1465,17 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                   disabled={readOnly}
                   className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800 [&_input]:h-9 [&_[role=combobox]]:h-9 [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none [&_input]:text-xs [&_[role=combobox]]:text-xs"
                 >
-                  {/* Section 1: Konfigurasi Order */}
-                  <section className="px-4 sm:px-5 py-4 space-y-3">
-                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                      Konfigurasi Order Resep
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-                      <div className="lg:col-span-3 space-y-1.5">
-                        <Label className="text-xs font-medium">Ruang Farmasi Tujuan</Label>
+                  {/* Detail Resep — 1 Baris di Atas */}
+                  <section className="px-4 py-3 bg-neutral-50/40 dark:bg-neutral-900/20">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+                      <div className="lg:col-span-2 space-y-1">
+                        <Label className="text-[11px] font-medium text-muted-foreground">Ruang Farmasi</Label>
                         <Select
                           value={selectedPharmacyRoom?.toString() || ""}
                           onValueChange={(value) => setSelectedPharmacyRoom(Number(value))}
                         >
-                          <SelectTrigger className="h-9 text-xs rounded-none">
-                            <SelectValue placeholder="Pilih ruang farmasi" />
+                          <SelectTrigger className="h-8 text-xs rounded-none bg-background">
+                            <SelectValue placeholder="Pilih ruang" />
                           </SelectTrigger>
                           <SelectContent>
                             {pharmacyRooms.map((room) => (
@@ -1438,10 +1486,11 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="lg:col-span-2 space-y-1.5">
-                        <Label className="text-xs font-medium">Prioritas</Label>
+
+                      <div className="lg:col-span-2 space-y-1">
+                        <Label className="text-[11px] font-medium text-muted-foreground">Prioritas</Label>
                         <Select value={priority} onValueChange={setPriority}>
-                          <SelectTrigger className="h-9 text-xs rounded-none">
+                          <SelectTrigger className="h-8 text-xs rounded-none bg-background">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1450,13 +1499,14 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="lg:col-span-3 space-y-1.5">
-                        <Label className="text-xs font-medium">Pemakaian Obat</Label>
+
+                      <div className="lg:col-span-2 space-y-1">
+                        <Label className="text-[11px] font-medium text-muted-foreground">Pemakaian Obat</Label>
                         <Select
                           value={fulfillmentType}
                           onValueChange={(value) => setFulfillmentType(value as MedicineFulfillmentType)}
                         >
-                          <SelectTrigger className="h-9 text-xs rounded-none">
+                          <SelectTrigger className="h-8 text-xs rounded-none bg-background">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1465,19 +1515,31 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="sm:col-span-2 lg:col-span-4 space-y-1.5">
-                        <Label className="text-xs font-medium">Diagnosis Terkait</Label>
+
+                      <div className="lg:col-span-3 space-y-1">
+                        <Label className="text-[11px] font-medium text-muted-foreground">Diagnosis Terkait</Label>
                         <Input
-                          placeholder="Tulis diagnosis yang berkaitan dengan resep ini..."
+                          placeholder="Diagnosis terkait resep..."
                           value={diagnosis}
                           onChange={(e) => setDiagnosis(e.target.value)}
+                          className="!h-8 bg-background"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-3 space-y-1">
+                        <Label className="text-[11px] font-medium text-muted-foreground">Catatan untuk Farmasi</Label>
+                        <Input
+                          placeholder="Instruksi tambahan untuk apoteker..."
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          className="!h-8 bg-background"
                         />
                       </div>
                     </div>
                   </section>
 
-                  {/* Section 2: Daftar Obat */}
-                  <section className="px-4 sm:px-5 py-4 space-y-3">
+                  {/* Tabel Daftar Obat — Full Width */}
+                  <section className="p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
@@ -1725,7 +1787,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                           <tr>
                                             <th className="h-8 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground">Obat</th>
                                             <th className="h-8 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[76px]">Qty</th>
-                                            <th className="h-8 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[110px]">Dosis</th>
                                             <th className="h-8 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[190px]">Signa</th>
                                             <th className="h-8 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[135px]">Rute</th>
                                             <th className="h-8 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[105px]">Durasi</th>
@@ -1746,13 +1807,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                                   max={item.available_stock}
                                                   value={item.quantity}
                                                   onChange={(e) => handleUpdateTemplateItemQuantity(index, Number(e.target.value))}
-                                                  className="!h-8"
-                                                />
-                                              </td>
-                                              <td className="py-2 px-2">
-                                                <Input
-                                                  value={item.dosage}
-                                                  onChange={(e) => handleUpdateTemplateItemField(index, "dosage", e.target.value)}
                                                   className="!h-8"
                                                 />
                                               </td>
@@ -1846,23 +1900,21 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="default"
+                          className="h-8 rounded-none px-2.5 text-xs gap-1.5"
+                          title="Tambah Obat Racikan"
+                          aria-label="Tambah obat racikan"
+                          data-exclude-footer-action="true"
+                          disabled={!selectedPharmacyRoom || loadingMedicines || readOnly}
+                          onClick={handleInlineAddRacikanGroup}
+                        >
+                          <FlaskConical className="h-3.5 w-3.5" />
+                          <span>+ Racikan</span>
+                        </Button>
                         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-                          <DialogTrigger asChild>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-8 rounded-none px-2.5 text-xs gap-1.5"
-                              title="Tambah Obat Non-Racikan"
-                              aria-label="Tambah obat non-racikan"
-                              data-exclude-footer-action="true"
-                              disabled={!selectedPharmacyRoom || loadingMedicines || readOnly}
-                              onClick={() => setShowAddDialog(true)}
-                            >
-                              <Pill className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>+ Non-Racikan</span>
-                            </Button>
-                          </DialogTrigger>
                           <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-2xl max-h-[82vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
                             <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
                               <div className="flex items-center gap-2.5">
@@ -1952,22 +2004,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                             }
                           }}
                         >
-                          <DialogTrigger asChild>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="default"
-                              className="h-8 rounded-none px-2.5 text-xs gap-1.5"
-                              title="Tambah Obat Racikan"
-                              aria-label="Tambah obat racikan"
-                              data-exclude-footer-action="true"
-                              disabled={!selectedPharmacyRoom || loadingMedicines || readOnly}
-                              onClick={() => setShowRacikanDialog(true)}
-                            >
-                              <FlaskConical className="h-3.5 w-3.5" />
-                              <span>+ Racikan</span>
-                            </Button>
-                          </DialogTrigger>
                           <DialogContent className="sm:max-w-4xl lg:max-w-5xl max-h-[90vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
                             <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
                               <div className="flex items-center gap-2.5">
@@ -1979,7 +2015,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                     Tambah Obat Racikan
                                   </DialogTitle>
                                   <DialogDescription className="text-xs mt-0.5">
-                                    Tentukan identitas racikan, aturan pakai, serta pilih bahan obat beserta dosis tiap komponen.
+                                    Tentukan identitas racikan, aturan pakai, serta pilih bahan obat tiap komponen.
                                   </DialogDescription>
                                 </div>
                               </div>
@@ -2124,16 +2160,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                               <p className="text-[10px] text-muted-foreground truncate">{item.medicine_code}</p>
                                             </div>
                                             <div className="flex items-center gap-1.5 shrink-0">
-                                              <Label className="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
-                                                Dosis:
-                                              </Label>
-                                              <Input
-                                                value={item.dosage || ""}
-                                                onChange={(e) => handleUpdateRacikanItemDosage(index, e.target.value)}
-                                                placeholder="Misal: 1/2 tab"
-                                                className="!h-7 w-24 sm:w-28 text-xs bg-white dark:bg-neutral-950 px-2"
-                                                autoFocus={index === racikanItems.length - 1 && !item.dosage}
-                                              />
                                               <Button
                                                 type="button"
                                                 variant="ghost"
@@ -2213,194 +2239,402 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                       </div>
                     </div>
 
-                    {groupedDraftOrderItems.length === 0 ? (
-                      <div className="border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10 px-3.5 py-2.5 text-xs text-muted-foreground">
-                        Belum ada item obat yang ditambahkan ke dalam resep.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
-                          <table className="w-full text-xs min-w-[980px]">
-                            <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
-                              <tr>
-                                <th className="h-9 px-3 text-left font-bold uppercase tracking-wider text-muted-foreground">Nama Item</th>
-                                <th className="h-9 px-3 text-left font-bold uppercase tracking-wider text-muted-foreground">Detail Resep</th>
-                                <th className="h-9 px-3 text-left font-bold uppercase tracking-wider text-muted-foreground w-[140px]">Jumlah</th>
-                                <th className="h-9 px-3 text-right font-bold uppercase tracking-wider text-muted-foreground w-[170px]">Harga</th>
-                                <th className="h-9 px-3 text-left font-bold uppercase tracking-wider text-muted-foreground w-[140px]">Status</th>
-                                <th className="h-9 px-3 text-center font-bold uppercase tracking-wider text-muted-foreground w-[100px]">Aksi</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {groupedDraftOrderItems.map((group) => {
-                                const groupTotal = group.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+                    <div className="border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
+                      <table className="w-full text-xs min-w-[920px]">
+                        <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+                          <tr>
+                            <th className="h-9 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground w-[215px] max-w-[215px]">Obat</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[96px]">Jumlah</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[155px]">Signa 1</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[175px]">Signa 2</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[175px]">Catatan</th>
+                            <th className="h-9 px-2.5 text-right font-bold uppercase tracking-wider text-muted-foreground w-[100px]">Harga</th>
+                            <th className="h-9 px-2 text-center font-bold uppercase tracking-wider text-muted-foreground w-[44px]">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {groupedDraftOrderItems.map((group) => {
+                            const groupTotal = group.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
-                                if (group.type === "racikan") {
-                                  const groupHasError = group.items.some((item) => {
-                                    const itemIndex = orderItems.findIndex((candidate) => candidate === item);
-                                    return itemErrors[itemIndex]?.length;
-                                  });
-                                  const groupKey = group.racikanGroup || group.key;
-                                  const isExpanded = expandedRacikanGroups[groupKey] ?? groupHasError;
-                                  const detailSummary = [group.sharedFields.dosage || "-", group.sharedFields.frequency || "-"].join(" • ");
+                            if (group.type === "racikan") {
+                              const groupHasError = group.items.some((item) => {
+                                const itemIndex = orderItems.findIndex((candidate) => candidate === item);
+                                return itemErrors[itemIndex]?.length;
+                              });
+                              const groupKey = group.racikanGroup || group.key;
+                              const isExpanded = expandedRacikanGroups[groupKey] ?? true;
 
-                                  return (
-                                    <Fragment key={group.key}>
-                                      <tr className="border-t border-neutral-200 dark:border-neutral-800 align-top bg-neutral-50/60 dark:bg-neutral-900/40">
-                                        <td className="py-2.5 px-3">
-                                          <button
-                                            type="button"
-                                            className="flex w-full items-start gap-2 text-left"
-                                            onClick={() => toggleRacikanGroup(groupKey)}
-                                          >
-                                            <div className="min-w-0">
-                                              <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="font-semibold truncate text-foreground">{group.racikanName || "Racikan"}</span>
-                                                <Badge variant="secondary" className="rounded-none h-5 px-1.5 text-[10px]">Racikan</Badge>
-                                              </div>
-                                              <p className="text-[11px] text-muted-foreground truncate">
-                                                {group.racikanType || "Tanpa jenis"} • {group.items.length} komponen
-                                              </p>
-                                            </div>
-                                          </button>
-                                        </td>
-                                        <td className="py-2.5 px-3">
-                                          <p className="truncate">{detailSummary}</p>
-                                          <p className="text-[11px] text-muted-foreground truncate">Instruksi: {group.sharedFields.instructions || "-"}</p>
-                                          {group.sharedFields.notes ? (
-                                            <p className="text-[11px] text-muted-foreground truncate">Catatan: {group.sharedFields.notes}</p>
-                                          ) : null}
-                                        </td>
-                                        <td className="py-2.5 px-3 font-semibold">{group.racikanQty || 1} {group.racikanUnit || "bungkus"}</td>
-                                        <td className="py-2.5 px-3 text-right">
-                                          <p className="text-xs font-mono font-bold leading-5">{formatRupiah(groupTotal)}</p>
-                                        </td>
-                                        <td className="py-2.5 px-3">
-                                          {groupHasError ? (
-                                            <Badge variant="destructive" className="rounded-none text-[10px] h-5 px-1.5">Perlu Lengkapi</Badge>
-                                          ) : (
-                                            <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5">Siap</Badge>
-                                          )}
-                                        </td>
-                                        <td className="py-2 px-3">
-                                          <div className="flex items-center justify-center gap-1">
-                                            <Button
-                                              type="button"
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-7 w-7 rounded-none"
-                                              title="Edit racikan"
-                                              onClick={() => openEditRacikanDialog(group)}
-                                            >
-                                              <Pencil className="h-3.5 w-3.5" />
-                                            </Button>
-                                            <Button
-                                              type="button"
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-7 w-7 rounded-none text-destructive"
-                                              title="Hapus racikan"
-                                              onClick={() => handleRemoveRacikanGroup(groupKey)}
-                                            >
-                                              <Trash2 className="h-3.5 w-3.5" />
-                                            </Button>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                      {isExpanded &&
-                                        group.items.map((item, componentIndex) => (
-                                          <tr key={`${group.key}-${item.medicine_id}-${componentIndex}`} className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-                                            <td className="py-2 px-3 pl-9">
-                                              <div className="flex items-center gap-2 min-w-0">
-                                                <span className="h-px w-3 bg-border" />
-                                                <span className="truncate text-muted-foreground">{item.medicine_name}</span>
-                                              </div>
-                                              <p className="text-[11px] text-muted-foreground pl-5 truncate">{item.medicine_code}</p>
-                                            </td>
-                                            <td className="py-2 px-3 text-[11px] text-muted-foreground">
-                                              {item.dosage ? `Dosis: ${item.dosage}` : "Komponen racikan"}
-                                            </td>
-                                            <td className="py-2 px-3">{item.quantity} {item.unit}</td>
-                                            <td className="py-2 px-3 text-right font-mono">{formatRupiah(item.quantity * item.unit_price)}</td>
-                                            <td className="py-2 px-3 text-[11px] text-muted-foreground">Komponen</td>
-                                            <td className="py-2 px-3 text-center text-muted-foreground">-</td>
-                                          </tr>
-                                        ))}
-                                    </Fragment>
-                                  );
-                                }
-
-                                const item = group.items[0];
-                                const index = orderItems.findIndex((candidate) => candidate === item);
-                                const detailSummary = [item.dosage || "-", item.frequency || "-"].join(" • ");
-                                const hasError = Boolean(itemErrors[index]?.length);
-
-                                return (
-                                  <tr key={group.key} className="border-t border-neutral-200 dark:border-neutral-800 align-top">
-                                    <td className="py-2.5 px-3">
-                                      <p className="font-semibold text-xs text-foreground truncate">{item.medicine_name}</p>
-                                      <p className="text-[11px] text-muted-foreground truncate">{item.medicine_code} • Stok {item.available_stock} {item.unit}</p>
-                                    </td>
-                                    <td className="py-2.5 px-3">
-                                      <p className="truncate">{detailSummary}</p>
-                                      <p className="text-[11px] text-muted-foreground truncate">Instruksi: {item.instructions || "-"}</p>
-                                      {item.notes ? <p className="text-[11px] text-muted-foreground truncate">Catatan: {item.notes}</p> : null}
-                                    </td>
-                                    <td className="py-2.5 px-3 font-semibold">{item.quantity} {item.unit}</td>
-                                    <td className="py-2.5 px-3 text-right">
-                                      <p className="text-[11px] font-mono text-muted-foreground">@ {formatRupiah(item.unit_price)}</p>
-                                      <p className="text-xs font-mono font-bold leading-4">{formatRupiah(item.quantity * item.unit_price)}</p>
-                                    </td>
-                                    <td className="py-2.5 px-3">
-                                      {hasError ? (
-                                        <Badge variant="destructive" className="rounded-none text-[10px] h-5 px-1.5" title={itemErrors[index][0]}>Perlu Lengkapi</Badge>
-                                      ) : (
-                                        <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5">Siap</Badge>
-                                      )}
-                                    </td>
-                                    <td className="py-2 px-3">
-                                      <div className="flex items-center justify-center gap-1">
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-7 w-7 rounded-none"
-                                          title="Edit detail obat"
-                                          onClick={() => openEditItemDialog(index)}
+                              return (
+                                <Fragment key={group.key}>
+                                  <tr
+                                    className={cn(
+                                      "border-t border-neutral-300 dark:border-neutral-700 align-top bg-neutral-50/80 dark:bg-neutral-900/50",
+                                      groupHasError && "bg-red-50/50 dark:bg-red-950/20",
+                                    )}
+                                  >
+                                    <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                      <div className="space-y-1.5">
+                                        <Input
+                                          value={group.items[0]?.racikan_name ?? ""}
+                                          onChange={(e) =>
+                                            handleInlineUpdateRacikanGroup(groupKey, {
+                                              racikan_name: e.target.value,
+                                            })
+                                          }
+                                          placeholder="Nama racikan..."
+                                          disabled={readOnly}
+                                          className="!h-7 rounded-none text-xs bg-background w-full"
+                                        />
+                                        <Select
+                                          value={group.racikanType || RACIKAN_TYPE_OPTIONS[0]}
+                                          onValueChange={(value) =>
+                                            handleInlineUpdateRacikanGroup(groupKey, { racikan_type: value })
+                                          }
+                                          disabled={readOnly}
                                         >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </Button>
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-7 w-7 rounded-none text-destructive"
-                                          title="Hapus obat"
-                                          onClick={() => handleRemoveItem(index)}
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        </Button>
+                                          <SelectTrigger className="!h-7 rounded-none text-[11px] bg-background">
+                                            <SelectValue placeholder="Jenis racikan" />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-none">
+                                            {RACIKAN_TYPE_OPTIONS.map((opt) => (
+                                              <SelectItem key={`inline-rt-${opt}`} value={opt} className="text-xs">
+                                                {opt}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
                                       </div>
                                     </td>
+                                    <td className="py-2 px-2">
+                                      <div className="space-y-1.5">
+                                        <Input
+                                          type="number"
+                                          min={1}
+                                          value={group.racikanQty || 1}
+                                          onChange={(e) =>
+                                            handleInlineUpdateRacikanGroup(groupKey, {
+                                              racikan_qty: Math.max(1, Number(e.target.value) || 1),
+                                            })
+                                          }
+                                          disabled={readOnly}
+                                          className="!h-7 w-full rounded-none text-xs font-mono bg-background"
+                                        />
+                                        <Select
+                                          value={normalizeRacikanUnit(group.racikanUnit)}
+                                          onValueChange={(value) =>
+                                            handleInlineUpdateRacikanGroup(groupKey, { racikan_unit: value })
+                                          }
+                                          disabled={readOnly}
+                                        >
+                                          <SelectTrigger className="!h-7 rounded-none text-[11px] bg-background">
+                                            <SelectValue placeholder="Satuan" />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-none">
+                                            {RACIKAN_UNIT_OPTIONS.map((opt) => (
+                                              <SelectItem key={`inline-ru-${opt}`} value={opt} className="text-xs">
+                                                {opt}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <Input
+                                        value={group.sharedFields.frequency || ""}
+                                        onChange={(e) =>
+                                          handleInlineUpdateRacikanGroup(groupKey, { frequency: e.target.value })
+                                        }
+                                        placeholder="3 x 1"
+                                        disabled={readOnly}
+                                        className="!h-8 rounded-none text-xs bg-background w-full"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <Input
+                                        value={group.sharedFields.instructions || ""}
+                                        onChange={(e) =>
+                                          handleInlineUpdateRacikanGroup(groupKey, { instructions: e.target.value })
+                                        }
+                                        placeholder="Setelah Makan"
+                                        disabled={readOnly}
+                                        className="!h-8 rounded-none text-xs bg-background w-full"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <Input
+                                        value={group.sharedFields.notes || ""}
+                                        onChange={(e) =>
+                                          handleInlineUpdateRacikanGroup(groupKey, { notes: e.target.value })
+                                        }
+                                        placeholder="Catatan racikan..."
+                                        disabled={readOnly}
+                                        className="!h-8 rounded-none text-xs bg-background w-full"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2.5 text-right">
+                                      <p className="text-xs font-mono font-bold leading-5">{formatRupiah(groupTotal)}</p>
+                                    </td>
+                                    <td className="py-2 px-2 text-center">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7 rounded-none text-destructive"
+                                        title="Hapus racikan"
+                                        onClick={() => handleRemoveRacikanGroup(groupKey)}
+                                        disabled={readOnly}
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </td>
                                   </tr>
-                                );
-                              })}
-                            </tbody>
-                            <tfoot>
-                              <tr className="border-t border-neutral-300 dark:border-neutral-700 bg-neutral-50/80 dark:bg-neutral-900/60">
-                                <td colSpan={3} className="py-2.5 px-3 text-right">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Grand Total</span>
+                                  {isExpanded && (
+                                    <>
+                                      {group.items.map((compItem, componentIndex) => {
+                                        const compIndex = orderItems.findIndex((candidate) => candidate === compItem);
+                                        const compOptions = pharmacyMedicines
+                                          .filter(
+                                            (pm) =>
+                                              pm.medicine.id === compItem.medicine_id ||
+                                              !group.items.some((other) => other !== compItem && other.medicine_id === pm.medicine.id),
+                                          )
+                                          .map((pm) => ({
+                                            value: String(pm.medicine.id),
+                                            label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                          }));
+
+                                        return (
+                                          <tr
+                                            key={`${group.key}-comp-${componentIndex}-${compItem.medicine_id}`}
+                                            className="border-t border-neutral-200/70 dark:border-neutral-800/70 bg-white dark:bg-neutral-950 align-middle"
+                                          >
+                                            <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                              <div className="flex items-center gap-1.5">
+                                                <span className="text-muted-foreground text-[11px] shrink-0">└</span>
+                                                <div className="min-w-0 flex-1">
+                                                  <Combobox
+                                                    options={compOptions}
+                                                    value={compItem.medicine_id ? String(compItem.medicine_id) : ""}
+                                                    onValueChange={(value) => handleInlineSelectMedicine(compIndex, value)}
+                                                    placeholder="Pilih bahan obat..."
+                                                    searchPlaceholder="Cari bahan obat..."
+                                                    emptyText="Obat tidak ditemukan"
+                                                    disabled={readOnly || !selectedPharmacyRoom || loadingMedicines}
+                                                    className="!h-7 rounded-none text-xs w-full"
+                                                  />
+                                                </div>
+                                              </div>
+                                            </td>
+                                            <td className="py-1.5 px-2">
+                                              <Input
+                                                value={compItem.dosage || ""}
+                                                onChange={(e) =>
+                                                  handleInlineUpdateItem(compIndex, {
+                                                    dosage: e.target.value,
+                                                  })
+                                                }
+                                                placeholder="Dosis..."
+                                                disabled={readOnly}
+                                                className="!h-7 w-full rounded-none text-xs"
+                                              />
+                                            </td>
+                                            <td colSpan={3} className="py-1.5 px-2" />
+                                            <td className="py-1.5 px-2.5 text-right font-mono text-[11px]">
+                                              {formatRupiah(compItem.quantity * compItem.unit_price)}
+                                            </td>
+                                            <td className="py-1.5 px-2 text-center">
+                                              <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6 rounded-none text-destructive"
+                                                title="Hapus bahan"
+                                                onClick={() => handleRemoveItem(compIndex)}
+                                                disabled={readOnly}
+                                              >
+                                                <Trash2 className="h-3 w-3" />
+                                              </Button>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                      {!readOnly && selectedPharmacyRoom && (
+                                        <tr className="border-t border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10">
+                                          <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="text-muted-foreground text-[11px] shrink-0">+</span>
+                                              <div className="min-w-0 flex-1">
+                                                <Combobox
+                                                  options={pharmacyMedicines
+                                                    .filter((pm) => !group.items.some((ci) => ci.medicine_id === pm.medicine.id))
+                                                    .map((pm) => ({
+                                                      value: String(pm.medicine.id),
+                                                      label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                                    }))}
+                                                  value=""
+                                                  onValueChange={(value) => handleInlineAddRacikanComponent(groupKey, value)}
+                                                  placeholder="+ Tambah bahan..."
+                                                  searchPlaceholder="Cari bahan obat..."
+                                                  emptyText="Obat tidak ditemukan"
+                                                  disabled={loadingMedicines}
+                                                  className="!h-7 rounded-none text-xs w-full bg-background"
+                                                />
+                                              </div>
+                                            </div>
+                                          </td>
+                                          <td colSpan={6} className="py-1.5 px-2 text-[11px] text-muted-foreground">
+                                            Pilih bahan obat untuk ditambahkan ke racikan ini.
+                                          </td>
+                                        </tr>
+                                      )}
+                                    </>
+                                  )}
+                                </Fragment>
+                              );
+                            }
+
+                            const item = group.items[0];
+                            const index = orderItems.findIndex((candidate) => candidate === item);
+                            const hasError = Boolean(itemErrors[index]?.length);
+                            const rowMedicineOptions = pharmacyMedicines
+                              .filter(
+                                (pm) =>
+                                  pm.medicine.id === item.medicine_id ||
+                                  !orderItems.some((other, otherIdx) => otherIdx !== index && other.medicine_id === pm.medicine.id),
+                              )
+                              .map((pm) => ({
+                                value: String(pm.medicine.id),
+                                label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                              }));
+
+                            return (
+                              <tr
+                                key={`inline-row-${index}-${item.medicine_id}`}
+                                className={cn(
+                                  "border-t border-neutral-200 dark:border-neutral-800 align-top",
+                                  hasError && "bg-red-50/50 dark:bg-red-950/20",
+                                )}
+                              >
+                                <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                  <Combobox
+                                    options={rowMedicineOptions}
+                                    value={item.medicine_id ? String(item.medicine_id) : ""}
+                                    onValueChange={(value) => handleInlineSelectMedicine(index, value)}
+                                    placeholder="Cari & pilih obat..."
+                                    searchPlaceholder="Cari nama atau kode obat..."
+                                    emptyText="Obat tidak ditemukan"
+                                    disabled={readOnly || !selectedPharmacyRoom || loadingMedicines}
+                                    className="!h-8 rounded-none text-xs w-full"
+                                  />
+                                  {hasError ? (
+                                    <p className="text-[10px] text-destructive mt-0.5">{itemErrors[index][0]}</p>
+                                  ) : null}
                                 </td>
-                                <td className="py-2.5 px-3 text-right">
-                                  <span className="text-sm font-mono font-bold text-foreground">{formatRupiah(orderGrandTotal)}</span>
+                                <td className="py-2 px-2">
+                                  <div className="flex items-center gap-1">
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      max={item.available_stock || undefined}
+                                      value={item.quantity}
+                                      onChange={(e) =>
+                                        handleInlineUpdateItem(index, {
+                                          quantity: Math.max(1, Number(e.target.value) || 1),
+                                        })
+                                      }
+                                      disabled={readOnly}
+                                      className="!h-8 w-24 rounded-none text-xs font-mono"
+                                    />
+                                  </div>
                                 </td>
-                                <td colSpan={2} className="py-2.5 px-3" />
+                                <td className="py-2 px-2">
+                                  <Input
+                                    value={item.frequency}
+                                    onChange={(e) => handleInlineUpdateItem(index, { frequency: e.target.value })}
+                                    placeholder="3 x 1"
+                                    disabled={readOnly}
+                                    className="!h-8 rounded-none text-xs"
+                                  />
+                                </td>
+                                <td className="py-2 px-2">
+                                  <Input
+                                    value={item.instructions}
+                                    onChange={(e) => handleInlineUpdateItem(index, { instructions: e.target.value })}
+                                    placeholder="Setelah Makan"
+                                    disabled={readOnly}
+                                    className="!h-8 rounded-none text-xs"
+                                  />
+                                </td>
+                                <td className="py-2 px-2">
+                                  <Input
+                                    value={item.notes}
+                                    onChange={(e) => handleInlineUpdateItem(index, { notes: e.target.value })}
+                                    placeholder="Catatan..."
+                                    disabled={readOnly}
+                                    className="!h-8 w-32   rounded-none text-xs"
+                                  />
+                                </td>
+                                <td className="py-2 px-2.5 text-right">
+                                  <p className="text-[10px] font-mono text-muted-foreground">@ {formatRupiah(item.unit_price)}</p>
+                                  <p className="text-xs font-mono font-bold leading-4">{formatRupiah(item.quantity * item.unit_price)}</p>
+                                </td>
+                                <td className="py-2 px-2 text-center">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-none text-destructive"
+                                    title="Hapus obat"
+                                    onClick={() => handleRemoveItem(index)}
+                                    disabled={readOnly}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </td>
                               </tr>
-                            </tfoot>
-                          </table>
-                        </div>
-                      </>
-                    )}
+                            );
+                          })}
+
+                          {/* Baris Tambah Obat Langsung (Tanpa Modal) */}
+                          {!readOnly && selectedPharmacyRoom && (
+                            <tr className="border-t border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/20">
+                              <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                <Combobox
+                                  options={pharmacyMedicines
+                                    .filter((pm) => !orderItems.some((item) => item.medicine_id === pm.medicine.id))
+                                    .map((pm) => ({
+                                      value: String(pm.medicine.id),
+                                      label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                    }))}
+                                  value=""
+                                  onValueChange={handleInlineQuickAddMedicine}
+                                  placeholder="+ Cari & pilih obat..."
+                                  searchPlaceholder="Ketik nama atau kode obat..."
+                                  emptyText={loadingMedicines ? "Memuat obat..." : "Obat tidak ditemukan"}
+                                  disabled={loadingMedicines}
+                                  className="!h-8 rounded-none text-xs w-full bg-background"
+                                />
+                              </td>
+                              <td colSpan={6} className="py-2 px-2 text-[11px] text-muted-foreground">
+                                Pilih obat pada kolom kiri untuk langsung menambahkan baris dan mengisi jumlah, signa, serta catatan.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t border-neutral-300 dark:border-neutral-700 bg-neutral-50/80 dark:bg-neutral-900/60">
+                            <td colSpan={5} className="py-2.5 px-2.5 text-right">
+                              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Grand Total</span>
+                            </td>
+                            <td className="py-2.5 px-2.5 text-right">
+                              <span className="text-sm font-mono font-bold text-foreground">{formatRupiah(orderGrandTotal)}</span>
+                            </td>
+                            <td className="py-2.5 px-2" />
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
 
                     <Dialog
                       open={showEditItemDialog}
@@ -2424,7 +2658,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                 Edit Detail Obat
                               </DialogTitle>
                               <DialogDescription className="text-xs mt-0.5">
-                                Ubah obat, jumlah, dosis, aturan pakai (signa), dan catatan tambahan untuk item ini.
+                                Ubah obat, jumlah, aturan pakai (signa), dan catatan tambahan untuk item ini.
                               </DialogDescription>
                             </div>
                           </div>
@@ -2483,15 +2717,15 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                     setEditingItemDraft((prev) =>
                                       prev
                                         ? {
-                                            ...prev,
-                                            medicine_id: nextMedicine.medicine.id,
-                                            medicine_name: nextMedicine.medicine.name,
-                                            medicine_code: nextMedicine.medicine.code,
-                                            unit: nextMedicine.medicine.unit,
-                                            available_stock: nextMedicine.quantity,
-                                            unit_price: nextUnitPrice,
-                                            quantity: Math.min(prev.quantity, Math.max(1, nextMedicine.quantity)),
-                                          }
+                                          ...prev,
+                                          medicine_id: nextMedicine.medicine.id,
+                                          medicine_name: nextMedicine.medicine.name,
+                                          medicine_code: nextMedicine.medicine.code,
+                                          unit: nextMedicine.medicine.unit,
+                                          available_stock: nextMedicine.quantity,
+                                          unit_price: nextUnitPrice,
+                                          quantity: Math.min(prev.quantity, Math.max(1, nextMedicine.quantity)),
+                                        }
                                         : prev,
                                     );
                                   }}
@@ -2501,7 +2735,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   className="w-full"
                                 />
                               </div>
-                              <div className="space-y-1.5">
+                              <div className="space-y-1.5 md:col-span-2">
                                 <Label className="text-xs font-medium">Jumlah *</Label>
                                 <Input
                                   type="number"
@@ -2513,16 +2747,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                       prev ? { ...prev, quantity: Number(e.target.value) || 1 } : prev,
                                     )
                                   }
-                                />
-                              </div>
-                              <div className="space-y-1.5">
-                                <Label className="text-xs font-medium">Dosis *</Label>
-                                <Input
-                                  value={editingItemDraft.dosage}
-                                  onChange={(e) =>
-                                    setEditingItemDraft((prev) => (prev ? { ...prev, dosage: e.target.value } : prev))
-                                  }
-                                  placeholder="Misal: 500 mg / 1 tablet"
                                 />
                               </div>
                               <div className="space-y-1.5">
@@ -2613,7 +2837,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                 Edit Detail Racikan
                               </DialogTitle>
                               <DialogDescription className="text-xs mt-0.5">
-                                Atur kembali identitas racikan, aturan pakai, serta komponen dan dosis bahan racikan.
+                                Atur kembali identitas racikan, aturan pakai, serta komponen bahan racikan.
                               </DialogDescription>
                             </div>
                           </div>
@@ -2772,16 +2996,6 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                           <p className="text-[10px] text-muted-foreground truncate">{item.medicine_code}</p>
                                         </div>
                                         <div className="flex items-center gap-1.5 shrink-0">
-                                          <Label className="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
-                                            Dosis:
-                                          </Label>
-                                          <Input
-                                            value={item.dosage || ""}
-                                            onChange={(e) => handleEditRacikanComponentDosage(index, e.target.value)}
-                                            placeholder="Misal: 1/2 tab"
-                                            className="!h-7 w-24 sm:w-28 text-xs bg-white dark:bg-neutral-950 px-2"
-                                            autoFocus={index === editingRacikanComponents.length - 1 && !item.dosage}
-                                          />
                                           <Button
                                             type="button"
                                             variant="ghost"
@@ -2860,30 +3074,22 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                     </Dialog>
                   </section>
 
-                  {/* Section 3: Catatan untuk Farmasi */}
-                  <section className="px-4 sm:px-5 py-4 space-y-3">
-                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                      Catatan untuk Farmasi
+                  {/* Submit Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-neutral-50/40 dark:bg-neutral-900/20">
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="text-muted-foreground">Total: <strong className="font-mono text-foreground">{groupedDraftOrderItems.length} entri</strong></span>
+                      <span className="text-muted-foreground">•</span>
+                      <span className="text-muted-foreground">Estimasi: <strong className="font-mono text-foreground">{formatRupiah(orderGrandTotal)}</strong></span>
                     </div>
-                    <Textarea
-                      placeholder="Catatan atau instruksi tambahan untuk apoteker / petugas farmasi..."
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="min-h-[72px] resize-none text-xs rounded-none"
-                    />
-                  </section>
-
-                  {/* Submit Button */}
-                  <div className="flex justify-stretch sm:justify-end px-4 sm:px-5 py-3">
                     <Button
                       size="sm"
                       className="h-8 rounded-none text-xs w-full sm:w-auto"
                       disabled={
-                  submitting ||
-                  orderItems.length === 0 ||
-                  !(hasPermission("medicine_orders.create") || hasPermission("medical_records.medicine_order")) ||
-                  readOnly
-                }
+                        submitting ||
+                        orderItems.length === 0 ||
+                        !(hasPermission("medicine_orders.create") || hasPermission("medical_records.medicine_order")) ||
+                        readOnly
+                      }
                       onClick={handleSubmitOrder}
                     >
                       {submitting ? (

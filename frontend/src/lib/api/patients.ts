@@ -209,6 +209,9 @@ export interface PatientListParams {
   search?: string;
   status?: PatientStatus;
   jaminan?: InsuranceType;
+  address?: string;
+  birth_date?: string;
+  parent_name?: string;
 }
 
 export interface PatientStats {

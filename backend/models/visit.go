@@ -60,8 +60,10 @@ type Visit struct {
 	InpatientDays  int        `gorm:"default:0" json:"inpatient_days"`          // Jumlah hari rawat inap (computed)
 
 	// Relationships
-	RoomQueue *RoomQueue `gorm:"foreignKey:VisitID" json:"room_queue,omitempty"` // 1 Visit = 1 RoomQueue
-	SEP       *SEP       `gorm:"foreignKey:VisitID" json:"sep,omitempty"`        // SEP untuk visit ini (jika ada)
+	RoomQueue   *RoomQueue `gorm:"foreignKey:VisitID" json:"room_queue,omitempty"` // 1 Visit = 1 RoomQueue
+	SEP         *SEP       `gorm:"foreignKey:VisitID" json:"sep,omitempty"`        // SEP untuk visit ini (jika ada)
+	OrderRoom   *Room      `gorm:"-" json:"order_room,omitempty"`                  // Ruangan asal order (farmasi/lab/radiologi)
+	OrderDoctor *Employee  `gorm:"-" json:"order_doctor,omitempty"`                // Dokter pengorder (farmasi/lab/radiologi)
 }
 
 // TableName specifies the table name for Visit

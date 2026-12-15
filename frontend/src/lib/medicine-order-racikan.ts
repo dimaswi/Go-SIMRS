@@ -90,7 +90,7 @@ export function groupMedicineOrderItems<T extends MedicineOrderItemWithRacikan>(
         key: racikanGroup,
         type: "racikan",
         racikanGroup,
-        racikanName: item.racikan_name || "Racikan",
+        racikanName: item.racikan_name || "",
         racikanType: item.racikan_type || "",
         racikanQty: item.racikan_qty || 0,
         racikanUnit: item.racikan_unit || "",

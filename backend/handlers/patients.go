@@ -22,6 +22,9 @@ func GetPatients(c *gin.Context) {
 	search := c.Query("search")
 	status := c.Query("status")
 	jaminan := c.Query("jaminan")
+	address := c.Query("address")
+	birthDate := c.Query("birth_date")
+	parentName := c.Query("parent_name")
 
 	offset := (page - 1) * limit
 
@@ -44,6 +47,37 @@ func GetPatients(c *gin.Context) {
 	// Apply jaminan filter
 	if jaminan != "" {
 		query = query.Where("jenis_jaminan = ?", jaminan)
+	}
+
+	// Apply address filter across all KTP & domisili address fields
+	if address != "" {
+		ns := database.DB.NamingStrategy
+		rtKTPCol := ns.ColumnName("", "RTKTP")
+		rwKTPCol := ns.ColumnName("", "RWKTP")
+		rtDomCol := ns.ColumnName("", "RTDomisili")
+		rwDomCol := ns.ColumnName("", "RWDomisili")
+
+		fullAddrExpr := "LOWER(CONCAT_WS(' ', alamat_ktp, " + rtKTPCol + ", " + rwKTPCol + ", kelurahan_ktp, kecamatan_ktp, kota_ktp, provinsi_ktp, alamat_domisili, " + rtDomCol + ", " + rwDomCol + ", kelurahan_domisili, kecamatan_domisili, kota_domisili, provinsi_domisili))"
+		for _, token := range strings.Fields(strings.ToLower(address)) {
+			tokenPattern := "%" + token + "%"
+			query = query.Where(fullAddrExpr+" LIKE ?", tokenPattern)
+		}
+	}
+
+	// Apply birth date filter
+	if birthDate != "" {
+		if parsedDate, err := ParseLocalDate(birthDate); err == nil {
+			query = query.Where("tanggal_lahir = ?", parsedDate)
+		}
+	}
+
+	// Apply parent / penanggung jawab name filter
+	if parentName != "" {
+		parentPattern := "%" + strings.ToLower(parentName) + "%"
+		query = query.Where(
+			"LOWER(nama_ayah) LIKE ? OR LOWER(nama_ibu) LIKE ? OR LOWER(nama_penanggung_jawab) LIKE ?",
+			parentPattern, parentPattern, parentPattern,
+		)
 	}
 
 	// Count total

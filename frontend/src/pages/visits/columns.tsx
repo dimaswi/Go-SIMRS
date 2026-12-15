@@ -65,6 +65,42 @@ interface Visit {
     id: number;
     nama_lengkap: string;
   };
+  order_room?: {
+    id: number;
+    code: string;
+    name: string;
+    service_type?: string;
+    room_type?: string;
+  };
+  order_doctor?: {
+    id: number;
+    nama_lengkap: string;
+  };
+  referral_visit?: {
+    id: number;
+    room?: {
+      id: number;
+      code: string;
+      name: string;
+      service_type?: string;
+      room_type?: string;
+    };
+    bed?: {
+      id: number;
+      bed_number: string;
+      status: string;
+      room_unit?: {
+        id: number;
+        code?: string;
+        name?: string;
+        class?: string;
+      };
+    };
+    doctor?: {
+      id: number;
+      nama_lengkap: string;
+    };
+  };
   room_queue?: {
     id: number;
     queue_number: string;
@@ -74,6 +110,7 @@ interface Visit {
 }
 
 interface CreateColumnsProps {
+  activeTab?: string;
   onCallQueue: (visit: Visit) => void;
   onRecallQueue: (visit: Visit) => void;
   onAcceptPatient: (visit: Visit) => void;
@@ -202,6 +239,7 @@ const getVisitCategoryBadge = (visit: Visit) => {
 };
 
 export const createVisitColumns = ({
+  activeTab,
   onCallQueue,
   onRecallQueue,
   onAcceptPatient,
@@ -215,19 +253,34 @@ export const createVisitColumns = ({
   hasAcceptPermission,
   hasViewPermission,
   hasCancelPermission,
-}: CreateColumnsProps): ColumnDef<Visit>[] => [
+}: CreateColumnsProps): ColumnDef<Visit>[] => {
+  const isSupportOrderTab =
+    activeTab === "pharmacy" || activeTab === "lab" || activeTab === "radiology";
+
+  const isSupportOrderVisit = (visit: Visit) => {
+    const serviceType = (visit.room?.service_type || "").toLowerCase();
+    const roomType = (visit.room?.room_type || "").toLowerCase();
+    return (
+      visit.visit_type === "pharmacy" ||
+      visit.visit_type === "lab" ||
+      visit.visit_type === "radiology" ||
+      serviceType === "farmasi" ||
+      roomType.includes("laboratorium") ||
+      roomType === "radiologi"
+    );
+  };
+
+  return [
     {
       accessorKey: "room_queue.queue_number",
       header: "Antrian",
       cell: ({ row }) => {
         const queue = row.original.room_queue;
         if (!queue?.queue_number) return <span className="text-muted-foreground text-xs">-</span>;
-        
-        const isUrgent = queue.priority && queue.priority !== "normal";
-        
+
         return (
           <div className="flex flex-col gap-0.5">
-            <span className={`font-bold text-lg ${isUrgent ? 'text-destructive' : ''}`}>
+            <span className="font-bold text-lg text-foreground">
               {queue.queue_number}
             </span>
           </div>
@@ -271,9 +324,25 @@ export const createVisitColumns = ({
     },
     {
       id: "room_bed",
-      header: "Ruangan / Kamar / Bed",
+      header: isSupportOrderTab ? "Ruangan Order" : "Ruangan / Kamar / Bed",
       cell: ({ row }) => {
         const visit = row.original;
+        if (isSupportOrderVisit(visit)) {
+          const orderLocation = visit.referral_visit
+            ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).location
+            : visit.order_room?.name || "-";
+          const orderRoomClass = visit.referral_visit
+            ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).roomClass
+            : "";
+          return (
+            <div className="space-y-0.5">
+              <div className="text-sm">{orderLocation}</div>
+              {orderRoomClass && (
+                <div className="text-[11px] text-muted-foreground">{orderRoomClass}</div>
+              )}
+            </div>
+          );
+        }
         const { location, roomClass } = formatVisitRoomBed(visit);
         return (
           <div className="space-y-0.5">
@@ -287,10 +356,19 @@ export const createVisitColumns = ({
     },
     {
       accessorKey: "doctor.nama_lengkap",
-      header: "Dokter",
-      cell: ({ row }) => (
-        <div className="text-sm">{row.original.doctor?.nama_lengkap || "-"}</div>
-      ),
+      header: isSupportOrderTab ? "Dokter Order" : "Dokter",
+      cell: ({ row }) => {
+        const visit = row.original;
+        if (isSupportOrderVisit(visit)) {
+          const doctorName =
+            visit.order_doctor?.nama_lengkap ||
+            visit.referral_visit?.doctor?.nama_lengkap ||
+            visit.doctor?.nama_lengkap ||
+            "-";
+          return <div className="text-sm">{doctorName}</div>;
+        }
+        return <div className="text-sm">{visit.doctor?.nama_lengkap || "-"}</div>;
+      },
     },
     {
       id: "sep_number",
@@ -341,6 +419,41 @@ export const createVisitColumns = ({
             <span>{date.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</span>
             <span className="text-muted-foreground">{date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
+        );
+      },
+    },
+    {
+      id: "priority",
+      header: "Prioritas",
+      cell: ({ row }) => {
+        const priority = (row.original.room_queue?.priority || "normal").toLowerCase();
+        if (priority === "emergency") {
+          return (
+            <Badge
+              variant="outline"
+              className="rounded-none text-[10px] font-semibold uppercase tracking-wider bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
+            >
+              Darurat
+            </Badge>
+          );
+        }
+        if (priority === "urgent") {
+          return (
+            <Badge
+              variant="outline"
+              className="rounded-none text-[10px] font-semibold uppercase tracking-wider bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+            >
+              Mendesak
+            </Badge>
+          );
+        }
+        return (
+          <Badge
+            variant="outline"
+            className="rounded-none text-[10px] font-normal uppercase tracking-wider text-muted-foreground"
+          >
+            Normal
+          </Badge>
         );
       },
     },
@@ -511,3 +624,4 @@ export const createVisitColumns = ({
       },
     },
   ];
+};

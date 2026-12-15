@@ -184,6 +184,8 @@ interface Visit {
   visit_type: string;
   status: string;
   check_in_time?: string;
+  start_time?: string;
+  created_at?: string;
   check_out_time?: string;
   complaint?: string;
   registration?: {
@@ -487,11 +489,34 @@ export default function VisitsIndex() {
         data = data.filter((v: Visit) => v.status !== "scheduled");
       }
 
-      // Sort by check_in_time descending (newest first)
-      const sortedData = data.sort((a: Visit, b: Visit) => {
-        const timeA = a.check_in_time ? new Date(a.check_in_time).getTime() : 0;
-        const timeB = b.check_in_time ? new Date(b.check_in_time).getTime() : 0;
-        return timeB - timeA; // Descending order (newest first)
+      // Sort: active visits first (waiting/in_queue/in_progress), then completed, then cancelled;
+      // within each group, sort newest first using check_in_time -> start_time -> created_at -> id
+      const getStatusRank = (status?: string) => {
+        switch ((status || "").toLowerCase()) {
+          case "in_progress":
+          case "in_queue":
+          case "waiting":
+            return 0;
+          case "completed":
+            return 1;
+          case "cancelled":
+            return 2;
+          default:
+            return 3;
+        }
+      };
+      const getVisitTimestamp = (v: Visit) => {
+        const raw = v.check_in_time || v.start_time || v.created_at;
+        if (!raw) return 0;
+        const ts = new Date(raw).getTime();
+        return Number.isNaN(ts) ? 0 : ts;
+      };
+      const sortedData = [...data].sort((a: Visit, b: Visit) => {
+        const rankDiff = getStatusRank(a.status) - getStatusRank(b.status);
+        if (rankDiff !== 0) return rankDiff;
+        const timeDiff = getVisitTimestamp(b) - getVisitTimestamp(a);
+        if (timeDiff !== 0) return timeDiff;
+        return (b.id || 0) - (a.id || 0);
       });
 
       setVisits(sortedData);
@@ -713,6 +738,7 @@ export default function VisitsIndex() {
   };
 
   const columns = createVisitColumns({
+    activeTab,
     onCallQueue: handleCallQueue,
     onRecallQueue: handleRecallQueue,
     onAcceptPatient: handleAcceptPatient,

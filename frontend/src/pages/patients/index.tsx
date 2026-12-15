@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
 
 import { DataTable } from '@/components/ui/data-table';
@@ -11,36 +12,78 @@ import { usePermission } from '@/hooks/usePermission';
 import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { setPageTitle } from '@/lib/page-title';
-import { Loader2, Plus, Users } from 'lucide-react';
+import { Loader2, Plus, Users, Filter, X, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
 
 export default function PatientsPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [patients, setPatients] = useState<Patient[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [patientToDelete, setPatientToDelete] = useState<Patient | null>(null);
+  const [showFilters, setShowFilters] = useState(true);
+  const [birthDateFocused, setBirthDateFocused] = useState(false);
+  const [filters, setFilters] = useState({
+    address: '',
+    birthDate: '',
+    parentName: '',
+  });
 
-  const loadData = useCallback(async () => {
-    try {
-      const response = await patientsApi.getAll({ limit: 1000 });
-      setPatients(response.data || []);
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Error!",
-        description: "Gagal memuat data pasien.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const loadData = useCallback(
+    async (activeFilters: { address: string; birthDate: string; parentName: string }) => {
+      setFetching(true);
+      try {
+        const response = await patientsApi.getAll({
+          limit: 1000,
+          address: activeFilters.address || undefined,
+          birth_date: activeFilters.birthDate || undefined,
+          parent_name: activeFilters.parentName || undefined,
+        });
+        setPatients(response.data || []);
+      } catch {
+        toast({
+          variant: "destructive",
+          title: "Error!",
+          description: "Gagal memuat data pasien.",
+        });
+      } finally {
+        setInitialLoading(false);
+        setFetching(false);
+      }
+    },
+    [toast]
+  );
 
   useEffect(() => {
     setPageTitle('Pasien');
-    loadData();
+    loadData({ address: '', birthDate: '', parentName: '' });
   }, [loadData]);
+
+  const handleApplyFilters = () => {
+    loadData(filters);
+  };
+
+  const handleResetFilters = () => {
+    const emptyFilters = { address: '', birthDate: '', parentName: '' };
+    setFilters(emptyFilters);
+    loadData(emptyFilters);
+  };
+
+  const handleFilterKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleApplyFilters();
+    }
+  };
+
+  const activeFilterCount = [
+    filters.address,
+    filters.birthDate,
+    filters.parentName,
+  ].filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const confirmDelete = async () => {
     if (!patientToDelete) return;
@@ -52,8 +95,8 @@ export default function PatientsPage() {
         title: "Berhasil!",
         description: "Data pasien berhasil dihapus.",
       });
-      loadData();
-    } catch (error) {
+      loadData(filters);
+    } catch {
       toast({
         variant: "destructive",
         title: "Error!",
@@ -87,13 +130,76 @@ export default function PatientsPage() {
     canDelete: hasPermission('patients.delete'),
   });
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="flex items-center justify-center h-full">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
+
+  const inlineFilterFields = showFilters ? (
+    <>
+      <span className="hidden sm:block h-5 w-px bg-neutral-200 dark:bg-neutral-800 mx-0.5 shrink-0" />
+      <Input
+        id="master-filter-address"
+        placeholder="Alamat (RT/RW, desa, kec, kab/kota, prov)..."
+        value={filters.address}
+        onChange={(e) => setFilters((prev) => ({ ...prev, address: e.target.value }))}
+        onKeyDown={handleFilterKeyDown}
+        className="h-8 flex-[2] min-w-[200px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+      />
+      <div className="relative flex-1 min-w-[150px]">
+        {!birthDateFocused && !filters.birthDate && (
+          <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+        )}
+        <Input
+          id="master-filter-birthdate"
+          type={birthDateFocused || filters.birthDate ? 'date' : 'text'}
+          placeholder="Tanggal lahir..."
+          title="Tanggal Lahir"
+          value={filters.birthDate}
+          onFocus={() => setBirthDateFocused(true)}
+          onBlur={() => setBirthDateFocused(false)}
+          onChange={(e) => setFilters((prev) => ({ ...prev, birthDate: e.target.value }))}
+          onKeyDown={handleFilterKeyDown}
+          className={`h-8 w-full rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none ${
+            !birthDateFocused && !filters.birthDate ? 'pl-8' : ''
+          }`}
+        />
+      </div>
+      <Input
+        id="master-filter-parent"
+        placeholder="Nama orang tua / PJ..."
+        value={filters.parentName}
+        onChange={(e) => setFilters((prev) => ({ ...prev, parentName: e.target.value }))}
+        onKeyDown={handleFilterKeyDown}
+        className="h-8 flex-1 min-w-[150px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+      />
+    </>
+  ) : undefined;
+
+  const inlineFilterActions = showFilters ? (
+    <div className="flex items-center gap-1.5">
+      <Button
+        type="button"
+        size="sm"
+        onClick={handleApplyFilters}
+        className="h-8 rounded-none text-xs px-3 shadow-none"
+      >
+        Terapkan
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleResetFilters}
+        className="h-8 rounded-none text-xs px-2.5 bg-background shadow-none"
+      >
+        Reset
+      </Button>
+    </div>
+  ) : undefined;
 
   return (
     <PageShell>
@@ -103,27 +209,75 @@ export default function PatientsPage() {
         description="Kelola data pasien rumah sakit"
         count={patients.length}
         actions={
-          hasPermission('patients.create') ? (
+          <div className="flex items-center gap-2">
             <Button
-              onClick={() => navigate('/patients/create')}
+              type="button"
+              variant={showFilters || hasActiveFilters ? 'default' : 'outline'}
               size="sm"
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              onClick={() => setShowFilters((prev) => !prev)}
+              className="rounded-none h-8 px-3 text-xs font-semibold shadow-none"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Registrasi Pasien
+              <Filter className="h-3.5 w-3.5 mr-1.5" />
+              Filter
+              {hasActiveFilters && (
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-none bg-background px-1 text-[10px] font-bold text-foreground">
+                  {activeFilterCount}
+                </span>
+              )}
+              {showFilters ? (
+                <ChevronUp className="h-3.5 w-3.5 ml-1.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 ml-1.5" />
+              )}
             </Button>
-          ) : undefined
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="rounded-none h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                title="Reset semua filter"
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Reset
+              </Button>
+            )}
+            {hasPermission('patients.create') && (
+              <Button
+                onClick={() => navigate('/patients/create')}
+                size="sm"
+                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Registrasi Pasien
+              </Button>
+            )}
+          </div>
         }
       />
       <PageContent noPadding>
-        <DataTable
-          columns={columns}
-          data={patients}
-          searchPlaceholder="Cari nama, No. RM, NIK, atau No. BPJS..."
-          pageSize={10}
-          tableId="patients"
-          meta={{ onView: handleView }}
-        />
+        <div className="relative">
+          {fetching && (
+            <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
+              <div className="flex items-center gap-2 bg-background border border-neutral-200 dark:border-neutral-800 px-3 py-2 text-xs font-medium text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                Memuat data pasien...
+              </div>
+            </div>
+          )}
+          <DataTable
+            columns={columns}
+            data={patients}
+            searchPlaceholder="Cari nama, No. RM, NIK, atau No. BPJS..."
+            pageSize={10}
+            tableId="patients"
+            meta={{ onView: handleView }}
+            searchSlot={inlineFilterFields}
+            toolbarRight={inlineFilterActions}
+            hideRowCount={showFilters}
+          />
+        </div>
       </PageContent>
 
       <ConfirmDialog

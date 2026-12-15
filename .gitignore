@@ -2,6 +2,7 @@
 *.db
 *.sqlite
 *.sqlite3
+*.sql
 
 # Executables
 *.exe
@@ -47,3 +48,5 @@ images/*.*
 form/*
 backend/uploads/*
 bruno/*
+doc/erd
+doc/migration
