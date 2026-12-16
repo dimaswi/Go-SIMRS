@@ -1083,6 +1083,16 @@ func UpdateMedicineOrderItem(c *gin.Context) {
 		}
 
 		updates["medicine_id"] = *input.MedicineID
+		if !item.IsSubstituted || strings.TrimSpace(item.SubstitutedMedicine) == "" {
+			var origMed models.Medicine
+			if err := database.DB.First(&origMed, item.MedicineID).Error; err == nil && strings.TrimSpace(origMed.Name) != "" {
+				updates["is_substituted"] = true
+				updates["substituted_medicine"] = origMed.Name
+			}
+		} else if strings.EqualFold(strings.TrimSpace(medicine.Name), strings.TrimSpace(item.SubstitutedMedicine)) {
+			updates["is_substituted"] = false
+			updates["substituted_medicine"] = ""
+		}
 		if input.Unit == nil {
 			unit := strings.TrimSpace(medicine.Unit)
 			updates["unit"] = unit

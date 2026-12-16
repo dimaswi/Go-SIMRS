@@ -80,13 +80,13 @@ export function PatientCreateFormFields({
 
     const applyDefaults = async () => {
       const defaultProvince = provinces.find((p) => p.name === "JAWA TIMUR");
-      let defaultProvId = "";
-      let defaultKotaId = "";
+      let defaultProvName = "";
+      let defaultKotaName = "";
 
       if (defaultProvince) {
-        defaultProvId = defaultProvince.id;
+        defaultProvName = defaultProvince.name;
         try {
-          const resRegencies = await regionsApi.getRegencies(defaultProvId);
+          const resRegencies = await regionsApi.getRegencies(defaultProvince.id);
           const ktpRegencies = resRegencies.data.data || [];
           setRegenciesKTP(ktpRegencies);
 
@@ -94,8 +94,8 @@ export function PatientCreateFormFields({
             (r: Regency) => r.name === "KABUPATEN BOJONEGORO" || r.name === "KAB. BOJONEGORO"
           );
           if (defaultRegency) {
-            defaultKotaId = defaultRegency.id;
-            const resDistricts = await regionsApi.getDistricts(defaultKotaId);
+            defaultKotaName = defaultRegency.name;
+            const resDistricts = await regionsApi.getDistricts(defaultRegency.id);
             setDistrictsKTP(resDistricts.data.data || []);
           }
         } catch (err) {
@@ -112,8 +112,8 @@ export function PatientCreateFormFields({
 
       setFormData((prev) => ({
         ...prev,
-        provinsi_ktp: prev.provinsi_ktp || defaultProvId,
-        kota_ktp: prev.kota_ktp || defaultKotaId,
+        provinsi_ktp: prev.provinsi_ktp || defaultProvName,
+        kota_ktp: prev.kota_ktp || defaultKotaName,
         golongan_darah: prev.golongan_darah || defaultBlood,
         rhesus: prev.rhesus || defaultRhesus,
       }));
@@ -359,7 +359,7 @@ export function PatientCreateFormFields({
     data ? data.map((item) => ({ value: item.name, label: item.name })) : [];
 
   const toRegionOptions = (data: { id: string; name: string }[] | undefined) =>
-    data ? data.map((item) => ({ value: item.id, label: item.name })) : [];
+    data ? data.map((item) => ({ value: item.name, label: item.name })) : [];
 
   const handleProvinceKTPChange = async (value: string) => {
     setFormData((prev) => ({
@@ -371,7 +371,7 @@ export function PatientCreateFormFields({
     }));
     setDistrictsKTP([]);
     setVillagesKTP([]);
-    const province = provinces.find((p) => p.id === value);
+    const province = provinces.find((p) => p.name === value || p.id === value);
     if (province) {
       try {
         const res = await regionsApi.getRegencies(province.id);
@@ -390,7 +390,7 @@ export function PatientCreateFormFields({
       kelurahan_ktp: "",
     }));
     setVillagesKTP([]);
-    const regency = regenciesKTP.find((r) => r.id === value);
+    const regency = regenciesKTP.find((r) => r.name === value || r.id === value);
     if (regency) {
       try {
         const res = await regionsApi.getDistricts(regency.id);
@@ -403,7 +403,7 @@ export function PatientCreateFormFields({
 
   const handleDistrictKTPChange = async (value: string) => {
     setFormData((prev) => ({ ...prev, kecamatan_ktp: value, kelurahan_ktp: "" }));
-    const district = districtsKTP.find((d) => d.id === value);
+    const district = districtsKTP.find((d) => d.name === value || d.id === value);
     if (district) {
       try {
         const res = await regionsApi.getVillages(district.id);
@@ -424,7 +424,7 @@ export function PatientCreateFormFields({
     }));
     setDistrictsDomisili([]);
     setVillagesDomisili([]);
-    const province = provinces.find((p) => p.id === value);
+    const province = provinces.find((p) => p.name === value || p.id === value);
     if (province) {
       try {
         const res = await regionsApi.getRegencies(province.id);
@@ -443,7 +443,7 @@ export function PatientCreateFormFields({
       kelurahan_domisili: "",
     }));
     setVillagesDomisili([]);
-    const regency = regenciesDomisili.find((r) => r.id === value);
+    const regency = regenciesDomisili.find((r) => r.name === value || r.id === value);
     if (regency) {
       try {
         const res = await regionsApi.getDistricts(regency.id);
@@ -456,7 +456,7 @@ export function PatientCreateFormFields({
 
   const handleDistrictDomisiliChange = async (value: string) => {
     setFormData((prev) => ({ ...prev, kecamatan_domisili: value, kelurahan_domisili: "" }));
-    const district = districtsDomisili.find((d) => d.id === value);
+    const district = districtsDomisili.find((d) => d.name === value || d.id === value);
     if (district) {
       try {
         const res = await regionsApi.getVillages(district.id);

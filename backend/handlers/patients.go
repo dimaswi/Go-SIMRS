@@ -142,6 +142,119 @@ func enrichPatientsLastVisit(patients []models.Patient) {
 			}
 		}
 	}
+
+	resolvePatientsRegionNames(patients)
+}
+
+// resolvePatientsRegionNames batch-converts any stored numeric BPS region IDs on patients into their actual region names.
+func resolvePatientsRegionNames(patients []models.Patient) {
+	if len(patients) == 0 {
+		return
+	}
+	provSet := map[string]struct{}{}
+	regSet := map[string]struct{}{}
+	distSet := map[string]struct{}{}
+	villSet := map[string]struct{}{}
+
+	for i := range patients {
+		p := &patients[i]
+		for _, v := range []string{p.ProvinsiKTP, p.ProvinsiDomisili} {
+			if isNumericRegionCode(v) {
+				provSet[strings.TrimSpace(v)] = struct{}{}
+			}
+		}
+		for _, v := range []string{p.TempatLahir, p.KotaKTP, p.KotaDomisili} {
+			if isNumericRegionCode(v) {
+				regSet[strings.TrimSpace(v)] = struct{}{}
+			}
+		}
+		for _, v := range []string{p.KecamatanKTP, p.KecamatanDomisili} {
+			if isNumericRegionCode(v) {
+				distSet[strings.TrimSpace(v)] = struct{}{}
+			}
+		}
+		for _, v := range []string{p.KelurahanKTP, p.KelurahanDomisili} {
+			if isNumericRegionCode(v) {
+				villSet[strings.TrimSpace(v)] = struct{}{}
+			}
+		}
+	}
+
+	if len(provSet) == 0 && len(regSet) == 0 && len(distSet) == 0 && len(villSet) == 0 {
+		return
+	}
+
+	provMap := map[string]string{}
+	if len(provSet) > 0 {
+		ids := make([]string, 0, len(provSet))
+		for id := range provSet {
+			ids = append(ids, id)
+		}
+		var rows []models.Province
+		database.DB.Where("id IN ?", ids).Find(&rows)
+		for _, r := range rows {
+			provMap[r.ID] = r.Name
+		}
+	}
+
+	regMap := map[string]string{}
+	if len(regSet) > 0 {
+		ids := make([]string, 0, len(regSet))
+		for id := range regSet {
+			ids = append(ids, id)
+		}
+		var rows []models.Regency
+		database.DB.Where("id IN ?", ids).Find(&rows)
+		for _, r := range rows {
+			regMap[r.ID] = r.Name
+		}
+	}
+
+	distMap := map[string]string{}
+	if len(distSet) > 0 {
+		ids := make([]string, 0, len(distSet))
+		for id := range distSet {
+			ids = append(ids, id)
+		}
+		var rows []models.District
+		database.DB.Where("id IN ?", ids).Find(&rows)
+		for _, r := range rows {
+			distMap[r.ID] = r.Name
+		}
+	}
+
+	villMap := map[string]string{}
+	if len(villSet) > 0 {
+		ids := make([]string, 0, len(villSet))
+		for id := range villSet {
+			ids = append(ids, id)
+		}
+		var rows []models.Village
+		database.DB.Where("id IN ?", ids).Find(&rows)
+		for _, r := range rows {
+			villMap[r.ID] = r.Name
+		}
+	}
+
+	apply := func(val *string, m map[string]string) {
+		trimmed := strings.TrimSpace(*val)
+		if name, ok := m[trimmed]; ok && name != "" {
+			*val = name
+		}
+	}
+
+	for i := range patients {
+		p := &patients[i]
+		apply(&p.ProvinsiKTP, provMap)
+		apply(&p.ProvinsiDomisili, provMap)
+		apply(&p.TempatLahir, regMap)
+		apply(&p.KotaKTP, regMap)
+		apply(&p.KotaDomisili, regMap)
+		apply(&p.KecamatanKTP, distMap)
+		apply(&p.KecamatanDomisili, distMap)
+		apply(&p.KelurahanKTP, villMap)
+		apply(&p.KelurahanDomisili, villMap)
+	}
 }
 
 // GetPatient returns a single patient by ID
@@ -246,6 +359,7 @@ func SearchPatients(c *gin.Context) {
 		Limit(limit).
 		Find(&patients)
 
+	resolvePatientsRegionNames(patients)
 	c.JSON(http.StatusOK, gin.H{"data": patients})
 }
 
@@ -256,6 +370,11 @@ func CreatePatient(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
+	// Normalize any numeric region IDs to region names before saving
+	singleInput := []models.Patient{input}
+	resolvePatientsRegionNames(singleInput)
+	input = singleInput[0]
 
 	// Validate required fields
 	if input.NamaLengkap == "" {
@@ -340,6 +459,11 @@ func UpdatePatient(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
+	// Normalize any numeric region IDs to region names before saving
+	singleInput := []models.Patient{input}
+	resolvePatientsRegionNames(singleInput)
+	input = singleInput[0]
 
 	// Check for duplicate NIK if changed
 	if input.NIK != "" && input.NIK != patient.NIK {

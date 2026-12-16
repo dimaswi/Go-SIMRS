@@ -541,7 +541,7 @@ func printPrescriptionImpl(c *gin.Context) {
 			pdf.MultiCell(46, 3.8, medName, "", "L", false)
 
 			// Line 2: S (Signa / Aturan Pakai)
-			signaText := formatMedicineSigna(grp.item.Dosage, grp.item.Frequency, grp.item.Instructions, medName)
+			signaText := formatMedicineSigna("", grp.item.Frequency, grp.item.Instructions, medName)
 			if signaText == "" || signaText == "....... X ....... Tab/Kap/Bungkus" {
 				signaText = "-"
 			}
@@ -673,7 +673,7 @@ func printPrescriptionImpl(c *gin.Context) {
 			pdf.SetY(compY + 4.1)
 
 			// Line S (Signa / Aturan Pakai)
-			signaText := formatMedicineSigna(firstComp.Dosage, firstComp.Frequency, firstComp.Instructions, grp.racikanName)
+			signaText := formatMedicineSigna("", firstComp.Frequency, firstComp.Instructions, grp.racikanName)
 			if signaText == "" || signaText == "....... X ....... Tab/Kap/Bungkus" {
 				signaText = "-"
 			}

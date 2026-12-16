@@ -282,13 +282,13 @@ export function SEPDetailSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[720px] sm:max-w-[720px]">
-          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
+          <div className="flex flex-col border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 px-5 py-3 pr-12">
             <SheetHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
-                  <h4 className="text-base font-bold leading-tight">Detail SEP</h4>
-                  <Badge variant="outline" className="h-5 text-[10px]">SEP</Badge>
+                  <h4 className="text-sm font-bold uppercase tracking-wider leading-tight">Detail SEP</h4>
+                  <Badge variant="outline" className="h-5 rounded-none text-[10px] font-mono">SEP</Badge>
                   {getStatusBadge(sep.status)}
                 </div>
                 <p className="font-mono text-xs text-muted-foreground">{sep.no_sep}</p>
@@ -310,15 +310,15 @@ export function SEPDetailSheet({
 
             {!isEditing ? (
               /* Detail View */
-              <div className="divide-y divide-border/70">
-                <div className="px-5 py-3.5 space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <div className="px-5 py-3.5 space-y-2.5">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Informasi SEP
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-3">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
-                      <p className="mt-0.5 font-mono font-medium text-foreground">{sep.no_sep}</p>
+                      <p className="mt-0.5 font-mono font-semibold text-foreground break-all">{sep.no_sep}</p>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Tanggal SEP</span>
@@ -337,18 +337,18 @@ export function SEPDetailSheet({
                   </div>
                 </div>
 
-                <div className="px-6 py-3 space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-5 py-3.5 space-y-2.5">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Data Peserta
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-4">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu BPJS</span>
                       <p className="mt-0.5 font-mono font-medium text-foreground">{sep.no_kartu}</p>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
-                      <p className="mt-0.5 font-medium text-foreground">{sep.nama_pasien}</p>
+                      <p className="mt-0.5 font-semibold text-foreground">{sep.nama_pasien}</p>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. RM</span>
@@ -361,11 +361,11 @@ export function SEPDetailSheet({
                   </div>
                 </div>
 
-                <div className="px-6 py-3 space-y-2.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-5 py-3.5 space-y-2.5">
+                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Rujukan &amp; Layanan
                   </div>
-                  <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-3">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Rujukan</span>
                       <p className="mt-0.5 font-mono font-medium text-foreground">{sep.no_rujukan || "-"}</p>
@@ -380,8 +380,6 @@ export function SEPDetailSheet({
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Faskes Perujuk</span>
                       <p className="mt-0.5 font-medium text-foreground">{sep.nama_rujukan || sep.ppk_rujukan || "-"}</p>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3 pt-1">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Poli Tujuan</span>
                       <p className="mt-0.5 font-medium text-foreground">
@@ -405,8 +403,8 @@ export function SEPDetailSheet({
                 </div>
 
                 {sep.catatan && (
-                  <div className="px-6 py-3 space-y-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="px-5 py-3.5 space-y-1.5">
+                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
                       Catatan
                     </div>
                     <p className="text-xs leading-relaxed text-foreground">{sep.catatan}</p>

@@ -54,6 +54,19 @@ func printPatientLabelImpl(c *gin.Context) {
 	var allergyCount int64
 	database.DB.Model(&models.PatientAllergy{}).Where("patient_id = ? AND is_active = ?", patient.ID, true).Count(&allergyCount)
 
+	// Resolve BPS numeric codes (e.g. 3522080020, 3522080) to actual region names
+	isAllDigits := func(s string) bool {
+		if s == "" {
+			return false
+		}
+		for _, r := range s {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+		return true
+	}
+
 	// Build concise address (prioritize domisili, fallback to KTP)
 	addrStreet := strings.TrimSpace(patient.AlamatDomisili)
 	if addrStreet == "" {
@@ -63,9 +76,25 @@ func printPatientLabelImpl(c *gin.Context) {
 	if addrKel == "" {
 		addrKel = strings.TrimSpace(patient.KelurahanKTP)
 	}
+	if isAllDigits(addrKel) {
+		var v models.Village
+		if err := database.DB.Where("id = ?", addrKel).First(&v).Error; err == nil && strings.TrimSpace(v.Name) != "" {
+			addrKel = strings.TrimSpace(v.Name)
+		} else {
+			addrKel = ""
+		}
+	}
 	addrKec := strings.TrimSpace(patient.KecamatanDomisili)
 	if addrKec == "" {
 		addrKec = strings.TrimSpace(patient.KecamatanKTP)
+	}
+	if isAllDigits(addrKec) {
+		var d models.District
+		if err := database.DB.Where("id = ?", addrKec).First(&d).Error; err == nil && strings.TrimSpace(d.Name) != "" {
+			addrKec = strings.TrimSpace(d.Name)
+		} else {
+			addrKec = ""
+		}
 	}
 	var addrParts []string
 	if addrStreet != "" {
@@ -74,8 +103,8 @@ func printPatientLabelImpl(c *gin.Context) {
 	if addrKel != "" && !strings.Contains(strings.ToLower(addrStreet), strings.ToLower(addrKel)) {
 		addrParts = append(addrParts, addrKel)
 	}
-	if addrKec != "" && !strings.Contains(strings.ToLower(addrStreet), strings.ToLower(addrKec)) {
-		addrParts = append(addrParts, addrKec)
+	if addrKec != "" && !strings.Contains(strings.ToLower(addrStreet), strings.ToLower(addrKec)) && !strings.EqualFold(addrKel, addrKec) {
+		addrParts = append(addrParts, "Kec. "+addrKec)
 	}
 	addressText := strings.Join(addrParts, ", ")
 	if addressText == "" {
@@ -102,10 +131,10 @@ func printPatientLabelImpl(c *gin.Context) {
 			contentY := y + 0.5
 			innerW := labelWidth - 3
 
-			// Patient name (auto-fit font size so name is not truncated)
+			// Patient name (auto-fit font size so name is crisp and never truncated)
 			name := strings.TrimSpace(patient.NamaLengkap)
-			nameFontSize := 7.5
-			for _, sz := range []float64{7.5, 6.8, 6.2, 5.6, 5.0} {
+			nameFontSize := 8.5
+			for _, sz := range []float64{8.5, 7.8, 7.0, 6.4, 5.8} {
 				pdf.SetFont("Arial", "B", sz)
 				nameFontSize = sz
 				if pdf.GetStringWidth(name) <= innerW {
@@ -114,44 +143,56 @@ func printPatientLabelImpl(c *gin.Context) {
 			}
 			pdf.SetFont("Arial", "B", nameFontSize)
 			pdf.SetXY(contentX, contentY)
-			pdf.CellFormat(innerW, 3.2, name, "", 1, "", false, 0, "")
+			pdf.CellFormat(innerW, 3.5, name, "", 1, "", false, 0, "")
 
-			// No RM + Gender + Blood Type
-			gender := string(patient.JenisKelamin)
-			bloodType := string(patient.GolonganDarah)
-			if bloodType == "" {
-				bloodType = "-"
+			// No RM + Gender (+ Blood Type only if known, never overflow)
+			gender := strings.TrimSpace(string(patient.JenisKelamin))
+			bloodType := strings.TrimSpace(string(patient.GolonganDarah))
+			rmLine := fmt.Sprintf("RM: %s", patient.NoRM)
+			if gender != "" {
+				rmLine += " | " + gender
 			}
-			pdf.SetXY(contentX, contentY+3.2)
-			pdf.SetFont("Arial", "B", 6.5)
-			pdf.CellFormat(innerW, 2.8, fmt.Sprintf("RM: %s | %s | %s", patient.NoRM, gender, bloodType), "", 1, "", false, 0, "")
+			if bloodType != "" && bloodType != "-" && !strings.EqualFold(bloodType, "tidak diketahui") {
+				rmLine += " | " + bloodType
+			}
+			rmFontSize := 7.2
+			for _, sz := range []float64{7.2, 6.6, 6.0, 5.5} {
+				pdf.SetFont("Arial", "B", sz)
+				rmFontSize = sz
+				if pdf.GetStringWidth(rmLine) <= innerW {
+					break
+				}
+			}
+			pdf.SetXY(contentX, contentY+3.5)
+			pdf.SetFont("Arial", "B", rmFontSize)
+			pdf.CellFormat(innerW, 3.0, rmLine, "", 1, "", false, 0, "")
 
 			// Birth date and age
-			pdf.SetXY(contentX, contentY+6.0)
-			pdf.SetFont("Arial", "", 5.8)
+			pdf.SetXY(contentX, contentY+6.6)
+			pdf.SetFont("Arial", "", 6.5)
 			birthInfo := "-"
 			if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
 				age := calculateAgeYears(patient.TanggalLahir.Time)
 				birthInfo = fmt.Sprintf("%s (%d th)", patient.TanggalLahir.Format("02-01-2006"), age)
 			}
-			pdf.CellFormat(innerW, 2.4, birthInfo, "", 1, "", false, 0, "")
+			pdf.CellFormat(innerW, 2.6, birthInfo, "", 1, "", false, 0, "")
 
 			// Address (auto-fit font size & line height so full address fits cleanly without truncation)
-			maxAddrHeight := 8.2
+			maxAddrHeight := 7.6
 			if allergyCount > 0 {
-				maxAddrHeight = 5.2
+				maxAddrHeight = 4.8
 			}
-			addrFontSize := 5.5
-			addrLineHeight := 2.1
+			addrFontSize := 6.2
+			addrLineHeight := 2.3
 			for _, cfg := range []struct {
 				sz float64
 				lh float64
 			}{
-				{5.5, 2.1},
-				{5.0, 1.9},
-				{4.6, 1.75},
-				{4.2, 1.6},
-				{3.8, 1.45},
+				{6.2, 2.3},
+				{5.6, 2.1},
+				{5.2, 1.95},
+				{4.8, 1.8},
+				{4.4, 1.65},
 			} {
 				pdf.SetFont("Arial", "", cfg.sz)
 				lines := pdf.SplitLines([]byte(addressText), innerW)
@@ -161,7 +202,7 @@ func printPatientLabelImpl(c *gin.Context) {
 					break
 				}
 			}
-			pdf.SetXY(contentX, contentY+8.5)
+			pdf.SetXY(contentX, contentY+9.4)
 			pdf.SetFont("Arial", "", addrFontSize)
 			pdf.MultiCell(innerW, addrLineHeight, addressText, "", "L", false)
 

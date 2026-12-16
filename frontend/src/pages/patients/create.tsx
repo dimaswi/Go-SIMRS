@@ -354,20 +354,20 @@ export default function PatientCreate() {
 
       // Auto-fill defaults for Jawa Timur & Bojonegoro
       const defaultProvince = loadedProvinces.find((p: any) => p.name === "JAWA TIMUR");
-      let defaultProvId = "";
-      let defaultKotaId = "";
+      let defaultProvName = "";
+      let defaultKotaName = "";
       
       if (defaultProvince) {
-        defaultProvId = defaultProvince.id;
+        defaultProvName = defaultProvince.name;
         try {
-          const resRegencies = await regionsApi.getRegencies(defaultProvId);
+          const resRegencies = await regionsApi.getRegencies(defaultProvince.id);
           const ktpRegencies = resRegencies.data.data || [];
           setRegenciesKTP(ktpRegencies);
           
           const defaultRegency = ktpRegencies.find((r: any) => r.name === "KABUPATEN BOJONEGORO" || r.name === "KAB. BOJONEGORO");
           if (defaultRegency) {
-            defaultKotaId = defaultRegency.id;
-            const resDistricts = await regionsApi.getDistricts(defaultKotaId);
+            defaultKotaName = defaultRegency.name;
+            const resDistricts = await regionsApi.getDistricts(defaultRegency.id);
             setDistrictsKTP(resDistricts.data.data || []);
           }
         } catch (err) {
@@ -380,8 +380,8 @@ export default function PatientCreate() {
 
       setFormData(prev => ({
         ...prev,
-        provinsi_ktp: prev.provinsi_ktp || defaultProvId,
-        kota_ktp: prev.kota_ktp || defaultKotaId,
+        provinsi_ktp: prev.provinsi_ktp || defaultProvName,
+        kota_ktp: prev.kota_ktp || defaultKotaName,
         golongan_darah: prev.golongan_darah || defaultBlood,
         rhesus: prev.rhesus || defaultRhesus,
       }));
@@ -406,13 +406,13 @@ export default function PatientCreate() {
     }));
   };
 
-  // Convert regions to combobox options
+  // Convert regions to combobox options (store region name, not numeric BPS ID)
   const toRegionOptions = (
     data: { id: string; name: string }[] | undefined,
   ) => {
     if (!data) return [];
     return data.map((item) => ({
-      value: item.id,
+      value: item.name,
       label: item.name,
     }));
   };
@@ -428,7 +428,7 @@ export default function PatientCreate() {
     });
     setDistrictsKTP([]);
     setVillagesKTP([]);
-    const province = provinces.find((p) => p.id === value);
+    const province = provinces.find((p) => p.name === value || p.id === value);
     if (province) {
       try {
         const res = await regionsApi.getRegencies(province.id);
@@ -448,7 +448,7 @@ export default function PatientCreate() {
       kelurahan_ktp: "",
     });
     setVillagesKTP([]);
-    const regency = regenciesKTP.find((r) => r.id === value);
+    const regency = regenciesKTP.find((r) => r.name === value || r.id === value);
     if (regency) {
       try {
         const res = await regionsApi.getDistricts(regency.id);
@@ -462,7 +462,7 @@ export default function PatientCreate() {
   // Handle district change for KTP
   const handleDistrictKTPChange = async (value: string) => {
     setFormData({ ...formData, kecamatan_ktp: value, kelurahan_ktp: "" });
-    const district = districtsKTP.find((d) => d.id === value);
+    const district = districtsKTP.find((d) => d.name === value || d.id === value);
     if (district) {
       try {
         const res = await regionsApi.getVillages(district.id);
@@ -484,7 +484,7 @@ export default function PatientCreate() {
     });
     setDistrictsDomisili([]);
     setVillagesDomisili([]);
-    const province = provinces.find((p) => p.id === value);
+    const province = provinces.find((p) => p.name === value || p.id === value);
     if (province) {
       try {
         const res = await regionsApi.getRegencies(province.id);
@@ -504,7 +504,7 @@ export default function PatientCreate() {
       kelurahan_domisili: "",
     });
     setVillagesDomisili([]);
-    const regency = regenciesDomisili.find((r) => r.id === value);
+    const regency = regenciesDomisili.find((r) => r.name === value || r.id === value);
     if (regency) {
       try {
         const res = await regionsApi.getDistricts(regency.id);
@@ -522,7 +522,7 @@ export default function PatientCreate() {
       kecamatan_domisili: value,
       kelurahan_domisili: "",
     });
-    const district = districtsDomisili.find((d) => d.id === value);
+    const district = districtsDomisili.find((d) => d.name === value || d.id === value);
     if (district) {
       try {
         const res = await regionsApi.getVillages(district.id);

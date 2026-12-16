@@ -274,36 +274,75 @@ export function PharmacyEditPrescription({
     return `${f} ${i}`;
   };
 
+  const getDoctorItemMatch = (
+    item: MedicineOrderItem,
+    isRacikanGroup = false,
+    positionIndex = -1,
+  ): MedicineOrderItem | undefined => {
+    if (isRacikanGroup) {
+      return doctorSnapshotItems.find(
+        (d) =>
+          (item.racikan_group && d.racikan_group === item.racikan_group) ||
+          (item.racikan_name && d.racikan_name === item.racikan_name),
+      );
+    }
+
+    const isRacikanComp = item.item_type === MEDICINE_ORDER_ITEM_TYPE_RACIKAN;
+    const pool = isRacikanComp
+      ? doctorSnapshotItems.filter(
+        (d) =>
+          d.item_type === MEDICINE_ORDER_ITEM_TYPE_RACIKAN &&
+          ((item.racikan_group && d.racikan_group === item.racikan_group) ||
+            (item.racikan_name && d.racikan_name === item.racikan_name)),
+      )
+      : doctorSnapshotItems.filter((d) => d.item_type !== MEDICINE_ORDER_ITEM_TYPE_RACIKAN);
+
+    if (item.substituted_medicine) {
+      const bySub = pool.find(
+        (d) => d.medicine?.name && d.medicine.name.toLowerCase() === item.substituted_medicine!.toLowerCase(),
+      );
+      if (bySub) return bySub;
+    }
+
+    const byMedId = pool.find((d) => d.medicine_id === item.medicine_id);
+    if (byMedId) return byMedId;
+
+    if (positionIndex >= 0 && positionIndex < pool.length) {
+      return pool[positionIndex];
+    }
+
+    return undefined;
+  };
+
   const getPrescriptionDetailLines = (
     item: MedicineOrderItem,
     currentInstructions: string,
     currentFrequency: string,
     isRacikanGroup = false,
+    positionIndex = -1,
   ) => {
-    const doctorMatch = isRacikanGroup
-      ? doctorSnapshotItems.find(
-        (d) =>
-          (item.racikan_group && d.racikan_group === item.racikan_group) ||
-          (item.racikan_name && d.racikan_name === item.racikan_name),
-      )
-      : doctorSnapshotItems.find(
-        (d) =>
-          d.item_type !== MEDICINE_ORDER_ITEM_TYPE_RACIKAN &&
-          d.medicine_id === item.medicine_id,
-      );
+    const doctorMatch = getDoctorItemMatch(item, isRacikanGroup, positionIndex);
 
     const rawDoctorText = combineSignaText(doctorMatch?.frequency, doctorMatch?.instructions);
     const doctorInstruction = rawDoctorText || "-";
     const currentText = combineSignaText(currentFrequency, currentInstructions);
-    const isEdited =
-      Boolean(selectedOrder?.is_edited_by_pharmacy) ||
-      (Boolean(doctorMatch) && currentText !== rawDoctorText) ||
-      !doctorMatch;
-    const pharmacyInstruction = isEdited && currentText ? currentText : "-";
+    const pharmacyInstruction = currentText || "-";
+    const doctorMedicineName =
+      item.substituted_medicine ||
+      (doctorMatch?.medicine?.name && doctorMatch.medicine.name !== item.medicine?.name
+        ? doctorMatch.medicine.name
+        : "");
+    const doctorRacikanName =
+      isRacikanGroup && doctorMatch?.racikan_name && doctorMatch.racikan_name !== item.racikan_name
+        ? doctorMatch.racikan_name
+        : "";
 
     return {
       doctorInstruction,
       pharmacyInstruction,
+      doctorMedicineName,
+      doctorRacikanName,
+      doctorMatch,
     };
   };
 
@@ -1403,6 +1442,7 @@ export function PharmacyEditPrescription({
         groupItems.map((item, index) => {
           const row = getRowEditData(item, index);
           const payload = {
+            medicine_id: row.medicine_id || item.medicine_id,
             quantity: row.quantity,
             unit: row.unit,
             dosage: row.dosage,
@@ -1423,10 +1463,7 @@ export function PharmacyEditPrescription({
             return orderApi.updateItem(selectedOrder.id, item.id, payload);
           }
 
-          return orderApi.addItem(selectedOrder.id, {
-            medicine_id: item.medicine_id,
-            ...payload,
-          });
+          return orderApi.addItem(selectedOrder.id, payload);
         }),
       );
 
@@ -2200,11 +2237,6 @@ export function PharmacyEditPrescription({
                                             placeholder="Setelah Makan"
                                             className="!h-8 rounded-none text-xs bg-background w-full"
                                           />
-                                          {detailLines.doctorInstruction ? (
-                                            <p className="text-[10px] text-muted-foreground mt-1 truncate" title={detailLines.doctorInstruction}>
-                                              {detailLines.doctorInstruction}
-                                            </p>
-                                          ) : null}
                                         </td>
                                         <td className="py-2 px-2">
                                           <Input
@@ -2302,14 +2334,67 @@ export function PharmacyEditPrescription({
                                         const actualIndex = activeItems.findIndex((candidate) => candidate === item);
                                         const compRowKey = getRowKey(item, actualIndex);
                                         const row = getRowEditData(item, actualIndex);
-                                        const unitPrice = getUnitPrice(item);
+                                        const currentCompMedId = row.medicine_id || item.medicine_id;
+                                        const selectedCompMed = roomMedicines.find((rm) => rm.medicine.id === currentCompMedId);
+                                        const currentCompName = selectedCompMed?.medicine.name || item.medicine?.name || "Komponen";
+                                        const doctorCompMatch = getDoctorItemMatch(item, false, index);
+                                        const doctorCompMedName =
+                                          item.substituted_medicine ||
+                                          (doctorCompMatch?.medicine?.name && doctorCompMatch.medicine.name !== currentCompName
+                                            ? doctorCompMatch.medicine.name
+                                            : "");
+                                        const unitPrice = selectedCompMed
+                                          ? Number(selectedCompMed.unit_price || selectedCompMed.price || selectedCompMed.selling_price || selectedCompMed.medicine?.selling_price || 0)
+                                          : getUnitPrice(item);
+                                        const compMedicineOptions = roomMedicines
+                                          .filter(
+                                            (rm) =>
+                                              rm.medicine.id === currentCompMedId ||
+                                              !group.items.some((other) => {
+                                                if (other === item) return false;
+                                                const otherIdx = activeItems.findIndex((candidate) => candidate === other);
+                                                const otherRow = getRowEditData(other, otherIdx);
+                                                return (otherRow.medicine_id || other.medicine_id) === rm.medicine.id;
+                                              }),
+                                          )
+                                          .map((rm) => ({
+                                            value: String(rm.medicine.id),
+                                            label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                          }));
 
                                         return (
                                           <tr key={`${group.key}-${item.id || index}`} className="bg-background align-middle">
                                             <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
                                               <div className="flex items-center gap-1.5 min-w-0">
                                                 <span className="text-muted-foreground text-[11px] shrink-0">└</span>
-                                                <span className="truncate text-foreground">{item.medicine?.name || "Komponen"}</span>
+                                                {isRowEditing ? (
+                                                  <div className="min-w-0 flex-1">
+                                                    <Combobox
+                                                      options={compMedicineOptions}
+                                                      value={currentCompMedId ? String(currentCompMedId) : ""}
+                                                      onValueChange={(value) => {
+                                                        const nextMed = roomMedicines.find((rm) => rm.medicine.id === Number(value));
+                                                        updateRowEdit(compRowKey, "medicine_id", Number(value));
+                                                        if (nextMed?.medicine.unit) {
+                                                          updateRowEdit(compRowKey, "unit", nextMed.medicine.unit);
+                                                        }
+                                                      }}
+                                                      placeholder="Cari & pilih obat..."
+                                                      searchPlaceholder="Cari bahan obat..."
+                                                      emptyText="Obat tidak ditemukan"
+                                                      className="!h-7 rounded-none text-xs w-full"
+                                                    />
+                                                  </div>
+                                                ) : (
+                                                  <div className="min-w-0">
+                                                    <span className="truncate text-foreground block">{currentCompName}</span>
+                                                    {doctorCompMedName && doctorCompMedName !== currentCompName ? (
+                                                      <span className="text-[11px] text-muted-foreground truncate block">
+                                                        {doctorCompMedName}
+                                                      </span>
+                                                    ) : null}
+                                                  </div>
+                                                )}
                                               </div>
                                             </td>
                                             <td className="py-1.5 px-2">
@@ -2328,15 +2413,12 @@ export function PharmacyEditPrescription({
                                             </td>
                                             <td colSpan={3} className="py-1.5 px-2">
                                               {isRowEditing ? (
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0">Dosis:</span>
-                                                  <Input
-                                                    value={row.dosage || ""}
-                                                    onChange={(e) => updateRowEdit(compRowKey, "dosage", e.target.value)}
-                                                    placeholder="Mis. 400mg"
-                                                    className="!h-7 max-w-[160px] rounded-none text-xs"
-                                                  />
-                                                </div>
+                                                <Input
+                                                  value={row.dosage || ""}
+                                                  onChange={(e) => updateRowEdit(compRowKey, "dosage", e.target.value)}
+                                                  placeholder="Dosis..."
+                                                  className="!h-7 max-w-[160px] rounded-none text-xs"
+                                                />
                                               ) : row.dosage ? (
                                                 <span className="text-xs text-muted-foreground">
                                                   <span className="text-[10px] font-semibold uppercase tracking-wider mr-1">Dosis:</span>
@@ -2416,11 +2498,15 @@ export function PharmacyEditPrescription({
                             const itemDisabled = Boolean(item.dispensed_qty) && item.dispensed_qty > 0;
                             const editKey = `item-${item.id || groupIndex}`;
                             const isRowEditing = Boolean(editingInlineKeys[editKey]) && canModify && !itemDisabled;
+                            const nonRacikanPosition = activeItems
+                              .filter((candidate) => candidate.item_type !== MEDICINE_ORDER_ITEM_TYPE_RACIKAN)
+                              .findIndex((candidate) => candidate === item);
                             const detailLines = getPrescriptionDetailLines(
                               item,
                               row.instructions,
                               row.frequency,
                               false,
+                              nonRacikanPosition,
                             );
                             const rowMedicineOptions = roomMedicines
                               .filter(
@@ -2453,7 +2539,12 @@ export function PharmacyEditPrescription({
                                       className="!h-8 rounded-none text-xs w-full"
                                     />
                                   ) : (
-                                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{item.medicine?.name || "Obat"}</p>
+                                    <div className="min-w-0">
+                                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{item.medicine?.name || "Obat"}</p>
+                                      {detailLines.doctorMedicineName && detailLines.doctorMedicineName !== item.medicine?.name ? (
+                                        <p className="text-[11px] text-muted-foreground truncate">{detailLines.doctorMedicineName}</p>
+                                      ) : null}
+                                    </div>
                                   )}
                                 </td>
                                 <td className="py-2 px-2">
@@ -2772,26 +2863,23 @@ export function PharmacyEditPrescription({
                                     />
                                   </td>
                                   <td colSpan={3} className="py-1.5 px-2">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0">Dosis:</span>
-                                    <Input
-                                      value={comp.dosage || ""}
-                                      onChange={(e) =>
-                                        setInlineNewRacikan((prev) =>
-                                          prev
-                                            ? {
-                                                ...prev,
-                                                components: prev.components.map((c, idx) =>
-                                                  idx === compIdx ? { ...c, dosage: e.target.value } : c,
-                                                ),
-                                              }
-                                            : prev,
-                                        )
-                                      }
-                                      placeholder="Mis. 400mg"
-                                      className="!h-7 max-w-[160px] rounded-none text-xs"
-                                    />
-                                  </div>
+                                  <Input
+                                    value={comp.dosage || ""}
+                                    onChange={(e) =>
+                                      setInlineNewRacikan((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              components: prev.components.map((c, idx) =>
+                                                idx === compIdx ? { ...c, dosage: e.target.value } : c,
+                                              ),
+                                            }
+                                          : prev,
+                                      )
+                                    }
+                                    placeholder="Dosis..."
+                                    className="!h-7 max-w-[160px] rounded-none text-xs"
+                                  />
                                 </td>
                                   <td className="py-1.5 px-2.5 text-right font-mono text-[11px]">{formatRupiah(comp.quantity * compPrice)}</td>
                                   <td className="py-1.5 px-2 text-center">

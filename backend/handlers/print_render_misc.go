@@ -647,20 +647,20 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 			textWidth = contentWidth - (logoWidth + 4.0)
 		}
 
-		hospitalTitle := hospitalInfo.Name
+		hospitalTitle := strings.TrimSpace(hospitalInfo.Name)
 		if hospitalTitle == "" {
-			hospitalTitle = "KLINIK KEDUNGADEM"
+			hospitalTitle = "Klinik Rawat Inap Utama\nMuhammadiyah Kedungadem"
+		} else if strings.EqualFold(hospitalTitle, "Klinik Rawat Inap Utama Muhammadiyah Kedungadem") {
+			hospitalTitle = "Klinik Rawat Inap Utama\nMuhammadiyah Kedungadem"
+		} else if idx := strings.Index(strings.ToLower(hospitalTitle), " muhammadiyah"); idx > 0 {
+			hospitalTitle = strings.TrimSpace(hospitalTitle[:idx]) + "\n" + strings.TrimSpace(hospitalTitle[idx:])
 		}
 
-		titleFontSize := 8.0
-		titleLineH := 3.0
-		if len(hospitalTitle) > 30 {
-			titleFontSize = 7.5
-			titleLineH = 2.8
-		}
+		titleFontSize := 8.5
+		titleLineH := 3.2
 
 		pdf.SetFont("Arial", "B", titleFontSize)
-		pdf.SetXY(textStartX, marginT+1.0)
+		pdf.SetXY(textStartX, marginT+0.8)
 		pdf.MultiCell(textWidth, titleLineH, strings.ToUpper(hospitalTitle), "", "C", false)
 
 		address := hospitalInfo.Address
@@ -679,9 +679,9 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 			}
 		}
 		if address != "" {
-			pdf.SetFont("Arial", "", 4.8)
+			pdf.SetFont("Arial", "", 5.5)
 			pdf.SetXY(textStartX, pdf.GetY()+0.2)
-			pdf.MultiCell(textWidth, 2.0, address, "", "C", false)
+			pdf.MultiCell(textWidth, 2.2, address, "", "C", false)
 		}
 
 		// Horizontal Divider under KOP (ensuring divider line is placed below all header text)
@@ -700,9 +700,9 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		if item.MedicineOrder != nil && !item.MedicineOrder.CreatedAt.IsZero() {
 			orderDateStr = item.MedicineOrder.CreatedAt.Format("02/01/2006")
 		}
-		pdf.SetFont("Arial", "", 7)
+		pdf.SetFont("Arial", "", 8)
 		pdf.SetXY(marginL+contentWidth-45.0, contentY)
-		pdf.CellFormat(43.0, 3.5, "Tgl: "+orderDateStr, "", 0, "R", false, 0, "")
+		pdf.CellFormat(43.0, 4.0, "Tgl: "+orderDateStr, "", 0, "R", false, 0, "")
 
 		// Medicine & Qty preparation
 		medicineName := "-"
@@ -719,21 +719,14 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		}
 
 		qty := item.Quantity
-		unit := item.Unit
 		if group.IsRacikan {
 			if group.RacikanQty > 0 {
 				qty = group.RacikanQty
 			}
-			if group.RacikanUnit != "" {
-				unit = group.RacikanUnit
-			}
 		} else if item.ItemType == models.MedicineOrderItemTypeRacikan && item.RacikanQty > 0 {
 			qty = item.RacikanQty
-			if item.RacikanUnit != "" {
-				unit = item.RacikanUnit
-			}
 		}
-		qtyInfo := fmt.Sprintf("%s %s", formatNumber(float64(qty)), unit)
+		qtyInfo := formatNumber(float64(qty))
 
 		// Expired Date (ED)
 		edStr := "-"
@@ -796,88 +789,80 @@ func generateMedicineLabelPDFImpl(items []models.MedicineOrderItem, patientName,
 		}
 
 		textX := marginL + 2.5
+		labelW := 21.5
+		colonW := 2.5
+		valX := textX + labelW + colonW
+		valW := contentWidth - (labelW + colonW + 5.0)
 
 		// Row 1: Nama
-		pdf.SetFont("Arial", "", 7.5)
+		pdf.SetFont("Arial", "", 8.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(16, 3.5, "Nama", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.5, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 7.5)
-		pdf.CellFormat(36, 3.5, truncateString(patientName, 32), "", 1, "L", false, 0, "")
+		pdf.CellFormat(labelW, 4.2, "Nama", "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(38, 4.2, truncateString(patientName, 26), "", 1, "L", false, 0, "")
 
 		// Row 2: No. RM
-		contentY += 3.8
-		pdf.SetFont("Arial", "", 7.5)
+		contentY += 4.4
+		pdf.SetFont("Arial", "", 8.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(16, 3.5, "No. RM", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.5, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 7.5)
-		pdf.CellFormat(36, 3.5, noRM, "", 1, "L", false, 0, "")
+		pdf.CellFormat(labelW, 4.2, "No. RM", "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(38, 4.2, noRM, "", 1, "L", false, 0, "")
 
 		// Row 3: Obat
-		contentY += 3.8
-		pdf.SetFont("Arial", "", 7.5)
+		contentY += 4.4
+		pdf.SetFont("Arial", "", 8.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(16, 3.8, "Obat", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.8, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 8)
-		pdf.MultiCell(contentWidth-21.0, 3.8, truncateString(medicineName, 55), "", "L", false)
-		if pdf.GetY() > contentY+3.8 {
+		pdf.CellFormat(labelW, 4.2, "Obat", "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetXY(valX, contentY)
+		pdf.MultiCell(valW, 4.2, truncateString(medicineName, 50), "", "L", false)
+		if pdf.GetY() > contentY+4.2 {
 			contentY = pdf.GetY()
 		} else {
-			contentY += 3.8
+			contentY += 4.2
 		}
 
 		// Row 4: Jumlah & ED
 		contentY += 0.3
-		pdf.SetFont("Arial", "", 7.5)
+		pdf.SetFont("Arial", "", 8.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(16, 3.5, "Jumlah", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.5, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 7.5)
-		pdf.CellFormat(26, 3.5, qtyInfo, "", 0, "L", false, 0, "")
+		pdf.CellFormat(labelW, 4.2, "Jumlah", "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(22, 4.2, qtyInfo, "", 0, "L", false, 0, "")
 
-		pdf.SetFont("Arial", "", 7.5)
-		pdf.SetXY(52.0, contentY)
-		pdf.CellFormat(8, 3.5, "ED", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.5, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 7.5)
-		pdf.CellFormat(32, 3.5, edStr, "", 1, "L", false, 0, "")
+		pdf.SetFont("Arial", "", 8.5)
+		pdf.SetXY(54.0, contentY)
+		pdf.CellFormat(6.5, 4.2, "ED", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2.5, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.CellFormat(32, 4.2, edStr, "", 1, "L", false, 0, "")
 
-		// Separator line before Aturan Pakai
+		// Row 5: Aturan Pakai (sejajar, tanpa separator)
 		ketText := strings.TrimSpace(item.Notes)
 		if ketText == "" {
 			ketText = strings.TrimSpace(item.Duration)
 		}
-		maxLineY := 37.5
-		if ketText != "" {
-			maxLineY = 34.5
-		}
-		lineY := contentY + 3.2
-		if lineY > maxLineY {
-			lineY = maxLineY
-		}
-		contentY = lineY
-		pdf.SetLineWidth(0.15)
-		pdf.Line(marginL+2.0, contentY, marginL+contentWidth-2.0, contentY)
-
-		// Row 5: Aturan Pakai -> Signa 1 (atas) & Signa 2 (bawah) di samping kanan
-		contentY += 0.8
-		pdf.SetFont("Arial", "B", 7.5)
+		contentY += 4.4
+		pdf.SetFont("Arial", "", 8.5)
 		pdf.SetXY(textX, contentY)
-		pdf.CellFormat(21, 3.8, "Aturan Pakai", "", 0, "L", false, 0, "")
-		pdf.CellFormat(2.5, 3.8, ":", "", 0, "C", false, 0, "")
-		pdf.SetFont("Arial", "B", 8.5)
-		pdf.SetXY(textX+23.5, contentY)
+		pdf.CellFormat(labelW, 4.2, "Aturan Pakai", "", 0, "L", false, 0, "")
+		pdf.CellFormat(colonW, 4.2, ":", "", 0, "C", false, 0, "")
+		pdf.SetFont("Arial", "B", 9.5)
+		pdf.SetXY(valX, contentY)
 		signaDisplay := signa1
 		if signa2 != "" {
 			signaDisplay = signa1 + "\n" + signa2
 		}
-		pdf.MultiCell(contentWidth-26.0, 3.8, signaDisplay, "", "L", false)
+		pdf.MultiCell(valW, 4.2, signaDisplay, "", "L", false)
 		if ketText != "" {
-			pdf.SetFont("Arial", "", 6.8)
-			pdf.SetXY(textX, pdf.GetY()+0.3)
-			pdf.MultiCell(contentWidth-5.0, 3.0, ketText, "", "L", false)
+			pdf.SetFont("Arial", "", 7.5)
+			pdf.SetXY(valX, pdf.GetY()+0.3)
+			pdf.MultiCell(valW, 3.4, ketText, "", "L", false)
 		}
 	}
 

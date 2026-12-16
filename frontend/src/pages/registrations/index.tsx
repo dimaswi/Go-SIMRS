@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -196,6 +196,14 @@ export default function RegistrationIndex() {
   const [scheduledTodayCount, setScheduledTodayCount] = useState(0);
   const [editPaymentReg, setEditPaymentReg] = useState<Registration | null>(null);
   const [bpjsDocModalReg, setBpjsDocModalReg] = useState<Registration | null>(null);
+  const returnToBpjsModalRegRef = useRef<Registration | null>(null);
+  const reopenBpjsDocModalIfNeeded = useCallback(() => {
+    const target = returnToBpjsModalRegRef.current;
+    if (target) {
+      returnToBpjsModalRegRef.current = null;
+      setBpjsDocModalReg(target);
+    }
+  }, []);
   const [admissionRequests, setAdmissionRequests] = useState<AdmissionRequest[]>([]);
   const [pendingAdmissionCount, setPendingAdmissionCount] = useState(0);
   const [journeyDialogOpen, setJourneyDialogOpen] = useState(false);
@@ -975,6 +983,7 @@ export default function RegistrationIndex() {
       setSpriDetailOpen(false);
       setSpriDetailData(null);
       setSpriIsEditing(false);
+      reopenBpjsDocModalIfNeeded();
       toast({
         title: "Berhasil",
         description: "SPRI berhasil dihapus.",
@@ -1888,6 +1897,7 @@ export default function RegistrationIndex() {
                 actionVariant: sepInitialNo ? "outline" : "default",
                 assignPlaceholder: "Tempel nomor SEP UGD / Rawat Jalan...",
                 onAction: () => {
+                  returnToBpjsModalRegRef.current = reg;
                   setBpjsDocModalReg(null);
                   setBpjsAssignTarget(null);
                   setBpjsAssignNumber("");
@@ -1921,6 +1931,7 @@ export default function RegistrationIndex() {
                 actionVariant: hasBpjsSpri ? "outline" : "default",
                 assignPlaceholder: "Tempel nomor SPRI dari VClaim...",
                 onAction: () => {
+                  returnToBpjsModalRegRef.current = reg;
                   setBpjsDocModalReg(null);
                   setBpjsAssignTarget(null);
                   setBpjsAssignNumber("");
@@ -1951,6 +1962,7 @@ export default function RegistrationIndex() {
                 actionDisabled: !sepRanapNo && !spriData,
                 assignPlaceholder: "Tempel nomor SEP Rawat Inap...",
                 onAction: () => {
+                  returnToBpjsModalRegRef.current = reg;
                   setBpjsDocModalReg(null);
                   setBpjsAssignTarget(null);
                   setBpjsAssignNumber("");
@@ -1967,31 +1979,29 @@ export default function RegistrationIndex() {
 
             return (
               <>
-                {/* Clean Monochrome Header */}
-                <DialogHeader className="px-5 py-4 border-b bg-background space-y-1.5 text-left">
-                  <div className="flex items-center justify-between gap-3 pr-6">
+                {/* Compact Monochrome Header */}
+                <DialogHeader className="px-4 py-2.5 border-b bg-neutral-50/60 dark:bg-neutral-900/30 space-y-0 text-left">
+                  <div className="flex items-center justify-between gap-2 pr-7">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-8 w-8 shrink-0 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center text-foreground">
-                        <Shield className="h-4 w-4" />
+                      <div className="h-7 w-7 shrink-0 border border-neutral-200 dark:border-neutral-800 bg-background flex items-center justify-center text-foreground">
+                        <Shield className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
-                          Dokumen BPJS
-                        </DialogTitle>
-                        <DialogDescription className="text-xs text-muted-foreground truncate">
+                        <div className="flex items-center gap-2">
+                          <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
+                            Dokumen BPJS
+                          </DialogTitle>
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground">
+                            {completedCount}/{steps.length} Terbit
+                          </span>
+                        </div>
+                        <DialogDescription className="text-[11px] text-muted-foreground truncate mt-0.5">
                           <span className="font-medium text-foreground">{patientName}</span> • RM{" "}
-                          <span className="font-mono">{patientRM}</span>
+                          <span className="font-mono">{patientRM}</span> •{" "}
+                          <span className="font-mono text-foreground">{reg.registration_number}</span> • {routeLabel}
                         </DialogDescription>
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                      {completedCount}/{steps.length} Terbit
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground pt-0.5">
-                    <span className="font-mono text-foreground">{reg.registration_number}</span>
-                    <span>•</span>
-                    <span>{routeLabel}</span>
                   </div>
                 </DialogHeader>
 
@@ -2302,235 +2312,239 @@ export default function RegistrationIndex() {
             setSpriDetailData(null);
             setSpriIsEditing(false);
             setSpriDeleteDialogOpen(false);
+            reopenBpjsDocModalIfNeeded();
           }
         }}
       >
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-4 py-2">
-            <SheetHeader className="flex flex-row items-end justify-between pr-8 space-y-0">
-              <div className="space-y-1 text-left">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
+          <div className="flex flex-col border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 px-5 py-3 pr-12">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
-                  <h4 className="text-xl font-bold">Detail SPRI</h4>
-                  <Badge variant="outline">SPRI</Badge>
+                  <h4 className="text-sm font-bold uppercase tracking-wider leading-tight">Detail SPRI</h4>
+                  <Badge variant="outline" className="h-5 rounded-none text-[10px] font-mono">SPRI</Badge>
                   {getSpriStatusBadge(spriDetailData?.status)}
                 </div>
-                <p className="text-muted-foreground">{spriDetailData?.no_spri || "-"}</p>
+                <p className="font-mono text-xs text-muted-foreground">{spriDetailData?.no_spri || "-"}</p>
               </div>
             </SheetHeader>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-2">
+          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
             {spriDetailData?.status === "cancelled" && (
-              <BPJSStatePanel
-                tone="danger"
-                title="SPRI ini telah dibatalkan"
-                description="Dokumen tidak dapat digunakan lagi untuk pembuatan SEP rawat inap."
-              />
+              <div className="px-5 py-3">
+                <BPJSStatePanel
+                  tone="danger"
+                  title="SPRI ini telah dibatalkan"
+                  description="Dokumen tidak dapat digunakan lagi untuk pembuatan SEP rawat inap."
+                />
+              </div>
             )}
 
-            <div className="grid gap-2 mt-2">
-              <div className="space-y-2">
-                <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-4 border rounded-md bg-background p-4 text-sm">
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground text-xs block mb-1">No. SPRI</span>
-                      <p className="font-mono font-medium text-foreground">{spriDetailData?.no_spri || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Status</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.status || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Sumber</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.is_bpjs ? "BPJS" : "Lokal"}</p>
-                    </div>
-
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground text-xs block mb-1">Tgl Rencana Kontrol</span>
-                      <p className="font-medium text-foreground">
-                        {spriDetailData?.tgl_rencana_kontrol
-                          ? format(new Date(spriDetailData.tgl_rencana_kontrol), "dd MMM yyyy", { locale: idLocale })
-                          : "-"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">User Buat</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.user_buat || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Dibuat</span>
-                      <p className="font-medium text-foreground">
-                        {spriDetailData?.created_at
-                          ? format(new Date(spriDetailData.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })
-                          : "-"}
-                      </p>
-                    </div>
-
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground text-xs block mb-1">Diupdate</span>
-                      <p className="font-medium text-foreground">
-                        {spriDetailData?.updated_at
-                          ? format(new Date(spriDetailData.updated_at), "dd MMM yyyy HH:mm", { locale: idLocale })
-                          : "-"}
-                      </p>
-                    </div>
-
-                    <div className="col-span-2 border-t pt-3 mt-1">
-                      <span className="text-muted-foreground text-xs block mb-1">Nama Peserta</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.nama || "-"}</p>
-                    </div>
-
-                    <div className="col-span-2">
-                      <span className="text-muted-foreground text-xs block mb-1">No. Kartu BPJS</span>
-                      <p className="font-mono font-medium text-foreground">{spriDetailData?.no_kartu || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Jenis Kelamin</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.kelamin || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Tgl Lahir</span>
-                      <p className="font-medium text-foreground">{spriDetailData?.tgl_lahir || "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Patient ID</span>
-                      <p className="font-mono font-medium text-foreground">{spriDetailData?.patient_id ? String(spriDetailData.patient_id) : "-"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-muted-foreground text-xs block mb-1">Registration ID</span>
-                      <p className="font-mono font-medium text-foreground">{spriDetailData?.registration_id ? String(spriDetailData.registration_id) : "-"}</p>
-                    </div>
-
-                    {!spriIsEditing && (
-                      <>
-                        <div className="col-span-2 border-t pt-3 mt-1">
-                          <span className="text-muted-foreground text-xs block mb-1">Poli Kontrol</span>
-                          <p className="font-medium text-foreground">
-                            {spriDetailData?.nama_poli || "-"}
-                            {spriDetailData?.kode_poli ? ` (${spriDetailData.kode_poli})` : ""}
-                          </p>
-                        </div>
-
-                        <div className="col-span-2">
-                          <span className="text-muted-foreground text-xs block mb-1">Dokter DPJP</span>
-                          <p className="font-medium text-foreground">
-                            {spriDetailData?.nama_dokter || "-"}
-                            {spriDetailData?.kode_dokter ? ` (${spriDetailData.kode_dokter})` : ""}
-                          </p>
-                        </div>
-
-                        <div className="col-span-2">
-                          <span className="text-muted-foreground text-xs block mb-1">Diagnosa</span>
-                          <p className="font-medium text-foreground">{spriDetailData?.nama_diagnosa || "-"}</p>
-                        </div>
-                      </>
-                    )}
-                  </div>
+            {/* Section 1: Informasi SPRI */}
+            <div className="px-5 py-3.5 space-y-2.5">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                Informasi SPRI
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SPRI</span>
+                  <p className="mt-0.5 font-mono font-semibold text-foreground break-all">{spriDetailData?.no_spri || "-"}</p>
                 </div>
-
-                {spriIsEditing && (
-                  <div className="space-y-4">
-                    <h4 className="font-semibold text-lg border-b pb-2 mt-4">Ubah Rencana Kontrol</h4>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Tanggal Perintah Rawat Inap</p>
-                        <Input
-                          type="date"
-                          value={spriEditForm.tgl_rencana_kontrol}
-                          onChange={(event) => setSpriEditForm((prev) => ({ ...prev, tgl_rencana_kontrol: event.target.value }))}
-                          className="h-9"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Diagnosa</p>
-                        <Input value={spriDetailData?.nama_diagnosa || "-"} disabled className="h-9" />
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Kode Poli</p>
-                        <Input
-                          value={spriEditForm.kode_poli}
-                          onChange={(event) => setSpriEditForm((prev) => ({ ...prev, kode_poli: event.target.value }))}
-                          className="h-9"
-                          placeholder="Masukkan kode poli"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Nama Poli</p>
-                        <Input
-                          value={spriEditForm.nama_poli}
-                          onChange={(event) => setSpriEditForm((prev) => ({ ...prev, nama_poli: event.target.value }))}
-                          className="h-9"
-                          placeholder="Masukkan nama poli"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Kode Dokter</p>
-                        <Input
-                          value={spriEditForm.kode_dokter}
-                          onChange={(event) => setSpriEditForm((prev) => ({ ...prev, kode_dokter: event.target.value }))}
-                          className="h-9"
-                          placeholder="Masukkan kode dokter"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-sm text-muted-foreground">Nama Dokter</p>
-                        <Input
-                          value={spriEditForm.nama_dokter}
-                          onChange={(event) => setSpriEditForm((prev) => ({ ...prev, nama_dokter: event.target.value }))}
-                          className="h-9"
-                          placeholder="Masukkan nama dokter"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Tgl Rencana Rawat</span>
+                  <p className="mt-0.5 font-medium text-foreground">
+                    {spriDetailData?.tgl_rencana_kontrol
+                      ? format(new Date(spriDetailData.tgl_rencana_kontrol), "dd MMM yyyy", { locale: idLocale })
+                      : "-"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Sumber</span>
+                  <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.is_bpjs ? "BPJS VClaim" : "Lokal"}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">User Buat</span>
+                  <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.user_buat || "-"}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Dibuat</span>
+                  <p className="mt-0.5 font-medium text-foreground">
+                    {spriDetailData?.created_at
+                      ? format(new Date(spriDetailData.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })
+                      : "-"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diupdate</span>
+                  <p className="mt-0.5 font-medium text-foreground">
+                    {spriDetailData?.updated_at
+                      ? format(new Date(spriDetailData.updated_at), "dd MMM yyyy HH:mm", { locale: idLocale })
+                      : "-"}
+                  </p>
+                </div>
               </div>
             </div>
+
+            {/* Section 2: Data Peserta */}
+            <div className="px-5 py-3.5 space-y-2.5">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                Data Peserta
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
+                <div className="col-span-2 sm:col-span-1">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
+                  <p className="mt-0.5 font-semibold text-foreground">{spriDetailData?.nama || "-"}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu BPJS</span>
+                  <p className="mt-0.5 font-mono font-medium text-foreground">{spriDetailData?.no_kartu || "-"}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Jenis Kelamin / Tgl Lahir</span>
+                  <p className="mt-0.5 font-medium text-foreground">
+                    {spriDetailData?.kelamin === "L" ? "Laki-laki" : spriDetailData?.kelamin === "P" ? "Perempuan" : spriDetailData?.kelamin || "-"}
+                    {spriDetailData?.tgl_lahir ? ` • ${spriDetailData.tgl_lahir}` : ""}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: Pelayanan & DPJP */}
+            {!spriIsEditing ? (
+              <div className="px-5 py-3.5 space-y-2.5">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                  Pelayanan &amp; DPJP
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Poli Tujuan</span>
+                    <p className="mt-0.5 font-medium text-foreground">
+                      {spriDetailData?.nama_poli || "-"}
+                      {spriDetailData?.kode_poli ? ` (${spriDetailData.kode_poli})` : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Dokter DPJP</span>
+                    <p className="mt-0.5 font-medium text-foreground">
+                      {spriDetailData?.nama_dokter || "-"}
+                      {spriDetailData?.kode_dokter ? ` (${spriDetailData.kode_dokter})` : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diagnosa</span>
+                    <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.nama_diagnosa || "-"}</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="px-5 py-3.5 space-y-3">
+                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                  Ubah Rencana Rawat Inap
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Tanggal Perintah Rawat Inap</p>
+                    <Input
+                      type="date"
+                      value={spriEditForm.tgl_rencana_kontrol}
+                      onChange={(event) => setSpriEditForm((prev) => ({ ...prev, tgl_rencana_kontrol: event.target.value }))}
+                      className="h-8 rounded-none text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Diagnosa</p>
+                    <Input value={spriDetailData?.nama_diagnosa || "-"} disabled className="h-8 rounded-none text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Kode Poli</p>
+                    <Input
+                      value={spriEditForm.kode_poli}
+                      onChange={(event) => setSpriEditForm((prev) => ({ ...prev, kode_poli: event.target.value }))}
+                      className="h-8 rounded-none text-xs"
+                      placeholder="Masukkan kode poli"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Nama Poli</p>
+                    <Input
+                      value={spriEditForm.nama_poli}
+                      onChange={(event) => setSpriEditForm((prev) => ({ ...prev, nama_poli: event.target.value }))}
+                      className="h-8 rounded-none text-xs"
+                      placeholder="Masukkan nama poli"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Kode Dokter</p>
+                    <Input
+                      value={spriEditForm.kode_dokter}
+                      onChange={(event) => setSpriEditForm((prev) => ({ ...prev, kode_dokter: event.target.value }))}
+                      className="h-8 rounded-none text-xs"
+                      placeholder="Masukkan kode dokter"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-muted-foreground">Nama Dokter</p>
+                    <Input
+                      value={spriEditForm.nama_dokter}
+                      onChange={(event) => setSpriEditForm((prev) => ({ ...prev, nama_dokter: event.target.value }))}
+                      className="h-8 rounded-none text-xs"
+                      placeholder="Masukkan nama dokter"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          <SheetFooter className={`${BPJS_FOOTER_CLASS} sticky bottom-0 z-20 bg-background/95 backdrop-blur`}>
+          <SheetFooter className={`${BPJS_FOOTER_CLASS} sticky bottom-0 z-20 bg-neutral-50/80 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 px-5 py-3`}>
             <div className="flex w-full items-center justify-between gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-9"
+                size="sm"
+                className="h-8 rounded-none text-xs"
                 onClick={handlePrintSPRI}
                 disabled={!spriDetailData?.id || spriPrinting || spriUpdating || spriDeleting}
               >
-                {spriPrinting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                {spriPrinting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Printer className="mr-1.5 h-3.5 w-3.5" />}
                 Cetak SPRI
               </Button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {!spriIsEditing ? (
                   <>
-                    <Button variant="outline" className="h-9" onClick={() => setSpriDetailOpen(false)}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-none text-xs"
+                      onClick={() => {
+                        setSpriDetailOpen(false);
+                        setSpriDetailData(null);
+                        setSpriIsEditing(false);
+                        reopenBpjsDocModalIfNeeded();
+                      }}
+                    >
                       Tutup
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-9"
+                      size="sm"
+                      className="h-8 rounded-none text-xs"
                       onClick={() => setSpriIsEditing(true)}
                       disabled={spriDetailData?.status === "cancelled" || spriDeleting}
                     >
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="mr-1.5 h-3.5 w-3.5" />
                       Edit SPRI
                     </Button>
                     <Button
                       variant="destructive"
-                      className="h-9"
+                      size="sm"
+                      className="h-8 rounded-none text-xs"
                       onClick={() => setSpriDeleteDialogOpen(true)}
                       disabled={spriDetailData?.status === "cancelled" || spriDeleting}
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                       Hapus SPRI
                     </Button>
                   </>
@@ -2538,15 +2552,16 @@ export default function RegistrationIndex() {
                   <>
                     <Button
                       variant="outline"
-                      className="h-9"
+                      size="sm"
+                      className="h-8 rounded-none text-xs"
                       onClick={() => setSpriIsEditing(false)}
                       disabled={spriUpdating}
                     >
-                      <X className="mr-2 h-4 w-4" />
+                      <X className="mr-1.5 h-3.5 w-3.5" />
                       Batal
                     </Button>
-                    <Button className="h-9" onClick={handleUpdateSPRI} disabled={spriUpdating}>
-                      {spriUpdating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    <Button size="sm" className="h-8 rounded-none text-xs" onClick={handleUpdateSPRI} disabled={spriUpdating}>
+                      {spriUpdating ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
                       Simpan
                     </Button>
                   </>
@@ -2575,6 +2590,7 @@ export default function RegistrationIndex() {
           if (!open) {
             setSepDetailData(null);
             setSepDetailRegId(null);
+            reopenBpjsDocModalIfNeeded();
           }
         }}
         sep={sepDetailData}
@@ -2592,6 +2608,7 @@ export default function RegistrationIndex() {
           setSepDetailData(null);
           setSepDetailRegId(null);
           loadData(true);
+          reopenBpjsDocModalIfNeeded();
         }}
       />
 
@@ -2599,7 +2616,13 @@ export default function RegistrationIndex() {
       {spriSheetReg && spriPatient && (
         <SPRIFormSheet
           open={!!spriSheetReg}
-          onOpenChange={(open) => { if (!open) { setSpriSheetReg(null); setSpriPatient(null); } }}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSpriSheetReg(null);
+              setSpriPatient(null);
+              reopenBpjsDocModalIfNeeded();
+            }
+          }}
           patient={{
             id: spriPatient.id,
             no_rm: spriPatient.no_rm,
@@ -2617,6 +2640,7 @@ export default function RegistrationIndex() {
             toast({ title: "Berhasil", description: `SPRI berhasil dibuat: ${spriData.noSPRI}` });
             setSpriSheetReg(null);
             setSpriPatient(null);
+            reopenBpjsDocModalIfNeeded();
           }}
         />
       )}
@@ -2629,6 +2653,7 @@ export default function RegistrationIndex() {
             if (!open) {
               setSepOutpatientSheetReg(null);
               setSepOutpatientPatient(null);
+              reopenBpjsDocModalIfNeeded();
             }
           }}
           patient={{
@@ -2656,6 +2681,7 @@ export default function RegistrationIndex() {
             setSepOutpatientSheetReg(null);
             setSepOutpatientPatient(null);
             loadData(true);
+            reopenBpjsDocModalIfNeeded();
           }}
         />
       )}
@@ -2664,7 +2690,13 @@ export default function RegistrationIndex() {
       {sepRanapSheetReg && sepRanapPatient && (
         <SEPFormSheet
           open={!!sepRanapSheetReg}
-          onOpenChange={(open) => { if (!open) { setSepRanapSheetReg(null); setSepRanapPatient(null); } }}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSepRanapSheetReg(null);
+              setSepRanapPatient(null);
+              reopenBpjsDocModalIfNeeded();
+            }
+          }}
           patient={{
             id: sepRanapPatient.id,
             no_rm: sepRanapPatient.no_rm,
@@ -2687,6 +2719,7 @@ export default function RegistrationIndex() {
             toast({ title: "Berhasil", description: `SEP Rawat Inap berhasil dibuat: ${noSEP}` });
             setSepRanapSheetReg(null);
             setSepRanapPatient(null);
+            reopenBpjsDocModalIfNeeded();
           }}
         />
       )}
