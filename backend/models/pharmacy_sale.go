@@ -71,10 +71,19 @@ type PharmacySaleItem struct {
 	MedicineCode string    `gorm:"size:50" json:"medicine_code,omitempty"`
 	Unit         string    `gorm:"size:50" json:"unit"`
 
+	ItemType     string `gorm:"size:20;default:'non_racikan'" json:"item_type,omitempty"`
+	RacikanGroup string `gorm:"size:64;index" json:"racikan_group,omitempty"`
+	RacikanName  string `gorm:"size:200" json:"racikan_name,omitempty"`
+	RacikanType  string `gorm:"size:100" json:"racikan_type,omitempty"`
+	RacikanQty   int    `gorm:"default:0" json:"racikan_qty,omitempty"`
+	RacikanUnit  string `gorm:"size:50" json:"racikan_unit,omitempty"`
+	Dosage       string `gorm:"size:100" json:"dosage,omitempty"`
+
 	Quantity  int     `gorm:"not null;default:1" json:"quantity"`
 	UnitPrice float64 `gorm:"type:decimal(15,2);default:0" json:"unit_price"`
 	Subtotal  float64 `gorm:"type:decimal(15,2);default:0" json:"subtotal"`
 	Signa     string  `gorm:"size:255" json:"signa,omitempty"`
+	Signa2    string  `gorm:"size:255" json:"signa2,omitempty"`
 	Notes     string  `gorm:"type:text" json:"notes,omitempty"`
 }
 

@@ -14,10 +14,18 @@ export interface PharmacySaleItem {
   medicine_name: string;
   medicine_code?: string;
   unit: string;
+  item_type?: 'non_racikan' | 'racikan' | string;
+  racikan_group?: string;
+  racikan_name?: string;
+  racikan_type?: string;
+  racikan_qty?: number;
+  racikan_unit?: string;
+  dosage?: string;
   quantity: number;
   unit_price: number;
   subtotal: number;
   signa?: string;
+  signa2?: string;
   notes?: string;
 }
 
@@ -73,9 +81,17 @@ export interface PharmacySalePayload {
   notes?: string;
   items: Array<{
     medicine_id: number;
+    item_type?: 'non_racikan' | 'racikan';
+    racikan_group?: string;
+    racikan_name?: string;
+    racikan_type?: string;
+    racikan_qty?: number;
+    racikan_unit?: string;
+    dosage?: string;
     quantity: number;
     unit_price?: number;
     signa?: string;
+    signa2?: string;
     notes?: string;
   }>;
 }

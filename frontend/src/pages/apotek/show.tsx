@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
 import { printApi } from '@/lib/api';
 import { pharmacySalesApi, type PharmacySale } from '@/lib/api/pharmacy-sales';
+import { mapSaleItemsToEntries } from './sale-items-table';
 
 const formatCurrency = (val: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
@@ -221,7 +222,8 @@ export default function ApotekSaleShow() {
                 <thead className="bg-muted/40 border-b">
                   <tr>
                     <th className="py-2.5 px-4 text-left font-semibold">Obat</th>
-                    <th className="py-2.5 px-4 text-left font-semibold">Signa / Aturan Pakai</th>
+                    <th className="py-2.5 px-4 text-left font-semibold">Signa 1</th>
+                    <th className="py-2.5 px-4 text-left font-semibold">Signa 2</th>
                     <th className="py-2.5 px-4 text-left font-semibold">Catatan</th>
                     <th className="py-2.5 px-4 text-right font-semibold">Jumlah</th>
                     <th className="py-2.5 px-4 text-right font-semibold">Harga Satuan</th>
@@ -229,25 +231,64 @@ export default function ApotekSaleShow() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {(sale.items || []).map((item) => (
-                    <tr key={item.id}>
-                      <td className="py-2.5 px-4">
-                        <p className="font-medium">{item.medicine_name}</p>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          {item.medicine_code || '-'}
-                        </p>
-                      </td>
-                      <td className="py-2.5 px-4 text-foreground">{item.signa || '-'}</td>
-                      <td className="py-2.5 px-4 text-muted-foreground">{item.notes || '-'}</td>
-                      <td className="py-2.5 px-4 text-right font-mono">{item.quantity}</td>
-                      <td className="py-2.5 px-4 text-right font-mono">{formatCurrency(item.unit_price)}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-semibold">{formatCurrency(item.subtotal)}</td>
-                    </tr>
-                  ))}
+                  {mapSaleItemsToEntries(sale.items || []).map((entry) => {
+                    if (entry.kind === 'non_racikan') {
+                      return (
+                        <tr key={entry.key}>
+                          <td className="py-2.5 px-4">
+                            <p className="font-medium">{entry.medicine_name}</p>
+                            <p className="text-[11px] text-muted-foreground font-mono">
+                              {entry.medicine_code || '-'}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-4 text-foreground">{entry.signa || '-'}</td>
+                          <td className="py-2.5 px-4 text-foreground">{entry.signa2 || '-'}</td>
+                          <td className="py-2.5 px-4 text-muted-foreground">{entry.notes || '-'}</td>
+                          <td className="py-2.5 px-4 text-right font-mono">{entry.quantity}</td>
+                          <td className="py-2.5 px-4 text-right font-mono">{formatCurrency(entry.unit_price)}</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-semibold">
+                            {formatCurrency(entry.quantity * entry.unit_price)}
+                          </td>
+                        </tr>
+                      );
+                    }
+                    const groupTotal = entry.components.reduce((sum, c) => sum + c.quantity * c.unit_price, 0);
+                    return (
+                      <Fragment key={entry.key}>
+                        <tr className="bg-muted/20">
+                          <td className="py-2.5 px-4">
+                            <p className="font-semibold">{entry.racikan_name || 'Racikan'}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {entry.racikan_type} • {entry.racikan_unit}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-4 text-foreground">{entry.signa || '-'}</td>
+                          <td className="py-2.5 px-4 text-foreground">{entry.signa2 || '-'}</td>
+                          <td className="py-2.5 px-4 text-muted-foreground">{entry.notes || '-'}</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-medium">{entry.racikan_qty}</td>
+                          <td className="py-2.5 px-4 text-right font-mono text-muted-foreground">-</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-semibold">{formatCurrency(groupTotal)}</td>
+                        </tr>
+                        {entry.components.map((comp, ci) => (
+                          <tr key={`${entry.key}-c-${ci}`}>
+                            <td className="py-1.5 px-4 pl-8 text-muted-foreground">
+                              └ <span className="text-foreground">{comp.medicine_name}</span>
+                            </td>
+                            <td colSpan={3} className="py-1.5 px-4 text-muted-foreground">
+                              {comp.dosage ? `Dosis: ${comp.dosage}` : '-'}
+                            </td>
+                            <td className="py-1.5 px-4 text-right font-mono">{comp.quantity}</td>
+                            <td className="py-1.5 px-4 text-right font-mono">{formatCurrency(comp.unit_price)}</td>
+                            <td className="py-1.5 px-4 text-right font-mono">{formatCurrency(comp.quantity * comp.unit_price)}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
                 <tfoot className="bg-muted/30 border-t">
                   <tr>
-                    <td colSpan={5} className="py-3 px-4 text-right font-semibold">Total Tagihan</td>
+                    <td colSpan={6} className="py-3 px-4 text-right font-semibold">Total Tagihan</td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-sm">{formatCurrency(sale.total_amount)}</td>
                   </tr>
                 </tfoot>

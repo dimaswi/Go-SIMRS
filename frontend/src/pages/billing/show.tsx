@@ -1861,13 +1861,13 @@ export default function BillingShow() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {roundingPresets.map((preset) => {
-                      const target = Math.round(baseBeforeAdjust / preset.step) * preset.step;
+                      const target = Math.ceil(baseBeforeAdjust / preset.step) * preset.step;
                       const diff = target - baseBeforeAdjust;
                       const isActive = adjustAmount === diff && diff !== 0;
                       const diffLabel =
                         diff === 0
                           ? 'Sudah bulat'
-                          : `${diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(diff))}`;
+                          : `+${formatCurrency(diff)}`;
 
                       return (
                         <Button

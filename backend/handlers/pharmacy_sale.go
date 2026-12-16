@@ -15,11 +15,19 @@ import (
 )
 
 type pharmacySaleItemInput struct {
-	MedicineID uint    `json:"medicine_id" binding:"required"`
-	Quantity   int     `json:"quantity" binding:"required,min=1"`
-	UnitPrice  float64 `json:"unit_price"`
-	Signa      string  `json:"signa"`
-	Notes      string  `json:"notes"`
+	MedicineID   uint    `json:"medicine_id" binding:"required"`
+	ItemType     string  `json:"item_type"`
+	RacikanGroup string  `json:"racikan_group"`
+	RacikanName  string  `json:"racikan_name"`
+	RacikanType  string  `json:"racikan_type"`
+	RacikanQty   int     `json:"racikan_qty"`
+	RacikanUnit  string  `json:"racikan_unit"`
+	Dosage       string  `json:"dosage"`
+	Quantity     int     `json:"quantity" binding:"required,min=1"`
+	UnitPrice    float64 `json:"unit_price"`
+	Signa        string  `json:"signa"`
+	Signa2       string  `json:"signa2"`
+	Notes        string  `json:"notes"`
 }
 
 type pharmacySaleInput struct {
@@ -191,16 +199,28 @@ func buildAndDeductSaleItems(
 			return nil, 0, err
 		}
 
+		itemType := strings.TrimSpace(itemIn.ItemType)
+		if itemType == "" {
+			itemType = "non_racikan"
+		}
 		saleItem := models.PharmacySaleItem{
 			PharmacySaleID: sale.ID,
 			MedicineID:     medicine.ID,
 			MedicineName:   medicine.Name,
 			MedicineCode:   medicine.Code,
 			Unit:           medicine.Unit,
+			ItemType:       itemType,
+			RacikanGroup:   strings.TrimSpace(itemIn.RacikanGroup),
+			RacikanName:    strings.TrimSpace(itemIn.RacikanName),
+			RacikanType:    strings.TrimSpace(itemIn.RacikanType),
+			RacikanQty:     itemIn.RacikanQty,
+			RacikanUnit:    strings.TrimSpace(itemIn.RacikanUnit),
+			Dosage:         strings.TrimSpace(itemIn.Dosage),
 			Quantity:       itemIn.Quantity,
 			UnitPrice:      unitPrice,
 			Subtotal:       subtotal,
 			Signa:          strings.TrimSpace(itemIn.Signa),
+			Signa2:         strings.TrimSpace(itemIn.Signa2),
 			Notes:          strings.TrimSpace(itemIn.Notes),
 		}
 		if err := tx.Create(&saleItem).Error; err != nil {
