@@ -18,6 +18,7 @@ type pharmacySaleItemInput struct {
 	MedicineID uint    `json:"medicine_id" binding:"required"`
 	Quantity   int     `json:"quantity" binding:"required,min=1"`
 	UnitPrice  float64 `json:"unit_price"`
+	Signa      string  `json:"signa"`
 	Notes      string  `json:"notes"`
 }
 
@@ -199,6 +200,7 @@ func buildAndDeductSaleItems(
 			Quantity:       itemIn.Quantity,
 			UnitPrice:      unitPrice,
 			Subtotal:       subtotal,
+			Signa:          strings.TrimSpace(itemIn.Signa),
 			Notes:          strings.TrimSpace(itemIn.Notes),
 		}
 		if err := tx.Create(&saleItem).Error; err != nil {

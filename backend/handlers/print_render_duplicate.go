@@ -27,7 +27,11 @@ func printPrescriptionThermalImpl(c *gin.Context) {
 		Preload("Items.Medicine").
 		Preload("Registration.Patient").
 		Preload("SourceVisit.Room").
+		Preload("SourceVisit.Bed.RoomUnit").
 		Preload("SourceVisit.Doctor").
+		Preload("PharmacyVisit.Room").
+		Preload("PharmacyVisit.Bed.RoomUnit").
+		Preload("SourceRoom").
 		Preload("Prescriber").
 		Preload("ReviewedBy").
 		Preload("DeliveredBy").
@@ -65,10 +69,31 @@ func printPrescriptionThermalImpl(c *gin.Context) {
 		pharmacistName = resolveAssignedUserNameFromEmployee(order.ReviewedBy, pharmacistName)
 	}
 
-	// Get room info
+	// Get room info (include kamar & bed for inpatient visits)
 	roomName := "-"
-	if order.SourceVisit != nil && order.SourceVisit.Room != nil {
-		roomName = order.SourceVisit.Room.Name
+	visitForRoom := order.SourceVisit
+	if visitForRoom == nil {
+		visitForRoom = order.PharmacyVisit
+	}
+	if order.SourceRoom != nil && strings.TrimSpace(order.SourceRoom.Name) != "" {
+		roomName = strings.TrimSpace(order.SourceRoom.Name)
+	} else if visitForRoom != nil && visitForRoom.Room != nil && strings.TrimSpace(visitForRoom.Room.Name) != "" {
+		roomName = strings.TrimSpace(visitForRoom.Room.Name)
+	}
+	if visitForRoom != nil && visitForRoom.Bed != nil {
+		roomParts := []string{}
+		if roomName != "" && roomName != "-" {
+			roomParts = append(roomParts, roomName)
+		}
+		if visitForRoom.Bed.RoomUnit != nil && strings.TrimSpace(visitForRoom.Bed.RoomUnit.Name) != "" {
+			roomParts = append(roomParts, strings.TrimSpace(visitForRoom.Bed.RoomUnit.Name))
+		}
+		if strings.TrimSpace(visitForRoom.Bed.BedNumber) != "" {
+			roomParts = append(roomParts, "Bed "+strings.TrimSpace(visitForRoom.Bed.BedNumber))
+		}
+		if len(roomParts) > 0 {
+			roomName = strings.Join(roomParts, " / ")
+		}
 	}
 
 	// Get hospital info for header

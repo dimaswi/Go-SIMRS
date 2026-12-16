@@ -1815,21 +1815,101 @@ export default function BillingShow() {
       </Dialog>
 
       <Dialog open={adjustDialogOpen} onOpenChange={setAdjustDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Penyesuaian</DialogTitle>
-            <DialogDescription>Positif untuk tambahan, negatif untuk pengurangan</DialogDescription>
+            <DialogDescription>Positif untuk tambahan, negatif untuk pengurangan, atau pilih pembulatan otomatis</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Jumlah Penyesuaian</Label>
-              <Input type="number" value={adjustAmount} onChange={(e) => setAdjustAmount(parseFloat(e.target.value) || 0)} />
-            </div>
-            <div className="space-y-2">
-              <Label>Alasan</Label>
-              <Textarea value={adjustReason} onChange={(e) => setAdjustReason(e.target.value)} placeholder="Alasan penyesuaian..." />
-            </div>
-          </div>
+          {(() => {
+            const baseBeforeAdjust = Math.round((billing?.final_amount || 0) - (billing?.adjust_amount || 0));
+            const previewFinal = baseBeforeAdjust + (adjustAmount || 0);
+            const roundingPresets = [
+              { label: 'Puluhan terdekat', step: 10 },
+              { label: 'Ratusan terdekat', step: 100 },
+              { label: 'Lima ratusan terdekat', step: 500 },
+              { label: 'Ribuan terdekat', step: 1000 },
+            ];
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 divide-x border bg-muted/30 text-xs">
+                  <div className="px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Sebelum Penyesuaian</div>
+                    <div className="font-mono font-semibold mt-0.5">{formatCurrency(baseBeforeAdjust)}</div>
+                  </div>
+                  <div className="px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Setelah Penyesuaian</div>
+                    <div className="font-mono font-bold text-foreground mt-0.5">{formatCurrency(previewFinal)}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Pembulatan Otomatis</Label>
+                    {adjustAmount !== 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdjustAmount(0);
+                          setAdjustReason('');
+                        }}
+                        className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                      >
+                        Reset ke 0
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {roundingPresets.map((preset) => {
+                      const target = Math.round(baseBeforeAdjust / preset.step) * preset.step;
+                      const diff = target - baseBeforeAdjust;
+                      const isActive = adjustAmount === diff && diff !== 0;
+                      const diffLabel =
+                        diff === 0
+                          ? 'Sudah bulat'
+                          : `${diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(diff))}`;
+
+                      return (
+                        <Button
+                          key={preset.step}
+                          type="button"
+                          variant={isActive ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => {
+                            setAdjustAmount(diff);
+                            setAdjustReason(`Pembulatan ${preset.label.toLowerCase()}`);
+                          }}
+                          className="h-auto py-2 px-2.5 flex flex-col items-start gap-0.5 text-left"
+                        >
+                          <span className="text-xs font-medium leading-tight">{preset.label}</span>
+                          <span className={`text-[11px] font-mono ${isActive ? 'opacity-90' : 'text-muted-foreground'}`}>
+                            {formatCurrency(target)} ({diffLabel})
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Jumlah Penyesuaian</Label>
+                  <Input
+                    type="number"
+                    value={adjustAmount}
+                    onChange={(e) => setAdjustAmount(parseFloat(e.target.value) || 0)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Alasan</Label>
+                  <Textarea
+                    value={adjustReason}
+                    onChange={(e) => setAdjustReason(e.target.value)}
+                    placeholder="Alasan penyesuaian..."
+                  />
+                </div>
+              </div>
+            );
+          })()}
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdjustDialogOpen(false)}>Batal</Button>
             <Button onClick={handleUpdateAdjust}>Simpan</Button>

@@ -356,7 +356,7 @@ export const createVisitColumns = ({
     },
     {
       accessorKey: "doctor.nama_lengkap",
-      header: isSupportOrderTab ? "Dokter Order" : "Dokter",
+      header: isSupportOrderTab ? "Petugas" : "Dokter",
       cell: ({ row }) => {
         const visit = row.original;
         if (isSupportOrderVisit(visit)) {

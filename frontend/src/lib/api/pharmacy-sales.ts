@@ -17,6 +17,7 @@ export interface PharmacySaleItem {
   quantity: number;
   unit_price: number;
   subtotal: number;
+  signa?: string;
   notes?: string;
 }
 
@@ -74,6 +75,7 @@ export interface PharmacySalePayload {
     medicine_id: number;
     quantity: number;
     unit_price?: number;
+    signa?: string;
     notes?: string;
   }>;
 }

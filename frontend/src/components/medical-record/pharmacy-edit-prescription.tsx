@@ -2152,21 +2152,11 @@ export function PharmacyEditPrescription({
                                             placeholder="Nama racikan..."
                                             className="!h-7 rounded-none text-xs bg-background w-full"
                                           />
-                                          <Select
-                                            value={firstRow.racikan_type || RACIKAN_TYPE_OPTIONS[0]}
-                                            onValueChange={(value) => updateRacikanGroupEdit(group.items, "racikan_type", value)}
-                                          >
-                                            <SelectTrigger className="!h-7 rounded-none text-[11px] bg-background">
-                                              <SelectValue placeholder="Jenis racikan" />
-                                            </SelectTrigger>
-                                            <SelectContent className="rounded-none">
-                                              {RACIKAN_TYPE_OPTIONS.map((opt) => (
-                                                <SelectItem key={`pe-rt-${opt}`} value={opt} className="text-xs">
-                                                  {opt}
-                                                </SelectItem>
-                                              ))}
-                                            </SelectContent>
-                                          </Select>
+                                          {(firstRow.racikan_type || group.racikanType) ? (
+                                            <p className="text-[11px] text-muted-foreground truncate px-0.5">
+                                              {firstRow.racikan_type || group.racikanType}
+                                            </p>
+                                          ) : null}
                                         </div>
                                       ) : (
                                         <div>
@@ -2193,21 +2183,11 @@ export function PharmacyEditPrescription({
                                             }
                                             className="!h-7 w-full rounded-none font-mono text-xs bg-background"
                                           />
-                                          <Select
-                                            value={normalizeRacikanUnit(firstRow.racikan_unit)}
-                                            onValueChange={(value) => updateRacikanGroupEdit(group.items, "racikan_unit", value)}
-                                          >
-                                            <SelectTrigger className="!h-7 rounded-none text-[11px] bg-background">
-                                              <SelectValue placeholder="Satuan" />
-                                            </SelectTrigger>
-                                            <SelectContent className="rounded-none">
-                                              {RACIKAN_UNIT_OPTIONS.map((opt) => (
-                                                <SelectItem key={`pe-ru-${opt}`} value={opt} className="text-xs">
-                                                  {opt}
-                                                </SelectItem>
-                                              ))}
-                                            </SelectContent>
-                                          </Select>
+                                          {firstRow.racikan_unit ? (
+                                            <span className="block text-[10px] font-sans font-normal text-muted-foreground px-0.5">
+                                              {normalizeRacikanUnit(firstRow.racikan_unit)}
+                                            </span>
+                                          ) : null}
                                         </div>
                                       ) : (
                                         <div className="font-mono font-medium">
@@ -2400,31 +2380,31 @@ export function PharmacyEditPrescription({
                                             <td className="py-1.5 px-2">
                                               {isRowEditing ? (
                                                 <Input
-                                                  type="number"
-                                                  min={1}
-                                                  value={row.quantity}
-                                                  onChange={(e) => updateRowEdit(compRowKey, "quantity", Math.max(1, Number(e.target.value) || 1))}
-                                                  className="!h-7 w-full rounded-none font-mono text-xs"
-                                                  title="Qty bahan yang dipotong dari stok"
+                                                  value={row.dosage || ""}
+                                                  onChange={(e) => updateRowEdit(compRowKey, "dosage", e.target.value)}
+                                                  placeholder="Dosis..."
+                                                  className="!h-7 w-full rounded-none text-xs"
                                                 />
                                               ) : (
-                                                <span className="font-mono">{row.quantity}</span>
+                                                <span className="text-xs text-foreground">{row.dosage || "-"}</span>
                                               )}
                                             </td>
                                             <td colSpan={3} className="py-1.5 px-2">
                                               {isRowEditing ? (
                                                 <Input
-                                                  value={row.dosage || ""}
-                                                  onChange={(e) => updateRowEdit(compRowKey, "dosage", e.target.value)}
-                                                  placeholder="Dosis..."
-                                                  className="!h-7 max-w-[160px] rounded-none text-xs"
+                                                  type="number"
+                                                  min={1}
+                                                  value={row.quantity}
+                                                  onChange={(e) => updateRowEdit(compRowKey, "quantity", Math.max(1, Number(e.target.value) || 1))}
+                                                  className="!h-7 w-[88px] rounded-none font-mono text-xs"
+                                                  title="Jumlah bahan yang dipotong dari stok"
                                                 />
-                                              ) : row.dosage ? (
+                                              ) : (
                                                 <span className="text-xs text-muted-foreground">
-                                                  <span className="text-[10px] font-semibold uppercase tracking-wider mr-1">Dosis:</span>
-                                                  <span className="text-foreground">{row.dosage}</span>
+                                                  <span className="text-[10px] font-semibold uppercase tracking-wider mr-1">Jml:</span>
+                                                  <span className="font-mono text-foreground">{row.quantity}</span>
                                                 </span>
-                                              ) : null}
+                                              )}
                                             </td>
                                             <td className="py-1.5 px-2.5 text-right font-mono text-[11px]">{formatRupiah(Number(row.quantity || 0) * unitPrice)}</td>
                                             {canModify && (
@@ -2844,6 +2824,25 @@ export function PharmacyEditPrescription({
                                   </td>
                                   <td className="py-1.5 px-2">
                                     <Input
+                                      value={comp.dosage || ""}
+                                      onChange={(e) =>
+                                        setInlineNewRacikan((prev) =>
+                                          prev
+                                            ? {
+                                                ...prev,
+                                                components: prev.components.map((c, idx) =>
+                                                  idx === compIdx ? { ...c, dosage: e.target.value } : c,
+                                                ),
+                                              }
+                                            : prev,
+                                        )
+                                      }
+                                      placeholder="Dosis..."
+                                      className="!h-7 w-full rounded-none text-xs"
+                                    />
+                                  </td>
+                                  <td colSpan={3} className="py-1.5 px-2">
+                                    <Input
                                       type="number"
                                       min={1}
                                       value={comp.quantity}
@@ -2859,28 +2858,10 @@ export function PharmacyEditPrescription({
                                             : prev,
                                         )
                                       }
-                                      className="!h-7 w-full rounded-none font-mono text-xs"
+                                      className="!h-7 w-[88px] rounded-none font-mono text-xs"
+                                      title="Jumlah bahan yang dipotong dari stok"
                                     />
                                   </td>
-                                  <td colSpan={3} className="py-1.5 px-2">
-                                  <Input
-                                    value={comp.dosage || ""}
-                                    onChange={(e) =>
-                                      setInlineNewRacikan((prev) =>
-                                        prev
-                                          ? {
-                                              ...prev,
-                                              components: prev.components.map((c, idx) =>
-                                                idx === compIdx ? { ...c, dosage: e.target.value } : c,
-                                              ),
-                                            }
-                                          : prev,
-                                      )
-                                    }
-                                    placeholder="Dosis..."
-                                    className="!h-7 max-w-[160px] rounded-none text-xs"
-                                  />
-                                </td>
                                   <td className="py-1.5 px-2.5 text-right font-mono text-[11px]">{formatRupiah(comp.quantity * compPrice)}</td>
                                   <td className="py-1.5 px-2 text-center">
                                     <Button

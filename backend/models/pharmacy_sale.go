@@ -74,6 +74,7 @@ type PharmacySaleItem struct {
 	Quantity  int     `gorm:"not null;default:1" json:"quantity"`
 	UnitPrice float64 `gorm:"type:decimal(15,2);default:0" json:"unit_price"`
 	Subtotal  float64 `gorm:"type:decimal(15,2);default:0" json:"subtotal"`
+	Signa     string  `gorm:"size:255" json:"signa,omitempty"`
 	Notes     string  `gorm:"type:text" json:"notes,omitempty"`
 }
 

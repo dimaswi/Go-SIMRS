@@ -221,7 +221,9 @@ export default function ApotekSaleShow() {
                 <thead className="bg-muted/40 border-b">
                   <tr>
                     <th className="py-2.5 px-4 text-left font-semibold">Obat</th>
-                    <th className="py-2.5 px-4 text-right font-semibold">Qty</th>
+                    <th className="py-2.5 px-4 text-left font-semibold">Signa / Aturan Pakai</th>
+                    <th className="py-2.5 px-4 text-left font-semibold">Catatan</th>
+                    <th className="py-2.5 px-4 text-right font-semibold">Jumlah</th>
                     <th className="py-2.5 px-4 text-right font-semibold">Harga Satuan</th>
                     <th className="py-2.5 px-4 text-right font-semibold">Subtotal</th>
                   </tr>
@@ -232,9 +234,11 @@ export default function ApotekSaleShow() {
                       <td className="py-2.5 px-4">
                         <p className="font-medium">{item.medicine_name}</p>
                         <p className="text-[11px] text-muted-foreground font-mono">
-                          {item.medicine_code || '-'} {item.unit ? `• ${item.unit}` : ''}
+                          {item.medicine_code || '-'}
                         </p>
                       </td>
+                      <td className="py-2.5 px-4 text-foreground">{item.signa || '-'}</td>
+                      <td className="py-2.5 px-4 text-muted-foreground">{item.notes || '-'}</td>
                       <td className="py-2.5 px-4 text-right font-mono">{item.quantity}</td>
                       <td className="py-2.5 px-4 text-right font-mono">{formatCurrency(item.unit_price)}</td>
                       <td className="py-2.5 px-4 text-right font-mono font-semibold">{formatCurrency(item.subtotal)}</td>
@@ -243,7 +247,7 @@ export default function ApotekSaleShow() {
                 </tbody>
                 <tfoot className="bg-muted/30 border-t">
                   <tr>
-                    <td colSpan={3} className="py-3 px-4 text-right font-semibold">Total Tagihan</td>
+                    <td colSpan={5} className="py-3 px-4 text-right font-semibold">Total Tagihan</td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-sm">{formatCurrency(sale.total_amount)}</td>
                   </tr>
                 </tfoot>
