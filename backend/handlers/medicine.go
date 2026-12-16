@@ -647,6 +647,11 @@ func GetMedicines(c *gin.Context) {
 	// Count total
 	query.Count(&total)
 
+	// Omit heavy clinical text columns for list/dropdown queries unless full=true
+	if c.Query("full") != "true" {
+		query = query.Omit("description", "indication", "contraindication", "side_effects", "dosage", "interaction", "storage_info")
+	}
+
 	// Get paginated data
 	if err := query.Order("name ASC").Offset(offset).Limit(limit).Find(&medicines).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch medicines"})

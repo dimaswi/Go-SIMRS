@@ -197,12 +197,19 @@ export default function RegistrationIndex() {
   const [editPaymentReg, setEditPaymentReg] = useState<Registration | null>(null);
   const [bpjsDocModalReg, setBpjsDocModalReg] = useState<Registration | null>(null);
   const returnToBpjsModalRegRef = useRef<Registration | null>(null);
+  const reopenBpjsTimerRef = useRef<number | null>(null);
   const reopenBpjsDocModalIfNeeded = useCallback(() => {
     const target = returnToBpjsModalRegRef.current;
-    if (target) {
-      returnToBpjsModalRegRef.current = null;
-      setBpjsDocModalReg(target);
+    if (!target) return;
+    returnToBpjsModalRegRef.current = null;
+    if (reopenBpjsTimerRef.current) {
+      window.clearTimeout(reopenBpjsTimerRef.current);
     }
+    // Delay slightly so Radix Sheet finishes closing & releases body pointer-events/focus trap
+    reopenBpjsTimerRef.current = window.setTimeout(() => {
+      reopenBpjsTimerRef.current = null;
+      setBpjsDocModalReg(target);
+    }, 120);
   }, []);
   const [admissionRequests, setAdmissionRequests] = useState<AdmissionRequest[]>([]);
   const [pendingAdmissionCount, setPendingAdmissionCount] = useState(0);
@@ -625,6 +632,7 @@ export default function RegistrationIndex() {
       setSpriPatient(patRes.data);
     } catch {
       toast({ variant: "destructive", title: "Error", description: "Gagal memuat data pasien" });
+      reopenBpjsDocModalIfNeeded();
       return;
     }
     setSpriSheetReg(reg);
@@ -636,6 +644,7 @@ export default function RegistrationIndex() {
       setSepOutpatientPatient(patRes.data);
     } catch {
       toast({ variant: "destructive", title: "Error", description: "Gagal memuat data pasien" });
+      reopenBpjsDocModalIfNeeded();
       return;
     }
     setSepOutpatientSheetReg(reg);
@@ -647,6 +656,7 @@ export default function RegistrationIndex() {
       setSepRanapPatient(patRes.data);
     } catch {
       toast({ variant: "destructive", title: "Error", description: "Gagal memuat data pasien" });
+      reopenBpjsDocModalIfNeeded();
       return;
     }
     setSepRanapSheetReg(reg);
@@ -755,6 +765,7 @@ export default function RegistrationIndex() {
       const res = await vclaimApi.getSPRIByRegistration(regId);
       if (!res.data?.data) {
         toast({ variant: "destructive", title: "Error", description: "Detail SPRI tidak ditemukan" });
+        reopenBpjsDocModalIfNeeded();
         return;
       }
       setSpriDetailData(res.data.data);
@@ -765,6 +776,7 @@ export default function RegistrationIndex() {
         title: "Error",
         description: error.response?.data?.error || "Gagal memuat detail SPRI",
       });
+      reopenBpjsDocModalIfNeeded();
     }
   };
 
@@ -805,6 +817,7 @@ export default function RegistrationIndex() {
 
       if (!sepData) {
         toast({ variant: "destructive", title: "Error", description: "Detail SEP tidak ditemukan" });
+        reopenBpjsDocModalIfNeeded();
         return;
       }
 
@@ -817,6 +830,7 @@ export default function RegistrationIndex() {
         title: "Error",
         description: error.response?.data?.error || "Gagal memuat detail SEP",
       });
+      reopenBpjsDocModalIfNeeded();
     }
   };
 
@@ -855,6 +869,7 @@ export default function RegistrationIndex() {
 
       if (!sepData) {
         toast({ variant: "destructive", title: "Error", description: "Detail SEP Rawat Jalan tidak ditemukan" });
+        reopenBpjsDocModalIfNeeded();
         return;
       }
 
@@ -867,6 +882,7 @@ export default function RegistrationIndex() {
         title: "Error",
         description: error.response?.data?.error || "Gagal memuat detail SEP",
       });
+      reopenBpjsDocModalIfNeeded();
     }
   };
 
@@ -1832,7 +1848,7 @@ export default function RegistrationIndex() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-[600px] p-0 gap-0 rounded-none overflow-hidden border-neutral-300 dark:border-neutral-700">
+        <DialogContent className="sm:max-w-[660px] p-0 gap-0 rounded-none overflow-hidden border-neutral-300 dark:border-neutral-700">
           {bpjsDocModalReg && (() => {
             const modalRegId = bpjsDocModalReg.ID || bpjsDocModalReg.id || 0;
             const reg =
@@ -1980,48 +1996,63 @@ export default function RegistrationIndex() {
             return (
               <>
                 {/* Compact Monochrome Header */}
-                <DialogHeader className="px-4 py-2.5 border-b bg-neutral-50/60 dark:bg-neutral-900/30 space-y-0 text-left">
-                  <div className="flex items-center justify-between gap-2 pr-7">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-7 w-7 shrink-0 border border-neutral-200 dark:border-neutral-800 bg-background flex items-center justify-center text-foreground">
-                        <Shield className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
-                            Dokumen BPJS
-                          </DialogTitle>
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground">
-                            {completedCount}/{steps.length} Terbit
-                          </span>
-                        </div>
-                        <DialogDescription className="text-[11px] text-muted-foreground truncate mt-0.5">
-                          <span className="font-medium text-foreground">{patientName}</span> • RM{" "}
-                          <span className="font-mono">{patientRM}</span> •{" "}
-                          <span className="font-mono text-foreground">{reg.registration_number}</span> • {routeLabel}
-                        </DialogDescription>
-                      </div>
+                <DialogHeader className="px-4 py-2.5 border-b bg-neutral-50/70 dark:bg-neutral-900/40 space-y-0 text-left">
+                  <div className="flex items-center justify-between gap-3 pr-7">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Shield className="h-4 w-4 shrink-0 text-foreground" />
+                      <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Dokumen BPJS
+                      </DialogTitle>
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-300 dark:border-neutral-700 bg-background text-foreground font-medium">
+                        {completedCount}/{steps.length} Terbit
+                      </span>
                     </div>
                   </div>
+                  <DialogDescription className="sr-only">
+                    Kelola pembuatan dan assign nomor SEP serta SPRI BPJS untuk pendaftaran {reg.registration_number}.
+                  </DialogDescription>
                 </DialogHeader>
 
-                {/* Clean Monochrome List */}
-                <div className="p-5 bg-background">
+                {/* Patient & Registration Strip */}
+                <div className="grid grid-cols-3 divide-x divide-neutral-200 dark:divide-neutral-800 border-b bg-background text-[11px]">
+                  <div className="px-4 py-2 min-w-0">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Pasien</div>
+                    <div className="font-semibold text-foreground truncate">{patientName}</div>
+                    <div className="font-mono text-[10px] text-muted-foreground">RM {patientRM}</div>
+                  </div>
+                  <div className="px-4 py-2 min-w-0">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">No. Registrasi</div>
+                    <div className="font-mono font-semibold text-foreground truncate">{reg.registration_number}</div>
+                    <div className="font-mono text-[10px] text-muted-foreground truncate">
+                      BPJS: {reg.bpjs_number || reg.patient?.no_bpjs || "-"}
+                    </div>
+                  </div>
+                  <div className="px-4 py-2 min-w-0">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Alur Layanan</div>
+                    <div className="font-medium text-foreground truncate" title={routeLabel}>{routeLabel}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {hasInpatientFlow ? "Lanjut Rawat Inap" : isUGD ? "Gawat Darurat" : "Rawat Jalan"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Structured Monochrome Document List */}
+                <div className="p-4 bg-background">
                   <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                     {steps.map((step, idx) => {
                       const isDone = step.status === "done";
                       const isAssignOpen = bpjsAssignTarget === step.key;
 
                       return (
-                        <div key={step.key} className="p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between gap-3">
+                        <div key={step.key} className="bg-background">
+                          <div className="px-3.5 py-3 flex items-center justify-between gap-3">
                             <div className="flex items-start gap-3 min-w-0">
                               <div
                                 className={cn(
                                   "h-6 w-6 shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-mono font-semibold border",
                                   isDone
                                     ? "bg-neutral-900 border-neutral-900 text-white dark:bg-neutral-100 dark:border-neutral-100 dark:text-neutral-900"
-                                    : "bg-neutral-50 border-neutral-200 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-800"
+                                    : "bg-neutral-50 border-neutral-300 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-700"
                                 )}
                               >
                                 {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
@@ -2035,10 +2066,12 @@ export default function RegistrationIndex() {
                                   <Badge
                                     variant="outline"
                                     className={cn(
-                                      "rounded-none h-4 px-1.5 text-[10px] font-normal",
+                                      "rounded-none h-4 px-1.5 text-[10px] font-medium uppercase tracking-wide",
                                       isDone
-                                        ? "border-neutral-900 text-neutral-900 dark:border-neutral-200 dark:text-neutral-200"
-                                        : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
+                                        ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
+                                        : step.status === "draft"
+                                          ? "border-neutral-400 text-foreground"
+                                          : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
                                     )}
                                   >
                                     {step.statusLabel}
@@ -2046,7 +2079,7 @@ export default function RegistrationIndex() {
                                 </div>
 
                                 {step.docNumber ? (
-                                  <div className="text-[11px] font-mono font-medium text-foreground">
+                                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[11px] font-mono font-semibold text-foreground">
                                     {step.docNumber}
                                   </div>
                                 ) : (
@@ -2062,7 +2095,7 @@ export default function RegistrationIndex() {
                                 <Button
                                   type="button"
                                   size="sm"
-                                  variant="outline"
+                                  variant={isAssignOpen ? "secondary" : "outline"}
                                   onClick={() => {
                                     if (isAssignOpen) {
                                       setBpjsAssignTarget(null);
@@ -2072,10 +2105,10 @@ export default function RegistrationIndex() {
                                       setBpjsAssignNumber("");
                                     }
                                   }}
-                                  className="h-8 rounded-none text-xs px-2.5 gap-1"
-                                  title="Assign nomor yang dibuat di luar sistem"
+                                  className="h-7 rounded-none text-[11px] px-2.5 gap-1"
+                                  title="Hubungkan nomor yang dibuat di VClaim / luar sistem"
                                 >
-                                  <Link2 className="h-3.5 w-3.5" />
+                                  <Link2 className="h-3 w-3" />
                                   Assign
                                 </Button>
                               )}
@@ -2085,60 +2118,66 @@ export default function RegistrationIndex() {
                                 variant={step.actionVariant}
                                 disabled={step.actionDisabled}
                                 onClick={step.onAction}
-                                className="h-8 rounded-none text-xs px-3 gap-1.5"
+                                className="h-7 rounded-none text-[11px] px-2.5 gap-1 min-w-[92px]"
                               >
                                 {isDone ? (
-                                  <Eye className="h-3.5 w-3.5" />
+                                  <Eye className="h-3 w-3" />
                                 ) : (
-                                  <Plus className="h-3.5 w-3.5" />
+                                  <Plus className="h-3 w-3" />
                                 )}
                                 {step.actionLabel}
                               </Button>
                             </div>
                           </div>
 
-                          {/* Inline Assign Input Bar */}
+                          {/* Clean Inline Assign Panel */}
                           {!isDone && isAssignOpen && (
-                            <div className="pl-9 flex items-center gap-1.5">
-                              <Input
-                                value={bpjsAssignNumber}
-                                onChange={(e) => setBpjsAssignNumber(e.target.value)}
-                                placeholder={step.assignPlaceholder}
-                                className="h-8 rounded-none text-xs font-mono flex-1"
-                                disabled={bpjsAssignSaving}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    handleAssignBPJSDoc(reg, step.key);
-                                  }
-                                }}
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={bpjsAssignSaving || !bpjsAssignNumber.trim()}
-                                onClick={() => handleAssignBPJSDoc(reg, step.key)}
-                                className="h-8 rounded-none text-xs px-3 shrink-0"
-                              >
-                                {bpjsAssignSaving ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  "Simpan"
-                                )}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={bpjsAssignSaving}
-                                onClick={() => {
-                                  setBpjsAssignTarget(null);
-                                  setBpjsAssignNumber("");
-                                }}
-                                className="h-8 w-8 p-0 rounded-none shrink-0"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
+                            <div className="px-3.5 py-2.5 pl-12 border-t border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 space-y-1.5">
+                              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                                Assign Nomor {step.key === "spri" ? "SPRI" : "SEP"} dari Luar Sistem / VClaim
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  autoFocus
+                                  value={bpjsAssignNumber}
+                                  onChange={(e) => setBpjsAssignNumber(e.target.value)}
+                                  placeholder={step.assignPlaceholder}
+                                  className="h-7 rounded-none text-xs font-mono bg-background flex-1"
+                                  disabled={bpjsAssignSaving}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleAssignBPJSDoc(reg, step.key);
+                                    }
+                                  }}
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={bpjsAssignSaving || !bpjsAssignNumber.trim()}
+                                  onClick={() => handleAssignBPJSDoc(reg, step.key)}
+                                  className="h-7 rounded-none text-[11px] px-3 shrink-0"
+                                >
+                                  {bpjsAssignSaving ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    "Simpan"
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={bpjsAssignSaving}
+                                  onClick={() => {
+                                    setBpjsAssignTarget(null);
+                                    setBpjsAssignNumber("");
+                                  }}
+                                  className="h-7 rounded-none text-[11px] px-2.5 shrink-0"
+                                >
+                                  Batal
+                                </Button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -2147,7 +2186,7 @@ export default function RegistrationIndex() {
                   </div>
                 </div>
 
-                <div className="px-5 py-3 border-t bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-end">
+                <div className="px-4 py-2.5 border-t bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-end">
                   <Button
                     type="button"
                     variant="outline"
@@ -2157,7 +2196,7 @@ export default function RegistrationIndex() {
                       setBpjsAssignTarget(null);
                       setBpjsAssignNumber("");
                     }}
-                    className="h-8 rounded-none text-xs"
+                    className="h-7 rounded-none text-xs px-3"
                   >
                     Tutup
                   </Button>

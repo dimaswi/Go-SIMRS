@@ -49,9 +49,9 @@ func PublicGetBedMonitoring(c *gin.Context) {
 		return
 	}
 
+	models.ComputeBedStatsBatch(database.DB, allRooms)
 	var filteredRooms []models.Room
 	for i := range allRooms {
-		allRooms[i].ComputeBedStats(database.DB)
 		if roomIDParam == "" || fmt.Sprintf("%d", allRooms[i].ID) == roomIDParam {
 			filteredRooms = append(filteredRooms, allRooms[i])
 		}
@@ -156,10 +156,8 @@ func GetRooms(c *gin.Context) {
 		return
 	}
 
-	// Compute bed stats for each room
-	for i := range rooms {
-		rooms[i].ComputeBedStats(database.DB)
-	}
+	// Compute bed stats for all rooms in a single batch query
+	models.ComputeBedStatsBatch(database.DB, rooms)
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": rooms,

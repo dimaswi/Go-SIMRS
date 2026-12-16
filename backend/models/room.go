@@ -205,6 +205,44 @@ func (r *Room) ComputeBedStats(db *gorm.DB) {
 	r.AvailableBeds = int(available)
 }
 
+// ComputeBedStatsBatch computes TotalBeds and AvailableBeds for multiple rooms in a single query,
+// eliminating N+1 queries on room list / bed monitoring endpoints.
+func ComputeBedStatsBatch(db *gorm.DB, rooms []Room) {
+	if len(rooms) == 0 {
+		return
+	}
+	roomIDs := make([]uint, len(rooms))
+	for i := range rooms {
+		roomIDs[i] = rooms[i].ID
+	}
+	type statRow struct {
+		RoomID        uint
+		TotalBeds     int
+		AvailableBeds int
+	}
+	var rows []statRow
+	db.Model(&Bed{}).
+		Select("room_units.room_id, COUNT(beds.id) AS total_beds, COALESCE(SUM(CASE WHEN beds.status = 'available' THEN 1 ELSE 0 END), 0) AS available_beds").
+		Joins("JOIN room_units ON room_units.id = beds.room_unit_id").
+		Where("room_units.room_id IN ? AND room_units.deleted_at IS NULL AND beds.deleted_at IS NULL", roomIDs).
+		Group("room_units.room_id").
+		Scan(&rows)
+
+	statMap := make(map[uint]statRow, len(rows))
+	for _, row := range rows {
+		statMap[row.RoomID] = row
+	}
+	for i := range rooms {
+		if s, ok := statMap[rooms[i].ID]; ok {
+			rooms[i].TotalBeds = s.TotalBeds
+			rooms[i].AvailableBeds = s.AvailableBeds
+		} else {
+			rooms[i].TotalBeds = 0
+			rooms[i].AvailableBeds = 0
+		}
+	}
+}
+
 // RoomClassStat holds the aggregated bed statistics per class in a room
 type RoomClassStat struct {
 	Class         string

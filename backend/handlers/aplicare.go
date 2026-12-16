@@ -622,10 +622,8 @@ func AplicareGetRooms(c *gin.Context) {
 		return
 	}
 
-	// Compute bed stats for each room
-	for i := range rooms {
-		rooms[i].ComputeBedStats(database.DB)
-	}
+	// Compute bed stats for all rooms in a single batch query
+	models.ComputeBedStatsBatch(database.DB, rooms)
 
 	c.JSON(http.StatusOK, gin.H{"data": rooms})
 }

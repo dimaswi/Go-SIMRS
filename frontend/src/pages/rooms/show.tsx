@@ -192,85 +192,62 @@ export default function RoomShow() {
 
   const loadData = useCallback(async () => {
     if (!id) return;
+    const roomId = parseInt(id);
 
     try {
       const [roomRes, masterDataRes] = await Promise.all([
-        roomsApi.getById(parseInt(id)),
+        roomsApi.getById(roomId),
         masterDataApi.getMultiple(['service_type', 'room_type', 'room_class', 'bed_type', 'bed_status', 'room_staff_role'])
       ]);
 
       const roomData = roomRes.data.data;
       setRoom(roomData);
       setUnits(roomData.units || []);
-
-      // Load staff separately
-      const staffRes = await roomsApi.getStaff(parseInt(id));
-      setStaff(staffRes.data.data || []);
-
-      // Load schedules if room has schedule
-      if (roomData.has_schedule) {
-        const doctorSchedulesRes = await roomsApi.getDoctorSchedules(parseInt(id));
-        setDoctorSchedules(doctorSchedulesRes.data.data || []);
-
-        try {
-          const exceptionsRes = await schedulesApi.getExceptions({ room_id: parseInt(id) });
-          setScheduleExceptions(exceptionsRes.data.data || []);
-        } catch {
-          setScheduleExceptions([]);
-        }
-
-        try {
-          const poliMapRes = await bpjsApi.getPoliMappings({ room_id: parseInt(id) });
-          const poliMap = poliMapRes.data.data?.[0] || null;
-          setPoliMapping(poliMap);
-        } catch {
-          setPoliMapping(null);
-        }
-      }
-
-      // Load room procedures
-      try {
-        const proceduresRes = await roomProceduresApi.getByRoom(parseInt(id));
-        setRoomProcedures(proceduresRes.data.data || []);
-      } catch {
-        setRoomProcedures([]);
-      }
-
-      // Load room inventories
-      try {
-        const inventoriesRes = await roomInventoriesApi.getByRoom(parseInt(id));
-        setRoomInventories(inventoriesRes.data.data || []);
-      } catch {
-        setRoomInventories([]);
-      }
-
-      // Load room medicines
-      try {
-        const medicinesRes = await roomMedicinesApi.getByRoom(parseInt(id));
-        setRoomMedicines(medicinesRes.data.data || []);
-      } catch {
-        setRoomMedicines([]);
-      }
-
-      try {
-        const packagesRes = await roomClinicalPackagesApi.getByRoom(parseInt(id));
-        setRoomClinicalPackages(packagesRes.data.data || []);
-      } catch {
-        setRoomClinicalPackages([]);
-      }
-
       setMasterData(masterDataRes.data.data || {});
       setPageTitle(roomData.name);
 
-      // If we have a selected unit, refresh its data
-      if (selectedUnit) {
-        const updatedUnit = (roomData.units || []).find((u: RoomUnit) => u.id === selectedUnit.id);
-        if (updatedUnit) {
-          setSelectedUnit(updatedUnit);
-        } else {
-          setSelectedUnit(null);
-        }
+      // Refresh selectedUnit cleanly without putting selectedUnit?.id in loadData deps
+      setSelectedUnit((prev) => {
+        if (!prev) return null;
+        return (roomData.units || []).find((u: RoomUnit) => u.id === prev.id) || null;
+      });
+
+      // Render room detail immediately while secondary tabs load in parallel
+      setLoading(false);
+
+      const secondaryTasks: Promise<void>[] = [
+        roomsApi.getStaff(roomId)
+          .then((res) => setStaff(res.data.data || []))
+          .catch(() => setStaff([])),
+        roomProceduresApi.getByRoom(roomId)
+          .then((res) => setRoomProcedures(res.data.data || []))
+          .catch(() => setRoomProcedures([])),
+        roomInventoriesApi.getByRoom(roomId)
+          .then((res) => setRoomInventories(res.data.data || []))
+          .catch(() => setRoomInventories([])),
+        roomMedicinesApi.getByRoom(roomId)
+          .then((res) => setRoomMedicines(res.data.data || []))
+          .catch(() => setRoomMedicines([])),
+        roomClinicalPackagesApi.getByRoom(roomId)
+          .then((res) => setRoomClinicalPackages(res.data.data || []))
+          .catch(() => setRoomClinicalPackages([])),
+      ];
+
+      if (roomData.has_schedule) {
+        secondaryTasks.push(
+          roomsApi.getDoctorSchedules(roomId)
+            .then((res) => setDoctorSchedules(res.data.data || []))
+            .catch(() => setDoctorSchedules([])),
+          schedulesApi.getExceptions({ room_id: roomId })
+            .then((res) => setScheduleExceptions(res.data.data || []))
+            .catch(() => setScheduleExceptions([])),
+          bpjsApi.getPoliMappings({ room_id: roomId })
+            .then((res) => setPoliMapping(res.data.data?.[0] || null))
+            .catch(() => setPoliMapping(null)),
+        );
       }
+
+      await Promise.allSettled(secondaryTasks);
     } catch (error) {
       toast({
         variant: "destructive",
@@ -281,7 +258,7 @@ export default function RoomShow() {
     } finally {
       setLoading(false);
     }
-  }, [id, navigate, toast, selectedUnit?.id]);
+  }, [id, navigate, toast]);
 
   const loadAplicareMapping = useCallback(async () => {
     if (!id || !room) return;

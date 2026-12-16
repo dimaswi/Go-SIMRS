@@ -54,12 +54,20 @@ func GetBillings(c *gin.Context) {
 		query = query.Where("payment_method = ?", paymentMethod)
 	}
 
-	// Filter by date range
+	// Filter by date range (index-friendly timestamp bounds)
 	if startDate := c.Query("start_date"); startDate != "" {
-		query = query.Where("DATE(created_at) >= ?", startDate)
+		if parsed, err := ParseLocalDate(startDate); err == nil {
+			query = query.Where("created_at >= ?", time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location()))
+		} else {
+			query = query.Where("DATE(created_at) >= ?", startDate)
+		}
 	}
 	if endDate := c.Query("end_date"); endDate != "" {
-		query = query.Where("DATE(created_at) <= ?", endDate)
+		if parsed, err := ParseLocalDate(endDate); err == nil {
+			query = query.Where("created_at < ?", time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location()).Add(24*time.Hour))
+		} else {
+			query = query.Where("DATE(created_at) <= ?", endDate)
+		}
 	}
 
 	// Filter by visit_id

@@ -30,7 +30,10 @@ func GetProcedures(c *gin.Context) {
 	isActive := c.Query("is_active")
 	isSurgical := c.Query("is_surgical")
 
-	query := database.DB.Model(&models.Procedure{}).Preload("Tariffs")
+	query := database.DB.Model(&models.Procedure{})
+	if c.Query("include_tariffs") == "true" {
+		query = query.Preload("Tariffs")
+	}
 
 	// Apply filters
 	if search != "" {
@@ -398,10 +401,11 @@ func GetRoomProcedures(c *gin.Context) {
 	roomID := c.Param("id")
 
 	var roomProcedures []models.RoomProcedure
-	if err := database.DB.Where("room_id = ?", roomID).
-		Preload("Procedure").
-		Preload("Procedure.Tariffs").
-		Find(&roomProcedures).Error; err != nil {
+	query := database.DB.Where("room_id = ?", roomID).Preload("Procedure")
+	if c.Query("include_tariffs") == "true" {
+		query = query.Preload("Procedure.Tariffs")
+	}
+	if err := query.Find(&roomProcedures).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
