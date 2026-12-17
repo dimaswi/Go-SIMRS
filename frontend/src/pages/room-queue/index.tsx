@@ -125,7 +125,7 @@ export default function RoomQueueManagement() {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 5000); // Refresh every 5 seconds
+    const interval = setInterval(fetchData, 15000); // Refresh every 15 seconds
     return () => clearInterval(interval);
   }, [roomId, statusFilter]);
 

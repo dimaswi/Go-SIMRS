@@ -18,7 +18,7 @@ import { setPageTitle } from "@/lib/page-title";
 import { Activity, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-shell";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
-import { visitsApi, medicalRecordsApi, cpptApi, fluidBalanceApi, nursingCareApi, fallRiskApi, o2UsageApi, bhpUsageApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi, vclaimApi } from "@/lib/api";
+import { visitsApi, medicalRecordsApi, medicineOrdersApi, procedureOrdersApi, patientAllergyApi } from "@/lib/api";
 import { PatientInfo } from "@/components/medical-record/patient-info";
 import { MedicalRecordEditGate } from "@/components/medical-record/edit-mode-controller";
 import { MedicalRecordTabs } from "@/components/medical-record/medical-record-tabs";
@@ -824,200 +824,79 @@ export default function VisitShow() {
         emitMedicalRecordTabIndicator("assessment-plan", "0/11");
       }
 
-      // Body Marker: preload marker count so badge appears without opening the tab.
+      // Body Marker: read directly from summary (no extra HTTP call)
       const summaryBodyMarkerItems = Array.isArray(summary.body_marker?.items)
         ? summary.body_marker.items
         : [];
+      const summaryMarkerCount = summaryBodyMarkerItems.reduce(
+        (acc: number, item: any) => acc + (Array.isArray(item?.markers) ? item.markers.length : 0),
+        0,
+      );
+      const bodyMarkerIndicator = `${summaryMarkerCount}`;
+      emitMedicalRecordTabIndicator("body-marker", bodyMarkerIndicator);
+      emitMedicalRecordTabSaved("body-marker", summaryBodyMarkerItems.length > 0);
 
-      if (summaryBodyMarkerItems.length > 0) {
-        const summaryMarkerCount = summaryBodyMarkerItems.reduce(
-          (acc: number, item: any) => acc + (Array.isArray(item?.markers) ? item.markers.length : 0),
-          0,
-        );
-        const bodyMarkerIndicator = `${summaryMarkerCount}`;
-        emitMedicalRecordTabIndicator("body-marker", bodyMarkerIndicator);
-        emitMedicalRecordTabSaved("body-marker", summaryBodyMarkerItems.length > 0);
-        setTabIndicators((prev) => ({
-          ...prev,
-          ["body-marker"]: bodyMarkerIndicator,
-        }));
-      } else {
-        try {
-          const markerRes = await medicalRecordsApi.getBodyMarkers(visitId);
-          const markerItems = Array.isArray(markerRes.data?.items) ? markerRes.data.items : [];
-          const markerCount = markerItems.reduce(
-            (acc: number, item: any) => acc + (Array.isArray(item?.markers) ? item.markers.length : 0),
-            0,
-          );
-          const bodyMarkerIndicator = `${markerCount}`;
-          emitMedicalRecordTabIndicator("body-marker", bodyMarkerIndicator);
-          emitMedicalRecordTabSaved("body-marker", markerItems.length > 0);
-          setTabIndicators((prev) => ({
-            ...prev,
-            ["body-marker"]: bodyMarkerIndicator,
-          }));
-        } catch {
-          emitMedicalRecordTabIndicator("body-marker", "0");
-          emitMedicalRecordTabSaved("body-marker", false);
-          setTabIndicators((prev) => ({
-            ...prev,
-            ["body-marker"]: "0",
-          }));
-        }
-      }
+      // Discharge Planning: read directly from summary (no extra HTTP call)
+      const summaryAny = summary as any;
+      const checkedDischargeItems = Number(summaryAny.discharge_checked_count || 0);
+      const totalDischargeItems = Number(summaryAny.discharge_total_count || 15);
+      const dischargeIndicator = `${checkedDischargeItems}/${totalDischargeItems}`;
+      emitMedicalRecordTabIndicator("discharge-planning", dischargeIndicator);
+      emitMedicalRecordTabSaved("discharge-planning", checkedDischargeItems > 0);
 
-      // Discharge Planning: preload indicator so badge is visible before tab is opened.
-      // The form tab can still re-emit this value when it mounts.
-      try {
-        const dischargeRes = await medicalRecordsApi.getDischargePlanning(visitId);
-        const dischargeItems = Array.isArray(dischargeRes.data?.items) ? dischargeRes.data.items : [];
-        const totalDischargeItems = dischargeItems.length > 0 ? dischargeItems.length : 15;
-        const checkedDischargeItems = dischargeItems.filter((item: any) => item?.checked).length;
-        const dischargeIndicator = `${checkedDischargeItems}/${totalDischargeItems}`;
-        emitMedicalRecordTabIndicator("discharge-planning", dischargeIndicator);
-        emitMedicalRecordTabSaved("discharge-planning", checkedDischargeItems > 0);
-        setTabIndicators((prev) => ({
-          ...prev,
-          ["discharge-planning"]: dischargeIndicator,
-        }));
-      } catch {
-        const dischargeIndicator = "0/15";
-        emitMedicalRecordTabIndicator("discharge-planning", dischargeIndicator);
-        emitMedicalRecordTabSaved("discharge-planning", false);
-        setTabIndicators((prev) => ({
-          ...prev,
-          ["discharge-planning"]: dischargeIndicator,
-        }));
-      }
-    } catch {
-      // Ignore — indicators will be set when forms mount
-    }
+      // Inpatient & order counts: read directly from summary (replaces 14+ extra HTTP calls!)
+      const cpptCount = Number(summaryAny.cppt_count || 0);
+      const nursingCareCount = Number(summaryAny.nursing_care_count || 0);
+      const fallRiskCount = Number(summaryAny.fall_risk_count || 0);
+      const o2UsageCount = Number(summaryAny.o2_usage_count || 0);
+      const activeO2Count = Number(summaryAny.o2_active_count || 0);
+      const bhpUsageCount = Number(summaryAny.bhp_usage_count || 0);
+      const fluidBalanceCount = Number(summaryAny.fluid_balance_count || 0);
+      const medicineOrderCount = Number(summaryAny.medicine_order_count || 0);
+      const radiologyOrderCount = Number(summaryAny.radiology_order_count || 0);
+      const laboratoryOrderCount = Number(summaryAny.laboratory_order_count || 0);
+      const consultationOrderCount = Number(summaryAny.consultation_order_count || 0);
+      const surgeryOrderCount = Number(summaryAny.surgery_order_count || 0);
 
-    // CPPT, Nursing Care, Fluid Balance — separate API calls (not in summary)
-    const listIndicators = [
-      { key: "cppt", fetch: () => cpptApi.getAll(visitId) },
-      { key: "nursing-care", fetch: () => nursingCareApi.getAll(visitId) },
-      { key: "fall-risk", fetch: () => fallRiskApi.getAll(visitId) },
-      { key: "o2-usage", fetch: () => o2UsageApi.getAll(visitId) },
-      { key: "bhp-usage", fetch: () => bhpUsageApi.getAll(visitId) },
-      { key: "fluid-balance", fetch: () => fluidBalanceApi.getAll(visitId) },
-    ];
-    await Promise.allSettled(
-      listIndicators.map(async ({ key, fetch }) => {
-        try {
-          const r = await fetch();
-          const rows = r.data?.data || [];
-          const count = rows.length;
-          emitMedicalRecordTabIndicator(key, `${count}`);
-          setTabIndicators((prev) => ({
-            ...prev,
-            [key]: `${count}`,
-          }));
-          if (key === "o2-usage") {
-            const activeO2 = rows.filter((item) => !("stopped_at" in item && item.stopped_at)).length;
-            setO2ActiveCount(activeO2);
-            emitMedicalRecordO2Active(activeO2);
-          }
-        } catch {
-          // ignore
-        }
-      })
-    );
+      setO2ActiveCount(activeO2Count);
+      emitMedicalRecordO2Active(activeO2Count);
 
-    // Order tabs counts: medicine/radiology/lab/consultation/surgery
-    const orderIndicators = [
-      {
-        key: "medicine-order",
-        fetch: async () => {
-          const r = await medicineOrdersApi.getAll({ source_visit_id: visitId });
-          const orders = Array.isArray(r.data) ? r.data : [];
-          return orders.filter((order: any) => order?.status !== "cancelled").length;
-        },
-      },
-      {
-        key: "medicine-timesheet",
-        fetch: async () => {
-          const today = new Date().toISOString().slice(0, 10);
-          const r = await medicineOrdersApi.getTimesheet(visitId, today);
-          return Array.isArray(r.data?.items) ? r.data.items.length : 0;
-        },
-      },
-      {
-        key: "radiology-order",
-        fetch: async () => {
-          const r = await procedureOrdersApi.getBySourceVisit(visitId, "radiology");
-          const orders = Array.isArray(r.data) ? r.data : [];
-          return orders.filter((order: any) => order?.status !== "cancelled").length;
-        },
-      },
-      {
-        key: "laboratory-order",
-        fetch: async () => {
-          const r = await procedureOrdersApi.getBySourceVisit(visitId, "laboratory");
-          const orders = Array.isArray(r.data) ? r.data : [];
-          return orders.filter((order: any) => order?.status !== "cancelled").length;
-        },
-      },
-      {
-        key: "consultation-order",
-        fetch: async () => {
-          const r = await procedureOrdersApi.getBySourceVisit(visitId, "consultation");
-          const orders = Array.isArray(r.data) ? r.data : [];
-          return orders.filter((order: any) => order?.status !== "cancelled").length;
-        },
-      },
-      {
-        key: "surgery-order",
-        fetch: async () => {
-          const r = await procedureOrdersApi.getBySourceVisit(visitId, "surgery");
-          const orders = Array.isArray(r.data) ? r.data : [];
-          return orders.filter((order: any) => order?.status !== "cancelled").length;
-        },
-      },
-    ];
-
-    await Promise.allSettled(
-      orderIndicators.map(async ({ key, fetch }) => {
-        try {
-          const count = await fetch();
-          const indicatorValue = `${count}`;
-          emitMedicalRecordTabIndicator(key, indicatorValue);
-          setTabIndicators((prev) => ({
-            ...prev,
-            [key]: indicatorValue,
-          }));
-        } catch {
-          // ignore
-        }
-      })
-    );
-
-    // Preload indicator for SPRI / SKDP / Rujuk tab
-    try {
-      const [dispRes, spriRes, skRes, refRes] = await Promise.allSettled([
-        medicalRecordsApi.getDisposition(visitId),
-        vclaimApi.getSPRIByVisit(visitId),
-        vclaimApi.getSuratKontrolByVisit(visitId),
-        vclaimApi.getRujukanByVisit(visitId),
-      ]);
-      const dispData = dispRes.status === "fulfilled" ? dispRes.value.data : null;
-      const hasSpri = spriRes.status === "fulfilled" && Boolean(spriRes.value.data?.data);
-      const hasSk =
-        (skRes.status === "fulfilled" && Boolean(skRes.value.data?.data)) ||
-        Boolean(dispData?.follow_up_registration_id);
+      // Follow-up letters (SPRI / SKDP / Rujuk): read directly from summary + disposition
+      const dispData = summary.disposition as any;
+      const hasSpri = Boolean(summaryAny.has_spri);
+      const hasSk = Boolean(summaryAny.has_surat_kontrol) || Boolean(dispData?.follow_up_registration_id);
       const hasRujuk =
-        (refRes.status === "fulfilled" &&
-          Boolean(refRes.value.data?.data && refRes.value.data.data.status !== "cancelled")) ||
+        Boolean(summaryAny.has_rujukan) ||
         Boolean(dispData?.referral_facility || dispData?.referral_reason);
       const letterCount = (hasSpri ? 1 : 0) + (hasSk ? 1 : 0) + (hasRujuk ? 1 : 0);
-      emitMedicalRecordTabIndicator("followup-letters", `${letterCount}`);
+
+      const batchIndicators: Record<string, string> = {
+        "body-marker": bodyMarkerIndicator,
+        "discharge-planning": dischargeIndicator,
+        cppt: `${cpptCount}`,
+        "nursing-care": `${nursingCareCount}`,
+        "fall-risk": `${fallRiskCount}`,
+        "o2-usage": `${o2UsageCount}`,
+        "bhp-usage": `${bhpUsageCount}`,
+        "fluid-balance": `${fluidBalanceCount}`,
+        "medicine-order": `${medicineOrderCount}`,
+        "radiology-order": `${radiologyOrderCount}`,
+        "laboratory-order": `${laboratoryOrderCount}`,
+        "consultation-order": `${consultationOrderCount}`,
+        "surgery-order": `${surgeryOrderCount}`,
+        "followup-letters": `${letterCount}`,
+      };
+
+      Object.entries(batchIndicators).forEach(([key, val]) => {
+        emitMedicalRecordTabIndicator(key, val);
+      });
       emitMedicalRecordTabSaved("followup-letters", letterCount > 0);
       setTabIndicators((prev) => ({
         ...prev,
-        ["followup-letters"]: `${letterCount}`,
+        ...batchIndicators,
       }));
     } catch {
-      // ignore
+      // Ignore — indicators will be set when forms mount
     }
   };
 

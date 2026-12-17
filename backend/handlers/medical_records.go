@@ -3250,6 +3250,66 @@ func GetMedicalRecordSummary(c *gin.Context) {
 	var bersalinCount int64
 	database.DB.Model(&models.BersalinRecord{}).Where("visit_id = ?", visitID).Count(&bersalinCount)
 
+	var fallRiskCount int64
+	database.DB.Model(&models.FallRiskAssessment{}).Where("visit_id = ?", visitID).Count(&fallRiskCount)
+
+	var o2UsageCount int64
+	database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ?", visitID).Count(&o2UsageCount)
+
+	var o2ActiveCount int64
+	database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ? AND stopped_at IS NULL", visitID).Count(&o2ActiveCount)
+
+	var bhpUsageCount int64
+	database.DB.Model(&models.VisitBHPUsage{}).Where("visit_id = ?", visitID).Count(&bhpUsageCount)
+
+	// Discharge planning checked/total count
+	var dischargePlanning models.DischargePlanning
+	dischargeCheckedCount := 0
+	dischargeTotalCount := 15
+	if err := scopedRMQuery(c, visitID).First(&dischargePlanning).Error; err == nil && strings.TrimSpace(dischargePlanning.ItemsJSON) != "" {
+		var dpItems []struct {
+			Checked bool `json:"checked"`
+		}
+		if err := json.Unmarshal([]byte(dischargePlanning.ItemsJSON), &dpItems); err == nil && len(dpItems) > 0 {
+			dischargeTotalCount = len(dpItems)
+			for _, it := range dpItems {
+				if it.Checked {
+					dischargeCheckedCount++
+				}
+			}
+		}
+	}
+
+	// Order counts (medicine & procedure orders grouped by order_type in 1 query)
+	var medicineOrderCount int64
+	scopedSourceVisitQuery(c, visitID).Model(&models.MedicineOrder{}).
+		Where("status <> ?", models.OrderStatusCancelled).
+		Count(&medicineOrderCount)
+
+	type procOrderTypeCount struct {
+		OrderType string
+		Total     int64
+	}
+	var procOrderCounts []procOrderTypeCount
+	scopedSourceVisitQuery(c, visitID).Model(&models.ProcedureOrder{}).
+		Select("order_type, COUNT(*) AS total").
+		Where("status <> ?", models.ProcedureOrderStatusCancelled).
+		Group("order_type").
+		Scan(&procOrderCounts)
+
+	procOrderCountMap := make(map[string]int64, len(procOrderCounts))
+	for _, row := range procOrderCounts {
+		procOrderCountMap[strings.ToLower(row.OrderType)] = row.Total
+	}
+
+	// Follow-up letter presence counts (SPRI, Surat Kontrol, Rujukan)
+	var spriCount int64
+	database.DB.Model(&models.SPRI{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&spriCount)
+	var suratKontrolCount int64
+	database.DB.Model(&models.SuratKontrol{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&suratKontrolCount)
+	var rujukanCount int64
+	database.DB.Model(&models.BPJSReferral{}).Where("visit_id = ? AND status <> ?", visitID, "cancelled").Count(&rujukanCount)
+
 	// Build diagnosis in same format as GetDiagnoses endpoint
 	diagnosisItems := make([]gin.H, 0)
 	for _, d := range diagnoses {
@@ -3276,21 +3336,35 @@ func GetMedicalRecordSummary(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"visit_id":             visit.ID,
-		"triage":               triage,
-		"anamnesis":            anamnesis,
-		"physical_exam":        physExam,
-		"diagnosis":            diagnosisResult,
-		"assessment_plan":      assessmentPlan,
-		"disposition":          disposition,
-		"body_marker":          gin.H{"items": bodyMarkerItems},
-		"visit_medicine_items": visitMedicineItems,
-		"cppt_count":           cpptCount,
-		"nursing_care_count":   nursingCareCount,
-		"fluid_balance_count":  fluidBalanceCount,
-		"bed_transfer_count":   bedTransferCount,
-		"vital_sign_count":     vitalSignCount,
-		"bersalin_count":       bersalinCount,
+		"visit_id":                 visit.ID,
+		"triage":                   triage,
+		"anamnesis":                anamnesis,
+		"physical_exam":            physExam,
+		"diagnosis":                diagnosisResult,
+		"assessment_plan":          assessmentPlan,
+		"disposition":              disposition,
+		"body_marker":              gin.H{"items": bodyMarkerItems},
+		"visit_medicine_items":     visitMedicineItems,
+		"cppt_count":               cpptCount,
+		"nursing_care_count":       nursingCareCount,
+		"fluid_balance_count":      fluidBalanceCount,
+		"bed_transfer_count":       bedTransferCount,
+		"vital_sign_count":         vitalSignCount,
+		"bersalin_count":           bersalinCount,
+		"fall_risk_count":          fallRiskCount,
+		"o2_usage_count":           o2UsageCount,
+		"o2_active_count":          o2ActiveCount,
+		"bhp_usage_count":          bhpUsageCount,
+		"discharge_checked_count":  dischargeCheckedCount,
+		"discharge_total_count":    dischargeTotalCount,
+		"medicine_order_count":     medicineOrderCount,
+		"radiology_order_count":    procOrderCountMap["radiology"],
+		"laboratory_order_count":   procOrderCountMap["laboratory"],
+		"consultation_order_count": procOrderCountMap["consultation"],
+		"surgery_order_count":      procOrderCountMap["surgery"],
+		"has_spri":                 spriCount > 0,
+		"has_surat_kontrol":        suratKontrolCount > 0,
+		"has_rujukan":              rujukanCount > 0,
 	})
 }
 

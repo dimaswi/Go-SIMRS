@@ -235,9 +235,14 @@ export default function VisitsIndex() {
   const isDoctor = (user?.employee?.tipe_karyawan?.toLowerCase() === "dokter" || user?.role?.name?.toLowerCase().includes("dokter")) ?? false;
 
   // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ All visits (no visit_type filter) used for badge counts ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
-  const [allVisits, setAllVisits] = useState<Visit[]>([]);
+  const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
   // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Filtered visits displayed in table ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
 
   // Active tab (visit_type key)
@@ -306,19 +311,14 @@ export default function VisitsIndex() {
     );
   }, [rooms, currentTab]);
 
-  // Badge counts: active (waiting/in_queue/in_progress) per tab
+  // Badge counts: active (waiting/in_queue/in_progress) per tab from server SQL aggregate
   const tabBadgeCounts = useMemo(() => {
-    const activeStatuses = ["waiting", "in_queue", "in_progress"];
     const counts: Record<string, number> = {};
     for (const tab of availableTabs) {
-      counts[tab.key] = allVisits.filter(
-        (v) =>
-          v.visit_type === tab.key &&
-          activeStatuses.includes(v.status)
-      ).length;
+      counts[tab.key] = tabCounts[tab.key] || 0;
     }
     return counts;
-  }, [allVisits, availableTabs]);
+  }, [tabCounts, availableTabs]);
 
   const buildRoomAnnouncementText = useCallback(
     (queueNumber: string, explicitRoomName?: string) => {
@@ -407,16 +407,21 @@ export default function VisitsIndex() {
   }, [isAdmin]);
 
   useEffect(() => {
-    loadAllVisits();
-  }, [selectedDate]);
+    const timer = window.setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-
+  useEffect(() => {
+    setPageIndex(0);
+  }, [activeTab, selectedDate, selectedRoom, selectedStatus, showMyPatientsOnly, searchQuery]);
 
   const loadRooms = async () => {
     try {
       // Admin can see all rooms, regular users only see assigned rooms
       const response = isAdmin
-        ? await roomsApi.getAll({ limit: 1000 }) // Request all rooms for admin
+        ? await roomsApi.getAll({ limit: 200 }) // Request active rooms for admin
         : await roomsApi.getMyAssignedRooms();
 
       // Filter: hanya yang aktif dan bukan gudang farmasi
@@ -434,29 +439,15 @@ export default function VisitsIndex() {
     }
   };
 
-  // Load ALL active visits (for badge counts), no visit_type filter
-  const loadAllVisits = useCallback(async () => {
+  const loadVisits = useCallback(async (isPolling = false) => {
+    if (!isPolling) setLoading(true);
     try {
-      const params: any = { status: "waiting,in_queue,in_progress" };
-      if (selectedDate) {
-        params.start_date = selectedDate;
-        params.end_date = selectedDate;
-      }
-      if (showMyPatientsOnly && user?.employee_id) {
-        params.doctor_id = user.employee_id;
-      }
-      const response = await visitsApi.getAll(params);
-      setAllVisits(response.data || []);
-    } catch { }
-  }, [selectedDate, showMyPatientsOnly, user?.employee_id]);
-
-  const loadVisits = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: any = {};
-
-      // Filter by active tab visit_type
-      params.visit_type = activeTab;
+      const params: Parameters<typeof visitsApi.getPaginated>[0] = {
+        page: pageIndex + 1,
+        limit: pageSize,
+        visit_type: activeTab,
+        include_tab_counts: true,
+      };
 
       // Only add date filter if date is selected
       if (selectedDate) {
@@ -466,14 +457,17 @@ export default function VisitsIndex() {
 
       // Only add room_id filter if a room is selected
       if (selectedRoom) {
-        params.room_id = selectedRoom;
+        params.room_id = Number(selectedRoom);
       }
 
       // Handle status filter
       if (selectedStatus === "active") {
         // Active means: waiting, in_queue, in_progress (not completed)
         params.status = "waiting,in_queue,in_progress";
-      } else if (selectedStatus !== "all") {
+      } else if (selectedStatus === "all") {
+        // Exclude "scheduled" (Mobile JKN pending checkin) by default when "all" status is selected
+        params.exclude_status = "scheduled";
+      } else {
         params.status = selectedStatus;
       }
 
@@ -481,67 +475,40 @@ export default function VisitsIndex() {
         params.doctor_id = user.employee_id;
       }
 
-      const response = await visitsApi.getAll(params);
-      let data = response.data || [];
-
-      // Exclude "scheduled" (Mobile JKN pending checkin) by default when "all" status is selected
-      if (selectedStatus === "all") {
-        data = data.filter((v: Visit) => v.status !== "scheduled");
+      if (searchQuery) {
+        params.search = searchQuery;
       }
 
-      // Sort: active visits first (waiting/in_queue/in_progress), then completed, then cancelled;
-      // within each group, sort newest first using check_in_time -> start_time -> created_at -> id
-      const getStatusRank = (status?: string) => {
-        switch ((status || "").toLowerCase()) {
-          case "in_progress":
-          case "in_queue":
-          case "waiting":
-            return 0;
-          case "completed":
-            return 1;
-          case "cancelled":
-            return 2;
-          default:
-            return 3;
-        }
-      };
-      const getVisitTimestamp = (v: Visit) => {
-        const raw = v.check_in_time || v.start_time || v.created_at;
-        if (!raw) return 0;
-        const ts = new Date(raw).getTime();
-        return Number.isNaN(ts) ? 0 : ts;
-      };
-      const sortedData = [...data].sort((a: Visit, b: Visit) => {
-        const rankDiff = getStatusRank(a.status) - getStatusRank(b.status);
-        if (rankDiff !== 0) return rankDiff;
-        const timeDiff = getVisitTimestamp(b) - getVisitTimestamp(a);
-        if (timeDiff !== 0) return timeDiff;
-        return (b.id || 0) - (a.id || 0);
-      });
-
-      setVisits(sortedData);
+      const response = await visitsApi.getPaginated(params);
+      const data = response.data?.data || [];
+      setVisits(data);
+      setTotalRows(response.data?.meta?.total ?? data.length);
+      if (response.data?.meta?.tab_counts) {
+        setTabCounts(response.data.meta.tab_counts);
+      }
     } catch (error: any) {
-      console.error("Failed to load visits:", error);
-      toast({
-        title: "Gagal memuat kunjungan",
-        description: error.response?.data?.error || "Terjadi kesalahan",
-        variant: "destructive",
-      });
+      if (!isPolling) {
+        console.error("Failed to load visits:", error);
+        toast({
+          title: "Gagal memuat kunjungan",
+          description: error.response?.data?.error || "Terjadi kesalahan",
+          variant: "destructive",
+        });
+      }
     } finally {
-      setLoading(false);
+      if (!isPolling) setLoading(false);
     }
-  }, [activeTab, selectedDate, selectedRoom, selectedStatus, showMyPatientsOnly, user?.employee_id, toast]);
+  }, [activeTab, pageIndex, pageSize, searchQuery, selectedDate, selectedRoom, selectedStatus, showMyPatientsOnly, user?.employee_id, toast]);
 
   useEffect(() => {
     // Load visits on mount and when filters or user data changes
     loadVisits();
-    // Auto refresh every 10 seconds
+    // Silent auto refresh every 30 seconds
     const interval = setInterval(() => {
-      loadVisits();
-      loadAllVisits();
-    }, 10000);
+      loadVisits(true);
+    }, 30000);
     return () => clearInterval(interval);
-  }, [loadVisits, loadAllVisits]);
+  }, [loadVisits]);
 
   const handleCallQueue = async (visit: Visit) => {
     if (!visit.room_queue) {
@@ -877,7 +844,6 @@ export default function VisitsIndex() {
               className="h-8 w-8"
               onClick={() => {
                 loadVisits();
-                loadAllVisits();
               }}
             >
               <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
@@ -1127,7 +1093,14 @@ export default function VisitsIndex() {
           columns={columns}
           data={visits}
           searchPlaceholder="Cari nomor RM, nama pasien, nomor kunjungan..."
-          pageSize={10}
+          pageSize={pageSize}
+          onPageSizeChange={setPageSize}
+          pageIndex={pageIndex}
+          onPageIndexChange={setPageIndex}
+          manualPagination
+          totalRows={totalRows}
+          globalFilterValue={searchInput}
+          onGlobalFilterValueChange={setSearchInput}
           tableId={`visits-${activeTab}`}
           hideRowCount
         />

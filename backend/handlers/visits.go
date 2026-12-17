@@ -115,10 +115,18 @@ func GetVisits(c *gin.Context) {
 		query = query.Where("visits.room_id = ?", roomID)
 	}
 
+	joinedRegistrations := false
+	ensureRegistrationsJoin := func() {
+		if !joinedRegistrations {
+			query = query.Joins("LEFT JOIN registrations ON registrations.id = visits.registration_id")
+			joinedRegistrations = true
+		}
+	}
+
 	// Filter by patient_id (through registration)
 	if patientID := c.Query("patient_id"); patientID != "" {
-		query = query.Joins("JOIN registrations ON registrations.id = visits.registration_id").
-			Where("registrations.patient_id = ?", patientID)
+		ensureRegistrationsJoin()
+		query = query.Where("registrations.patient_id = ?", patientID)
 	}
 
 	// Filter by doctor_id
@@ -147,12 +155,32 @@ func GetVisits(c *gin.Context) {
 		}
 	}
 
-	// Filter by date range
+	// Optional exclude_status (e.g. "scheduled")
+	if excludeStatus := strings.TrimSpace(c.Query("exclude_status")); excludeStatus != "" {
+		if strings.Contains(excludeStatus, ",") {
+			query = query.Where("visits.status NOT IN ?", strings.Split(excludeStatus, ","))
+		} else {
+			query = query.Where("visits.status <> ?", excludeStatus)
+		}
+	}
+
+	// Filter by date range (index-friendly timestamp range)
+	var parsedStartDate, parsedEndDate time.Time
+	hasStartDate := false
+	hasEndDate := false
 	if startDate := c.Query("start_date"); startDate != "" {
-		query = query.Where("DATE(check_in_time) >= ?", startDate)
+		if parsed, err := ParseLocalDate(startDate); err == nil {
+			parsedStartDate = time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location())
+			hasStartDate = true
+			query = query.Where("visits.check_in_time >= ?", parsedStartDate)
+		}
 	}
 	if endDate := c.Query("end_date"); endDate != "" {
-		query = query.Where("DATE(check_in_time) <= ?", endDate)
+		if parsed, err := ParseLocalDate(endDate); err == nil {
+			parsedEndDate = time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, parsed.Location()).Add(24 * time.Hour)
+			hasEndDate = true
+			query = query.Where("visits.check_in_time < ?", parsedEndDate)
+		}
 	}
 
 	// Filter to exclude supporting visits (lab, pharmacy, radiology) - only show main encounters
@@ -160,14 +188,59 @@ func GetVisits(c *gin.Context) {
 		query = query.Where("visits.room_id NOT IN (SELECT id FROM rooms WHERE room_type IN (?, ?, ?))", "laboratorium", "farmasi", "radiologi")
 	}
 
-	// Order by ID descending (newest first) - ID is auto-increment so this ensures latest records
-	// Use ID instead of check_in_time to handle cases where check_in_time might be null or have same value
-	query = query.Order("visits.id DESC")
+	// Server-side search (no_rm, nama_lengkap, nik, visit_number, room name, queue number)
+	if search := strings.TrimSpace(c.Query("search")); search != "" {
+		ensureRegistrationsJoin()
+		query = query.
+			Joins("LEFT JOIN patients ON patients.id = registrations.patient_id").
+			Joins("LEFT JOIN rooms ON rooms.id = visits.room_id")
+		pattern := "%" + search + "%"
+		query = query.Where(
+			`visits.visit_number ILIKE ?
+			OR patients.nama_lengkap ILIKE ?
+			OR patients.no_rm ILIKE ?
+			OR patients.nik ILIKE ?
+			OR rooms.name ILIKE ?
+			OR EXISTS (
+				SELECT 1 FROM room_queues rq
+				WHERE rq.visit_id = visits.id
+				  AND rq.deleted_at IS NULL
+				  AND rq.queue_number ILIKE ?
+			)`,
+			pattern, pattern, pattern, pattern, pattern, pattern,
+		)
+	}
 
-	// Handle limit parameter
-	if limitStr := c.Query("limit"); limitStr != "" {
-		if limit, err := strconv.Atoi(limitStr); err == nil {
-			query = query.Limit(limit)
+	paginated := c.Query("paginated") == "true"
+	includeTabCounts := c.Query("include_tab_counts") == "true"
+
+	var total int64
+	page := 1
+	limit := 0
+	if paginated {
+		page, _ = strconv.Atoi(c.DefaultQuery("page", "1"))
+		if page < 1 {
+			page = 1
+		}
+		limit, _ = strconv.Atoi(c.DefaultQuery("limit", "10"))
+		if limit < 1 {
+			limit = 10
+		}
+		query.Model(&models.Visit{}).Count(&total)
+		query = query.Order(`CASE
+			WHEN LOWER(visits.status) IN ('in_progress', 'in_queue', 'waiting') THEN 0
+			WHEN LOWER(visits.status) = 'completed' THEN 1
+			WHEN LOWER(visits.status) = 'cancelled' THEN 2
+			ELSE 3
+		END ASC, COALESCE(visits.check_in_time, visits.start_time, visits.created_at) DESC, visits.id DESC`).
+			Limit(limit).
+			Offset((page - 1) * limit)
+	} else {
+		query = query.Order("visits.id DESC")
+		if limitStr := c.Query("limit"); limitStr != "" {
+			if parsedLimit, err := strconv.Atoi(limitStr); err == nil && parsedLimit > 0 {
+				query = query.Limit(parsedLimit)
+			}
 		}
 	}
 
@@ -227,6 +300,71 @@ func GetVisits(c *gin.Context) {
 		}
 	}
 
+	// Batch-resolve active SEPs for all returned visits (replaces N+1 resolveAssignedSEP loop)
+	sepByNo := make(map[string]*models.SEP)
+	sepByVisitID := make(map[uint]*models.SEP)
+	sepByRegID := make(map[uint]*models.SEP)
+	if len(visits) > 0 {
+		visitIDs := make([]uint, 0, len(visits))
+		regIDSet := make(map[uint]struct{}, len(visits))
+		sepNoSet := make(map[string]struct{})
+		for i := range visits {
+			visitIDs = append(visitIDs, visits[i].ID)
+			if visits[i].RegistrationID > 0 {
+				regIDSet[visits[i].RegistrationID] = struct{}{}
+			}
+			if visits[i].Registration != nil {
+				if no := strings.TrimSpace(visits[i].Registration.SEPNumber); no != "" {
+					sepNoSet[no] = struct{}{}
+				}
+			}
+		}
+		regIDs := make([]uint, 0, len(regIDSet))
+		for id := range regIDSet {
+			regIDs = append(regIDs, id)
+		}
+		sepNos := make([]string, 0, len(sepNoSet))
+		for no := range sepNoSet {
+			sepNos = append(sepNos, no)
+		}
+
+		condClauses := []string{"visit_id IN ?"}
+		condArgs := []interface{}{visitIDs}
+		if len(regIDs) > 0 {
+			condClauses = append(condClauses, "registration_id IN ?")
+			condArgs = append(condArgs, regIDs)
+		}
+		if len(sepNos) > 0 {
+			condClauses = append(condClauses, "no_sep IN ?")
+			condArgs = append(condArgs, sepNos)
+		}
+
+		var seps []models.SEP
+		database.DB.
+			Where("status = ?", "active").
+			Where("("+strings.Join(condClauses, " OR ")+")", condArgs...).
+			Order("updated_at DESC, id DESC").
+			Find(&seps)
+		for idx := range seps {
+			s := &seps[idx]
+			if s.NoSEP != "" {
+				if _, ok := sepByNo[s.NoSEP]; !ok {
+					sepByNo[s.NoSEP] = s
+				}
+			}
+			if s.VisitID != nil && *s.VisitID > 0 {
+				if _, ok := sepByVisitID[*s.VisitID]; !ok {
+					sepByVisitID[*s.VisitID] = s
+				}
+			}
+			if s.RegistrationID != nil && *s.RegistrationID > 0 {
+				if _, ok := sepByRegID[*s.RegistrationID]; !ok {
+					sepByRegID[*s.RegistrationID] = s
+				}
+			}
+		}
+	}
+
 	for i := range visits {
 		v := &visits[i]
 		if mo, ok := medOrderByVisitID[v.ID]; ok {
@@ -253,12 +391,24 @@ func GetVisits(c *gin.Context) {
 			}
 		}
 
-		sep, err := resolveAssignedSEP(&visits[i].RegistrationID, &visits[i].ID)
-		if err == nil {
-			visits[i].SEP = sep
+		var resolvedSEP *models.SEP
+		if v.Registration != nil {
+			if no := strings.TrimSpace(v.Registration.SEPNumber); no != "" {
+				resolvedSEP = sepByNo[no]
+			}
+		}
+		if resolvedSEP == nil {
+			resolvedSEP = sepByVisitID[v.ID]
+		}
+		if resolvedSEP == nil && v.RegistrationID > 0 {
+			resolvedSEP = sepByRegID[v.RegistrationID]
+		}
+
+		if resolvedSEP != nil {
+			visits[i].SEP = resolvedSEP
 			if visits[i].Registration != nil {
-				visits[i].Registration.SEP = sep
-				visits[i].Registration.SEPNumber = sep.NoSEP
+				visits[i].Registration.SEP = resolvedSEP
+				visits[i].Registration.SEPNumber = resolvedSEP.NoSEP
 			}
 			continue
 		}
@@ -268,6 +418,47 @@ func GetVisits(c *gin.Context) {
 			visits[i].Registration.SEP = nil
 			visits[i].Registration.SEPNumber = ""
 		}
+	}
+
+	if paginated {
+		meta := gin.H{
+			"page":  page,
+			"limit": limit,
+			"total": total,
+		}
+		if includeTabCounts {
+			type tabCountRow struct {
+				VisitType string
+				Total     int64
+			}
+			var countRows []tabCountRow
+			countQ := database.DB.Table("visits").
+				Select("visit_type, COUNT(*) AS total").
+				Where("deleted_at IS NULL AND status IN ?", []string{"waiting", "in_queue", "in_progress"})
+			if !requestUsesCasemix(c) {
+				countQ = countQ.Where("(is_casemix = ? OR is_casemix IS NULL)", false)
+			}
+			if hasStartDate {
+				countQ = countQ.Where("check_in_time >= ?", parsedStartDate)
+			}
+			if hasEndDate {
+				countQ = countQ.Where("check_in_time < ?", parsedEndDate)
+			}
+			if doctorID := c.Query("doctor_id"); doctorID != "" {
+				countQ = countQ.Where("doctor_id = ?", doctorID)
+			}
+			countQ.Group("visit_type").Scan(&countRows)
+			tabCounts := make(map[string]int64, len(countRows))
+			for _, r := range countRows {
+				tabCounts[r.VisitType] = r.Total
+			}
+			meta["tab_counts"] = tabCounts
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"data": visits,
+			"meta": meta,
+		})
+		return
 	}
 
 	c.JSON(http.StatusOK, visits)

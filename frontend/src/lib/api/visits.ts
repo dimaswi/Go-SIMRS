@@ -124,12 +124,43 @@ export const visitsApi = {
     registration_id?: number;
     room_id?: number;
     patient_id?: number;
+    doctor_id?: number;
     visit_type?: string;
     status?: string;
+    exclude_status?: string;
     start_date?: string;
     end_date?: string;
+    search?: string;
+    limit?: number;
   }) => {
     return api.get<Visit[]>('/visits', { params });
+  },
+
+  // Get paginated visits with optional tab counts
+  getPaginated: async (params?: {
+    page?: number;
+    limit?: number;
+    registration_id?: number;
+    room_id?: number;
+    patient_id?: number;
+    doctor_id?: number;
+    visit_type?: string;
+    status?: string;
+    exclude_status?: string;
+    start_date?: string;
+    end_date?: string;
+    search?: string;
+    include_tab_counts?: boolean;
+  }) => {
+    return api.get<{
+      data: Visit[];
+      meta: {
+        page: number;
+        limit: number;
+        total: number;
+        tab_counts?: Record<string, number>;
+      };
+    }>('/visits', { params: { ...params, paginated: true } });
   },
 
   // Get specific visit

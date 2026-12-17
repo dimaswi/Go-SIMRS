@@ -878,6 +878,7 @@ export function ReferralDrawer({
   const [diagnosaModalOpen, setDiagnosaModalOpen] = useState(false);
   const [poliModalOpen, setPoliModalOpen] = useState(false);
   const [ppkSearchModalOpen, setPpkSearchModalOpen] = useState(false);
+  const [manualFaskesSource, setManualFaskesSource] = useState<"bpjs" | "manual">("bpjs");
   const [selectedDiagnosaNama, setSelectedDiagnosaNama] = useState("");
   const [selectedPoliNama, setSelectedPoliNama] = useState("");
   const [ppkForm, setPpkForm] = useState({ kode_bpjs: "", nama: "", alamat: "", telepon: "" });
@@ -1273,21 +1274,105 @@ export function ReferralDrawer({
         {referralMode === "manual" && (
           <>
             <div className="py-3 first:pt-1 space-y-2.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Rujukan SIMRS
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Rujukan SIMRS
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {manualFaskesSource === "bpjs" && (
+                    <div className="inline-flex items-center rounded-none border border-border/60 bg-muted p-0.5">
+                      {(
+                        [
+                          { value: "2", label: "FKRTL (RS)" },
+                          { value: "1", label: "FKTP" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (formData.referral_faskes || "2") === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => onFormChange("referral_faskes", opt.value)}
+                            disabled={isDisabled}
+                            className={cn(
+                              "h-6 rounded-none px-2 text-[11px] font-medium transition-colors",
+                              active
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground",
+                              isDisabled && "cursor-not-allowed opacity-50"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="inline-flex items-center rounded-none border border-border/60 bg-muted p-0.5">
+                    {(
+                      [
+                        { value: "bpjs", label: "Faskes BPJS" },
+                        { value: "manual", label: "Input Manual" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = manualFaskesSource === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setManualFaskesSource(opt.value)}
+                          disabled={isDisabled}
+                          className={cn(
+                            "h-6 rounded-none px-2.5 text-[11px] font-medium transition-colors",
+                            active
+                              ? "bg-background text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground",
+                            isDisabled && "cursor-not-allowed opacity-50"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-medium">
                     Fasilitas Tujuan <span className="text-destructive">*</span>
                   </Label>
-                  <Input
-                    placeholder="Nama fasilitas kesehatan tujuan"
-                    value={formData.referral_facility}
-                    onChange={(e) => onFormChange("referral_facility", e.target.value)}
-                    disabled={isDisabled}
-                    className="h-8 text-xs rounded-md"
-                  />
+                  {manualFaskesSource === "bpjs" ? (
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        placeholder="Pilih faskes dari referensi BPJS..."
+                        value={formData.referral_facility}
+                        onChange={(e) => onFormChange("referral_facility", e.target.value)}
+                        disabled={isDisabled}
+                        className="h-8 text-xs rounded-md flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPpkSearchModalOpen(true)}
+                        disabled={isDisabled}
+                        className="h-8 px-2.5 text-xs shrink-0"
+                        title="Cari faskes dari referensi BPJS"
+                      >
+                        <Search className="h-3.5 w-3.5 mr-1" />
+                        Cari
+                      </Button>
+                    </div>
+                  ) : (
+                    <Input
+                      placeholder="Nama fasilitas kesehatan tujuan"
+                      value={formData.referral_facility}
+                      onChange={(e) => onFormChange("referral_facility", e.target.value)}
+                      disabled={isDisabled}
+                      className="h-8 text-xs rounded-md"
+                    />
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-medium">Spesialis Tujuan</Label>

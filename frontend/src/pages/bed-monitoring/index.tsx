@@ -366,7 +366,7 @@ export default function BedMonitoringIndex() {
         </div>
       </PageToolbar>
 
-      <PageContent>
+      <PageContent noPadding>
         {filteredRooms.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
             <BedDouble className="h-10 w-10 text-muted-foreground mb-3" />
@@ -378,7 +378,7 @@ export default function BedMonitoringIndex() {
           </div>
         ) : (
           <TooltipProvider delayDuration={150}>
-            <div className="space-y-6">
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {filteredRooms.map((room) => {
                 const totalBeds = room.total_beds || (room.units || []).reduce((acc, u) => acc + (u.beds?.length || 0), 0);
                 const availableBeds =
@@ -397,7 +397,7 @@ export default function BedMonitoringIndex() {
                 return (
                   <section
                     key={room.id}
-                    className="border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950"
+                    className="bg-white dark:bg-neutral-950"
                   >
                     {/* Room Header Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-3">

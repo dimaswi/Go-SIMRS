@@ -2158,8 +2158,37 @@ func GetBillableRegistrations(c *gin.Context) {
 		return
 	}
 
+	// Batch-load visits and billings for all registrations (eliminates N+1 queries in loop)
+	regIDs := make([]uint, 0, len(registrations))
+	for _, reg := range registrations {
+		regIDs = append(regIDs, reg.ID)
+	}
+
+	visitsByRegID := make(map[uint][]models.Visit, len(regIDs))
+	billingByRegID := make(map[uint]models.Billing, len(regIDs))
+	if len(regIDs) > 0 {
+		var allVisits []models.Visit
+		database.DB.Preload("Room").Preload("RoomQueue").
+			Where("registration_id IN ?", regIDs).
+			Order("created_at ASC, id ASC").
+			Find(&allVisits)
+		for _, v := range allVisits {
+			visitsByRegID[v.RegistrationID] = append(visitsByRegID[v.RegistrationID], v)
+		}
+
+		var allBillings []models.Billing
+		database.DB.Where("registration_id IN ?", regIDs).Order("id ASC").Find(&allBillings)
+		for _, b := range allBillings {
+			if b.RegistrationID != nil {
+				if _, exists := billingByRegID[*b.RegistrationID]; !exists {
+					billingByRegID[*b.RegistrationID] = b
+				}
+			}
+		}
+	}
+
 	// Build response with billing info for each registration
-	result := make([]BillableRegistrationResponse, 0) // Initialize as empty slice, not nil
+	result := make([]BillableRegistrationResponse, 0, len(registrations))
 	for _, reg := range registrations {
 		item := BillableRegistrationResponse{
 			ID:           reg.ID,
@@ -2167,9 +2196,7 @@ func GetBillableRegistrations(c *gin.Context) {
 			HasBilling:   false,
 		}
 
-		// Get visit count and main visit info (ordered earliest first so main poli RoomQueue is preferred)
-		var visits []models.Visit
-		database.DB.Preload("Room").Preload("RoomQueue").Where("registration_id = ?", reg.ID).Order("created_at ASC, id ASC").Find(&visits)
+		visits := visitsByRegID[reg.ID]
 		item.VisitCount = len(visits)
 
 		// Find main visit (the one without referral) and prioritize its RoomQueue prefix
@@ -2209,10 +2236,10 @@ func GetBillableRegistrations(c *gin.Context) {
 		}
 
 		// Check if billing exists for this registration
-		var billing models.Billing
-		if err := database.DB.Where("registration_id = ?", reg.ID).First(&billing).Error; err == nil {
+		if billing, ok := billingByRegID[reg.ID]; ok {
+			bID := billing.ID
 			item.HasBilling = true
-			item.BillingID = &billing.ID
+			item.BillingID = &bID
 			item.BillingStatus = string(billing.Status)
 			item.BillingNumber = billing.BillingNumber
 			item.TotalAmount = billing.TotalAmount
