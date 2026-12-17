@@ -217,6 +217,11 @@ export default function RegistrationIndex() {
     }, 120);
   }, []);
   const [admissionRequests, setAdmissionRequests] = useState<AdmissionRequest[]>([]);
+  const [admPageIndex, setAdmPageIndex] = useState(0);
+  const [admPageSize, setAdmPageSize] = useState(10);
+  const [admTotalRows, setAdmTotalRows] = useState(0);
+  const [admSearchInput, setAdmSearchInput] = useState("");
+  const [admSearchQuery, setAdmSearchQuery] = useState("");
   const [pendingAdmissionCount, setPendingAdmissionCount] = useState(0);
   const [journeyDialogOpen, setJourneyDialogOpen] = useState(false);
   const [journeyRegistration, setJourneyRegistration] = useState<Registration | null>(null);
@@ -386,20 +391,36 @@ export default function RegistrationIndex() {
     }
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAdmSearchQuery(admSearchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [admSearchInput]);
+
+  useEffect(() => {
+    setAdmPageIndex(0);
+  }, [selectedAdmissionStatus, admSearchQuery]);
+
   const loadAdmissionRequests = useCallback(async (isPolling = false) => {
     if (!isPolling) setLoading(true);
     try {
       const response = await admissionRequestApi.getAll({
         status: selectedAdmissionStatus === "all" ? undefined : selectedAdmissionStatus,
-        limit: 100,
+        page: admPageIndex + 1,
+        limit: admPageSize,
+        search: admSearchQuery || undefined,
       });
-      setAdmissionRequests(response.data.data || []);
+      const list = response.data.data || [];
+      setAdmissionRequests(list);
+      setAdmTotalRows(response.data.meta?.total ?? list.length);
     } catch {
       setAdmissionRequests([]);
+      setAdmTotalRows(0);
     } finally {
       if (!isPolling) setLoading(false);
     }
-  }, [selectedAdmissionStatus]);
+  }, [admPageIndex, admPageSize, admSearchQuery, selectedAdmissionStatus]);
 
   const loadSummaryOnly = useCallback(async () => {
     try {
@@ -1764,7 +1785,14 @@ export default function RegistrationIndex() {
             columns={admissionColumns}
             data={admissionRequests}
             searchPlaceholder="Cari no. request, nama pasien, atau RM..."
-            pageSize={10}
+            pageSize={admPageSize}
+            onPageSizeChange={setAdmPageSize}
+            pageIndex={admPageIndex}
+            onPageIndexChange={setAdmPageIndex}
+            manualPagination
+            totalRows={admTotalRows}
+            globalFilterValue={admSearchInput}
+            onGlobalFilterValueChange={setAdmSearchInput}
             tableId="registrations-admission-requests"
             hideRowCount
           />

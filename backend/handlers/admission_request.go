@@ -24,24 +24,11 @@ func GetAdmissionRequests(c *gin.Context) {
 	var requests []models.AdmissionRequest
 
 	query := database.DB.
-		Preload("SourceVisit", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
-		Preload("SourceVisit.Room", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
-		Preload("SourceVisit.Doctor").
-		Preload("SourceVisit.Registration", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
-		Preload("SourceVisit.Registration.Patient").
 		Preload("Registration", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
-		Preload("Registration.DestinationRoom", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
 		Preload("Registration.Patient").
-		Preload("RequestedBy").
-		Preload("SuggestedBed").
-		Preload("SuggestedBed.RoomUnit").
-		Preload("SuggestedBed.RoomUnit.Room").
 		Preload("ApprovedRoom").
 		Preload("ApprovedBed").
-		Preload("ApprovedBed.RoomUnit").
-		Preload("Doctor").
-		Preload("ProcessedBy").
-		Preload("InpatientVisit")
+		Preload("Doctor")
 
 	// Filter by status
 	if status := c.Query("status"); status != "" {
@@ -76,7 +63,7 @@ func GetAdmissionRequests(c *gin.Context) {
 	if search := c.Query("search"); search != "" {
 		query = query.Joins("LEFT JOIN registrations ON registrations.id = admission_requests.registration_id").
 			Joins("LEFT JOIN patients ON patients.id = registrations.patient_id").
-			Where("admission_requests.request_number LIKE ? OR patients.nama_lengkap LIKE ? OR patients.no_rm LIKE ?",
+			Where("admission_requests.request_number ILIKE ? OR patients.nama_lengkap ILIKE ? OR patients.no_rm ILIKE ?",
 				"%"+search+"%", "%"+search+"%", "%"+search+"%")
 	}
 

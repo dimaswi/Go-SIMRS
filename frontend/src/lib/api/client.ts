@@ -23,6 +23,111 @@ export const api = axios.create({
   },
 });
 
+// ==================== Master-Data GET Cache + In-Flight Deduplication ====================
+// Caches read-only master-data GET responses for 60s to avoid redundant 300-800ms network round-trips
+// across tabs/pages, and automatically invalidates matching entries on any POST/PUT/PATCH/DELETE.
+const MASTER_CACHE_TTL_MS = 60_000;
+const MASTER_CACHE_PREFIXES = [
+  '/master-data',
+  '/regions',
+  '/ppk',
+  '/procedure-orders/rooms/',
+  '/procedure-orders/procedures/',
+  '/procedure-orders/doctors/',
+  '/procedures',
+  '/employees',
+  '/clinical-packages',
+  '/counters',
+  '/buildings',
+  '/icd',
+];
+
+const masterGetCache = new Map<string, { expiresAt: number; response: any }>();
+const masterInFlight = new Map<string, Promise<any>>();
+
+function normalizeApiPath(url?: string): string {
+  if (!url) return '';
+  const withoutOrigin = url.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/api(?=\/|$)/i, '');
+  return withoutOrigin.startsWith('/') ? withoutOrigin : `/${withoutOrigin}`;
+}
+
+function isCacheableMasterPath(url?: string): boolean {
+  const path = normalizeApiPath(url).split('?')[0];
+  if (!path) return false;
+  // Exact /rooms list only (never cache /rooms/:id/medicines or /rooms/:id/inventories stock!)
+  if (path === '/rooms' || path === '/rooms/pharmacy') return true;
+  return MASTER_CACHE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || (prefix.endsWith('/') && path.startsWith(prefix)));
+}
+
+function buildMasterCacheKey(url: string, params?: Record<string, unknown>): string {
+  const path = normalizeApiPath(url);
+  if (!params || Object.keys(params).length === 0) return path;
+  const sortedEntries = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (sortedEntries.length === 0) return path;
+  return `${path}?${sortedEntries.map(([k, v]) => `${k}=${String(v)}`).join('&')}`;
+}
+
+export function clearMasterApiCache(prefix?: string) {
+  if (!prefix) {
+    masterGetCache.clear();
+    return;
+  }
+  const normalized = normalizeApiPath(prefix).split('?')[0];
+  const rootSeg = '/' + normalized.split('/').filter(Boolean)[0];
+  for (const key of Array.from(masterGetCache.keys())) {
+    if (key.startsWith(rootSeg) || (rootSeg === '/rooms' && key.startsWith('/procedure-orders/rooms/'))) {
+      masterGetCache.delete(key);
+    }
+    if (rootSeg === '/procedures' && key.startsWith('/procedure-orders/procedures/')) {
+      masterGetCache.delete(key);
+    }
+    if (rootSeg === '/employees' && key.startsWith('/procedure-orders/doctors/')) {
+      masterGetCache.delete(key);
+    }
+  }
+}
+
+const rawApiGet = api.get.bind(api);
+api.get = (function cachedGet<T = any, R = import('axios').AxiosResponse<T>, D = any>(
+  url: string,
+  config?: import('axios').AxiosRequestConfig<D>,
+): Promise<R> {
+  if (config?.responseType && config.responseType !== 'json') {
+    return rawApiGet<T, R, D>(url, config);
+  }
+  if (!isCacheableMasterPath(url)) {
+    return rawApiGet<T, R, D>(url, config);
+  }
+
+  const key = buildMasterCacheKey(url, config?.params as Record<string, unknown> | undefined);
+  const now = Date.now();
+  const cached = masterGetCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return Promise.resolve(cached.response as R);
+  }
+
+  const existingPromise = masterInFlight.get(key);
+  if (existingPromise) {
+    return existingPromise as Promise<R>;
+  }
+
+  const reqPromise = rawApiGet<T, R, D>(url, config)
+    .then((res) => {
+      masterGetCache.set(key, { expiresAt: Date.now() + MASTER_CACHE_TTL_MS, response: res });
+      masterInFlight.delete(key);
+      return res;
+    })
+    .catch((err) => {
+      masterInFlight.delete(key);
+      throw err;
+    });
+
+  masterInFlight.set(key, reqPromise);
+  return reqPromise;
+}) as typeof api.get;
+
 let globalIsCasemix = false;
 let globalCasemixEklaimId: number | null = null;
 
@@ -86,11 +191,18 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor to handle errors
+// Response interceptor to handle errors and auto-invalidate master cache on writes
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || 'get').toLowerCase();
+    if (method !== 'get' && method !== 'head' && method !== 'options') {
+      clearMasterApiCache(response.config?.url);
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401) {
+      clearMasterApiCache();
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       if (window.location.pathname !== '/login') {

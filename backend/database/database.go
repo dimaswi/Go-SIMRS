@@ -592,8 +592,33 @@ func createPartialUniqueIndexes() {
 	DB.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_counters_code_unique ON counters(code) WHERE deleted_at IS NULL")
 
 	createMedicalRecordCasemixIndexes()
+	createHotQueryIndexes()
 
 	log.Println("Partial unique indexes created for soft delete support")
+}
+
+func createHotQueryIndexes() {
+	stmts := []string{
+		"CREATE INDEX IF NOT EXISTS idx_room_procedures_room_avail ON room_procedures(room_id, is_available) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_procedure_parameters_proc_active ON procedure_parameters(procedure_id, is_active, sort_order) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_procedure_tariffs_proc ON procedure_tariffs(procedure_id) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_visits_reg_id ON visits(registration_id) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_visits_type_status_checkin ON visits(visit_type, status, check_in_time DESC) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_registrations_date_status ON registrations(registration_date DESC, status) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_admission_requests_status_req ON admission_requests(status, requested_at DESC) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_seps_visit_status ON seps(visit_id, status) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_seps_reg_status ON seps(registration_id, status) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_room_queues_visit ON room_queues(visit_id) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_medicine_orders_source_visit ON medicine_orders(source_visit_id, status) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_medicine_orders_pharmacy_visit ON medicine_orders(pharmacy_visit_id) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_procedure_orders_source_visit ON procedure_orders(source_visit_id, order_type, status) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_procedure_orders_target_visit ON procedure_orders(target_visit_id) WHERE deleted_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_billings_reg_id ON billings(registration_id) WHERE deleted_at IS NULL",
+	}
+	for _, stmt := range stmts {
+		DB.Exec(stmt)
+	}
+	log.Println("Performance indexes ensured")
 }
 
 func createMedicalRecordCasemixIndexes() {
