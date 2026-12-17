@@ -1,7 +1,9 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import BillingIndex from '@/pages/billing';
-import BillingShow from '@/pages/billing/show';
-import BillingPayment from '@/pages/billing/payment';
+
+const BillingIndex = lazy(() => import('@/pages/billing'));
+const BillingShow = lazy(() => import('@/pages/billing/show'));
+const BillingPayment = lazy(() => import('@/pages/billing/payment'));
 
 export default function BillingRoutes() {
   return (

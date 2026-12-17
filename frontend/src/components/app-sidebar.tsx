@@ -709,6 +709,9 @@ export function AppSidebar() {
                         <img
                           src={appLogo.startsWith('http') ? appLogo : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/api$/, '')}${appLogo}`}
                           alt="Logo"
+                          width={24}
+                          height={24}
+                          decoding="async"
                           className={cn("object-contain", isCollapsed ? "size-6" : "size-6")}
                         />
                       ) : (

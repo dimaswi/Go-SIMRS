@@ -1,14 +1,16 @@
+import { lazy } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { ProtectedRoute as PermissionGuard } from '@/components/protected-route';
-import EKlaimDashboard from '@/pages/eklaim';
-import ListSEP from '@/pages/eklaim-local/list-sep';
-import SEPDetail from '@/pages/eklaim-local/sep-detail';
-import EklaimList from '@/pages/eklaim-local/eklaim-list';
-import EklaimDetail from '@/pages/eklaim-local/eklaim-detail';
-import EklaimLogs from '@/pages/eklaim-local/logs';
-import AllEklaimLogs from '@/pages/eklaim-local/all-logs';
-import EklaimReport from '@/pages/eklaim-local/report';
-import RMCasemixPage from '@/pages/eklaim-local/rm-casemix-page';
+
+const EKlaimDashboard = lazy(() => import('@/pages/eklaim'));
+const ListSEP = lazy(() => import('@/pages/eklaim-local/list-sep'));
+const SEPDetail = lazy(() => import('@/pages/eklaim-local/sep-detail'));
+const EklaimList = lazy(() => import('@/pages/eklaim-local/eklaim-list'));
+const EklaimDetail = lazy(() => import('@/pages/eklaim-local/eklaim-detail'));
+const EklaimLogs = lazy(() => import('@/pages/eklaim-local/logs'));
+const AllEklaimLogs = lazy(() => import('@/pages/eklaim-local/all-logs'));
+const EklaimReport = lazy(() => import('@/pages/eklaim-local/report'));
+const RMCasemixPage = lazy(() => import('@/pages/eklaim-local/rm-casemix-page'));
 
 function CetakanRedirect() {
   const { id } = useParams();

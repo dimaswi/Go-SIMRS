@@ -64,8 +64,13 @@ func main() {
 	// Setup Gin router
 	r := gin.Default()
 
-	// Serve static files for uploads
-	r.Static("/uploads", "./uploads")
+	// Serve static files for uploads with long cache lifetime
+	uploadsGroup := r.Group("/uploads")
+	uploadsGroup.Use(func(c *gin.Context) {
+		c.Header("Cache-Control", "public, max-age=604800")
+		c.Next()
+	})
+	uploadsGroup.Static("", "./uploads")
 
 	// CORS middleware
 	r.Use(cors.New(cors.Config{

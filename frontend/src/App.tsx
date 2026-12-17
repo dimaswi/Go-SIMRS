@@ -12,11 +12,13 @@ import { KioskRoutes } from './routes/KioskRoutes';
 import { QueueDisplayRoutes } from './routes/QueueDisplayRoutes';
 import { CounterRoutes } from './routes/CounterRoutes';
 import { RoomQueueRoutes } from './routes/RoomQueueRoutes';
-import VisitRoutes from './routes/VisitRoutes';
-import BillingRoutes from './routes/BillingRoutes';
-import { ICDRoutes } from './routes/ICDRoutes';
-import EKlaimRoutes from './routes/EKlaimRoutes';
-import ReportRoutes from './routes/ReportRoutes';
+
+// Lazy load heavy route modules so they don't bloat the main index.js bundle
+const VisitRoutes = lazy(() => import('./routes/VisitRoutes'));
+const BillingRoutes = lazy(() => import('./routes/BillingRoutes'));
+const ICDRoutes = lazy(() => import('./routes/ICDRoutes').then((m) => ({ default: m.ICDRoutes })));
+const EKlaimRoutes = lazy(() => import('./routes/EKlaimRoutes'));
+const ReportRoutes = lazy(() => import('./routes/ReportRoutes'));
 
 // Lazy load pages
 const LoginPage = lazy(() => import('./pages/auth/login'));

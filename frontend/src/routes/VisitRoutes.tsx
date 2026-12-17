@@ -1,7 +1,9 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import VisitsIndex from '@/pages/visits';
-import VisitShow from '@/pages/visits/show';
-import BedsideView from '@/pages/visits/bedside';
+
+const VisitsIndex = lazy(() => import('@/pages/visits'));
+const VisitShow = lazy(() => import('@/pages/visits/show'));
+const BedsideView = lazy(() => import('@/pages/visits/bedside'));
 
 export default function VisitRoutes() {
   return (
