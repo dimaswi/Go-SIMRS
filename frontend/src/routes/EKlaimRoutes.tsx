@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { ProtectedRoute as PermissionGuard } from '@/components/protected-route';
 import EKlaimDashboard from '@/pages/eklaim';
 import ListSEP from '@/pages/eklaim-local/list-sep';
 import SEPDetail from '@/pages/eklaim-local/sep-detail';
@@ -18,17 +19,17 @@ export default function EKlaimRoutes() {
   return (
     <Routes>
       {/* Dashboard */}
-      <Route index element={<EKlaimDashboard />} />
+      <Route index element={<PermissionGuard permission="eklaim.dashboard.view"><EKlaimDashboard /></PermissionGuard>} />
       {/* E-Klaim Local Server */}
-      <Route path="list-sep" element={<ListSEP />} />
-      <Route path="list-sep/:sepId" element={<SEPDetail />} />
-      <Route path="data-klaim" element={<EklaimList />} />
-      <Route path="data-klaim/:id" element={<EklaimDetail />} />
-      <Route path="data-klaim/:id/rekam-medis" element={<RMCasemixPage />} />
-      <Route path="data-klaim/:id/cetakan" element={<CetakanRedirect />} />
-      <Route path="data-klaim/:id/logs" element={<EklaimLogs />} />
-      <Route path="report" element={<EklaimReport />} />
-      <Route path="log" element={<AllEklaimLogs />} />
+      <Route path="list-sep" element={<PermissionGuard permission="eklaim.sep.view"><ListSEP /></PermissionGuard>} />
+      <Route path="list-sep/:sepId" element={<PermissionGuard permission="eklaim.sep.view"><SEPDetail /></PermissionGuard>} />
+      <Route path="data-klaim" element={<PermissionGuard permission="eklaim.klaim.view"><EklaimList /></PermissionGuard>} />
+      <Route path="data-klaim/:id" element={<PermissionGuard permission="eklaim.klaim.view"><EklaimDetail /></PermissionGuard>} />
+      <Route path="data-klaim/:id/rekam-medis" element={<PermissionGuard permission="eklaim.klaim.view"><RMCasemixPage /></PermissionGuard>} />
+      <Route path="data-klaim/:id/cetakan" element={<PermissionGuard permission="eklaim.klaim.view"><CetakanRedirect /></PermissionGuard>} />
+      <Route path="data-klaim/:id/logs" element={<PermissionGuard permission="eklaim.klaim.view"><EklaimLogs /></PermissionGuard>} />
+      <Route path="report" element={<PermissionGuard permission="eklaim.report.view"><EklaimReport /></PermissionGuard>} />
+      <Route path="log" element={<PermissionGuard permission="eklaim.log.view"><AllEklaimLogs /></PermissionGuard>} />
     </Routes>
   );
 }

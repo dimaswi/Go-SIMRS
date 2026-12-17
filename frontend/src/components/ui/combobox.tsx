@@ -21,6 +21,7 @@ import {
 export interface ComboboxOption {
   value: string
   label: string
+  badge?: string
 }
 
 interface ComboboxProps {
@@ -34,6 +35,7 @@ interface ComboboxProps {
   disabled?: boolean
   loading?: boolean
   className?: string
+  popoverClassName?: string
   tabIndex?: number
   allowCustomValue?: boolean
   customValueLabel?: (value: string) => string
@@ -51,6 +53,7 @@ export function Combobox({
   disabled = false,
   loading = false,
   className,
+  popoverClassName,
   tabIndex,
   allowCustomValue = false,
   customValueLabel,
@@ -108,7 +111,8 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        align="start"
+        className={cn("w-[var(--radix-popover-trigger-width)] min-w-[var(--radix-popover-trigger-width)] p-0", popoverClassName)}
         onWheel={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
       >
@@ -151,10 +155,16 @@ export function Combobox({
                     setOpen(false)
                   }}
                 >
-                  {option.label}
+                  <span className="truncate">{option.label}</span>
+                  {option.badge && (
+                    <span className="ml-auto shrink-0 pl-2 font-mono text-[10px] text-muted-foreground">
+                      {option.badge}
+                    </span>
+                  )}
                   <Check
                     className={cn(
-                      "ml-auto h-4 w-4",
+                      option.badge ? "ml-1.5" : "ml-auto",
+                      "h-4 w-4 shrink-0",
                       value === option.value ? "opacity-100" : "opacity-0"
                     )}
                   />

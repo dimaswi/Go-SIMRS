@@ -64,8 +64,10 @@ func LoincRoutes(r *gin.RouterGroup) {
 			mapping.POST("/:id/verify", middleware.RequirePermission("integrations.manage"), handlers.VerifyProcedureLoincMapping)
 		}
 
+		loincReadPerms := middleware.RequireAnyPermission("integrations.view", "satusehat.send.view")
+
 		// Statistics and Unmapped
-		loinc.GET("/stats", middleware.RequirePermission("integrations.view"), handlers.GetLoincMappingStats)
-		loinc.GET("/unmapped", middleware.RequirePermission("integrations.view"), handlers.GetUnmappedProcedures)
+		loinc.GET("/stats", loincReadPerms, handlers.GetLoincMappingStats)
+		loinc.GET("/unmapped", loincReadPerms, handlers.GetUnmappedProcedures)
 	}
 }

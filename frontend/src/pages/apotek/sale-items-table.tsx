@@ -229,7 +229,8 @@ export function SaleItemsTable({
     () =>
       medicineOptions.map((opt) => ({
         value: String(opt.medicine_id),
-        label: `${opt.medicine_name} • Stok ${opt.available_stock}`,
+        label: opt.medicine_name,
+        badge: `Stok ${opt.available_stock}`,
       })),
     [medicineOptions]
   );
@@ -369,13 +370,13 @@ export function SaleItemsTable({
       </div>
 
       <div className="border overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="w-full text-xs min-w-[1080px]">
           <thead className="bg-muted/40 border-b text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="py-2 px-3 text-left font-semibold w-[220px]">Obat</th>
-              <th className="py-2 px-2 text-left font-semibold w-[88px]">Jumlah</th>
-              <th className="py-2 px-2 text-left font-semibold min-w-[165px]">Signa 1</th>
-              <th className="py-2 px-2 text-left font-semibold min-w-[155px]">Signa 2</th>
+              <th className="py-2 px-3 text-left font-semibold w-[420px] min-w-[380px]">Obat</th>
+              <th className="py-2 px-2 text-left font-semibold w-[80px]">Jumlah</th>
+              <th className="py-2 px-2 text-left font-semibold min-w-[140px]">Signa 1</th>
+              <th className="py-2 px-2 text-left font-semibold min-w-[145px]">Signa 2</th>
               <th className="py-2 px-2 text-left font-semibold min-w-[140px]">Catatan</th>
               <th className="py-2 px-3 text-right font-semibold w-[118px]">Harga</th>
               <th className="py-2 px-2 text-center font-semibold w-[48px]">Aksi</th>
@@ -386,7 +387,7 @@ export function SaleItemsTable({
               if (entry.kind === 'non_racikan') {
                 return (
                   <tr key={entry.key} className="align-middle hover:bg-muted/20">
-                    <td className="py-2 px-3 w-[220px]">
+                    <td className="py-2 px-3 w-[420px] min-w-[380px]">
                       <Combobox
                         options={comboboxOptions}
                         value={String(entry.medicine_id)}
@@ -533,7 +534,7 @@ export function SaleItemsTable({
                 <Fragment key={entry.key}>
                   {/* Racikan Parent Row */}
                   <tr className="bg-neutral-50/80 dark:bg-neutral-900/50 align-top">
-                    <td className="py-2 px-3 w-[220px]">
+                    <td className="py-2 px-3 w-[420px] min-w-[380px]">
                       <div className="space-y-1.5">
                         <Input
                           value={entry.racikan_name}
@@ -703,12 +704,13 @@ export function SaleItemsTable({
                       )
                       .map((opt) => ({
                         value: String(opt.medicine_id),
-                        label: `${opt.medicine_name} • Stok ${opt.available_stock}`,
+                        label: opt.medicine_name,
+                        badge: `Stok ${opt.available_stock}`,
                       }));
 
                     return (
                       <tr key={`${entry.key}-c-${comp.medicine_id}-${compIdx}`} className="bg-background align-middle">
-                        <td className="py-1.5 px-3 pl-6 w-[220px]">
+                        <td className="py-1.5 px-3 pl-6 w-[420px] min-w-[380px]">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="text-muted-foreground text-[11px] shrink-0">└</span>
                             <div className="min-w-0 flex-1">
@@ -861,7 +863,7 @@ export function SaleItemsTable({
 
                   {/* Inline Add Racikan Component Row */}
                   <tr className="bg-neutral-50/30 dark:bg-neutral-900/10">
-                    <td className="py-1.5 px-3 pl-6 w-[220px]">
+                    <td className="py-1.5 px-3 pl-6 w-[420px] min-w-[380px]">
                       <div className="flex items-center gap-1.5">
                         <span className="text-muted-foreground text-[11px] shrink-0">+</span>
                         <div className="min-w-0 flex-1">
@@ -870,7 +872,8 @@ export function SaleItemsTable({
                               .filter((opt) => !entry.components.some((c) => c.medicine_id === opt.medicine_id))
                               .map((opt) => ({
                                 value: String(opt.medicine_id),
-                                label: `${opt.medicine_name} • Stok ${opt.available_stock}`,
+                                label: opt.medicine_name,
+                                badge: `Stok ${opt.available_stock}`,
                               }))}
                             value=""
                             onValueChange={(val) => handleAddRacikanComponent(entryIdx, val)}
@@ -893,7 +896,7 @@ export function SaleItemsTable({
 
             {/* Inline Adder Row (Non-Racikan) */}
             <tr className="bg-muted/10">
-              <td className="py-2 px-3 w-[220px]">
+              <td className="py-2 px-3 w-[420px] min-w-[380px]">
                 <Combobox
                   options={comboboxOptions}
                   value={newMedicineValue}

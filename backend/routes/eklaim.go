@@ -15,21 +15,30 @@ func RegisterEKlaimRoutes(r *gin.RouterGroup) {
 	eklaimLocal := r.Group("/eklaim-local")
 	eklaimLocal.Use(middleware.AuthMiddleware())
 	{
+		eklaimReadPerms := middleware.RequireAnyPermission(
+			"eklaim.view",
+			"eklaim.dashboard.view",
+			"eklaim.sep.view",
+			"eklaim.klaim.view",
+			"eklaim.report.view",
+			"eklaim.log.view",
+		)
+
 		// Dashboard
-		eklaimLocal.GET("/dashboard", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimDashboard)
+		eklaimLocal.GET("/dashboard", eklaimReadPerms, handlers.GetEKlaimDashboard)
 
 		// Server connectivity
-		eklaimLocal.GET("/ping", middleware.RequirePermission("eklaim.view"), handlers.PingEKlaimServer)
+		eklaimLocal.GET("/ping", eklaimReadPerms, handlers.PingEKlaimServer)
 
 		// List SEP — daftar kunjungan yang sudah punya SEP
-		eklaimLocal.GET("/list-sep", middleware.RequirePermission("eklaim.view"), handlers.GetListSEP)
-		eklaimLocal.GET("/list-sep/:sepId", middleware.RequirePermission("eklaim.view"), handlers.GetSEPDetail)
+		eklaimLocal.GET("/list-sep", eklaimReadPerms, handlers.GetListSEP)
+		eklaimLocal.GET("/list-sep/:sepId", eklaimReadPerms, handlers.GetSEPDetail)
 		eklaimLocal.POST("/list-sep/:sepId/duplicate-rm", middleware.RequirePermission("eklaim.create"), handlers.DuplicateRM)
 		eklaimLocal.POST("/list-sep/:sepId/create-claim", middleware.RequirePermission("eklaim.create"), handlers.CreateClaimFromSEP)
 
 		// Eklaim — list & detail data eklaim local (setelah new_claim sukses)
-		eklaimLocal.GET("", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimLocalList)
-		eklaimLocal.GET("/:id", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimLocalDetail)
+		eklaimLocal.GET("", eklaimReadPerms, handlers.GetEKlaimLocalList)
+		eklaimLocal.GET("/:id", eklaimReadPerms, handlers.GetEKlaimLocalDetail)
 
 		// RM Duplicate editing
 		eklaimLocal.POST("/:id/init-rm-duplicate", middleware.RequirePermission("eklaim.create"), handlers.InitRMDuplicate)
@@ -55,33 +64,33 @@ func RegisterEKlaimRoutes(r *gin.RouterGroup) {
 		eklaimLocal.POST("/:id/reedit", middleware.RequirePermission("eklaim.edit"), handlers.SendReeditClaim)
 
 		// Read-only from E-Klaim server
-		eklaimLocal.GET("/:id/claim-data", middleware.RequirePermission("eklaim.view"), handlers.GetClaimData)
-		eklaimLocal.GET("/:id/claim-print", middleware.RequirePermission("eklaim.view"), handlers.GetClaimPrint)
+		eklaimLocal.GET("/:id/claim-data", eklaimReadPerms, handlers.GetClaimData)
+		eklaimLocal.GET("/:id/claim-print", eklaimReadPerms, handlers.GetClaimPrint)
 		eklaimLocal.POST("/:id/sync-claim-data", middleware.RequirePermission("eklaim.edit"), handlers.SyncClaimDataFromEKlaim)
 
 		// Search APIs — HARUS sebelum /:id routes untuk menghindari Gin route collision
-		eklaimLocal.GET("/search/idrg-diagnosa", middleware.RequirePermission("eklaim.view"), handlers.SearchIDRGDiagnosa)
-		eklaimLocal.GET("/search/idrg-procedure", middleware.RequirePermission("eklaim.view"), handlers.SearchIDRGProcedure)
-		eklaimLocal.GET("/search/inacbg-diagnosa", middleware.RequirePermission("eklaim.view"), handlers.SearchINACBGDiagnosa)
-		eklaimLocal.GET("/search/inacbg-procedure", middleware.RequirePermission("eklaim.view"), handlers.SearchINACBGProcedure)
+		eklaimLocal.GET("/search/idrg-diagnosa", eklaimReadPerms, handlers.SearchIDRGDiagnosa)
+		eklaimLocal.GET("/search/idrg-procedure", eklaimReadPerms, handlers.SearchIDRGProcedure)
+		eklaimLocal.GET("/search/inacbg-diagnosa", eklaimReadPerms, handlers.SearchINACBGDiagnosa)
+		eklaimLocal.GET("/search/inacbg-procedure", eklaimReadPerms, handlers.SearchINACBGProcedure)
 
 		// Report — status klaim per periode
-		eklaimLocal.GET("/claim-status", middleware.RequirePermission("eklaim.view"), handlers.GetClaimStatusList)
+		eklaimLocal.GET("/claim-status", eklaimReadPerms, handlers.GetClaimStatusList)
 
 		// Defaults — config defaults for form auto-fill
-		eklaimLocal.GET("/defaults", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimDefaults)
+		eklaimLocal.GET("/defaults", eklaimReadPerms, handlers.GetEKlaimDefaults)
 
 		// Global Logs — semua log komunikasi E-Klaim
-		eklaimLocal.GET("/logs", middleware.RequirePermission("eklaim.view"), handlers.GetAllEKlaimLocalLogs)
+		eklaimLocal.GET("/logs", eklaimReadPerms, handlers.GetAllEKlaimLocalLogs)
 
 		// Per-claim Logs
-		eklaimLocal.GET("/:id/logs", middleware.RequirePermission("eklaim.view"), handlers.GetEKlaimLocalLogs)
+		eklaimLocal.GET("/:id/logs", eklaimReadPerms, handlers.GetEKlaimLocalLogs)
 
 		// === iDRG Flow ===
 		eklaimLocal.POST("/:id/idrg-diagnosa", middleware.RequirePermission("eklaim.edit"), handlers.SendIDRGDiagnosaSet)
-		eklaimLocal.GET("/:id/idrg-diagnosa", middleware.RequirePermission("eklaim.view"), handlers.GetIDRGDiagnosa)
+		eklaimLocal.GET("/:id/idrg-diagnosa", eklaimReadPerms, handlers.GetIDRGDiagnosa)
 		eklaimLocal.POST("/:id/idrg-procedure", middleware.RequirePermission("eklaim.edit"), handlers.SendIDRGProcedureSet)
-		eklaimLocal.GET("/:id/idrg-procedure", middleware.RequirePermission("eklaim.view"), handlers.GetIDRGProcedure)
+		eklaimLocal.GET("/:id/idrg-procedure", eklaimReadPerms, handlers.GetIDRGProcedure)
 		eklaimLocal.POST("/:id/grouper-idrg", middleware.RequirePermission("eklaim.grouping"), handlers.SendGrouperIDRG)
 		eklaimLocal.POST("/:id/final-idrg", middleware.RequirePermission("eklaim.final"), handlers.SendFinalIDRG)
 		eklaimLocal.POST("/:id/reedit-idrg", middleware.RequirePermission("eklaim.edit"), handlers.SendReeditIDRG)
@@ -89,9 +98,9 @@ func RegisterEKlaimRoutes(r *gin.RouterGroup) {
 		// === INACBG Flow ===
 		eklaimLocal.POST("/:id/import-inacbg", middleware.RequirePermission("eklaim.edit"), handlers.SendIDRGToINACBGImport)
 		eklaimLocal.POST("/:id/inacbg-diagnosa", middleware.RequirePermission("eklaim.edit"), handlers.SendINACBGDiagnosaSet)
-		eklaimLocal.GET("/:id/inacbg-diagnosa", middleware.RequirePermission("eklaim.view"), handlers.GetINACBGDiagnosa)
+		eklaimLocal.GET("/:id/inacbg-diagnosa", eklaimReadPerms, handlers.GetINACBGDiagnosa)
 		eklaimLocal.POST("/:id/inacbg-procedure", middleware.RequirePermission("eklaim.edit"), handlers.SendINACBGProcedureSet)
-		eklaimLocal.GET("/:id/inacbg-procedure", middleware.RequirePermission("eklaim.view"), handlers.GetINACBGProcedure)
+		eklaimLocal.GET("/:id/inacbg-procedure", eklaimReadPerms, handlers.GetINACBGProcedure)
 		eklaimLocal.POST("/:id/grouper-inacbg-stage1", middleware.RequirePermission("eklaim.grouping"), handlers.SendGrouperINACBGStage1)
 		eklaimLocal.POST("/:id/grouper-inacbg-stage2", middleware.RequirePermission("eklaim.grouping"), handlers.SendGrouperINACBGStage2)
 		eklaimLocal.POST("/:id/final-inacbg", middleware.RequirePermission("eklaim.final"), handlers.SendFinalINACBG)

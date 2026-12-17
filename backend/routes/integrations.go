@@ -12,61 +12,65 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 	integrations := r.Group("/integrations")
 	integrations.Use(middleware.AuthMiddleware())
 	{
+		configViewPerms := middleware.RequireAnyPermission("integrations.view", "satusehat.send.view", "bpjs.tools.view")
+		logsViewPerms := middleware.RequireAnyPermission("integrations.view", "satusehat.logs.view", "satusehat.send.view", "bpjs.logs.view")
+		satusehatReadPerms := middleware.RequireAnyPermission("integrations.view", "satusehat.send.view", "satusehat.logs.view")
+
 		// Get list of all available integrations
-		integrations.GET("", middleware.RequirePermission("integrations.view"), handlers.GetAllIntegrations)
+		integrations.GET("", configViewPerms, handlers.GetAllIntegrations)
 
 		// General sync logs (all integrations)
-		integrations.GET("/sync-logs", middleware.RequirePermission("integrations.view"), handlers.GetAllSyncLogs)
+		integrations.GET("/sync-logs", logsViewPerms, handlers.GetAllSyncLogs)
 
 		// Test outbound public IP & BPJS routing (for VPN / IP whitelist verification)
-		integrations.GET("/outbound-ip", middleware.RequirePermission("integrations.view"), handlers.TestOutboundIP)
+		integrations.GET("/outbound-ip", configViewPerms, handlers.TestOutboundIP)
 
 		// Integration-specific routes
 		integration := integrations.Group("/:type")
 		{
 			// Config management
-			integration.GET("/config", middleware.RequirePermission("integrations.view"), handlers.GetIntegrationConfig)
+			integration.GET("/config", configViewPerms, handlers.GetIntegrationConfig)
 			integration.POST("/config/init", middleware.RequirePermission("integrations.manage"), handlers.InitIntegrationConfig)
 			integration.POST("/config/reset", middleware.RequirePermission("integrations.manage"), handlers.ResetIntegrationConfig)
 			integration.PUT("/config", middleware.RequirePermission("integrations.manage"), handlers.UpdateIntegrationConfig)
 
 			// Connection testing
-			integration.POST("/test", middleware.RequirePermission("integrations.view"), handlers.TestIntegrationConnection)
+			integration.POST("/test", configViewPerms, handlers.TestIntegrationConnection)
 
 			// Logs and statistics
-			integration.GET("/logs", middleware.RequirePermission("integrations.view"), handlers.GetIntegrationLogs)
-			integration.GET("/stats", middleware.RequirePermission("integrations.view"), handlers.GetIntegrationStats)
+			integration.GET("/logs", logsViewPerms, handlers.GetIntegrationLogs)
+			integration.GET("/stats", logsViewPerms, handlers.GetIntegrationStats)
 		}
 
 		// SatuSehat specific routes
 		satusehat := integrations.Group("/satusehat")
 		{
 			// Get organization info
-			satusehat.GET("/organization", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatOrganization)
+			satusehat.GET("/organization", satusehatReadPerms, handlers.GetSatuSehatOrganization)
 
 			// Search patient by NIK
-			satusehat.GET("/patient", middleware.RequireAnyPermission("integrations.view", "patients.view", "patients.update", "registrations.view"), handlers.SearchSatuSehatPatient)
+			satusehat.GET("/patient", middleware.RequireAnyPermission("integrations.view", "satusehat.send.view", "satusehat.logs.view", "patients.view", "patients.update", "registrations.view"), handlers.SearchSatuSehatPatient)
 
 			// Search practitioner by NIK
-			satusehat.GET("/practitioner", middleware.RequirePermission("integrations.view"), handlers.SearchSatuSehatPractitioner)
+			satusehat.GET("/practitioner", satusehatReadPerms, handlers.SearchSatuSehatPractitioner)
 
 			// Get encounters (visits)
-			satusehat.GET("/encounters", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatEncounters)
+			satusehat.GET("/encounters", satusehatReadPerms, handlers.GetSatuSehatEncounters)
 
 			// Get conditions (diagnoses)
-			satusehat.GET("/conditions", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatConditions)
+			satusehat.GET("/conditions", satusehatReadPerms, handlers.GetSatuSehatConditions)
 
 			// Get observations
-			satusehat.GET("/observations", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatObservations)
+			satusehat.GET("/observations", satusehatReadPerms, handlers.GetSatuSehatObservations)
 
 			// Get medication requests
-			satusehat.GET("/medications", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatMedicationRequests)
+			satusehat.GET("/medications", satusehatReadPerms, handlers.GetSatuSehatMedicationRequests)
 
 			// Get history data
-			satusehat.GET("/history", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatHistory)
+			satusehat.GET("/history", satusehatReadPerms, handlers.GetSatuSehatHistory)
 
 			// Get readiness status
-			satusehat.GET("/readiness", middleware.RequirePermission("integrations.view"), handlers.GetSatuSehatReadiness)
+			satusehat.GET("/readiness", satusehatReadPerms, handlers.GetSatuSehatReadiness)
 
 			// Lookup IHS Number for patient
 			satusehat.POST("/patient/:id/lookup", middleware.RequireAnyPermission("integrations.manage", "patients.update", "patients.create", "registrations.update", "registrations.create"), handlers.LookupPatientIHS)
@@ -84,16 +88,16 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/encounter/:id/send-with-diagnosis", middleware.RequirePermission("integrations.manage"), handlers.SendEncounterWithDiagnosisToSatuSehat)
 
 			// Preview FHIR data before sending
-			satusehat.GET("/encounter/:id/preview", middleware.RequirePermission("integrations.view"), handlers.PreviewEncounterFHIR)
+			satusehat.GET("/encounter/:id/preview", satusehatReadPerms, handlers.PreviewEncounterFHIR)
 
 			// Get comprehensive SatuSehat sync status for encounter
-			satusehat.GET("/encounter/:id/status", middleware.RequirePermission("integrations.view"), handlers.GetEncounterSatuSehatStatus)
+			satusehat.GET("/encounter/:id/status", satusehatReadPerms, handlers.GetEncounterSatuSehatStatus)
 
 			// Send individual condition (diagnosis) to SatuSehat
 			satusehat.POST("/condition/:id/send", middleware.RequirePermission("integrations.manage"), handlers.SendConditionToSatuSehat)
 
 			// Get visit diagnoses with SatuSehat status
-			satusehat.GET("/visit/:id/diagnoses", middleware.RequirePermission("integrations.view"), handlers.GetVisitDiagnoses)
+			satusehat.GET("/visit/:id/diagnoses", satusehatReadPerms, handlers.GetVisitDiagnoses)
 
 			// Send vital signs (observations) to SatuSehat
 			satusehat.POST("/visit/:id/send-vital-signs", middleware.RequirePermission("integrations.manage"), handlers.SendVitalSignsToSatuSehat)
@@ -124,7 +128,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/clinical-impression/:id/send", middleware.RequirePermission("integrations.manage"), handlers.SendClinicalImpressionToSatuSehat)
 
 			// Get clinical impression status for a visit
-			satusehat.GET("/clinical-impression/:id/status", middleware.RequirePermission("integrations.view"), handlers.GetClinicalImpressionStatus)
+			satusehat.GET("/clinical-impression/:id/status", satusehatReadPerms, handlers.GetClinicalImpressionStatus)
 
 			// Send allergy intolerance to SatuSehat
 			satusehat.POST("/allergy/:id/send", middleware.RequirePermission("integrations.manage"), handlers.SendAllergyIntoleranceToSatuSehat)
@@ -133,7 +137,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/visit/:id/send-allergies", middleware.RequirePermission("integrations.manage"), handlers.SendVisitAllergiesToSatuSehat)
 
 			// Get allergy status for a patient
-			satusehat.GET("/patient/:patient_id/allergies/status", middleware.RequirePermission("integrations.view"), handlers.GetPatientAllergyStatusForSatuSehat)
+			satusehat.GET("/patient/:patient_id/allergies/status", satusehatReadPerms, handlers.GetPatientAllergyStatusForSatuSehat)
 
 			// ============================================================================
 			// Lab/Radiology Resources (ServiceRequest, Specimen, DiagnosticReport)
@@ -150,7 +154,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/diagnosticreport/:visitProcedureId/send", middleware.RequirePermission("integrations.manage"), handlers.SendDiagnosticReportToSatuSehat)
 
 			// Get Lab resource status for a visit procedure
-			satusehat.GET("/lab/:visitProcedureId/status", middleware.RequirePermission("integrations.view"), handlers.GetLabResourceStatus)
+			satusehat.GET("/lab/:visitProcedureId/status", satusehatReadPerms, handlers.GetLabResourceStatus)
 
 			// Send all lab resources in sequence (ServiceRequest -> Specimen -> Observations -> DiagnosticReport)
 			satusehat.POST("/lab/:visitProcedureId/send-all", middleware.RequirePermission("integrations.manage"), handlers.SendAllLabResourcesToSatuSehat)
@@ -170,7 +174,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/diagnosticreport-order/:orderItemId/send", middleware.RequirePermission("integrations.manage"), handlers.SendDiagnosticReportFromOrder)
 
 			// Get Lab resource status for ProcedureOrderItem
-			satusehat.GET("/lab-order/:orderItemId/status", middleware.RequirePermission("integrations.view"), handlers.GetLabResourceStatusFromOrder)
+			satusehat.GET("/lab-order/:orderItemId/status", satusehatReadPerms, handlers.GetLabResourceStatusFromOrder)
 
 			// Send all lab resources in sequence from ProcedureOrderItem
 			satusehat.POST("/lab-order/:orderItemId/send-all", middleware.RequirePermission("integrations.manage"), handlers.SendAllLabResourcesFromOrder)
@@ -183,7 +187,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/medicationstatement/:anamnesisId/send", middleware.RequirePermission("integrations.manage"), handlers.SendMedicationStatementFromAnamnesis)
 
 			// Get MedicationStatement monitoring data
-			satusehat.GET("/monitoring/medicationstatement", middleware.RequirePermission("integrations.view"), handlers.GetMedicationStatementMonitoring)
+			satusehat.GET("/monitoring/medicationstatement", satusehatReadPerms, handlers.GetMedicationStatementMonitoring)
 
 			// ============================================================================
 			// CarePlan - Rencana Rawat / Instruksi
@@ -199,7 +203,7 @@ func IntegrationsRoutes(r *gin.RouterGroup) {
 			satusehat.POST("/careplan/assessment/:assessmentPlanId/send", middleware.RequirePermission("integrations.manage"), handlers.SendCarePlanFromAssessmentPlan)
 
 			// Get CarePlan monitoring data
-			satusehat.GET("/monitoring/careplan", middleware.RequirePermission("integrations.view"), handlers.GetCarePlanMonitoring)
+			satusehat.GET("/monitoring/careplan", satusehatReadPerms, handlers.GetCarePlanMonitoring)
 		}
 	}
 }

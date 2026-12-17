@@ -2240,14 +2240,14 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                     </div>
 
                     <div className="border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
-                      <table className="w-full text-xs min-w-[920px]">
+                      <table className="w-full text-xs min-w-[1080px]">
                         <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
                           <tr>
-                            <th className="h-9 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground w-[215px] max-w-[215px]">Obat</th>
-                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[96px]">Jumlah</th>
-                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[155px]">Signa 1</th>
-                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[175px]">Signa 2</th>
-                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[175px]">Catatan</th>
+                            <th className="h-9 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground w-[420px] min-w-[380px]">Obat</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[80px]">Jumlah</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[140px]">Signa 1</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[145px]">Signa 2</th>
+                            <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[145px]">Catatan</th>
                             <th className="h-9 px-2.5 text-right font-bold uppercase tracking-wider text-muted-foreground w-[100px]">Harga</th>
                             <th className="h-9 px-2 text-center font-bold uppercase tracking-wider text-muted-foreground w-[44px]">Aksi</th>
                           </tr>
@@ -2272,7 +2272,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                       groupHasError && "bg-red-50/50 dark:bg-red-950/20",
                                     )}
                                   >
-                                    <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                    <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                       <div className="space-y-1.5">
                                         <Input
                                           value={group.items[0]?.racikan_name ?? ""}
@@ -2356,7 +2356,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                         onChange={(e) =>
                                           handleInlineUpdateRacikanGroup(groupKey, { instructions: e.target.value })
                                         }
-                                        placeholder="Setelah Makan"
+                                        placeholder="Signa 2 (opsional)"
                                         disabled={readOnly}
                                         className="!h-8 rounded-none text-xs bg-background w-full"
                                       />
@@ -2401,7 +2401,8 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                           )
                                           .map((pm) => ({
                                             value: String(pm.medicine.id),
-                                            label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                            label: pm.medicine.name,
+                                            badge: `Stok ${pm.quantity}`,
                                           }));
 
                                         return (
@@ -2409,7 +2410,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                             key={`${group.key}-comp-${componentIndex}-${compItem.medicine_id}`}
                                             className="border-t border-neutral-200/70 dark:border-neutral-800/70 bg-white dark:bg-neutral-950 align-middle"
                                           >
-                                            <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                            <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                               <div className="flex items-center gap-1.5">
                                                 <span className="text-muted-foreground text-[11px] shrink-0">└</span>
                                                 <div className="min-w-0 flex-1">
@@ -2461,7 +2462,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                       })}
                                       {!readOnly && selectedPharmacyRoom && (
                                         <tr className="border-t border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10">
-                                          <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                          <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                             <div className="flex items-center gap-1.5">
                                               <span className="text-muted-foreground text-[11px] shrink-0">+</span>
                                               <div className="min-w-0 flex-1">
@@ -2470,7 +2471,8 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                                     .filter((pm) => !group.items.some((ci) => ci.medicine_id === pm.medicine.id))
                                                     .map((pm) => ({
                                                       value: String(pm.medicine.id),
-                                                      label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                                      label: pm.medicine.name,
+                                                      badge: `Stok ${pm.quantity}`,
                                                     }))}
                                                   value=""
                                                   onValueChange={(value) => handleInlineAddRacikanComponent(groupKey, value)}
@@ -2505,7 +2507,8 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                               )
                               .map((pm) => ({
                                 value: String(pm.medicine.id),
-                                label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                label: pm.medicine.name,
+                                badge: `Stok ${pm.quantity}`,
                               }));
 
                             return (
@@ -2516,7 +2519,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   hasError && "bg-red-50/50 dark:bg-red-950/20",
                                 )}
                               >
-                                <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                   <Combobox
                                     options={rowMedicineOptions}
                                     value={item.medicine_id ? String(item.medicine_id) : ""}
@@ -2561,7 +2564,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                   <Input
                                     value={item.instructions}
                                     onChange={(e) => handleInlineUpdateItem(index, { instructions: e.target.value })}
-                                    placeholder="Setelah Makan"
+                                    placeholder="Signa 2 (opsional)"
                                     disabled={readOnly}
                                     className="!h-8 rounded-none text-xs"
                                   />
@@ -2572,7 +2575,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                                     onChange={(e) => handleInlineUpdateItem(index, { notes: e.target.value })}
                                     placeholder="Catatan..."
                                     disabled={readOnly}
-                                    className="!h-8 w-32   rounded-none text-xs"
+                                    className="!h-8 w-full rounded-none text-xs"
                                   />
                                 </td>
                                 <td className="py-2 px-2.5 text-right">
@@ -2599,13 +2602,14 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                           {/* Baris Tambah Obat Langsung (Tanpa Modal) */}
                           {!readOnly && selectedPharmacyRoom && (
                             <tr className="border-t border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/20">
-                              <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                              <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                 <Combobox
                                   options={pharmacyMedicines
                                     .filter((pm) => !orderItems.some((item) => item.medicine_id === pm.medicine.id))
                                     .map((pm) => ({
                                       value: String(pm.medicine.id),
-                                      label: `${pm.medicine.name} • Stok ${pm.quantity}`,
+                                      label: pm.medicine.name,
+                                      badge: `Stok ${pm.quantity}`,
                                     }))}
                                   value=""
                                   onValueChange={handleInlineQuickAddMedicine}

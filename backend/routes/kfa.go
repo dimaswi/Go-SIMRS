@@ -39,15 +39,17 @@ func KFARoutes(r *gin.RouterGroup) {
 			mapping.POST("/:id/verify", middleware.RequirePermission("integrations.manage"), handlers.VerifyMedicineKFAMapping)
 		}
 
+		kfaReadPerms := middleware.RequireAnyPermission("integrations.view", "satusehat.send.view")
+
 		// Statistics and Unmapped
-		kfa.GET("/stats", middleware.RequirePermission("integrations.view"), handlers.GetKFAMappingStats)
-		kfa.GET("/unmapped", middleware.RequirePermission("integrations.view"), handlers.GetUnmappedMedicines)
+		kfa.GET("/stats", kfaReadPerms, handlers.GetKFAMappingStats)
+		kfa.GET("/unmapped", kfaReadPerms, handlers.GetUnmappedMedicines)
 
 		// SatuSehat KFA Lookup (live API)
 		lookup := kfa.Group("/lookup")
 		{
-			lookup.GET("/code/:code", middleware.RequirePermission("integrations.view"), handlers.LookupKFAByCode)
-			lookup.GET("/search", middleware.RequirePermission("integrations.view"), handlers.SearchKFAFromSatuSehat)
+			lookup.GET("/code/:code", kfaReadPerms, handlers.LookupKFAByCode)
+			lookup.GET("/search", kfaReadPerms, handlers.SearchKFAFromSatuSehat)
 		}
 
 		// SatuSehat FHIR Medication Send

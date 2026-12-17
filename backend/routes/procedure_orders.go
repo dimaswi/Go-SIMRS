@@ -79,29 +79,15 @@ func SetupProcedureOrderRoutes(r *gin.RouterGroup) {
 		// Get patient history
 		procedureOrders.GET("/history", procOrderReadPerms, handlers.GetProcedureOrderHistory)
 
-		// Get procedures by room (for creating order)
-		procedureOrders.GET("/procedures/room/:room_id", middleware.RequirePermission("procedure_orders.view"), handlers.GetProceduresByRoom)
-
-		// Get radiology rooms (for creating order)
-		procedureOrders.GET("/rooms/radiology", middleware.RequirePermission("procedure_orders.view"), handlers.GetRadiologyRooms)
-
-		// Get laboratory rooms (for creating order)
-		procedureOrders.GET("/rooms/laboratory", middleware.RequirePermission("procedure_orders.view"), handlers.GetLaboratoryRooms)
-
-		// Get consultation rooms (for creating order - excludes current room)
-		procedureOrders.GET("/rooms/consultation", middleware.RequirePermission("procedure_orders.view"), handlers.GetConsultationRooms)
-
-		// Get doctors by room (for consultation order)
-		procedureOrders.GET("/doctors/room/:room_id", middleware.RequirePermission("procedure_orders.view"), handlers.GetDoctorsByRoom)
-
-		// Get consultation procedures by room
-		procedureOrders.GET("/procedures/consultation/:room_id", middleware.RequirePermission("procedure_orders.view"), handlers.GetConsultationProcedures)
-
-		// Get surgery rooms (operating rooms)
-		procedureOrders.GET("/rooms/surgery", middleware.RequirePermission("procedure_orders.view"), handlers.GetSurgeryRooms)
-
-		// Get surgical procedures, optionally filtered by room_id
-		procedureOrders.GET("/procedures/surgical", middleware.RequirePermission("procedure_orders.view"), handlers.GetSurgicalProcedures)
+		// Lookup dropdown data for order forms (authenticated only, no extra permission required)
+		procedureOrders.GET("/procedures/room/:room_id", handlers.GetProceduresByRoom)
+		procedureOrders.GET("/rooms/radiology", handlers.GetRadiologyRooms)
+		procedureOrders.GET("/rooms/laboratory", handlers.GetLaboratoryRooms)
+		procedureOrders.GET("/rooms/consultation", handlers.GetConsultationRooms)
+		procedureOrders.GET("/doctors/room/:room_id", handlers.GetDoctorsByRoom)
+		procedureOrders.GET("/procedures/consultation/:room_id", handlers.GetConsultationProcedures)
+		procedureOrders.GET("/rooms/surgery", handlers.GetSurgeryRooms)
+		procedureOrders.GET("/procedures/surgical", handlers.GetSurgicalProcedures)
 
 		// === PROCEDURE ORDER ITEM CRUD ===
 		// Add item to order

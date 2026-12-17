@@ -17,23 +17,23 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		// Protected routes - require authentication
 		bpjs.Use(middleware.AuthMiddleware())
 
-		// Config routes (admin only)
+		// Config routes (admin / config / tools)
 		config := bpjs.Group("/config")
-		config.Use(middleware.RequirePermission("integrations.view"))
+		config.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.tools.view"))
 		{
 			config.GET("", handlers.GetBPJSConfig)
-			config.PUT("", handlers.UpdateBPJSConfig)
-			config.POST("/init", handlers.InitBPJSConfig)
+			config.PUT("", middleware.RequirePermission("integrations.manage"), handlers.UpdateBPJSConfig)
+			config.POST("/init", middleware.RequirePermission("integrations.manage"), handlers.InitBPJSConfig)
 		}
 
 		// Test connection
-		bpjs.GET("/test-connection", middleware.RequirePermission("integrations.view"), handlers.TestBPJSConnection)
+		bpjs.GET("/test-connection", middleware.RequireAnyPermission("integrations.view", "bpjs.tools.view", "bpjs.api_tester.view"), handlers.TestBPJSConnection)
 
 		// API Tester (like Postman)
-		bpjs.POST("/api-test", middleware.RequirePermission("integrations.view"), handlers.BPJSAPITester)
+		bpjs.POST("/api-test", middleware.RequireAnyPermission("integrations.view", "bpjs.api_tester.view"), handlers.BPJSAPITester)
 
 		referensi := bpjs.Group("/referensi")
-		referensi.Use(middleware.RequireAnyPermission("integrations.view", "rooms.update", "rooms.view"))
+		referensi.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.tools.view", "bpjs.queue.view", "rooms.update", "rooms.view"))
 		{
 			referensi.GET("/poli", handlers.GetBPJSReferensiPoli)
 			referensi.GET("/dokter", handlers.GetBPJSReferensiDokter)
@@ -43,7 +43,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// Sync logs
 		logs := bpjs.Group("/logs")
-		logs.Use(middleware.RequirePermission("integrations.view"))
+		logs.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.logs.view"))
 		{
 			logs.GET("", handlers.GetBPJSSyncLogs)
 			logs.GET("/stats", handlers.GetBPJSSyncStats)
@@ -68,7 +68,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// BPJS Queue management (antrian MJKN)
 		queue := bpjs.Group("/queue")
-		queue.Use(middleware.RequirePermission("registrations.view"))
+		queue.Use(middleware.RequireAnyPermission("registrations.view", "bpjs.queue.view"))
 		{
 			queue.GET("", handlers.GetBPJSQueues)
 			queue.GET("/registration/:id", handlers.GetBPJSQueueByRegistration)
@@ -81,7 +81,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// Antrian Online (direct BPJS Antrian API calls)
 		antrean := bpjs.Group("/antrean")
-		antrean.Use(middleware.RequirePermission("integrations.view"))
+		antrean.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.queue.view", "bpjs.tools.view"))
 		{
 			antrean.GET("/pendaftaran/:tanggal", handlers.GetBPJSPendaftaranAntrean)
 			antrean.GET("/pendaftaran-aktif", handlers.GetBPJSPendaftaranAktif)
@@ -96,16 +96,16 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		}
 
 		// ==================== VCLAIM ====================
-		// Peserta & Rujukan lookup (accessible from patient detail/forms as well as registrations)
+		// Peserta & Rujukan lookup (accessible from patient detail/forms as well as registrations and BPJS monitoring)
 		vclaimPeserta := bpjs.Group("/vclaim/peserta")
-		vclaimPeserta.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		vclaimPeserta.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update", "bpjs.tools.view", "bpjs.sep.view", "bpjs.spri.view", "bpjs.kontrol.view", "bpjs.rujukan.view"))
 		{
 			vclaimPeserta.GET("/nokartu/:noKartu", handlers.VClaimGetPesertaByNoKartu)
 			vclaimPeserta.GET("/nik/:nik", handlers.VClaimGetPesertaByNIK)
 		}
 
 		vclaimRujukanRead := bpjs.Group("/vclaim/rujukan")
-		vclaimRujukanRead.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		vclaimRujukanRead.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update", "bpjs.tools.view", "bpjs.rujukan.view", "bpjs.sep.view"))
 		{
 			vclaimRujukanRead.GET("/nomor/:noRujukan", handlers.VClaimGetRujukanByNomor)
 			vclaimRujukanRead.GET("/peserta/:noKartu", handlers.VClaimGetRujukanByPeserta)
@@ -115,7 +115,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		}
 
 		vclaimFingerprint := bpjs.Group("/vclaim/fingerprint")
-		vclaimFingerprint.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update"))
+		vclaimFingerprint.Use(middleware.RequireAnyPermission("registrations.view", "patients.view", "patients.create", "patients.update", "bpjs.tools.view"))
 		{
 			vclaimFingerprint.GET("/peserta/:noKartu", handlers.VClaimGetFingerPrint)
 			vclaimFingerprint.GET("/list", handlers.VClaimGetListFingerPrint)
@@ -124,7 +124,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 		}
 
 		vclaim := bpjs.Group("/vclaim")
-		vclaim.Use(middleware.RequireAnyPermission("registrations.view", "medical_records.view"))
+		vclaim.Use(middleware.RequireAnyPermission("registrations.view", "medical_records.view", "bpjs.tools.view", "bpjs.sep.view", "bpjs.spri.view", "bpjs.kontrol.view", "bpjs.rujukan.view"))
 		{
 			// Rujukan
 			vclaim.GET("/rujukan/list", handlers.GetRujukanList)
@@ -259,7 +259,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// ==================== APOTEK ONLINE ====================
 		apotek := bpjs.Group("/apotek")
-		apotek.Use(middleware.RequirePermission("integrations.view"))
+		apotek.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.tools.view"))
 		{
 			apotek.GET("/referensi/dpho", handlers.ApotekGetReferensiDPHO)
 			apotek.GET("/referensi/poli/:parameter", handlers.ApotekGetReferensiPoli)
@@ -288,7 +288,7 @@ func SetupBPJSRoutes(api *gin.RouterGroup) {
 
 		// ==================== APLICARE ====================
 		aplicare := bpjs.Group("/aplicare")
-		aplicare.Use(middleware.RequireAnyPermission("integrations.view", "rooms.view", "rooms.update"))
+		aplicare.Use(middleware.RequireAnyPermission("integrations.view", "bpjs.aplicare.view", "rooms.view", "rooms.update"))
 		{
 			aplicare.GET("/ref-kelas", handlers.AplicareGetRefKelas)
 			aplicare.GET("/bed", handlers.AplicareReadBed)

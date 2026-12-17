@@ -30,7 +30,7 @@ export function IntegrationsRoutes(ProtectedRoute: React.ComponentType<{ childre
       } />
       <Route path="/integrations/satusehat" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="satusehat.send.view">
             <SatuSehatSender />
           </PermissionGuard>
         </ProtectedRoute>
@@ -40,7 +40,7 @@ export function IntegrationsRoutes(ProtectedRoute: React.ComponentType<{ childre
       } />
       <Route path="/integrations/satusehat/logs" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="satusehat.logs.view">
             <SatuSehatLogs />
           </PermissionGuard>
         </ProtectedRoute>
@@ -49,63 +49,63 @@ export function IntegrationsRoutes(ProtectedRoute: React.ComponentType<{ childre
       {/* BPJS Routes */}
       <Route path="/bpjs/logs" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.logs.view">
             <BPJSLogs />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/api-tester" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.api_tester.view">
             <BPJSAPITester />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/queue-monitoring" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.queue.view">
             <BPJSQueueMonitoring />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/tools" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.tools.view">
             <BPJSTools />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/aplicare" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.aplicare.view">
             <BPJSAplicare />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/sep-monitoring" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.sep.view">
             <BPJSSEPMonitoring />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/spri-monitoring" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.spri.view">
             <BPJSSPRIMonitoring />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/surat-kontrol-monitoring" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.kontrol.view">
             <BPJSSuratKontrolMonitoring />
           </PermissionGuard>
         </ProtectedRoute>
       } />
       <Route path="/bpjs/rujukan-monitoring" element={
         <ProtectedRoute>
-          <PermissionGuard permission="integrations.view">
+          <PermissionGuard permission="bpjs.rujukan.view">
             <BPJSRujukanMonitoring />
           </PermissionGuard>
         </ProtectedRoute>

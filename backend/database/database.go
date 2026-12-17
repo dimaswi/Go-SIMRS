@@ -821,6 +821,11 @@ func SeedData() error {
 
 		// Nutrition Management (Gizi)
 		{Name: "nutrition.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition menus, ingredients, and invoices", Actions: `["read"]`},
+		{Name: "nutrition.menus.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition menus page", Actions: `["read"]`},
+		{Name: "nutrition.ingredients.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition ingredients page", Actions: `["read"]`},
+		{Name: "nutrition.invoices.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition invoices page", Actions: `["read"]`},
+		{Name: "nutrition.packages.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition meal packages page", Actions: `["read"]`},
+		{Name: "nutrition.kitchen.view", Module: "Nutrition Management", Category: "Gizi", Description: "View nutrition kitchen page", Actions: `["read"]`},
 		{Name: "nutrition.manage", Module: "Nutrition Management", Category: "Gizi", Description: "Manage nutrition data and meal packages", Actions: `["create", "update", "delete"]`},
 
 		// Visit Management (Kunjungan)
@@ -895,10 +900,31 @@ func SeedData() error {
 		{Name: "profile.view", Module: "Profile Management", Category: "Account", Description: "View own profile", Actions: `["read"]`},
 		{Name: "profile.update", Module: "Profile Management", Category: "Account", Description: "Update own profile", Actions: `["update"]`},
 
-		// System Integrations
+		// System Integrations (Konfigurasi Sistem)
 		{Name: "integrations.view", Module: "System Integrations", Category: "Integrations", Description: "View system integrations configuration", Actions: `["read"]`},
 		{Name: "integrations.manage", Module: "System Integrations", Category: "Integrations", Description: "Manage system integrations (BPJS, SatuSehat, etc)", Actions: `["read", "create", "update", "delete"]`},
 		{Name: "integrations.sync", Module: "System Integrations", Category: "Integrations", Description: "Sync data with external systems", Actions: `["sync"]`},
+
+		// BPJS Navigation & Monitoring (Granular)
+		{Name: "bpjs.tools.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Tools page", Actions: `["read"]`},
+		{Name: "bpjs.aplicare.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Aplicare page", Actions: `["read"]`},
+		{Name: "bpjs.queue.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Monitoring Antrian page", Actions: `["read"]`},
+		{Name: "bpjs.sep.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Monitoring SEP page", Actions: `["read"]`},
+		{Name: "bpjs.spri.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Monitoring SPRI page", Actions: `["read"]`},
+		{Name: "bpjs.kontrol.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Monitoring Surat Kontrol page", Actions: `["read"]`},
+		{Name: "bpjs.rujukan.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Monitoring Rujukan page", Actions: `["read"]`},
+		{Name: "bpjs.logs.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS Log API page", Actions: `["read"]`},
+		{Name: "bpjs.api_tester.view", Module: "BPJS", Category: "BPJS", Description: "Access BPJS API Tester page", Actions: `["read"]`},
+
+		// Satu Sehat Navigation (Granular)
+		{Name: "satusehat.send.view", Module: "Satu Sehat", Category: "Satu Sehat", Description: "Access Satu Sehat Kirim page", Actions: `["read"]`},
+		{Name: "satusehat.logs.view", Module: "Satu Sehat", Category: "Satu Sehat", Description: "Access Satu Sehat Log page", Actions: `["read"]`},
+
+		// Room Monitoring & Master Data Granular Navigation
+		{Name: "bed_monitoring.view", Module: "Room Management", Category: "Rooms", Description: "Access Monitoring Bed page", Actions: `["read"]`},
+		{Name: "floor_plan.view", Module: "Room Management", Category: "Rooms", Description: "Access Floor Plan page", Actions: `["read"]`},
+		{Name: "ppk.view", Module: "Master Data Management", Category: "Master Data", Description: "Access Master PPK page", Actions: `["read"]`},
+		{Name: "clinical_packages.view", Module: "Master Data Management", Category: "Master Data", Description: "Access Paket Tindakan page", Actions: `["read"]`},
 
 		// Medical Record Archives (Arsip Rekam Medis)
 		{Name: "archives.view", Module: "Archive Management", Category: "Archives", Description: "View medical record archives", Actions: `["read"]`},
@@ -910,6 +936,11 @@ func SeedData() error {
 
 		// E-Klaim Management (iDRG & INACBG per 25 Kriteria KEMENKES)
 		{Name: "eklaim.view", Module: "E-Klaim Management", Category: "Billing", Description: "View E-Klaim list and details", Actions: `["read"]`},
+		{Name: "eklaim.dashboard.view", Module: "E-Klaim Management", Category: "Billing", Description: "Access E-Klaim Dashboard page", Actions: `["read"]`},
+		{Name: "eklaim.sep.view", Module: "E-Klaim Management", Category: "Billing", Description: "Access E-Klaim List SEP page", Actions: `["read"]`},
+		{Name: "eklaim.klaim.view", Module: "E-Klaim Management", Category: "Billing", Description: "Access E-Klaim Data Klaim page", Actions: `["read"]`},
+		{Name: "eklaim.report.view", Module: "E-Klaim Management", Category: "Billing", Description: "Access E-Klaim Laporan page", Actions: `["read"]`},
+		{Name: "eklaim.log.view", Module: "E-Klaim Management", Category: "Billing", Description: "Access E-Klaim Log page", Actions: `["read"]`},
 		{Name: "eklaim.create", Module: "E-Klaim Management", Category: "Billing", Description: "Create E-Klaim from visit", Actions: `["create"]`},
 		{Name: "eklaim.edit", Module: "E-Klaim Management", Category: "Billing", Description: "Edit E-Klaim data and diagnoses/procedures", Actions: `["update"]`},
 		{Name: "eklaim.grouping", Module: "E-Klaim Management", Category: "Billing", Description: "Perform iDRG and INACBG grouping", Actions: `["update"]`},

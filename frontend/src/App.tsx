@@ -191,14 +191,14 @@ function App() {
             {/* Bed Monitoring (Protected) */}
             <Route path="/bed-monitoring" element={
               <ProtectedRoute>
-                <PermissionGuard permission="rooms.view">
+                <PermissionGuard permission="bed_monitoring.view">
                   <BedMonitoringIndex />
                 </PermissionGuard>
               </ProtectedRoute>
             } />
             <Route path="/bed-monitoring/:id" element={
               <ProtectedRoute>
-                <PermissionGuard permission="rooms.view">
+                <PermissionGuard permission="bed_monitoring.view">
                   <BedMonitoringShow />
                 </PermissionGuard>
               </ProtectedRoute>
@@ -207,7 +207,7 @@ function App() {
             {/* Floor Plan */}
             <Route path="/floor-plan" element={
               <ProtectedRoute>
-                <PermissionGuard permission="buildings.view">
+                <PermissionGuard permission="floor_plan.view">
                   <FloorPlanPage />
                 </PermissionGuard>
               </ProtectedRoute>
@@ -225,7 +225,7 @@ function App() {
             {/* Master PPK */}
             <Route path="/ppk" element={
               <ProtectedRoute>
-                <PermissionGuard permission="master_data.view">
+                <PermissionGuard permission="ppk.view">
                   <PPKPage />
                 </PermissionGuard>
               </ProtectedRoute>
@@ -417,10 +417,10 @@ function App() {
             <Route path="/billing/*" element={<ProtectedRoute><BillingRoutes /></ProtectedRoute>} />
 
             {/* Apotek Penjualan (Front Office) */}
-            <Route path="/apotek" element={<ProtectedRoute><ApotekSalesIndex /></ProtectedRoute>} />
-            <Route path="/apotek/create" element={<ProtectedRoute><ApotekSaleCreate /></ProtectedRoute>} />
-            <Route path="/apotek/:id" element={<ProtectedRoute><ApotekSaleShow /></ProtectedRoute>} />
-            <Route path="/apotek/:id/edit" element={<ProtectedRoute><ApotekSaleEdit /></ProtectedRoute>} />
+            <Route path="/apotek" element={<ProtectedRoute><PermissionGuard permission="pharmacy_otc.view"><ApotekSalesIndex /></PermissionGuard></ProtectedRoute>} />
+            <Route path="/apotek/create" element={<ProtectedRoute><PermissionGuard permission="pharmacy_otc.create"><ApotekSaleCreate /></PermissionGuard></ProtectedRoute>} />
+            <Route path="/apotek/:id" element={<ProtectedRoute><PermissionGuard permission="pharmacy_otc.view"><ApotekSaleShow /></PermissionGuard></ProtectedRoute>} />
+            <Route path="/apotek/:id/edit" element={<ProtectedRoute><PermissionGuard permission="pharmacy_otc.update"><ApotekSaleEdit /></PermissionGuard></ProtectedRoute>} />
 
             {/* E-Klaim */}
             <Route path="/eklaim/*" element={<ProtectedRoute><EKlaimRoutes /></ProtectedRoute>} />

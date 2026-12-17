@@ -2098,14 +2098,14 @@ export function PharmacyEditPrescription({
               <section className="min-w-0">
                 <div className="bg-background overflow-hidden">
                   <div className="p-0 overflow-x-auto">
-                    <table className="w-full min-w-[920px] border-collapse text-xs">
+                    <table className="w-full min-w-[1080px] border-collapse text-xs">
                       <thead>
                         <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-                          <th className="py-2 px-2.5 text-left w-[215px] max-w-[215px]">Obat</th>
-                          <th className="py-2 px-2 text-left w-[96px]">Jumlah</th>
-                          <th className="py-2 px-2 text-left min-w-[155px]">Signa 1</th>
-                          <th className="py-2 px-2 text-left min-w-[175px]">Signa 2</th>
-                          <th className="py-2 px-2 text-left min-w-[175px]">Catatan</th>
+                          <th className="py-2 px-2.5 text-left w-[420px] min-w-[380px]">Obat</th>
+                          <th className="py-2 px-2 text-left w-[80px]">Jumlah</th>
+                          <th className="py-2 px-2 text-left min-w-[140px]">Signa 1</th>
+                          <th className="py-2 px-2 text-left min-w-[145px]">Signa 2</th>
+                          <th className="py-2 px-2 text-left min-w-[145px]">Catatan</th>
                           <th className="py-2 px-2.5 text-right w-[100px]">Harga</th>
                           {canModify && <th className="py-2 px-2 text-center w-[68px]">Aksi</th>}
                         </tr>
@@ -2143,7 +2143,7 @@ export function PharmacyEditPrescription({
                               return (
                                 <Fragment key={group.key}>
                                   <tr className="bg-neutral-50/80 dark:bg-neutral-900/50 align-top">
-                                    <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                    <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                       {isRowEditing ? (
                                         <div className="space-y-1.5">
                                           <Input
@@ -2214,7 +2214,7 @@ export function PharmacyEditPrescription({
                                           <Input
                                             value={firstRow.instructions || ""}
                                             onChange={(e) => updateRacikanGroupEdit(group.items, "instructions", e.target.value)}
-                                            placeholder="Setelah Makan"
+                                            placeholder="Signa 2 (opsional)"
                                             className="!h-8 rounded-none text-xs bg-background w-full"
                                           />
                                         </td>
@@ -2339,12 +2339,13 @@ export function PharmacyEditPrescription({
                                           )
                                           .map((rm) => ({
                                             value: String(rm.medicine.id),
-                                            label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                            label: rm.medicine.name,
+                                            badge: `Stok ${rm.quantity}`,
                                           }));
 
                                         return (
                                           <tr key={`${group.key}-${item.id || index}`} className="bg-background align-middle">
-                                            <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                            <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                               <div className="flex items-center gap-1.5 min-w-0">
                                                 <span className="text-muted-foreground text-[11px] shrink-0">└</span>
                                                 {isRowEditing ? (
@@ -2431,7 +2432,7 @@ export function PharmacyEditPrescription({
                                       })}
                                       {isRowEditing && (
                                         <tr className="bg-neutral-50/30 dark:bg-neutral-900/10">
-                                          <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                          <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                             <div className="flex items-center gap-1.5">
                                               <span className="text-muted-foreground text-[11px] shrink-0">+</span>
                                               <div className="min-w-0 flex-1">
@@ -2440,7 +2441,8 @@ export function PharmacyEditPrescription({
                                                     .filter((rm) => !group.items.some((ci) => ci.medicine_id === rm.medicine.id))
                                                     .map((rm) => ({
                                                       value: String(rm.medicine.id),
-                                                      label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                                      label: rm.medicine.name,
+                                                      badge: `Stok ${rm.quantity}`,
                                                     }))}
                                                   value=""
                                                   onValueChange={(value) =>
@@ -2496,12 +2498,13 @@ export function PharmacyEditPrescription({
                               )
                               .map((rm) => ({
                                 value: String(rm.medicine.id),
-                                label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                label: rm.medicine.name,
+                                badge: `Stok ${rm.quantity}`,
                               }));
 
                             return (
                               <tr key={item.id || groupIndex} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors align-top">
-                                <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                                <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                   {isRowEditing ? (
                                     <Combobox
                                       options={rowMedicineOptions}
@@ -2555,7 +2558,7 @@ export function PharmacyEditPrescription({
                                       <Input
                                         value={row.instructions || ""}
                                         onChange={(e) => updateRowEdit(rowKey, "instructions", e.target.value)}
-                                        placeholder="Setelah Makan"
+                                        placeholder="Signa 2 (opsional)"
                                         className="!h-8 rounded-none text-xs"
                                       />
                                     </td>
@@ -2658,7 +2661,7 @@ export function PharmacyEditPrescription({
                         {canModify && inlineNewRacikan && (
                           <>
                             <tr className="border-t-2 border-neutral-400 dark:border-neutral-600 bg-neutral-50/90 dark:bg-neutral-900/60 align-top">
-                              <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                              <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                 <div className="space-y-1.5">
                                   <Input
                                     value={inlineNewRacikan.name}
@@ -2729,7 +2732,7 @@ export function PharmacyEditPrescription({
                                 <Input
                                   value={inlineNewRacikan.instructions}
                                   onChange={(e) => setInlineNewRacikan((prev) => (prev ? { ...prev, instructions: e.target.value } : prev))}
-                                  placeholder="Setelah Makan"
+                                  placeholder="Signa 2 (opsional)"
                                   className="!h-8 rounded-none text-xs bg-background w-full"
                                 />
                               </td>
@@ -2790,12 +2793,13 @@ export function PharmacyEditPrescription({
                                 )
                                 .map((rm) => ({
                                   value: String(rm.medicine.id),
-                                  label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                  label: rm.medicine.name,
+                                  badge: `Stok ${rm.quantity}`,
                                 }));
 
                               return (
                                 <tr key={`new-racikan-comp-${compIdx}`} className="bg-background align-middle">
-                                  <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                                  <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                     <div className="flex items-center gap-1.5">
                                       <span className="text-muted-foreground text-[11px] shrink-0">└</span>
                                       <div className="min-w-0 flex-1">
@@ -2889,7 +2893,7 @@ export function PharmacyEditPrescription({
                               );
                             })}
                             <tr className="bg-neutral-50/30 dark:bg-neutral-900/10">
-                              <td className="py-1.5 px-2.5 pl-6 w-[215px] max-w-[215px]">
+                              <td className="py-1.5 px-2.5 pl-6 w-[420px] min-w-[380px]">
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-muted-foreground text-[11px] shrink-0">+</span>
                                   <div className="min-w-0 flex-1">
@@ -2898,7 +2902,8 @@ export function PharmacyEditPrescription({
                                         .filter((rm) => !inlineNewRacikan.components.some((c) => c.medicine_id === rm.medicine.id))
                                         .map((rm) => ({
                                           value: String(rm.medicine.id),
-                                          label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                                          label: rm.medicine.name,
+                                          badge: `Stok ${rm.quantity}`,
                                         }))}
                                       value=""
                                       onValueChange={(value) =>
@@ -2939,12 +2944,13 @@ export function PharmacyEditPrescription({
                             .filter((rm) => !activeItems.some((item) => item.medicine_id === rm.medicine.id))
                             .map((rm) => ({
                               value: String(rm.medicine.id),
-                              label: `${rm.medicine.name} • Stok ${rm.quantity}`,
+                              label: rm.medicine.name,
+                              badge: `Stok ${rm.quantity}`,
                             }));
 
                           return (
                             <tr className="border-t border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/20 align-top">
-                              <td className="py-2 px-2.5 w-[215px] max-w-[215px]">
+                              <td className="py-2 px-2.5 w-[420px] min-w-[380px]">
                                 <Combobox
                                   options={newMedicineOptions}
                                   value={inlineNewItem.medicine_id ? String(inlineNewItem.medicine_id) : ""}
@@ -2987,7 +2993,7 @@ export function PharmacyEditPrescription({
                                 <Input
                                   value={inlineNewItem.instructions}
                                   onChange={(e) => setInlineNewItem((prev) => ({ ...prev, instructions: e.target.value }))}
-                                  placeholder="Setelah Makan"
+                                  placeholder="Signa 2 (opsional)"
                                   className="!h-8 rounded-none text-xs bg-background"
                                 />
                               </td>

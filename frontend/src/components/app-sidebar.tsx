@@ -135,8 +135,8 @@ const menuItems: MenuItem[] = [
     label: 'Manajemen Ruangan',
     icon: Hotel,
     submenu: [
-      { path: '/bed-monitoring', label: 'Monitoring Bed', icon: Hotel, permission: 'rooms.view' },
-      { path: '/floor-plan', label: 'Floor Plan', icon: Map, permission: 'buildings.view' },
+      { path: '/bed-monitoring', label: 'Monitoring Bed', icon: Hotel, permission: 'bed_monitoring.view' },
+      { path: '/floor-plan', label: 'Floor Plan', icon: Map, permission: 'floor_plan.view' },
     ]
   },
   {
@@ -144,11 +144,11 @@ const menuItems: MenuItem[] = [
     label: 'E-Klaim',
     icon: FileCheck,
     submenu: [
-      { path: '/eklaim', label: 'Dashboard', icon: Monitor, permission: 'eklaim.view', exact: true },
-      { path: '/eklaim/list-sep', label: 'List SEP', icon: FileText, permission: 'eklaim.view' },
-      { path: '/eklaim/data-klaim', label: 'Data Klaim', icon: FileCheck, permission: 'eklaim.view' },
-      { path: '/eklaim/report', label: 'Laporan', icon: BarChart3, permission: 'eklaim.view' },
-      { path: '/eklaim/log', label: 'Log', icon: ScrollText, permission: 'eklaim.view' },
+      { path: '/eklaim', label: 'Dashboard', icon: Monitor, permission: 'eklaim.dashboard.view', exact: true },
+      { path: '/eklaim/list-sep', label: 'List SEP', icon: FileText, permission: 'eklaim.sep.view' },
+      { path: '/eklaim/data-klaim', label: 'Data Klaim', icon: FileCheck, permission: 'eklaim.klaim.view' },
+      { path: '/eklaim/report', label: 'Laporan', icon: BarChart3, permission: 'eklaim.report.view' },
+      { path: '/eklaim/log', label: 'Log', icon: ScrollText, permission: 'eklaim.log.view' },
     ]
   },
   {
@@ -173,13 +173,12 @@ const menuItems: MenuItem[] = [
     path: '/nutrition',
     label: 'Gizi',
     icon: UtensilsCrossed,
-    permission: 'nutrition.view',
     submenu: [
-      { path: '/nutrition/menus', label: 'Menu Makanan', icon: UtensilsCrossed, permission: 'nutrition.view' },
-      { path: '/nutrition/ingredients', label: 'Master Bahan', icon: Boxes, permission: 'nutrition.view' },
-      { path: '/nutrition/invoices', label: 'Input Faktur Bahan', icon: Receipt, permission: 'nutrition.view' },
-      { path: '/nutrition/meal-packages', label: 'Paket Makanan', icon: Package, permission: 'nutrition.view' },
-      { path: '/nutrition/kitchen', label: 'Dapur', icon: ChefHat, permission: 'nutrition.view' },
+      { path: '/nutrition/menus', label: 'Menu Makanan', icon: UtensilsCrossed, permission: 'nutrition.menus.view' },
+      { path: '/nutrition/ingredients', label: 'Master Bahan', icon: Boxes, permission: 'nutrition.ingredients.view' },
+      { path: '/nutrition/invoices', label: 'Input Faktur Bahan', icon: Receipt, permission: 'nutrition.invoices.view' },
+      { path: '/nutrition/meal-packages', label: 'Paket Makanan', icon: Package, permission: 'nutrition.packages.view' },
+      { path: '/nutrition/kitchen', label: 'Dapur', icon: ChefHat, permission: 'nutrition.kitchen.view' },
     ]
   },
   {
@@ -197,9 +196,9 @@ const menuItems: MenuItem[] = [
       { path: '/rooms', label: 'Ruangan', icon: BedDouble, permission: 'rooms.view' },
       { path: '/buildings', label: 'Gedung', icon: Building2, permission: 'buildings.view' },
       { path: '/counters', label: 'Loket', icon: Monitor, permission: 'counters.view' },
-      { path: '/ppk', label: 'Master PPK', icon: Building2, permission: 'master_data.view' },
+      { path: '/ppk', label: 'Master PPK', icon: Building2, permission: 'ppk.view' },
       { path: '/procedures', label: 'Tindakan', icon: Syringe, permission: 'procedures.view' },
-      { path: '/clinical-packages', label: 'Paket Tindakan', icon: Package, permission: 'master_data.view' },
+      { path: '/clinical-packages', label: 'Paket Tindakan', icon: Package, permission: 'clinical_packages.view' },
       { path: '/icd', label: 'Kode ICD', icon: BookMarked, permission: 'icd.view' },
       { path: '/regions', label: 'Wilayah', icon: MapPin, permission: 'regions.view' },
       { path: '/master-data', label: 'Referensi Data', icon: Database, permission: 'master_data.view' },
@@ -209,34 +208,31 @@ const menuItems: MenuItem[] = [
     path: '/bpjs',
     label: 'BPJS',
     icon: Building2,
-    permission: 'integrations.view',
     submenu: [
-      { path: '/bpjs/tools', label: 'Tools', icon: Settings, permission: 'integrations.view' },
-      { path: '/bpjs/aplicare', label: 'Aplicare', icon: BedDouble, permission: 'integrations.view' },
-      { path: '/bpjs/queue-monitoring', label: 'Monitoring Antrian', icon: Activity, permission: 'integrations.view' },
-      { path: '/bpjs/sep-monitoring', label: 'SEP', icon: FileText, permission: 'integrations.view' },
-      { path: '/bpjs/spri-monitoring', label: 'SPRI', icon: FileText, permission: 'integrations.view' },
-      { path: '/bpjs/surat-kontrol-monitoring', label: 'Kontrol', icon: CalendarCheck, permission: 'integrations.view' },
-      { path: '/bpjs/rujukan-monitoring', label: 'Rujukan', icon: Send, permission: 'integrations.view' },
-      { path: '/bpjs/logs', label: 'Log API', icon: FileSearch, permission: 'integrations.view' },
-      { path: '/bpjs/api-tester', label: 'API Tester', icon: Send, permission: 'integrations.view' },
+      { path: '/bpjs/tools', label: 'Tools', icon: Settings, permission: 'bpjs.tools.view' },
+      { path: '/bpjs/aplicare', label: 'Aplicare', icon: BedDouble, permission: 'bpjs.aplicare.view' },
+      { path: '/bpjs/queue-monitoring', label: 'Monitoring Antrian', icon: Activity, permission: 'bpjs.queue.view' },
+      { path: '/bpjs/sep-monitoring', label: 'SEP', icon: FileText, permission: 'bpjs.sep.view' },
+      { path: '/bpjs/spri-monitoring', label: 'SPRI', icon: FileText, permission: 'bpjs.spri.view' },
+      { path: '/bpjs/surat-kontrol-monitoring', label: 'Kontrol', icon: CalendarCheck, permission: 'bpjs.kontrol.view' },
+      { path: '/bpjs/rujukan-monitoring', label: 'Rujukan', icon: Send, permission: 'bpjs.rujukan.view' },
+      { path: '/bpjs/logs', label: 'Log API', icon: FileSearch, permission: 'bpjs.logs.view' },
+      { path: '/bpjs/api-tester', label: 'API Tester', icon: Send, permission: 'bpjs.api_tester.view' },
     ]
   },
   {
     path: '/integrations',
     label: 'Satu Sehat',
     icon: Stethoscope,
-    permission: 'integrations.view',
     submenu: [
-      { path: '/integrations/satusehat', label: 'Kirim', icon: Activity, permission: 'integrations.view', exact: true },
-      { path: '/integrations/satusehat/logs', label: 'Log SatuSehat', icon: FileSearch, permission: 'integrations.view' },
+      { path: '/integrations/satusehat', label: 'Kirim', icon: Activity, permission: 'satusehat.send.view', exact: true },
+      { path: '/integrations/satusehat/logs', label: 'Log SatuSehat', icon: FileSearch, permission: 'satusehat.logs.view' },
     ]
   },
   {
     path: '/settings',
     label: 'Pengaturan',
     icon: Settings,
-    permission: 'settings.view',
     submenu: [
       { path: '/settings/display', label: 'Display Antrean', icon: Tv, permission: 'settings.view' },
       { path: '/users', label: 'Users', icon: Users, permission: 'users.view' },
@@ -316,15 +312,6 @@ function hasMenuItemAccess(item: MenuItem, hasPermission: (permission: string) =
 
   if (item.path === '/logistics') {
     return hasLogisticsMenuAccess(hasPermission);
-  }
-
-  if (item.path === '/apotek') {
-    return (
-      hasPermission('pharmacy_otc.view') ||
-      hasPermission('pharmacy.view') ||
-      hasPermission('registrations.view') ||
-      hasPermission('billing.view')
-    );
   }
 
   if (!item.permission) {
