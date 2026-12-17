@@ -173,6 +173,11 @@ export default function RegistrationIndex() {
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [regPageIndex, setRegPageIndex] = useState(0);
+  const [regPageSize, setRegPageSize] = useState(10);
+  const [regTotalRows, setRegTotalRows] = useState(0);
+  const [regSearchInput, setRegSearchInput] = useState("");
+  const [regSearchQuery, setRegSearchQuery] = useState("");
   const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -313,8 +318,20 @@ export default function RegistrationIndex() {
   const handleTabChange = (tabKey: string) => {
     setActiveTab(tabKey);
     setSelectedRoom("");
+    setRegPageIndex(0);
     setRoomPopoverOpen(false);
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setRegSearchQuery(regSearchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [regSearchInput]);
+
+  useEffect(() => {
+    setRegPageIndex(0);
+  }, [activeTab, selectedRoom, selectedStatus, selectedDate, regSearchQuery]);
 
   // Rooms filtered to match current tab's service types
   const tabRoomOptions = useMemo(() => {
@@ -374,7 +391,7 @@ export default function RegistrationIndex() {
     try {
       const response = await admissionRequestApi.getAll({
         status: selectedAdmissionStatus === "all" ? undefined : selectedAdmissionStatus,
-        limit: 1000,
+        limit: 100,
       });
       setAdmissionRequests(response.data.data || []);
     } catch {
@@ -404,7 +421,8 @@ export default function RegistrationIndex() {
     if (!isPolling) setLoading(true);
     try {
       const params: Parameters<typeof registrationApi.getAll>[0] = {
-        limit: 1000,
+        page: regPageIndex + 1,
+        limit: regPageSize,
         include_index_summary: true,
       };
 
@@ -413,61 +431,25 @@ export default function RegistrationIndex() {
         params.date = selectedDate;
       }
 
-      // Filter by room service_type (tab)
+      // Filter by tab directly in SQL
       if (activeTab !== REG_TAB_ALL) {
-        const serviceTypeMap: Record<string, string> = {
-          laboratory: "penunjang_medis",
-          radiology: "penunjang_medis",
-          pharmacy: "farmasi",
-        };
-        params.service_type = serviceTypeMap[activeTab] || activeTab;
+        params.tab = activeTab;
       }
 
       if (selectedRoom)
         params.destination_room_id = parseInt(selectedRoom);
       if (selectedStatus !== "all") params.status = selectedStatus;
+      if (regSearchQuery) params.search = regSearchQuery;
 
       const response = await registrationApi.getAll(params);
       applyIndexMeta(response.data.meta);
-      let registrationsData = response.data.data || [];
-
-      if (activeTab === "laboratory") {
-        const validRoomTypes = ["laboratorium", "laboratorium_pk", "laboratorium_pa", "lab", "laboratory"];
-        registrationsData = registrationsData.filter((r) => {
-          const roomType = r.destination_room?.room_type?.toLowerCase();
-          return validRoomTypes.includes(roomType || "");
-        });
-      } else if (activeTab === "radiology") {
-        registrationsData = registrationsData.filter((r) => {
-          const roomType = r.destination_room?.room_type?.toLowerCase();
-          return roomType === "radiologi" || roomType === "radiology";
-        });
-      } else if (activeTab === "pharmacy") {
-        const validRoomTypes = ["farmasi", "depo_farmasi", "gudang_farmasi", "apotek", "pharmacy"];
-        registrationsData = registrationsData.filter((r) => {
-          const roomType = r.destination_room?.room_type?.toLowerCase();
-          const serviceType = r.destination_room?.service_type?.toLowerCase();
-          return serviceType === "farmasi" || validRoomTypes.includes(roomType || "");
-        });
-      }
-
-      // Sort by registration_date descending (newest first)
-      const sortedData = registrationsData.sort(
-        (a: Registration, b: Registration) => {
-          const dateA = a.registration_date
-            ? new Date(a.registration_date).getTime()
-            : 0;
-          const dateB = b.registration_date
-            ? new Date(b.registration_date).getTime()
-            : 0;
-          return dateB - dateA;
-        }
-      );
+      const registrationsData = response.data.data || [];
+      setRegTotalRows(response.data.meta?.total ?? registrationsData.length);
 
       const nextMjknMap = new Map<number, BPJSQueue>();
       const nextSpriMap = new Map<number, { no_spri: string; is_bpjs: boolean }>();
       const nextSepRanapMap = new Map<number, string>();
-      for (const reg of sortedData) {
+      for (const reg of registrationsData) {
         const regId = reg.ID || reg.id || 0;
         if (!regId) continue;
         if (reg.bpjs_queue && (reg.bpjs_queue.is_mjkn || reg.registration_source === "mjkn")) {
@@ -487,7 +469,7 @@ export default function RegistrationIndex() {
       setMjknQueueMap(nextMjknMap);
       setSpriMap(nextSpriMap);
       setSepRanapMap(nextSepRanapMap);
-      setRegistrations(sortedData);
+      setRegistrations(registrationsData);
     } catch {
       toast({
         variant: "destructive",
@@ -497,7 +479,7 @@ export default function RegistrationIndex() {
     } finally {
       if (!isPolling) setLoading(false);
     }
-  }, [selectedRoom, selectedStatus, selectedDate, activeTab, applyIndexMeta, toast]);
+  }, [regPageIndex, regPageSize, selectedRoom, selectedStatus, selectedDate, activeTab, regSearchQuery, applyIndexMeta, toast]);
 
   const executeMjknCheckin = async (queueId: number) => {
     setActivatingCheckin(queueId);
@@ -1791,7 +1773,14 @@ export default function RegistrationIndex() {
             columns={columns}
             data={registrations}
             searchPlaceholder="Cari no. registrasi, nama pasien, atau no. RM..."
-            pageSize={10}
+            pageSize={regPageSize}
+            onPageSizeChange={setRegPageSize}
+            pageIndex={regPageIndex}
+            onPageIndexChange={setRegPageIndex}
+            manualPagination
+            totalRows={regTotalRows}
+            globalFilterValue={regSearchInput}
+            onGlobalFilterValueChange={setRegSearchInput}
             tableId={`registrations-${activeTab}`}
             hideRowCount
           />

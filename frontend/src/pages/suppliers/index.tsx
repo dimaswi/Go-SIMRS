@@ -26,6 +26,9 @@ export default function SuppliersIndex() {
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<SupplierStatusFilter>("active");
@@ -48,7 +51,8 @@ export default function SuppliersIndex() {
 
     try {
       const response = await suppliersApi.getAll({
-        limit: 1000,
+        page: pageIndex + 1,
+        limit: pageSize,
         search: debouncedSearchQuery.trim() || undefined,
         status:
           statusFilter === "all"
@@ -58,7 +62,9 @@ export default function SuppliersIndex() {
               : "inactive",
       });
       if (requestId === requestSequenceRef.current) {
-        setSuppliers(response.data.data || []);
+        const list = response.data.data || [];
+        setSuppliers(list);
+        setTotalRows(response.data.meta?.total ?? list.length);
       }
     } catch (error) {
       if (requestId === requestSequenceRef.current) {
@@ -78,7 +84,11 @@ export default function SuppliersIndex() {
         }
       }
     }
-  }, [debouncedSearchQuery, statusFilter, toast]);
+  }, [debouncedSearchQuery, pageIndex, pageSize, statusFilter, toast]);
+
+  useEffect(() => {
+    setPageIndex(0);
+  }, [debouncedSearchQuery, statusFilter]);
 
   useEffect(() => {
     setPageTitle("Master Supplier");
@@ -155,7 +165,7 @@ export default function SuppliersIndex() {
         icon={Building2}
         title="Master Supplier"
         description="Kelola data supplier untuk pembelian barang dan obat"
-        count={suppliers.length}
+        count={totalRows}
         actions={
           hasPermission("suppliers.create") ? (
             <Button
@@ -174,7 +184,12 @@ export default function SuppliersIndex() {
           columns={columns}
           data={suppliers}
           showSearch={false}
-          pageSize={10}
+          pageSize={pageSize}
+          onPageSizeChange={setPageSize}
+          pageIndex={pageIndex}
+          onPageIndexChange={setPageIndex}
+          manualPagination
+          totalRows={totalRows}
           tableId="suppliers"
           searchSlot={
             <>

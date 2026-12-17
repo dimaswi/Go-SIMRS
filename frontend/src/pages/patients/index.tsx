@@ -19,6 +19,11 @@ export default function PatientsPage() {
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [initialLoading, setInitialLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -30,18 +35,32 @@ export default function PatientsPage() {
     birthDate: '',
     parentName: '',
   });
+  const [appliedFilters, setAppliedFilters] = useState({
+    address: '',
+    birthDate: '',
+    parentName: '',
+  });
 
   const loadData = useCallback(
-    async (activeFilters: { address: string; birthDate: string; parentName: string }) => {
+    async (
+      activeFilters: { address: string; birthDate: string; parentName: string },
+      page = pageIndex,
+      size = pageSize,
+      search = searchQuery,
+    ) => {
       setFetching(true);
       try {
         const response = await patientsApi.getAll({
-          limit: 1000,
+          page: page + 1,
+          limit: size,
+          search: search || undefined,
           address: activeFilters.address || undefined,
           birth_date: activeFilters.birthDate || undefined,
           parent_name: activeFilters.parentName || undefined,
         });
-        setPatients(response.data || []);
+        const list = response.data || [];
+        setPatients(list);
+        setTotalRows(response.meta?.total ?? list.length);
       } catch {
         toast({
           variant: "destructive",
@@ -53,22 +72,35 @@ export default function PatientsPage() {
         setFetching(false);
       }
     },
-    [toast]
+    [pageIndex, pageSize, searchQuery, toast]
   );
 
   useEffect(() => {
     setPageTitle('Pasien');
-    loadData({ address: '', birthDate: '', parentName: '' });
-  }, [loadData]);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setPageIndex(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    loadData(appliedFilters, pageIndex, pageSize, searchQuery);
+  }, [appliedFilters, pageIndex, pageSize, searchQuery, loadData]);
 
   const handleApplyFilters = () => {
-    loadData(filters);
+    setPageIndex(0);
+    setAppliedFilters({ ...filters });
   };
 
   const handleResetFilters = () => {
     const emptyFilters = { address: '', birthDate: '', parentName: '' };
     setFilters(emptyFilters);
-    loadData(emptyFilters);
+    setAppliedFilters(emptyFilters);
+    setPageIndex(0);
   };
 
   const handleFilterKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -95,7 +127,7 @@ export default function PatientsPage() {
         title: "Berhasil!",
         description: "Data pasien berhasil dihapus.",
       });
-      loadData(filters);
+      loadData(appliedFilters, pageIndex, pageSize, searchQuery);
     } catch {
       toast({
         variant: "destructive",
@@ -207,7 +239,7 @@ export default function PatientsPage() {
         icon={Users}
         title="Master Pasien"
         description="Kelola data pasien rumah sakit"
-        count={patients.length}
+        count={totalRows}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -270,7 +302,14 @@ export default function PatientsPage() {
             columns={columns}
             data={patients}
             searchPlaceholder="Cari nama, No. RM, NIK, atau No. BPJS..."
-            pageSize={10}
+            pageSize={pageSize}
+            onPageSizeChange={setPageSize}
+            pageIndex={pageIndex}
+            onPageIndexChange={setPageIndex}
+            manualPagination
+            totalRows={totalRows}
+            globalFilterValue={searchInput}
+            onGlobalFilterValueChange={setSearchInput}
             tableId="patients"
             meta={{ onView: handleView }}
             searchSlot={inlineFilterFields}

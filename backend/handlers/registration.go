@@ -138,13 +138,34 @@ func GetRegistrations(c *gin.Context) {
 		}
 	}
 
+	joinedRooms := false
+	ensureRoomsJoin := func() {
+		if !joinedRooms {
+			query = query.Joins("LEFT JOIN rooms ON rooms.id = registrations.destination_room_id")
+			joinedRooms = true
+		}
+	}
+
 	if regType := c.Query("registration_type"); regType != "" {
 		query = query.Where("registrations.registration_type = ?", regType)
 	}
-	// Filter by destination room's service_type (joins rooms table)
-	if svcType := c.Query("service_type"); svcType != "" {
-		query = query.Joins("JOIN rooms ON rooms.id = registrations.destination_room_id").
-			Where("rooms.service_type = ?", svcType)
+	// Filter by tab (pushes room_type / service_type filtering to SQL instead of client-side filtering)
+	if tab := strings.ToLower(strings.TrimSpace(c.Query("tab"))); tab != "" && tab != "__all__" {
+		ensureRoomsJoin()
+		switch tab {
+		case "laboratory":
+			query = query.Where("LOWER(rooms.room_type) IN ?", []string{"laboratorium", "laboratorium_pk", "laboratorium_pa", "lab", "laboratory"})
+		case "radiology":
+			query = query.Where("LOWER(rooms.room_type) IN ?", []string{"radiologi", "radiology"})
+		case "pharmacy":
+			query = query.Where("LOWER(rooms.service_type) = ? OR LOWER(rooms.room_type) IN ?", "farmasi", []string{"farmasi", "depo_farmasi", "gudang_farmasi", "apotek", "pharmacy"})
+		default:
+			query = query.Where("rooms.service_type = ?", tab)
+		}
+	} else if svcType := c.Query("service_type"); svcType != "" {
+		// Filter by destination room's service_type (joins rooms table)
+		ensureRoomsJoin()
+		query = query.Where("rooms.service_type = ?", svcType)
 	}
 	if status := c.Query("status"); status != "" {
 		query = query.Where("registrations.status = ?", status)
@@ -154,6 +175,20 @@ func GetRegistrations(c *gin.Context) {
 	}
 	if roomID := c.Query("destination_room_id"); roomID != "" {
 		query = query.Where("registrations.destination_room_id = ?", roomID)
+	}
+	if search := strings.TrimSpace(c.Query("search")); search != "" {
+		ensureRoomsJoin()
+		query = query.Joins("LEFT JOIN patients ON patients.id = registrations.patient_id")
+		pattern := "%" + search + "%"
+		query = query.Where(
+			`registrations.registration_number ILIKE ?
+			OR patients.nama_lengkap ILIKE ?
+			OR patients.no_rm ILIKE ?
+			OR patients.nik ILIKE ?
+			OR registrations.sep_number ILIKE ?
+			OR rooms.name ILIKE ?`,
+			pattern, pattern, pattern, pattern, pattern, pattern,
+		)
 	}
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -169,7 +204,7 @@ func GetRegistrations(c *gin.Context) {
 	var total int64
 	query.Model(&models.Registration{}).Count(&total)
 
-	query.Order("registrations.created_at DESC").Limit(limit).Offset(offset).Find(&registrations)
+	query.Order("registrations.registration_date DESC, registrations.created_at DESC").Limit(limit).Offset(offset).Find(&registrations)
 
 	meta := gin.H{
 		"page":       page,
@@ -451,10 +486,12 @@ func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Ti
 		Where("status = ?", models.AdmissionRequestStatusPending).
 		Count(&pendingAdmissionCount)
 
-	today := time.Now().Truncate(24 * time.Hour)
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	todayEnd := todayStart.Add(24 * time.Hour)
 	var scheduledTodayCount int64
 	database.DB.Model(&models.Registration{}).
-		Where("is_follow_up = ? AND scheduled_date = ? AND status = ?", true, today, models.RegistrationStatusScheduled).
+		Where("is_follow_up = ? AND scheduled_date >= ? AND scheduled_date < ? AND status = ?", true, todayStart, todayEnd, models.RegistrationStatusScheduled).
 		Count(&scheduledTodayCount)
 
 	tabCounts := map[string]int64{

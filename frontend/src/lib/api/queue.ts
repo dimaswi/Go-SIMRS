@@ -277,6 +277,8 @@ export const registrationApi = {
     destination_room_id?: number;
     registration_type?: string;
     service_type?: string;
+    tab?: string;
+    search?: string;
     registration_number?: string;
     kode_booking?: string;
     queue_number?: string;

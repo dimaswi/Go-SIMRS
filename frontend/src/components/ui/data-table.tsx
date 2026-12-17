@@ -97,6 +97,9 @@ interface DataTableProps<TData, TValue> {
   initialColumnVisibility?: VisibilityState;
   pageIndex?: number;
   onPageIndexChange?: (pageIndex: number) => void;
+  manualPagination?: boolean;
+  totalRows?: number;
+  onPageSizeChange?: (pageSize: number) => void;
   globalFilterValue?: string;
   onGlobalFilterValueChange?: (value: string) => void;
   searchSlot?: React.ReactNode;
@@ -118,6 +121,9 @@ export function DataTable<TData, TValue>({
   initialColumnVisibility = {},
   pageIndex: controlledPageIndex,
   onPageIndexChange,
+  manualPagination = false,
+  totalRows,
+  onPageSizeChange,
   globalFilterValue: controlledGlobalFilter,
   onGlobalFilterValueChange,
   searchSlot,
@@ -185,9 +191,10 @@ export function DataTable<TData, TValue>({
         setStoredPageSize(tableId, newSize);
       }
 
+      onPageSizeChange?.(newSize);
       handlePageChange(0);
     },
-    [handlePageChange, tableId],
+    [handlePageChange, onPageSizeChange, tableId],
   );
 
   const handleSearchChange = React.useCallback(
@@ -211,9 +218,17 @@ export function DataTable<TData, TValue>({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    ...(manualPagination
+      ? {
+          manualPagination: true,
+          manualFiltering: true,
+          pageCount: Math.max(1, Math.ceil((totalRows ?? data.length) / pageSize)),
+        }
+      : {
+          getPaginationRowModel: getPaginationRowModel(),
+          getFilteredRowModel: getFilteredRowModel(),
+        }),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
@@ -244,16 +259,18 @@ export function DataTable<TData, TValue>({
     },
   });
 
-  const filteredCount = table.getFilteredRowModel().rows.length;
-  const totalCount = data.length;
+  const filteredCount = manualPagination
+    ? (totalRows ?? data.length)
+    : table.getFilteredRowModel().rows.length;
+  const totalCount = manualPagination ? (totalRows ?? data.length) : data.length;
   const totalPages = Math.max(1, Math.ceil(filteredCount / pageSize));
   const maxPage = Math.max(0, totalPages - 1);
 
   React.useEffect(() => {
-    if (pageIndex > maxPage) {
+    if (!manualPagination && pageIndex > maxPage) {
       handlePageChange(maxPage);
     }
-  }, [handlePageChange, maxPage, pageIndex]);
+  }, [handlePageChange, manualPagination, maxPage, pageIndex]);
 
   const currentRowsCount = table.getRowModel().rows.length;
   const fromRow = filteredCount === 0 ? 0 : pageIndex * pageSize + 1;

@@ -27,6 +27,9 @@ export default function MedicinesPage() {
   const { hasPermission } = usePermission();
   const { toast } = useToast();
   const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<MedicineStatusFilter>('active');
@@ -53,13 +56,16 @@ export default function MedicinesPage() {
 
     try {
       const response = await medicinesApi.getAll({
-        limit: 1000,
+        page: pageIndex + 1,
+        limit: pageSize,
         search: debouncedSearchQuery.trim() || undefined,
         is_active:
           statusFilter === 'all' ? undefined : statusFilter === 'active',
       });
       if (requestId === requestSequenceRef.current) {
-        setMedicines(response.data.data || []);
+        const list = response.data.data || [];
+        setMedicines(list);
+        setTotalRows(response.data.meta?.total ?? list.length);
       }
     } catch (error) {
       if (requestId === requestSequenceRef.current) {
@@ -79,7 +85,11 @@ export default function MedicinesPage() {
         }
       }
     }
-  }, [debouncedSearchQuery, statusFilter, toast]);
+  }, [debouncedSearchQuery, pageIndex, pageSize, statusFilter, toast]);
+
+  useEffect(() => {
+    setPageIndex(0);
+  }, [debouncedSearchQuery, statusFilter]);
 
   useEffect(() => {
     setPageTitle('Obat');
@@ -162,7 +172,7 @@ export default function MedicinesPage() {
         icon={Pill}
         title="Master Obat"
         description="Kelola data obat dan farmasi rumah sakit"
-        count={medicines.length}
+        count={totalRows}
         actions={
           hasPermission('medicines.create') ? (
             <Button
@@ -181,7 +191,12 @@ export default function MedicinesPage() {
           columns={columns}
           data={medicines}
           showSearch={false}
-          pageSize={10}
+          pageSize={pageSize}
+          onPageSizeChange={setPageSize}
+          pageIndex={pageIndex}
+          onPageIndexChange={setPageIndex}
+          manualPagination
+          totalRows={totalRows}
           tableId="medicines"
           searchSlot={
             <>

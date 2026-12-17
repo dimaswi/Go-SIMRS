@@ -24,6 +24,9 @@ import { PageShell, PageHeader, PageToolbar, FilterBar, FilterPill, PageContent 
 export default function AdmissionRequestsIndexPage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<AdmissionRequest[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState("pending");
 
@@ -36,9 +39,12 @@ export default function AdmissionRequestsIndexPage() {
       setLoading(true);
       const response = await admissionRequestApi.getAll({
         status: selectedStatus === "all" ? undefined : selectedStatus,
-        limit: 1000,
+        page: pageIndex + 1,
+        limit: pageSize,
       });
-      setRequests(response.data?.data || []);
+      const list = response.data?.data || [];
+      setRequests(list);
+      setTotalRows(response.data?.meta?.total ?? list.length);
     } catch (error) {
       console.error("Failed to fetch admission requests:", error);
       toast({
@@ -49,7 +55,11 @@ export default function AdmissionRequestsIndexPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedStatus, toast]);
+  }, [pageIndex, pageSize, selectedStatus, toast]);
+
+  useEffect(() => {
+    setPageIndex(0);
+  }, [selectedStatus]);
 
   useEffect(() => {
     fetchRequests();
@@ -245,7 +255,7 @@ export default function AdmissionRequestsIndexPage() {
       <PageHeader
         title="Permintaan Rawat Inap"
         description="Kelola permintaan rawat inap dari unit rawat jalan dan IGD"
-        count={requests.length}
+        count={totalRows}
         actions={
           <Button variant="outline" size="icon" className="h-8 w-8 rounded-none" onClick={fetchRequests}>
             <RefreshCcw className="h-4 w-4" />
@@ -292,8 +302,13 @@ export default function AdmissionRequestsIndexPage() {
           <DataTable
             columns={columns}
             data={requests}
-            searchPlaceholder="Cari no. request, nama pasien..."
-            pageSize={10}
+            showSearch={false}
+            pageSize={pageSize}
+            onPageSizeChange={setPageSize}
+            pageIndex={pageIndex}
+            onPageIndexChange={setPageIndex}
+            manualPagination
+            totalRows={totalRows}
             tableId="admission-requests"
             hideRowCount
           />
