@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"starter/backend/database"
@@ -3195,78 +3196,141 @@ func GetMedicalRecordSummary(c *gin.Context) {
 		return
 	}
 
-	// Get all components
-	var triage models.Triage
-	scopedRMQuery(c, visitID).Preload("TriagedBy").First(&triage)
+	// Pre-compute casemix scope once so goroutines never touch gin.Context
+	isCasemix := requestUsesCasemix(c)
+	var casemixEklaimID *uint
+	if isCasemix {
+		casemixEklaimID = getCasemixEklaimID(c)
+	}
+	applyCasemix := func(q *gorm.DB) *gorm.DB {
+		if !isCasemix {
+			return q
+		}
+		if casemixEklaimID != nil {
+			return q.Where("casemix_eklaim_id = ?", *casemixEklaimID)
+		}
+		return q.Where("casemix_eklaim_id IS NULL")
+	}
+	rmQ := func() *gorm.DB {
+		return applyCasemix(database.DB.Where("visit_id = ? AND is_casemix = ?", visitID, isCasemix))
+	}
+	srcQ := func() *gorm.DB {
+		return applyCasemix(database.DB.Where("source_visit_id = ? AND is_casemix = ?", visitID, isCasemix))
+	}
 
-	var anamnesis models.Anamnesis
-	scopedRMQuery(c, visitID).Preload("RecordedBy").First(&anamnesis)
+	type procOrderTypeCount struct {
+		OrderType string
+		Total     int64
+	}
 
-	var physExam models.PhysicalExamination
-	scopedRMQuery(c, visitID).Preload("ExaminedBy").First(&physExam)
+	var (
+		wg                 sync.WaitGroup
+		triage             models.Triage
+		anamnesis          models.Anamnesis
+		physExam           models.PhysicalExamination
+		diagnoses          []models.Diagnosis
+		diagnosisSummary   models.DiagnosisSummary
+		assessmentPlan     models.AssessmentPlan
+		disposition        models.Disposition
+		visitMedicineItems []models.VisitMedicineItem
+		bodyMarker         models.BodyMarker
+		dischargePlanning  models.DischargePlanning
+		cpptCount          int64
+		nursingCareCount   int64
+		fluidBalanceCount  int64
+		bedTransferCount   int64
+		vitalSignCount     int64
+		bersalinCount      int64
+		fallRiskCount      int64
+		o2UsageCount       int64
+		o2ActiveCount      int64
+		bhpUsageCount      int64
+		medicineOrderCount int64
+		procOrderCounts    []procOrderTypeCount
+		spriCount          int64
+		suratKontrolCount  int64
+		rujukanCount       int64
+	)
 
-	var diagnoses []models.Diagnosis
-	scopedRMQuery(c, visitID).Preload("DiagnosedBy").Find(&diagnoses)
+	wg.Add(8)
 
-	var diagnosisSummary models.DiagnosisSummary
-	scopedRMQuery(c, visitID).First(&diagnosisSummary)
+	go func() {
+		defer wg.Done()
+		rmQ().Preload("TriagedBy").First(&triage)
+		rmQ().Preload("RecordedBy").First(&anamnesis)
+		rmQ().Preload("ExaminedBy").First(&physExam)
+	}()
 
-	var assessmentPlan models.AssessmentPlan
-	scopedRMQuery(c, visitID).Preload("AssessedBy").First(&assessmentPlan)
+	go func() {
+		defer wg.Done()
+		rmQ().Preload("DiagnosedBy").Find(&diagnoses)
+		rmQ().First(&diagnosisSummary)
+		rmQ().Preload("AssessedBy").First(&assessmentPlan)
+	}()
 
-	var disposition models.Disposition
-	scopedRMQuery(c, visitID).Preload("DischargedBy").First(&disposition)
+	go func() {
+		defer wg.Done()
+		rmQ().Preload("DischargedBy").First(&disposition)
+		rmQ().Preload("UpdatedBy").First(&bodyMarker)
+		rmQ().First(&dischargePlanning)
+	}()
 
-	var visitMedicineItems []models.VisitMedicineItem
-	database.DB.Where("visit_id = ? AND status != ?", visitID, models.VisitMedicineStatusCancelled).
-		Preload("Medicine").
-		Preload("Room").
-		Order("created_at ASC").
-		Find(&visitMedicineItems)
+	go func() {
+		defer wg.Done()
+		database.DB.Where("visit_id = ? AND status != ?", visitID, models.VisitMedicineStatusCancelled).
+			Preload("Medicine").
+			Preload("Room").
+			Order("created_at ASC").
+			Find(&visitMedicineItems)
+		srcQ().Model(&models.MedicineOrder{}).
+			Where("status <> ?", models.OrderStatusCancelled).
+			Count(&medicineOrderCount)
+		srcQ().Model(&models.ProcedureOrder{}).
+			Select("order_type, COUNT(*) AS total").
+			Where("status <> ?", models.ProcedureOrderStatusCancelled).
+			Group("order_type").
+			Scan(&procOrderCounts)
+	}()
 
-	var bodyMarker models.BodyMarker
-	scopedRMQuery(c, visitID).Preload("UpdatedBy").First(&bodyMarker)
+	go func() {
+		defer wg.Done()
+		rmQ().Model(&models.CPPT{}).Count(&cpptCount)
+		rmQ().Model(&models.NursingCare{}).Count(&nursingCareCount)
+		rmQ().Model(&models.FluidBalance{}).Count(&fluidBalanceCount)
+	}()
+
+	go func() {
+		defer wg.Done()
+		rmQ().Model(&models.BedTransfer{}).Count(&bedTransferCount)
+		rmQ().Model(&models.VitalSign{}).Count(&vitalSignCount)
+		database.DB.Model(&models.BersalinRecord{}).Where("visit_id = ?", visitID).Count(&bersalinCount)
+	}()
+
+	go func() {
+		defer wg.Done()
+		database.DB.Model(&models.FallRiskAssessment{}).Where("visit_id = ?", visitID).Count(&fallRiskCount)
+		database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ?", visitID).Count(&o2UsageCount)
+		database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ? AND stopped_at IS NULL", visitID).Count(&o2ActiveCount)
+	}()
+
+	go func() {
+		defer wg.Done()
+		database.DB.Model(&models.VisitBHPUsage{}).Where("visit_id = ?", visitID).Count(&bhpUsageCount)
+		database.DB.Model(&models.SPRI{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&spriCount)
+		database.DB.Model(&models.SuratKontrol{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&suratKontrolCount)
+		database.DB.Model(&models.BPJSReferral{}).Where("visit_id = ? AND status <> ?", visitID, "cancelled").Count(&rujukanCount)
+	}()
+
+	wg.Wait()
+
 	bodyMarkerItems := make([]bodyMarkerItemPayload, 0)
 	if strings.TrimSpace(bodyMarker.ItemsJSON) != "" {
 		_ = json.Unmarshal([]byte(bodyMarker.ItemsJSON), &bodyMarkerItems)
 	}
 
-	// Rawat Inap data counts (for print availability)
-	var cpptCount int64
-	scopedRMQuery(c, visitID).Model(&models.CPPT{}).Count(&cpptCount)
-
-	var nursingCareCount int64
-	scopedRMQuery(c, visitID).Model(&models.NursingCare{}).Count(&nursingCareCount)
-
-	var fluidBalanceCount int64
-	scopedRMQuery(c, visitID).Model(&models.FluidBalance{}).Count(&fluidBalanceCount)
-
-	var bedTransferCount int64
-	scopedRMQuery(c, visitID).Model(&models.BedTransfer{}).Count(&bedTransferCount)
-
-	var vitalSignCount int64
-	scopedRMQuery(c, visitID).Model(&models.VitalSign{}).Count(&vitalSignCount)
-
-	var bersalinCount int64
-	database.DB.Model(&models.BersalinRecord{}).Where("visit_id = ?", visitID).Count(&bersalinCount)
-
-	var fallRiskCount int64
-	database.DB.Model(&models.FallRiskAssessment{}).Where("visit_id = ?", visitID).Count(&fallRiskCount)
-
-	var o2UsageCount int64
-	database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ?", visitID).Count(&o2UsageCount)
-
-	var o2ActiveCount int64
-	database.DB.Model(&models.O2UsageRecord{}).Where("visit_id = ? AND stopped_at IS NULL", visitID).Count(&o2ActiveCount)
-
-	var bhpUsageCount int64
-	database.DB.Model(&models.VisitBHPUsage{}).Where("visit_id = ?", visitID).Count(&bhpUsageCount)
-
-	// Discharge planning checked/total count
-	var dischargePlanning models.DischargePlanning
 	dischargeCheckedCount := 0
 	dischargeTotalCount := 15
-	if err := scopedRMQuery(c, visitID).First(&dischargePlanning).Error; err == nil && strings.TrimSpace(dischargePlanning.ItemsJSON) != "" {
+	if dischargePlanning.ID > 0 && strings.TrimSpace(dischargePlanning.ItemsJSON) != "" {
 		var dpItems []struct {
 			Checked bool `json:"checked"`
 		}
@@ -3280,35 +3344,10 @@ func GetMedicalRecordSummary(c *gin.Context) {
 		}
 	}
 
-	// Order counts (medicine & procedure orders grouped by order_type in 1 query)
-	var medicineOrderCount int64
-	scopedSourceVisitQuery(c, visitID).Model(&models.MedicineOrder{}).
-		Where("status <> ?", models.OrderStatusCancelled).
-		Count(&medicineOrderCount)
-
-	type procOrderTypeCount struct {
-		OrderType string
-		Total     int64
-	}
-	var procOrderCounts []procOrderTypeCount
-	scopedSourceVisitQuery(c, visitID).Model(&models.ProcedureOrder{}).
-		Select("order_type, COUNT(*) AS total").
-		Where("status <> ?", models.ProcedureOrderStatusCancelled).
-		Group("order_type").
-		Scan(&procOrderCounts)
-
 	procOrderCountMap := make(map[string]int64, len(procOrderCounts))
 	for _, row := range procOrderCounts {
 		procOrderCountMap[strings.ToLower(row.OrderType)] = row.Total
 	}
-
-	// Follow-up letter presence counts (SPRI, Surat Kontrol, Rujukan)
-	var spriCount int64
-	database.DB.Model(&models.SPRI{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&spriCount)
-	var suratKontrolCount int64
-	database.DB.Model(&models.SuratKontrol{}).Where("visit_id = ? AND status = ?", visitID, "active").Count(&suratKontrolCount)
-	var rujukanCount int64
-	database.DB.Model(&models.BPJSReferral{}).Where("visit_id = ? AND status <> ?", visitID, "cancelled").Count(&rujukanCount)
 
 	// Build diagnosis in same format as GetDiagnoses endpoint
 	diagnosisItems := make([]gin.H, 0)

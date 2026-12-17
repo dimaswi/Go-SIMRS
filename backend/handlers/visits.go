@@ -8,6 +8,7 @@ import (
 	bpjsService "starter/backend/services/bpjs"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -213,6 +214,45 @@ func GetVisits(c *gin.Context) {
 
 	paginated := c.Query("paginated") == "true"
 	includeTabCounts := c.Query("include_tab_counts") == "true"
+
+	var (
+		tabCountWg sync.WaitGroup
+		tabCounts  map[string]int64
+	)
+	if paginated && includeTabCounts {
+		usesCasemix := requestUsesCasemix(c)
+		doctorID := c.Query("doctor_id")
+		tabCountWg.Add(1)
+		go func() {
+			defer tabCountWg.Done()
+			type tabCountRow struct {
+				VisitType string
+				Total     int64
+			}
+			var countRows []tabCountRow
+			countQ := database.DB.Table("visits").
+				Select("visit_type, COUNT(*) AS total").
+				Where("deleted_at IS NULL AND status IN ?", []string{"waiting", "in_queue", "in_progress"})
+			if !usesCasemix {
+				countQ = countQ.Where("(is_casemix = ? OR is_casemix IS NULL)", false)
+			}
+			if hasStartDate {
+				countQ = countQ.Where("check_in_time >= ?", parsedStartDate)
+			}
+			if hasEndDate {
+				countQ = countQ.Where("check_in_time < ?", parsedEndDate)
+			}
+			if doctorID != "" {
+				countQ = countQ.Where("doctor_id = ?", doctorID)
+			}
+			countQ.Group("visit_type").Scan(&countRows)
+			counts := make(map[string]int64, len(countRows))
+			for _, r := range countRows {
+				counts[r.VisitType] = r.Total
+			}
+			tabCounts = counts
+		}()
+	}
 
 	var total int64
 	page := 1
@@ -427,31 +467,7 @@ func GetVisits(c *gin.Context) {
 			"total": total,
 		}
 		if includeTabCounts {
-			type tabCountRow struct {
-				VisitType string
-				Total     int64
-			}
-			var countRows []tabCountRow
-			countQ := database.DB.Table("visits").
-				Select("visit_type, COUNT(*) AS total").
-				Where("deleted_at IS NULL AND status IN ?", []string{"waiting", "in_queue", "in_progress"})
-			if !requestUsesCasemix(c) {
-				countQ = countQ.Where("(is_casemix = ? OR is_casemix IS NULL)", false)
-			}
-			if hasStartDate {
-				countQ = countQ.Where("check_in_time >= ?", parsedStartDate)
-			}
-			if hasEndDate {
-				countQ = countQ.Where("check_in_time < ?", parsedEndDate)
-			}
-			if doctorID := c.Query("doctor_id"); doctorID != "" {
-				countQ = countQ.Where("doctor_id = ?", doctorID)
-			}
-			countQ.Group("visit_type").Scan(&countRows)
-			tabCounts := make(map[string]int64, len(countRows))
-			for _, r := range countRows {
-				tabCounts[r.VisitType] = r.Total
-			}
+			tabCountWg.Wait()
 			meta["tab_counts"] = tabCounts
 		}
 		c.JSON(http.StatusOK, gin.H{

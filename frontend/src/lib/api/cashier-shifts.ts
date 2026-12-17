@@ -16,10 +16,20 @@ export interface CashierShift {
   notes: string;
 }
 
+let inFlightCurrentShift: Promise<CashierShift | null> | null = null;
+
 export const cashierShiftApi = {
   getCurrent: async (): Promise<CashierShift | null> => {
-    const { data } = await api.get('/cashier-shifts/current');
-    return data.data; // Server returns { data: shift } or { data: null }
+    if (inFlightCurrentShift) {
+      return inFlightCurrentShift;
+    }
+    inFlightCurrentShift = api
+      .get('/cashier-shifts/current')
+      .then(({ data }) => data.data)
+      .finally(() => {
+        inFlightCurrentShift = null;
+      });
+    return inFlightCurrentShift;
   },
 
   openShift: async (payload: { opening_balance: number; notes?: string }): Promise<CashierShift> => {

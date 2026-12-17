@@ -141,13 +141,38 @@ func GetRooms(c *gin.Context) {
 		}
 	}
 
-	// Count total
-	db.Count(&total)
-
 	// Pagination
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 10
+	}
 	offset := (page - 1) * limit
+
+	// Lite mode for dropdowns/selectors: single query, skip Count, Preloads, and ComputeBedStatsBatch
+	if c.Query("lite") == "true" {
+		if err := db.Order("code ASC").Offset(offset).Limit(limit).Find(&rooms).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch rooms"})
+			return
+		}
+		total = int64(len(rooms))
+		c.JSON(http.StatusOK, gin.H{
+			"data": rooms,
+			"meta": gin.H{
+				"total":       total,
+				"page":        page,
+				"limit":       limit,
+				"total_pages": 1,
+			},
+		})
+		return
+	}
+
+	// Count total
+	db.Count(&total)
 
 	if err := db.Preload("PICEmployee").Preload("PICEmployee.User").
 		Preload("Units").Preload("Units.Beds").

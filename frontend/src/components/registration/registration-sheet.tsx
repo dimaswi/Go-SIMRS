@@ -631,7 +631,7 @@ export function RegistrationSheet({ open, onOpenChange, patient, onSuccess, onSE
   const loadRooms = async () => {
     setLoadingRooms(true);
     try {
-      const response = await roomsApi.getAll({ limit: 1000, is_active: "true" });
+      const response = await roomsApi.getAll({ limit: 1000, is_active: "true", lite: true });
       const allRooms = response.data.data || [];
       const filteredRooms = allRooms.filter(
         (room: Room) =>

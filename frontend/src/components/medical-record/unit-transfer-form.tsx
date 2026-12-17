@@ -83,7 +83,7 @@ export function UnitTransferForm({
         setTransfers(transfersResponse.data.data || []);
 
         // Load rooms filtered by rawat_jalan and gawat_darurat (allow cross-service transfer)
-        const roomsResponse = await roomsApi.getAll({ limit: 1000, is_active: "true" });
+        const roomsResponse = await roomsApi.getAll({ limit: 1000, is_active: "true", lite: true });
         const allRooms = roomsResponse.data.data || [];
         // Show both rawat_jalan and gawat_darurat rooms
         setRooms(allRooms.filter(r => (r.service_type === "rawat_jalan" || r.service_type === "gawat_darurat") && r.is_active));

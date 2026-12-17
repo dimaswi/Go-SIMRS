@@ -577,7 +577,7 @@ export default function RegistrationIndex() {
   const loadRooms = useCallback(async () => {
     try {
       const response = await api.get("/rooms", {
-        params: { limit: 100 },
+        params: { limit: 100, lite: true },
       });
       // Include all service types except depo farmasi
       const filteredRooms = (response.data.data || []).filter(

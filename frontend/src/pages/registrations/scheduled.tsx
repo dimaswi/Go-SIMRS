@@ -123,7 +123,7 @@ export default function ScheduledRegistrationsPage() {
     const loadRooms = async () => {
       try {
         // Use high limit to get all rooms for dropdown selection
-        const response = await roomsApi.getAll({ limit: 1000, is_active: 'true' });
+        const response = await roomsApi.getAll({ limit: 1000, is_active: 'true', lite: true });
         const poliRooms = (response.data.data || []).filter(
           r => r.service_type === "rawat_jalan" && r.is_active
         );

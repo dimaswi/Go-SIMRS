@@ -69,7 +69,7 @@ export function BedTransferForm({
         setTransfers(transfersResponse.data.data || []);
         
         // Load rooms
-        const roomsResponse = await roomsApi.getAll({ limit: 1000, is_active: 'true' });
+        const roomsResponse = await roomsApi.getAll({ limit: 1000, is_active: 'true', lite: true });
         const allRooms = roomsResponse.data.data || [];
         // Filter to only inpatient rooms with beds
         setRooms(allRooms.filter(r => r.has_bed && r.is_active));

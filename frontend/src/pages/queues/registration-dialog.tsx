@@ -355,7 +355,7 @@ export function RegistrationDialog({
         ]),
         regionsApi.getProvinces(),
         regionsApi.getAllRegencies(),
-        roomsApi.getAll({ limit: 1000, is_active: "true" }),
+        roomsApi.getAll({ limit: 1000, is_active: "true", lite: true }),
       ]);
 
       setMasterData(masterDataRes.data.data || {});

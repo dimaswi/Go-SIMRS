@@ -62,13 +62,13 @@ export function CashierShiftWidget() {
   };
 
   useEffect(() => {
-    if (user && canSeeShiftWidget) {
+    if (user?.id && canSeeShiftWidget) {
       fetchShift();
     } else {
       setShift(null);
       setLoading(false);
     }
-  }, [user, canSeeShiftWidget, canViewShift]);
+  }, [user?.id, canSeeShiftWidget, canViewShift]);
 
   if (!user || !canSeeShiftWidget) return null;
 

@@ -421,7 +421,7 @@ export default function VisitsIndex() {
     try {
       // Admin can see all rooms, regular users only see assigned rooms
       const response = isAdmin
-        ? await roomsApi.getAll({ limit: 200 }) // Request active rooms for admin
+        ? await roomsApi.getAll({ limit: 200, lite: true }) // Request active rooms for admin
         : await roomsApi.getMyAssignedRooms();
 
       // Filter: hanya yang aktif dan bukan gudang farmasi

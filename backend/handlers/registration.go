@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -201,6 +202,20 @@ func GetRegistrations(c *gin.Context) {
 	}
 	offset := (page - 1) * limit
 
+	var (
+		summaryWg             sync.WaitGroup
+		tabCounts             map[string]int64
+		scheduledTodayCount   int64
+		pendingAdmissionCount int64
+	)
+	if includeIndexSummary {
+		summaryWg.Add(1)
+		go func() {
+			defer summaryWg.Done()
+			tabCounts, scheduledTodayCount, pendingAdmissionCount = loadRegistrationIndexSummary(hasDateFilter, dateStart, dateEnd)
+		}()
+	}
+
 	var total int64
 	query.Model(&models.Registration{}).Count(&total)
 
@@ -222,7 +237,7 @@ func GetRegistrations(c *gin.Context) {
 	}
 
 	enriched := buildRegistrationIndexItems(registrations)
-	tabCounts, scheduledTodayCount, pendingAdmissionCount := loadRegistrationIndexSummary(hasDateFilter, dateStart, dateEnd)
+	summaryWg.Wait()
 	meta["tab_counts"] = tabCounts
 	meta["scheduled_today_count"] = scheduledTodayCount
 	meta["pending_admission_count"] = pendingAdmissionCount
@@ -460,39 +475,57 @@ func loadRegistrationIndexSummary(hasDateFilter bool, dateStart, dateEnd time.Ti
 		Total       int64
 	}
 
-		// Also count active registrations by room, excluding already-inpatient registrations from outpatient/UGD room tabs
-	var totalActiveRegs int64
-	totalActiveQuery := database.DB.Table("registrations").
-		Where("registrations.deleted_at IS NULL AND registrations.status IN ?", activeStatuses)
-	if hasDateFilter {
-		totalActiveQuery = totalActiveQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
-	}
-	totalActiveQuery.Count(&totalActiveRegs)
+	// Run the 4 independent summary queries concurrently (100% real-time, zero cache)
+	var (
+		wg                    sync.WaitGroup
+		totalActiveRegs       int64
+		rows                  []tabRoomCountRow
+		pendingAdmissionCount int64
+		scheduledTodayCount   int64
+	)
 
-	var rows []tabRoomCountRow
-	countQuery := database.DB.Table("registrations").
-		Select("COALESCE(LOWER(rooms.service_type), '') AS service_type, COALESCE(LOWER(rooms.room_type), '') AS room_type, COUNT(*) AS total").
-		Joins("LEFT JOIN rooms ON rooms.id = registrations.destination_room_id").
-		Where("registrations.deleted_at IS NULL AND registrations.status IN ? AND registrations.registration_type <> ?", activeStatuses, "inpatient")
+	wg.Add(4)
 
-	if hasDateFilter {
-		countQuery = countQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
-	}
+	go func() {
+		defer wg.Done()
+		totalActiveQuery := database.DB.Table("registrations").
+			Where("registrations.deleted_at IS NULL AND registrations.status IN ?", activeStatuses)
+		if hasDateFilter {
+			totalActiveQuery = totalActiveQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+		}
+		totalActiveQuery.Count(&totalActiveRegs)
+	}()
 
-	countQuery.Group("COALESCE(LOWER(rooms.service_type), ''), COALESCE(LOWER(rooms.room_type), '')").Scan(&rows)
+	go func() {
+		defer wg.Done()
+		countQuery := database.DB.Table("registrations").
+			Select("COALESCE(LOWER(rooms.service_type), '') AS service_type, COALESCE(LOWER(rooms.room_type), '') AS room_type, COUNT(*) AS total").
+			Joins("LEFT JOIN rooms ON rooms.id = registrations.destination_room_id").
+			Where("registrations.deleted_at IS NULL AND registrations.status IN ? AND registrations.registration_type <> ?", activeStatuses, "inpatient")
+		if hasDateFilter {
+			countQuery = countQuery.Where("registrations.registration_date >= ? AND registrations.registration_date < ?", dateStart, dateEnd)
+		}
+		countQuery.Group("COALESCE(LOWER(rooms.service_type), ''), COALESCE(LOWER(rooms.room_type), '')").Scan(&rows)
+	}()
 
-	var pendingAdmissionCount int64
-	database.DB.Model(&models.AdmissionRequest{}).
-		Where("status = ?", models.AdmissionRequestStatusPending).
-		Count(&pendingAdmissionCount)
+	go func() {
+		defer wg.Done()
+		database.DB.Model(&models.AdmissionRequest{}).
+			Where("status = ?", models.AdmissionRequestStatusPending).
+			Count(&pendingAdmissionCount)
+	}()
 
-	now := time.Now()
-	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	todayEnd := todayStart.Add(24 * time.Hour)
-	var scheduledTodayCount int64
-	database.DB.Model(&models.Registration{}).
-		Where("is_follow_up = ? AND scheduled_date >= ? AND scheduled_date < ? AND status = ?", true, todayStart, todayEnd, models.RegistrationStatusScheduled).
-		Count(&scheduledTodayCount)
+	go func() {
+		defer wg.Done()
+		now := time.Now()
+		todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		todayEnd := todayStart.Add(24 * time.Hour)
+		database.DB.Model(&models.Registration{}).
+			Where("is_follow_up = ? AND scheduled_date >= ? AND scheduled_date < ? AND status = ?", true, todayStart, todayEnd, models.RegistrationStatusScheduled).
+			Count(&scheduledTodayCount)
+	}()
+
+	wg.Wait()
 
 	tabCounts := map[string]int64{
 		"__all__":            totalActiveRegs,

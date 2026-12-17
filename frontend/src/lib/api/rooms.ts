@@ -294,6 +294,7 @@ export const roomsApi = {
     room_class?: string;
     is_active?: string;
     building_id?: string;
+    lite?: boolean;
   }) => {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.append('page', params.page.toString());
@@ -303,6 +304,7 @@ export const roomsApi = {
     if (params?.room_class) searchParams.append('room_class', params.room_class);
     if (params?.is_active) searchParams.append('is_active', params.is_active);
     if (params?.building_id) searchParams.append('building_id', params.building_id);
+    if (params?.lite) searchParams.append('lite', 'true');
     const queryString = searchParams.toString();
     return api.get<RoomListResponse>(`/rooms${queryString ? `?${queryString}` : ''}`);
   },
