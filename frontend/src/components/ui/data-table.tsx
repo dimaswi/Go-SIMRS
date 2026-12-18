@@ -26,6 +26,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 function getStoredPageIndex(tableId: string): number {
@@ -105,6 +106,7 @@ interface DataTableProps<TData, TValue> {
   searchSlot?: React.ReactNode;
   toolbarRight?: React.ReactNode;
   hideRowCount?: boolean;
+  loading?: boolean;
   className?: string;
 }
 
@@ -129,6 +131,7 @@ export function DataTable<TData, TValue>({
   searchSlot,
   toolbarRight,
   hideRowCount = false,
+  loading = false,
   className,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
@@ -352,7 +355,33 @@ export function DataTable<TData, TValue>({
           </thead>
 
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {table.getRowModel().rows.length ? (
+            {loading && table.getRowModel().rows.length === 0 ? (
+              Array.from({ length: Math.min(pageSize || 8, 8) }).map((_, rIdx) => (
+                <tr key={`skeleton-row-${rIdx}`}>
+                  {table.getVisibleLeafColumns().map((col, cIdx) => (
+                    <td
+                      key={`skeleton-cell-${rIdx}-${col.id}`}
+                      className="py-3 px-3 align-middle"
+                    >
+                      <Skeleton
+                        className={cn(
+                          "h-4 rounded-sm",
+                          cIdx === 0
+                            ? "w-28"
+                            : cIdx === table.getVisibleLeafColumns().length - 1
+                              ? "w-16 ml-auto"
+                              : (rIdx + cIdx) % 3 === 0
+                                ? "w-3/4"
+                                : (rIdx + cIdx) % 2 === 0
+                                  ? "w-4/5"
+                                  : "w-2/3",
+                        )}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => {
                 const subRowRenderer = (meta as Record<string, unknown>)
                   ?.renderSubRow as

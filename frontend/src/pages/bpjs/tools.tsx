@@ -9,16 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Loader2,
   Search,
@@ -104,6 +101,8 @@ type GetSEPForm = z.infer<typeof getSEPSchema>;
 export default function BPJSToolsPage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("get-sep");
+  const [toolSearch, setToolSearch] = useState("");
+  const [moduleFilter, setModuleFilter] = useState<string>("all");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sepData, setSepData] = useState<any>(null);
@@ -723,56 +722,151 @@ export default function BPJSToolsPage() {
   const activeModule =
     moduleMenus.find((module) => module.items.some((item) => item.key === activeTab)) ?? moduleMenus[0];
 
+  const activeToolItem =
+    activeModule.items.find((item) => item.key === activeTab) ?? activeModule.items[0];
+
+  const normalizedToolSearch = toolSearch.trim().toLowerCase();
+  const totalToolsCount = moduleMenus.reduce((sum, m) => sum + m.items.length, 0);
+
+  const groupedSidebarModules = moduleMenus
+    .filter((mod) => moduleFilter === "all" || mod.key === moduleFilter)
+    .map((mod) => ({
+      ...mod,
+      items: normalizedToolSearch
+        ? mod.items.filter(
+            (item) =>
+              item.label.toLowerCase().includes(normalizedToolSearch) ||
+              mod.label.toLowerCase().includes(normalizedToolSearch)
+          )
+        : mod.items,
+    }))
+    .filter((mod) => mod.items.length > 0);
+
   return (
     <BPJSPageFrame
       icon={FileCheck}
       title="Tools BPJS"
       description="Utilitas VClaim, Antrean Online, I-Care, Sidik Jari, dan Apotek Online BPJS"
       noPadding
+      className="space-y-0"
     >
-      <div className="w-full max-w-full min-w-0">
-        <Tabs
-          value={activeModule.key}
-          onValueChange={(val) => {
-            const mod = moduleMenus.find((m) => m.key === val);
-            if (mod) setActiveTab(mod.items[0].key);
-          }}
-          variant="inline"
-        >
-          <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-3 overflow-x-auto">
-            <TabsList className="bg-transparent h-9 rounded-none p-0 gap-1">
-              {moduleMenus.map((module) => (
-                <TabsTrigger key={module.key} value={module.key} className="rounded-none h-9 px-3 text-xs font-semibold">
-                  <module.icon className="h-3.5 w-3.5 mr-1.5" />
-                  {module.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-11.5rem)]">
+        {/* LEFT RAIL: Grouped Tools (API Tester Style) */}
+        <aside className="w-full lg:w-[270px] border-b lg:border-b-0 lg:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/30 shrink-0 flex flex-col">
+          {/* Search + Module Quick Pills */}
+          <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 space-y-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400" />
+              <Input
+                value={toolSearch}
+                onChange={(e) => setToolSearch(e.target.value)}
+                placeholder="Cari tool BPJS..."
+                className="h-8 pl-8 pr-7 rounded-none text-xs bg-background border-neutral-300 dark:border-neutral-700"
+              />
+              {toolSearch && (
+                <button
+                  type="button"
+                  onClick={() => setToolSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
 
-          <div className="grid lg:grid-cols-[204px_minmax(0,1fr)] lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
-            <aside className="p-2 bg-neutral-50/30 dark:bg-neutral-900/20 border-b lg:border-b-0 border-neutral-200 dark:border-neutral-800">
-              <div className="flex flex-wrap lg:flex-col gap-0.5">
-                {activeModule.items.map((item) => (
+            <div className="flex flex-wrap gap-1">
+              {[
+                { key: "all", label: "Semua" },
+                ...moduleMenus.map((m) => ({ key: m.key, label: m.label })),
+              ].map((pill) => {
+                const active = moduleFilter === pill.key;
+                return (
                   <button
-                    key={item.key}
+                    key={pill.key}
                     type="button"
-                    onClick={() => setActiveTab(item.key)}
+                    onClick={() => setModuleFilter(pill.key)}
                     className={cn(
-                      "flex lg:w-full items-center gap-2 rounded-none border-l-2 px-2.5 py-1.5 text-left text-xs transition-colors",
-                      activeTab === item.key
-                        ? "border-neutral-900 dark:border-white bg-neutral-100 dark:bg-neutral-800 font-semibold text-foreground"
-                        : "border-transparent text-muted-foreground hover:bg-neutral-100/60 dark:hover:bg-neutral-800/50 hover:text-foreground",
+                      "px-2 py-0.5 font-mono text-[10px] font-semibold border transition-colors",
+                      active
+                        ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
+                        : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <item.icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    {pill.label}
                   </button>
-                ))}
-              </div>
-            </aside>
+                );
+              })}
+            </div>
+          </div>
 
-            <div className="w-full max-w-full min-w-0 p-3 sm:p-4">
+          {/* Scrollable Grouped Tool List */}
+          <ScrollArea className="flex-1 max-h-[260px] lg:max-h-[calc(100vh-19.5rem)]">
+            <div className="p-3 space-y-5">
+              {groupedSidebarModules.length === 0 ? (
+                <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+                  Tool tidak ditemukan.
+                </p>
+              ) : (
+                groupedSidebarModules.map((mod) => (
+                  <div key={mod.key} className="space-y-0.5">
+                    <div className="flex items-center justify-between px-2 pb-1">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                        {mod.label}
+                      </p>
+                      <span className="font-mono text-[10px] text-neutral-400">
+                        {mod.items.length}
+                      </span>
+                    </div>
+                    {mod.items.map((item) => {
+                      const isActive = activeTab === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setActiveTab(item.key)}
+                          className={cn(
+                            "w-full flex items-center gap-2 px-2 py-2 text-left text-xs transition-colors border-l-2",
+                            isActive
+                              ? "border-l-neutral-900 dark:border-l-white bg-background text-foreground font-semibold"
+                              : "border-l-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-100/80 dark:hover:bg-neutral-900/50"
+                          )}
+                        >
+                          <item.icon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+
+          {/* Compact Footer */}
+          <div className="border-t border-neutral-200 dark:border-neutral-800 px-4 py-2.5 bg-background flex items-center justify-between text-[11px]">
+            <span className="text-muted-foreground">Modul Aktif</span>
+            <span className="font-mono font-semibold text-foreground">
+              {activeModule.label} · {totalToolsCount} tools
+            </span>
+          </div>
+        </aside>
+
+        {/* RIGHT WORKBENCH */}
+        <div className="flex-1 min-w-0 flex flex-col bg-background">
+          {/* Active Tool Header Strip */}
+          <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                BPJS · {activeModule.label.toUpperCase()}
+              </p>
+              <h2 className="text-sm font-bold tracking-tight text-foreground truncate flex items-center gap-2">
+                <activeToolItem.icon className="h-4 w-4 text-neutral-500 shrink-0" />
+                {activeToolItem.label}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex-1 w-full max-w-full min-w-0 p-4 sm:p-5">
               {activeTab === "get-sep" && (
                 <ToolWorkspace
                   form={
@@ -1676,9 +1770,8 @@ export default function BPJSToolsPage() {
                   result={<FriendlyResult data={apotekPrbResult} />}
                 />
               )}
-            </div>
           </div>
-        </Tabs>
+        </div>
       </div>
 
       {/* Batal Antrean Confirmation */}
@@ -1848,26 +1941,35 @@ export default function BPJSToolsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* I-Care Iframe Dialog */}
-      <Dialog open={icareOpen} onOpenChange={(open) => { setIcareOpen(open); if (!open) setIcareUrl(null); }}>
-        <DialogContent className="max-w-[90vw] h-[85vh] p-0 flex flex-col">
-          <DialogHeader className="px-4 pt-4 pb-2">
-            <DialogTitle className="text-sm flex items-center gap-2">
+      {/* I-Care Iframe Drawer */}
+      <Sheet open={icareOpen} onOpenChange={(open) => { setIcareOpen(open); if (!open) setIcareUrl(null); }}>
+        <SheetContent
+          side="right"
+          className="w-full sm:w-[90vw] sm:max-w-[1140px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        >
+          <SheetHeader className="px-6 py-3.5 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-0.5 text-left shrink-0">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+              BPJS · RIWAYAT PELAYANAN
+            </p>
+            <SheetTitle className="text-sm font-bold flex items-center gap-2">
               <ExternalLink className="h-4 w-4" />
               BPJS I-Care
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 px-4 pb-4">
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              Tampilan halaman BPJS I-Care
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 bg-background">
             {icareUrl && (
               <iframe
                 src={icareUrl}
-                className="w-full h-full rounded-lg border"
+                className="w-full h-full border-0"
                 title="BPJS I-Care"
               />
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       <FingerprintBridgeDialog
         open={fpBridgeOpen}

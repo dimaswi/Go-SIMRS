@@ -15,6 +15,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
 import { setPageTitle } from "@/lib/page-title";
+import { MedicalRecordSkeleton } from "@/components/ui/page-skeleton";
 import { Activity, CheckCircle2, History, Loader2, Save, Stethoscope, X, XCircle, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-shell";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
@@ -2060,11 +2061,7 @@ export default function VisitShow() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <MedicalRecordSkeleton />;
   }
 
   if (!visit) {

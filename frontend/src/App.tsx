@@ -6,7 +6,7 @@ import { ProtectedRoute as PermissionGuard } from './components/protected-route'
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as SonnerToaster } from '@/components/ui/sonner';
 import { NotificationProvider } from '@/contexts/notification-context';
-import { Loader2 } from 'lucide-react';
+import { RouteSuspenseSkeleton } from './components/ui/page-skeleton';
 import { EmployeeRoutes, RegionRoutes, MasterDataRoutes, RoomRoutes, ProcedureRoutes, PatientRoutes, InventoryRoutes, MedicineRoutes, StockRequestRoutes, DistributionRoutes, PurchaseRoutes, LogisticsRoutes, StockOpnameRoutes, SupplierRoutes, RoomStockRoutes, QueueRoutes, RegistrationRoutes, IntegrationsRoutes, NutritionRoutes, ClinicalPackageRoutes } from './routes';
 import { KioskRoutes } from './routes/KioskRoutes';
 import { QueueDisplayRoutes } from './routes/QueueDisplayRoutes';
@@ -91,11 +91,7 @@ const PatientPortalDashboard = lazy(() => import('./pages/patient-portal/dashboa
 const AntreanOnlinePage = lazy(() => import('./pages/public/antrean-online'));
 
 function LoadingFallback() {
-  return (
-    <div className="flex items-center justify-center h-screen">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
+  return <RouteSuspenseSkeleton />;
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {

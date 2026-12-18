@@ -4,12 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import {
   Search,
   CheckCircle,
@@ -564,355 +564,372 @@ export function LoincMappingTab() {
         tableId="unified-loinc-mappings"
       />
 
-      {/* Mapping Dialog */}
-      <Dialog open={mappingDialogOpen} onOpenChange={setMappingDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
-          <DialogHeader className="p-6 pb-2 shrink-0">
-            <DialogTitle>Mapping LOINC & SNOMED CT</DialogTitle>
-            <DialogDescription>
-              Cari dan pilih data standar LOINC serta atribut SNOMED CT untuk prosedur ini.
-            </DialogDescription>
-          </DialogHeader>
+      {/* Mapping Drawer */}
+      <Sheet open={mappingDialogOpen} onOpenChange={setMappingDialogOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-2xl p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        >
+          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 shrink-0 text-left space-y-1">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+              SATUSEHAT · LOINC &amp; SNOMED CT
+            </p>
+            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+              Mapping LOINC &amp; SNOMED CT
+            </SheetTitle>
+            <SheetDescription className="text-xs text-muted-foreground">
+              Tetapkan kode pemeriksaan LOINC dan atribut SNOMED CT untuk prosedur lokal.
+            </SheetDescription>
+          </SheetHeader>
 
           {selectedProcedure && (
-            <div className="flex-1 overflow-y-auto p-4 pt-2">
-              <div className="max-w-2xl mx-auto space-y-6">
-                {/* Procedure Info */}
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Prosedur Lokal</p>
-                  <div className="flex items-center gap-3">
-                    <p className="text-xl font-bold text-foreground">{selectedProcedure.name}</p>
-                    <Badge variant="outline" className="font-mono">{selectedProcedure.code}</Badge>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground pt-1">
-                    {selectedProcedure.procedure_group && (
-                      <span className="capitalize">Grup: <span className="font-medium text-foreground">{selectedProcedure.procedure_group.replace(/_/g, " ")}</span></span>
-                    )}
-                  </div>
-                </div>
-
-                {/* LOINC Mapping Area */}
-                <div className="py-2">
-                  <div className="space-y-3">
-                    <Label className="text-sm font-medium">Kode LOINC *</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Cari dari data LOINC Kemkes. Ketik minimal 4 karakter (contoh: "gluko", "darah", "urine").
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+              {/* 01 · Prosedur Lokal */}
+              <section className="space-y-2.5">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  01 · Prosedur Lokal
+                </p>
+                <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-base font-bold text-foreground leading-snug">
+                      {selectedProcedure.name}
                     </p>
-                    <div className="relative">
-                      <div className="flex gap-2">
-                        <div className="flex-1 relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            placeholder="Ketik nama pemeriksaan: glukosa, hemoglobin, kolesterol..."
-                            className="pl-9"
-                            value={loincSearchQuery}
-                            onChange={(e) => handleSearchLoinc(e.target.value)}
-                          />
-                          {searchingLoinc && (
-                            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />
-                          )}
-                        </div>
-                        <Button
-                          variant="outline"
-                          onClick={() => handleLookupLoincByCode(newMapping.loinc_code || "")}
-                          disabled={searchingLoinc || !newMapping.loinc_code}
-                          title="Lookup by LOINC code"
-                        >
-                          <Scan className="h-4 w-4" />
-                        </Button>
-                      </div>
-
-                      {/* Search Results Table with Scroll */}
-                      {loincResults.length > 0 && (
-                        <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg">
-                          <div className="max-h-64 overflow-y-auto">
-                            <table className="w-full text-sm">
-                              <thead className="bg-muted sticky top-0">
-                                <tr className="border-b">
-                                  <th className="text-left p-2 font-medium">Kode LOINC</th>
-                                  <th className="text-left p-2 font-medium">Nama Pemeriksaan</th>
-                                  <th className="text-left p-2 font-medium">Spesimen</th>
-                                  <th className="text-left p-2 font-medium">Kategori</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {loincResults.map((loinc) => (
-                                  <tr
-                                    key={loinc.id}
-                                    onClick={() => handleSelectLoinc(loinc)}
-                                    className="border-b hover:bg-accent cursor-pointer"
-                                  >
-                                    <td className="p-2">
-                                      <span className="font-mono font-semibold text-blue-600">{loinc.code}</span>
-                                    </td>
-                                    <td className="p-2">
-                                      <div className="font-medium">{loinc.nama_pemeriksaan}</div>
-                                      {loinc.display && loinc.display !== loinc.nama_pemeriksaan && (
-                                        <div className="text-xs text-muted-foreground italic">{loinc.display}</div>
-                                      )}
-                                    </td>
-                                    <td className="p-2 text-muted-foreground">
-                                      {loinc.spesimen || "-"}
-                                    </td>
-                                    <td className="p-2">
-                                      <Badge variant="outline" className="text-xs">
-                                        {loinc.kategori_pemeriksaan || "Lab"}
-                                      </Badge>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Selected LOINC Display */}
-                    {selectedLoinc && (
-                      <div className="p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900 rounded-lg">
-                        <div className="flex items-center gap-2 mb-2">
-                          <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-500" />
-                          <span className="font-semibold text-green-800 dark:text-green-400">LOINC Terpilih</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span className="text-muted-foreground">Kode:</span>{" "}
-                            <span className="font-mono font-semibold">{selectedLoinc.code}</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Kategori:</span>{" "}
-                            <span>{selectedLoinc.kategori_pemeriksaan}</span>
-                          </div>
-                          <div className="col-span-2">
-                            <span className="text-muted-foreground">Nama:</span>{" "}
-                            <span className="font-medium">{selectedLoinc.nama_pemeriksaan}</span>
-                          </div>
-                          {selectedLoinc.spesimen && (
-                            <div>
-                              <span className="text-muted-foreground">Spesimen:</span>{" "}
-                              <span>{selectedLoinc.spesimen}</span>
-                            </div>
-                          )}
-                          {selectedLoinc.satuan && (
-                            <div>
-                              <span className="text-muted-foreground">Satuan:</span>{" "}
-                              <span>{selectedLoinc.satuan}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Manual input fallback */}
-                    {!selectedLoinc && (newMapping.loinc_code || newMapping.loinc_display) && (
-                      <div className="grid grid-cols-2 gap-3 mt-2">
-                        <div>
-                          <Label className="text-xs">Kode LOINC (manual)</Label>
-                          <Input
-                            value={newMapping.loinc_code}
-                            onChange={(e) => setNewMapping({ ...newMapping, loinc_code: e.target.value })}
-                            placeholder="contoh: 2339-0"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Display Name (manual)</Label>
-                          <Input
-                            value={newMapping.loinc_display}
-                            onChange={(e) => setNewMapping({ ...newMapping, loinc_display: e.target.value })}
-                            placeholder="contoh: Glucose in Blood"
-                          />
-                        </div>
-                      </div>
-                    )}
+                    <span className="shrink-0 font-mono text-[11px] font-semibold px-2 py-0.5 border border-neutral-300 dark:border-neutral-700 bg-background text-foreground">
+                      {selectedProcedure.code}
+                    </span>
                   </div>
-                </div>
-
-                {/* SNOMED CT Mapping Area */}
-                <div className="pt-4 border-t space-y-4">
-
-                  {/* SNOMED Category - Search from Database */}
-                  <div className="space-y-3">
-                    <Label className="text-sm font-medium">Kategori SNOMED CT *</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Ketik minimal 3 karakter. <span className="text-orange-600">⚠️ Menggunakan terminologi internasional (Inggris)</span>
+                  {selectedProcedure.procedure_group && (
+                    <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-800 capitalize">
+                      Grup: <span className="font-medium text-foreground">{selectedProcedure.procedure_group.replace(/_/g, " ")}</span>
                     </p>
-                    <div className="relative">
-                      <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            value={snomedCategoryQuery}
-                            onChange={(e) => handleSearchSnomedCategory(e.target.value)}
-                            placeholder="Cari: procedure, laboratory, imaging..."
-                            className="pl-9"
-                          />
-                          {searchingSnomedCategory && (
-                            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />
-                          )}
+                  )}
+                </div>
+              </section>
+
+              {/* 02 · LOINC Kemkes */}
+              <section className="space-y-3">
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                    02 · Kode LOINC Kemkes *
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Ketik minimal 4 karakter nama pemeriksaan (mis. gluko, darah, urine).
+                  </p>
+                </div>
+
+                <div className="relative">
+                  <div className="flex gap-2">
+                    <div className="flex-1 relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Cari pemeriksaan: glukosa, hemoglobin, kolesterol..."
+                        className="pl-9 h-10 rounded-none border-neutral-300 dark:border-neutral-700 text-sm"
+                        value={loincSearchQuery}
+                        onChange={(e) => handleSearchLoinc(e.target.value)}
+                      />
+                      {searchingLoinc && (
+                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10 rounded-none shrink-0"
+                      onClick={() => handleLookupLoincByCode(newMapping.loinc_code || "")}
+                      disabled={searchingLoinc || !newMapping.loinc_code}
+                      title="Lookup berdasarkan kode LOINC"
+                    >
+                      <Scan className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  {loincResults.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 border border-neutral-300 dark:border-neutral-700 bg-popover shadow-md">
+                      <div className="max-h-64 overflow-y-auto">
+                        <table className="w-full text-xs">
+                          <thead className="bg-neutral-100 dark:bg-neutral-900 sticky top-0 border-b border-neutral-200 dark:border-neutral-800">
+                            <tr>
+                              <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500">Kode</th>
+                              <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500">Pemeriksaan</th>
+                              <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500">Spesimen</th>
+                              <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500">Kategori</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                            {loincResults.map((loinc) => (
+                              <tr
+                                key={loinc.id}
+                                onClick={() => handleSelectLoinc(loinc)}
+                                className="hover:bg-neutral-100 dark:hover:bg-neutral-800/70 cursor-pointer"
+                              >
+                                <td className="p-2 font-mono font-semibold text-foreground whitespace-nowrap">
+                                  {loinc.code}
+                                </td>
+                                <td className="p-2">
+                                  <div className="font-medium text-foreground">{loinc.nama_pemeriksaan}</div>
+                                  {loinc.display && loinc.display !== loinc.nama_pemeriksaan && (
+                                    <div className="text-[11px] text-muted-foreground">{loinc.display}</div>
+                                  )}
+                                </td>
+                                <td className="p-2 text-muted-foreground">{loinc.spesimen || "—"}</td>
+                                <td className="p-2">
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-300 dark:border-neutral-700">
+                                    {loinc.kategori_pemeriksaan || "Lab"}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {selectedLoinc && (
+                  <div className="border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-emerald-600 bg-neutral-50/50 dark:bg-neutral-900/40 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle className="h-4 w-4 text-emerald-600" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          LOINC Terpilih
+                        </span>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {selectedLoinc.code}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                      <div className="col-span-2">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Nama Pemeriksaan</p>
+                        <p className="font-semibold text-foreground mt-0.5">{selectedLoinc.nama_pemeriksaan}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Kategori</p>
+                        <p className="font-medium text-foreground mt-0.5">{selectedLoinc.kategori_pemeriksaan || "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Spesimen</p>
+                        <p className="font-medium text-foreground mt-0.5">{selectedLoinc.spesimen || "—"}</p>
+                      </div>
+                      {selectedLoinc.satuan && (
+                        <div>
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Satuan</p>
+                          <p className="font-mono text-foreground mt-0.5">{selectedLoinc.satuan}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!selectedLoinc && (newMapping.loinc_code || newMapping.loinc_display) && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Kode LOINC (manual)</Label>
+                      <Input
+                        className="h-9 rounded-none font-mono text-xs"
+                        value={newMapping.loinc_code}
+                        onChange={(e) => setNewMapping({ ...newMapping, loinc_code: e.target.value })}
+                        placeholder="contoh: 2339-0"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Display Name (manual)</Label>
+                      <Input
+                        className="h-9 rounded-none text-xs"
+                        value={newMapping.loinc_display}
+                        onChange={(e) => setNewMapping({ ...newMapping, loinc_display: e.target.value })}
+                        placeholder="contoh: Glucose in Blood"
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* 03 · SNOMED CT */}
+              <section className="space-y-4 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                    03 · Terminologi SNOMED CT
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Gunakan istilah bahasa Inggris (min. 3 karakter), mis. laboratory, imaging, blood.
+                  </p>
+                </div>
+
+                {/* SNOMED Category */}
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">Kategori SNOMED CT *</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      value={snomedCategoryQuery}
+                      onChange={(e) => handleSearchSnomedCategory(e.target.value)}
+                      placeholder="Cari: procedure, laboratory, imaging..."
+                      className="pl-9 h-9 rounded-none text-xs border-neutral-300 dark:border-neutral-700"
+                    />
+                    {searchingSnomedCategory && (
+                      <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                    )}
+                    {snomedCategoryResults.length > 0 && (
+                      <div className="absolute z-50 w-full mt-1 border border-neutral-300 dark:border-neutral-700 bg-popover shadow-md">
+                        <div className="max-h-48 overflow-y-auto">
+                          <table className="w-full text-xs">
+                            <thead className="bg-neutral-100 dark:bg-neutral-900 sticky top-0 border-b border-neutral-200 dark:border-neutral-800">
+                              <tr>
+                                <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500 w-32">Concept ID</th>
+                                <th className="text-left p-2 font-mono uppercase text-[10px] text-neutral-500">Term</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                              {snomedCategoryResults.map((snomed) => (
+                                <tr
+                                  key={snomed.pk_id}
+                                  onClick={() => handleSelectSnomedCategory(snomed)}
+                                  className="hover:bg-neutral-100 dark:hover:bg-neutral-800/70 cursor-pointer"
+                                >
+                                  <td className="p-2 font-mono text-muted-foreground">{snomed.conceptId}</td>
+                                  <td className="p-2 font-medium">{snomed.term}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       </div>
-                      {snomedCategoryResults.length > 0 && (
-                        <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg">
-                          <div className="max-h-48 overflow-y-auto">
-                            <table className="w-full text-sm">
-                              <thead className="bg-muted sticky top-0">
-                                <tr className="border-b">
-                                  <th className="text-left p-2 font-medium w-32">Concept ID</th>
-                                  <th className="text-left p-2 font-medium">Term (English)</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {snomedCategoryResults.map((snomed) => (
-                                  <tr
-                                    key={snomed.pk_id}
-                                    onClick={() => handleSelectSnomedCategory(snomed)}
-                                    className="border-b hover:bg-accent cursor-pointer"
-                                  >
-                                    <td className="p-2 font-mono text-xs text-muted-foreground">{snomed.conceptId}</td>
-                                    <td className="p-2">{snomed.term}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                    )}
+                  </div>
+                  {newMapping.snomed_category_code && (
+                    <div className="flex items-center gap-2 px-3 py-2 border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-emerald-600 bg-neutral-50/50 dark:bg-neutral-900/40 text-xs">
+                      <CheckCircle className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <span className="font-mono font-semibold">{newMapping.snomed_category_code}</span>
+                      <span className="text-muted-foreground">·</span>
+                      <span className="truncate">{newMapping.snomed_category_display}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* SNOMED Specimen */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-semibold">Jenis Spesimen (Opsional)</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={snomedSpecimenQuery}
+                        onChange={(e) => handleSearchSnomedSpecimen(e.target.value)}
+                        placeholder="blood, urine, serum..."
+                        className="pl-8 h-9 rounded-none text-xs border-neutral-300 dark:border-neutral-700"
+                      />
+                      {searchingSnomedSpecimen && (
+                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                      )}
+                      {snomedSpecimenResults.length > 0 && (
+                        <div className="absolute z-50 w-full mt-1 border border-neutral-300 dark:border-neutral-700 bg-popover shadow-md">
+                          <div className="max-h-44 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                            {snomedSpecimenResults.map((snomed) => (
+                              <button
+                                key={snomed.pk_id}
+                                type="button"
+                                onClick={() => handleSelectSnomedSpecimen(snomed)}
+                                className="w-full text-left px-3 py-2 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800/70"
+                              >
+                                {snomed.term}
+                              </button>
+                            ))}
                           </div>
                         </div>
                       )}
                     </div>
-                    {newMapping.snomed_category_code && (
-                      <div className="flex items-center gap-2 p-2 bg-muted rounded text-sm">
-                        <CheckCircle className="h-4 w-4 text-green-600" />
-                        <span className="font-mono text-xs">{newMapping.snomed_category_code}</span>
-                        <span>-</span>
-                        <span>{newMapping.snomed_category_display}</span>
+                    {newMapping.snomed_specimen_code && (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-emerald-600 bg-neutral-50/50 text-xs">
+                        <CheckCircle className="h-3 w-3 text-emerald-600 shrink-0" />
+                        <span className="truncate">{newMapping.snomed_specimen_display}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 pt-2">
-                    {/* SNOMED Specimen - Search from Database */}
-                    <div className="space-y-3">
-                      <Label className="text-sm font-medium">Jenis Spesimen (Opsional)</Label>
-                      <div className="relative">
-                        <div className="relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            value={snomedSpecimenQuery}
-                            onChange={(e) => handleSearchSnomedSpecimen(e.target.value)}
-                            placeholder="Cari: blood, urine, serum..."
-                            className="pl-9 text-sm"
-                          />
-                          {searchingSnomedSpecimen && (
-                            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />
-                          )}
-                        </div>
-                        {snomedSpecimenResults.length > 0 && (
-                          <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg">
-                            <div className="max-h-48 overflow-y-auto">
-                              <table className="w-full text-xs">
-                                <tbody>
-                                  {snomedSpecimenResults.map((snomed) => (
-                                    <tr
-                                      key={snomed.pk_id}
-                                      onClick={() => handleSelectSnomedSpecimen(snomed)}
-                                      className="border-b hover:bg-accent cursor-pointer"
-                                    >
-                                      <td className="p-2">{snomed.term}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                  {/* SNOMED Body Site */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-semibold">Lokasi Tubuh (Opsional)</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={snomedBodysiteQuery}
+                        onChange={(e) => handleSearchSnomedBodysite(e.target.value)}
+                        placeholder="thorax, brain, kidney..."
+                        className="pl-8 h-9 rounded-none text-xs border-neutral-300 dark:border-neutral-700"
+                      />
+                      {searchingSnomedBodysite && (
+                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                      )}
+                      {snomedBodysiteResults.length > 0 && (
+                        <div className="absolute z-50 w-full mt-1 border border-neutral-300 dark:border-neutral-700 bg-popover shadow-md">
+                          <div className="max-h-44 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                            {snomedBodysiteResults.map((snomed) => (
+                              <button
+                                key={snomed.pk_id}
+                                type="button"
+                                onClick={() => handleSelectSnomedBodysite(snomed)}
+                                className="w-full text-left px-3 py-2 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800/70"
+                              >
+                                {snomed.term}
+                              </button>
+                            ))}
                           </div>
-                        )}
-                      </div>
-                      {newMapping.snomed_specimen_code && (
-                        <div className="flex items-center gap-2 p-2 bg-muted rounded text-xs">
-                          <CheckCircle className="h-3 w-3 text-green-600" />
-                          <span className="truncate">{newMapping.snomed_specimen_display}</span>
                         </div>
                       )}
                     </div>
-
-                    {/* SNOMED Body Site - Search from Database */}
-                    <div className="space-y-3">
-                      <Label className="text-sm font-medium">Lokasi Tubuh (Opsional)</Label>
-                      <div className="relative">
-                        <div className="relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            value={snomedBodysiteQuery}
-                            onChange={(e) => handleSearchSnomedBodysite(e.target.value)}
-                            placeholder="Cari: thorax, brain, kidney..."
-                            className="pl-9 text-sm"
-                          />
-                          {searchingSnomedBodysite && (
-                            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />
-                          )}
-                        </div>
-                        {snomedBodysiteResults.length > 0 && (
-                          <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg">
-                            <div className="max-h-48 overflow-y-auto">
-                              <table className="w-full text-xs">
-                                <tbody>
-                                  {snomedBodysiteResults.map((snomed) => (
-                                    <tr
-                                      key={snomed.pk_id}
-                                      onClick={() => handleSelectSnomedBodysite(snomed)}
-                                      className="border-b hover:bg-accent cursor-pointer"
-                                    >
-                                      <td className="p-2">{snomed.term}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </div>
-                        )}
+                    {newMapping.snomed_bodysite_code && (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-emerald-600 bg-neutral-50/50 text-xs">
+                        <CheckCircle className="h-3 w-3 text-emerald-600 shrink-0" />
+                        <span className="truncate">{newMapping.snomed_bodysite_display}</span>
                       </div>
-                      {newMapping.snomed_bodysite_code && (
-                        <div className="flex items-center gap-2 p-2 bg-muted rounded text-xs">
-                          <CheckCircle className="h-3 w-3 text-green-600" />
-                          <span className="truncate">{newMapping.snomed_bodysite_display}</span>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
+              </section>
 
-                {/* Notes */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-medium">Catatan (Opsional)</Label>
-                  <Textarea
-                    value={newMapping.notes || ""}
-                    onChange={(e) => setNewMapping({ ...newMapping, notes: e.target.value })}
-                    placeholder="Catatan tambahan tentang mapping ini..."
-                    rows={2}
-                  />
-                </div>
-              </div>
+              {/* 04 · Catatan */}
+              <section className="space-y-2 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                <Label className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  04 · Catatan (Opsional)
+                </Label>
+                <Textarea
+                  value={newMapping.notes || ""}
+                  onChange={(e) => setNewMapping({ ...newMapping, notes: e.target.value })}
+                  placeholder="Catatan tambahan tentang mapping ini..."
+                  className="rounded-none text-xs border-neutral-300 dark:border-neutral-700"
+                  rows={2}
+                />
+              </section>
             </div>
           )}
 
-          <div className="p-6 pt-4 border-t bg-background flex justify-end gap-3 shrink-0">
-            <Button variant="outline" onClick={() => setMappingDialogOpen(false)}>
+          <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-neutral-800 bg-background flex items-center justify-end gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-4 rounded-none text-xs font-semibold"
+              onClick={() => setMappingDialogOpen(false)}
+            >
               Batal
             </Button>
             <Button
+              size="sm"
+              className="h-9 px-5 rounded-none text-xs font-semibold"
               onClick={handleSaveMapping}
               disabled={!newMapping.loinc_code || !newMapping.loinc_display || !newMapping.snomed_category_code || savingMapping}
-              className="min-w-[150px]"
             >
               {savingMapping ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
               ) : (
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
               )}
               Simpan Mapping
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

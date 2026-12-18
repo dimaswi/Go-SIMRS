@@ -76,6 +76,16 @@ export function clearMasterApiCache(prefix?: string) {
   }
   const normalized = normalizeApiPath(prefix).split('?')[0];
   const rootSeg = '/' + normalized.split('/').filter(Boolean)[0];
+  // Cross-domain integration writes (SatuSehat/BPJS) can mutate employees, rooms, procedures, PPK, etc.
+  if (
+    rootSeg === '/integrations' ||
+    rootSeg === '/satusehat' ||
+    rootSeg === '/bpjs' ||
+    normalized.includes('/satusehat/')
+  ) {
+    masterGetCache.clear();
+    return;
+  }
   for (const key of Array.from(masterGetCache.keys())) {
     if (key.startsWith(rootSeg) || (rootSeg === '/rooms' && key.startsWith('/procedure-orders/rooms/'))) {
       masterGetCache.delete(key);

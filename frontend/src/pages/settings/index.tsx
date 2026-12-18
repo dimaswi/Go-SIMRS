@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { Separator } from "@/components/ui/separator";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
+import { DetailFormSkeleton } from "@/components/ui/page-skeleton";
 import {
   Building2,
   Save,
@@ -18,26 +17,29 @@ import {
   Hospital,
   ShieldCheck,
   FileEdit,
-  ExternalLink,
+  ArrowUpRight,
   QrCode,
-  Tv
+  Tv,
+  Sliders,
 } from "lucide-react";
 import { settingsApi } from "@/lib/api";
 import { QRCodeSVG } from "qrcode.react";
-import { Badge } from "@/components/ui/badge";
 
-// Get base URL without /api suffix
 const getBaseUrl = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-  return apiUrl.replace(/\/api$/, '');
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+  return apiUrl.replace(/\/api$/, "");
 };
 const BASE_URL = getBaseUrl();
+
+type SettingsSection = "general" | "hospital" | "security";
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [activeSection, setActiveSection] = useState<SettingsSection>("general");
+
   const [appName, setAppName] = useState("SIMRS");
-  const [appSubtitle, setAppSubtitle] = useState("Hospital System");
+  const [appSubtitle, setAppSubtitle] = useState("Sistem Informasi Manajemen Rumah Sakit");
   const [appLogo, setAppLogo] = useState("");
   const [appFavicon, setAppFavicon] = useState("");
   const [bpjsLogo, setBpjsLogo] = useState("");
@@ -50,6 +52,7 @@ export default function SettingsPage() {
   const [hospitalFax, setHospitalFax] = useState("");
   const [hospitalEmail, setHospitalEmail] = useState("");
   const [hospitalWebsite, setHospitalWebsite] = useState("");
+
   const [savingHospital, setSavingHospital] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -65,13 +68,11 @@ export default function SettingsPage() {
   const faviconInputRef = useRef<HTMLInputElement>(null);
   const bpjsLogoInputRef = useRef<HTMLInputElement>(null);
 
-  // Set page title
   useEffect(() => {
-    const savedAppName = localStorage.getItem("appName") || "StarterKits";
-    document.title = `Settings - ${savedAppName}`;
+    const savedAppName = localStorage.getItem("appName") || "SIMRS";
+    document.title = `Pengaturan - ${savedAppName}`;
   }, []);
 
-  // Load settings from API and localStorage on mount
   useEffect(() => {
     loadSettings();
   }, []);
@@ -109,7 +110,9 @@ export default function SettingsPage() {
       if (settings.hospital_email) setHospitalEmail(settings.hospital_email);
       if (settings.hospital_website) setHospitalWebsite(settings.hospital_website);
       if (settings.signature_pin_required !== undefined) {
-        setSignaturePinRequired(settings.signature_pin_required === "true" || settings.signature_pin_required === true);
+        setSignaturePinRequired(
+          settings.signature_pin_required === "true" || settings.signature_pin_required === true
+        );
       }
     } catch (error) {
       console.error("Failed to load settings:", error);
@@ -119,11 +122,11 @@ export default function SettingsPage() {
   };
 
   const updateFavicon = (faviconUrl: string) => {
-    const fullUrl = faviconUrl.startsWith('http') ? faviconUrl : `${BASE_URL}${faviconUrl}`;
+    const fullUrl = faviconUrl.startsWith("http") ? faviconUrl : `${BASE_URL}${faviconUrl}`;
     let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
     if (!link) {
-      link = document.createElement('link');
-      link.rel = 'icon';
+      link = document.createElement("link");
+      link.rel = "icon";
       document.head.appendChild(link);
     }
     link.href = fullUrl;
@@ -135,7 +138,7 @@ export default function SettingsPage() {
 
     setUploadingLogo(true);
     try {
-      const response = await settingsApi.uploadLogo(file, 'logo');
+      const response = await settingsApi.uploadLogo(file, "logo");
       const url = response.data.url;
       setAppLogo(url);
       localStorage.setItem("appLogo", url);
@@ -143,14 +146,14 @@ export default function SettingsPage() {
 
       toast({
         variant: "success",
-        title: "Success!",
-        description: "Logo uploaded successfully.",
+        title: "Berhasil",
+        description: "Logo aplikasi berhasil diperbarui.",
       });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Error!",
-        description: "Failed to upload logo.",
+        title: "Gagal",
+        description: "Gagal mengunggah logo aplikasi.",
       });
     } finally {
       setUploadingLogo(false);
@@ -163,7 +166,7 @@ export default function SettingsPage() {
 
     setUploadingFavicon(true);
     try {
-      const response = await settingsApi.uploadLogo(file, 'favicon');
+      const response = await settingsApi.uploadLogo(file, "favicon");
       const url = response.data.url;
       setAppFavicon(url);
       localStorage.setItem("appFavicon", url);
@@ -171,14 +174,14 @@ export default function SettingsPage() {
 
       toast({
         variant: "success",
-        title: "Success!",
-        description: "Favicon uploaded successfully.",
+        title: "Berhasil",
+        description: "Favicon berhasil diperbarui.",
       });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Error!",
-        description: "Failed to upload favicon.",
+        title: "Gagal",
+        description: "Gagal mengunggah favicon.",
       });
     } finally {
       setUploadingFavicon(false);
@@ -191,19 +194,19 @@ export default function SettingsPage() {
 
     setUploadingBpjsLogo(true);
     try {
-      const response = await settingsApi.uploadLogo(file, 'bpjs_logo');
+      const response = await settingsApi.uploadLogo(file, "bpjs_logo");
       const url = response.data.url;
       setBpjsLogo(url);
 
       toast({
         variant: "success",
-        title: "Berhasil!",
+        title: "Berhasil",
         description: "Logo BPJS berhasil diunggah.",
       });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Error!",
+        title: "Gagal",
         description: "Gagal mengunggah logo BPJS.",
       });
     } finally {
@@ -225,14 +228,14 @@ export default function SettingsPage() {
 
       toast({
         variant: "success",
-        title: "Success!",
-        description: "Application settings saved successfully.",
+        title: "Berhasil",
+        description: "Identitas aplikasi berhasil disimpan.",
       });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Error!",
-        description: "Failed to save settings. Please try again.",
+        title: "Gagal",
+        description: "Gagal menyimpan identitas aplikasi.",
       });
     } finally {
       setLoading(false);
@@ -254,13 +257,13 @@ export default function SettingsPage() {
       toast({
         variant: "success",
         title: "Berhasil",
-        description: "Data rumah sakit berhasil disimpan.",
+        description: "Profil faskes dan kop cetakan berhasil disimpan.",
       });
     } catch {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Gagal menyimpan data rumah sakit.",
+        title: "Gagal",
+        description: "Gagal menyimpan profil faskes.",
       });
     } finally {
       setSavingHospital(false);
@@ -276,16 +279,16 @@ export default function SettingsPage() {
       });
       toast({
         variant: value ? "success" : "default",
-        title: value ? "Diaktifkan" : "Dinonaktifkan",
+        title: value ? "PIN TTD Diaktifkan" : "PIN TTD Dinonaktifkan",
         description: value
-          ? "PIN tanda tangan sekarang wajib untuk menandatangani dokumen"
-          : "PIN tanda tangan tidak lagi diwajibkan",
+          ? "Petugas wajib memasukkan 6 digit PIN saat menandatangani dokumen."
+          : "PIN tanda tangan tidak diwajibkan.",
       });
     } catch {
       setSignaturePinRequired(!value);
       toast({
         variant: "destructive",
-        title: "Error",
+        title: "Gagal",
         description: "Gagal menyimpan pengaturan tanda tangan.",
       });
     } finally {
@@ -293,328 +296,594 @@ export default function SettingsPage() {
     }
   };
 
+  if (fetching) {
+    return <DetailFormSkeleton />;
+  }
+
+  const navItems: { id: SettingsSection; label: string; desc: string; icon: typeof Building2 }[] = [
+    {
+      id: "general",
+      label: "Umum & Branding",
+      desc: "Nama aplikasi, logo, favicon",
+      icon: Building2,
+    },
+    {
+      id: "hospital",
+      label: "Profil & Kop Surat",
+      desc: "Identitas faskes & cetakan",
+      icon: Hospital,
+    },
+    {
+      id: "security",
+      label: "Keamanan & TTD",
+      desc: "PIN tanda tangan & QR",
+      icon: ShieldCheck,
+    },
+  ];
+
   return (
     <PageShell>
       <PageHeader
-        icon={Building2}
+        icon={Sliders}
         title="Pengaturan Sistem"
-        description="Kelola preferensi aplikasi, branding, dan informasi rumah sakit"
+        description="Konfigurasi identitas aplikasi, kop cetakan faskes, dan keamanan tanda tangan digital"
         onBack={() => navigate(-1)}
       />
 
-      <PageContent className="max-w-full">
-        <div className="space-y-8">
-          {fetching ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-              <p className="text-sm text-muted-foreground font-medium">Memuat pengaturan...</p>
+      <PageContent noPadding>
+        <div className="flex flex-col lg:flex-row min-h-[calc(100vh-12rem)]">
+          {/* Left Settings Navigation Rail */}
+          <aside className="w-full lg:w-[250px] border-b lg:border-b-0 lg:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/30 shrink-0 flex flex-col justify-between">
+            <div className="py-2">
+              <div className="px-4 py-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                  Konfigurasi
+                </p>
+              </div>
+              <nav className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveSection(item.id)}
+                      className={`flex items-start gap-2.5 px-4 py-3 text-left transition-colors border-b-2 lg:border-b-0 lg:border-l-2 shrink-0 ${
+                        active
+                          ? "border-neutral-900 dark:border-white bg-background text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-100/70 dark:hover:bg-neutral-900/50"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold leading-tight">{item.label}</p>
+                        <p className="text-[11px] text-muted-foreground hidden lg:block mt-0.5">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
-          ) : (
-            <>
-              {/* Application Settings Section */}
-              <section className="space-y-4">
-                <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-neutral-500" />
-                    Identitas Aplikasi
-                  </h3>
-                </div>
-                <div className="space-y-5">
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="appName" className="text-xs font-medium">Nama Aplikasi</Label>
+
+            {/* Related Settings Shortcuts */}
+            <div className="hidden lg:block border-t border-neutral-200 dark:border-neutral-800 p-3 space-y-1">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500 px-1.5 pb-1">
+                Modul Terkait
+              </p>
+              <Link
+                to="/settings/display"
+                className="flex items-center justify-between px-2 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <Tv className="h-3.5 w-3.5" />
+                  Display Antrean
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/settings/audit-log"
+                className="flex items-center justify-between px-2 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <FileEdit className="h-3.5 w-3.5" />
+                  Audit Log Sistem
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </aside>
+
+          {/* Right Settings Canvas */}
+          <div className="flex-1 min-w-0 p-6 lg:p-8 max-w-4xl">
+            {/* SECTION 1: GENERAL & BRANDING */}
+            {activeSection === "general" && (
+              <div className="space-y-8">
+                {/* Identitas Aplikasi */}
+                <section className="border border-neutral-200 dark:border-neutral-800 bg-background">
+                  <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Identitas Aplikasi
+                      </h2>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        Ditampilkan pada sidebar navigasi dan judul tab browser.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="p-5 grid gap-5 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="appName" className="text-xs font-semibold">
+                        Nama Aplikasi
+                      </Label>
                       <Input
                         id="appName"
                         value={appName}
                         onChange={(e) => setAppName(e.target.value)}
                         placeholder="SIMRS"
+                        className="h-9 rounded-none text-sm"
                       />
-                      <p className="text-[10px] text-muted-foreground">Muncul di sidebar dan judul halaman</p>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="appSubtitle" className="text-xs font-medium">Sub-judul Aplikasi</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="appSubtitle" className="text-xs font-semibold">
+                        Sub-judul Aplikasi
+                      </Label>
                       <Input
                         id="appSubtitle"
                         value={appSubtitle}
                         onChange={(e) => setAppSubtitle(e.target.value)}
-                        placeholder="Hospital System"
+                        placeholder="Klinik / Rumah Sakit"
+                        className="h-9 rounded-none text-sm"
                       />
-                      <p className="text-[10px] text-muted-foreground">Teks kecil di bawah nama aplikasi</p>
                     </div>
                   </div>
-                  <Button
-                    onClick={handleSaveAppSettings}
-                    disabled={loading}
-                    size="sm"
-                    className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
-                  >
-                    {loading ? (
-                      <><Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />Menyimpan...</>
-                    ) : (
-                      <><Save className="h-3.5 w-3.5 mr-2" />Simpan Perubahan</>
-                    )}
-                  </Button>
-                </div>
-              </section>
+                  <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 flex justify-end">
+                    <Button
+                      onClick={handleSaveAppSettings}
+                      disabled={loading}
+                      size="sm"
+                      className="rounded-none h-8 px-4 text-xs font-semibold"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                          Menyimpan...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-3.5 w-3.5 mr-1.5" />
+                          Simpan Identitas
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </section>
 
-              {/* Branding Settings Section */}
-              <section className="space-y-4">
-                <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Image className="h-4 w-4 text-neutral-500" />
-                    Visual & Branding
-                  </h3>
-                </div>
-                <div>
-                  <div className="grid gap-8 md:grid-cols-2">
-                    {/* Logo Upload */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-medium">Logo Aplikasi</Label>
-                      <div className="flex items-start gap-4">
-                        <div className="w-20 h-20 border flex items-center justify-center bg-muted/20 overflow-hidden shrink-0">
+                {/* Aset Visual & Logo */}
+                <section className="border border-neutral-200 dark:border-neutral-800 bg-background">
+                  <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Aset Visual & Logo
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Logo utama digunakan pada sidebar, kop surat, dan QR verifikasi dokumen.
+                    </p>
+                  </div>
+
+                  <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-neutral-200 dark:divide-neutral-800">
+                    {/* Logo Aplikasi */}
+                    <div className="p-5 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                          Logo Aplikasi
+                        </p>
+                        <div className="h-24 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 flex items-center justify-center p-3">
                           {appLogo ? (
-                            <img src={`${BASE_URL}${appLogo}`} alt="Logo" className="w-full h-full object-contain" />
+                            <img
+                              src={`${BASE_URL}${appLogo}`}
+                              alt="Logo"
+                              className="max-h-full max-w-full object-contain"
+                            />
                           ) : (
-                            <Image className="h-8 w-8 text-muted-foreground/40" />
+                            <Image className="h-7 w-7 text-neutral-300 dark:text-neutral-700" />
                           )}
                         </div>
-                        <div className="space-y-2 flex-1 min-w-0">
-                          <input ref={logoInputRef} type="file" accept="image/*" onChange={handleUploadLogo} className="hidden" />
-                          <Button variant="outline" size="sm" onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo} className="h-8 w-full justify-start px-3">
-                            {uploadingLogo ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Upload className="h-3.5 w-3.5 mr-2" />}
-                            Ganti Logo
-                          </Button>
-                          <p className="text-[10px] text-muted-foreground">PNG, JPG, atau SVG. Max 2MB.</p>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          PNG, JPG, atau SVG. Maksimal 2MB.
+                        </p>
+                      </div>
+                      <div>
+                        <input
+                          ref={logoInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadLogo}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => logoInputRef.current?.click()}
+                          disabled={uploadingLogo}
+                          className="h-8 w-full rounded-none text-xs font-semibold"
+                        >
+                          {uploadingLogo ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5 mr-1.5" />
+                          )}
+                          Ganti Logo
+                        </Button>
                       </div>
                     </div>
 
-                    {/* Favicon Upload */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-medium">Favicon</Label>
-                      <div className="flex items-start gap-4">
-                        <div className="w-20 h-20 border flex items-center justify-center bg-muted/20 overflow-hidden shrink-0">
+                    {/* Favicon */}
+                    <div className="p-5 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                          Favicon Browser
+                        </p>
+                        <div className="h-24 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 flex items-center justify-center p-3">
                           {appFavicon ? (
-                            <img src={`${BASE_URL}${appFavicon}`} alt="Favicon" className="w-full h-full object-contain" />
+                            <img
+                              src={`${BASE_URL}${appFavicon}`}
+                              alt="Favicon"
+                              className="h-10 w-10 object-contain"
+                            />
                           ) : (
-                            <FileImage className="h-8 w-8 text-muted-foreground/40" />
+                            <FileImage className="h-7 w-7 text-neutral-300 dark:text-neutral-700" />
                           )}
                         </div>
-                        <div className="space-y-2 flex-1 min-w-0">
-                          <input ref={faviconInputRef} type="file" accept="image/*" onChange={handleUploadFavicon} className="hidden" />
-                          <Button variant="outline" size="sm" onClick={() => faviconInputRef.current?.click()} disabled={uploadingFavicon} className="h-8 w-full justify-start px-3">
-                            {uploadingFavicon ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Upload className="h-3.5 w-3.5 mr-2" />}
-                            Ganti Favicon
-                          </Button>
-                          <p className="text-[10px] text-muted-foreground">ICO, PNG, atau JPG. Disarankan 32x32.</p>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          ICO atau PNG persegi (32×32 / 64×64).
+                        </p>
+                      </div>
+                      <div>
+                        <input
+                          ref={faviconInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadFavicon}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => faviconInputRef.current?.click()}
+                          disabled={uploadingFavicon}
+                          className="h-8 w-full rounded-none text-xs font-semibold"
+                        >
+                          {uploadingFavicon ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5 mr-1.5" />
+                          )}
+                          Ganti Favicon
+                        </Button>
                       </div>
                     </div>
 
-                    {/* BPJS Logo Upload */}
-                    <div className="space-y-3 md:col-span-2 pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                      <Label className="text-xs font-medium">Logo BPJS (Untuk SEP)</Label>
-                      <div className="flex items-start gap-4">
-                        <div className="w-20 h-14 border flex items-center justify-center bg-muted/20 overflow-hidden shrink-0">
+                    {/* Logo BPJS */}
+                    <div className="p-5 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                          Logo BPJS (Cetakan SEP)
+                        </p>
+                        <div className="h-24 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 flex items-center justify-center p-3">
                           {bpjsLogo ? (
-                            <img src={`${BASE_URL}${bpjsLogo}`} alt="Logo BPJS" className="w-full h-full object-contain" />
+                            <img
+                              src={`${BASE_URL}${bpjsLogo}`}
+                              alt="Logo BPJS"
+                              className="max-h-full max-w-full object-contain"
+                            />
                           ) : (
-                            <Image className="h-6 w-6 text-muted-foreground/40" />
+                            <Image className="h-7 w-7 text-neutral-300 dark:text-neutral-700" />
                           )}
                         </div>
-                        <div className="space-y-2 flex-1 min-w-0">
-                          <input ref={bpjsLogoInputRef} type="file" accept="image/*" onChange={handleUploadBpjsLogo} className="hidden" />
-                          <Button variant="outline" size="sm" onClick={() => bpjsLogoInputRef.current?.click()} disabled={uploadingBpjsLogo} className="h-8 px-3">
-                            {uploadingBpjsLogo ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Upload className="h-3.5 w-3.5 mr-2" />}
-                            Upload Logo BPJS
-                          </Button>
-                          <p className="text-[10px] text-muted-foreground">Digunakan pada header cetakan SEP BPJS.</p>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          Tampil pada header cetakan SEP & SPRI.
+                        </p>
+                      </div>
+                      <div>
+                        <input
+                          ref={bpjsLogoInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadBpjsLogo}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => bpjsLogoInputRef.current?.click()}
+                          disabled={uploadingBpjsLogo}
+                          className="h-8 w-full rounded-none text-xs font-semibold"
+                        >
+                          {uploadingBpjsLogo ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5 mr-1.5" />
+                          )}
+                          Upload Logo BPJS
+                        </Button>
                       </div>
                     </div>
                   </div>
-                </div>
-              </section>
+                </section>
+              </div>
+            )}
 
-              {/* Hospital Info Section */}
-              <section className="space-y-4">
-                <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <Hospital className="h-4 w-4 text-neutral-500" />
-                    Profil Rumah Sakit & Kop Cetakan
-                  </h3>
-                </div>
-                <div className="space-y-6">
-                  {/* Kop Preview Box */}
-                  <div className="space-y-2">
-                    <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Preview Header Dokumen</Label>
-                    <div className="bg-muted/30 p-4 border border-dashed flex justify-center overflow-hidden">
-                      <div className="bg-white border w-full max-w-[600px] p-6 origin-top" style={{ transform: "scale(0.85)", transformOrigin: "top", marginBottom: "-40px" }}>
-                        <div className="flex items-center gap-3">
-                          {appLogo && (
-                            <div className="w-14 h-14 shrink-0">
-                              <img src={`${BASE_URL}${appLogo}`} alt="Logo" className="w-full h-full object-contain" />
-                            </div>
-                          )}
-                          <div className="flex-1 text-center">
-                            <div className="text-base font-bold uppercase tracking-wide text-black leading-tight">
-                              {hospitalName || "NAMA RUMAH SAKIT"}
-                            </div>
-                            <div className="text-[9px] text-gray-700 mt-0.5">
-                              {hospitalAddress || "Alamat Rumah Sakit No. 123"}{hospitalCity ? `, ${hospitalCity}` : ""}
-                            </div>
-                            <div className="text-[8px] text-gray-600">
-                              {[hospitalPhone && `Telp: ${hospitalPhone}`, hospitalFax && `Fax: ${hospitalFax}`, hospitalEmail].filter(Boolean).join(" | ")}
-                            </div>
-                            {hospitalWebsite && <div className="text-[8px] text-gray-600">{hospitalWebsite}</div>}
+            {/* SECTION 2: HOSPITAL PROFILE & KOP SURAT */}
+            {activeSection === "hospital" && (
+              <div className="space-y-6">
+                {/* Live Kop Surat Preview */}
+                <section className="border border-neutral-200 dark:border-neutral-800 bg-background">
+                  <div className="px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-between">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                      Preview Kop Cetakan
+                    </span>
+                    <span className="font-mono text-[10px] text-neutral-400">Live Preview</span>
+                  </div>
+                  <div className="p-6 bg-neutral-100/70 dark:bg-neutral-900/50">
+                    <div className="bg-white text-neutral-900 border border-neutral-300 max-w-2xl mx-auto p-6 shadow-xs">
+                      <div className="flex items-center gap-4">
+                        {appLogo && (
+                          <div className="w-14 h-14 shrink-0">
+                            <img
+                              src={`${BASE_URL}${appLogo}`}
+                              alt="Logo"
+                              className="w-full h-full object-contain"
+                            />
                           </div>
-                          {appLogo && <div className="w-14 shrink-0" />}
+                        )}
+                        <div className="flex-1 text-center">
+                          <div className="text-sm font-bold uppercase tracking-wide leading-tight">
+                            {hospitalName || "NAMA FASILITAS KESEHATAN"}
+                          </div>
+                          <div className="text-[11px] text-neutral-700 mt-0.5">
+                            {hospitalAddress || "Alamat fasilitas kesehatan"}
+                            {hospitalCity ? `, ${hospitalCity}` : ""}
+                          </div>
+                          <div className="text-[10px] text-neutral-600 mt-0.5">
+                            {[
+                              hospitalPhone && `Telp: ${hospitalPhone}`,
+                              hospitalFax && `Fax: ${hospitalFax}`,
+                              hospitalEmail,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Telp · Email"}
+                          </div>
+                          {hospitalWebsite && (
+                            <div className="text-[10px] text-neutral-600">{hospitalWebsite}</div>
+                          )}
                         </div>
-                        <div className="mt-2 border-t-2 border-double border-black" />
-                        <div className="mt-2 text-center">
-                          <div className="text-[11px] font-bold underline uppercase">Judul Dokumen</div>
-                          <div className="text-[9px] text-gray-500 mt-0.5">No. Dokumen: 000/XXX/2026</div>
-                        </div>
+                        {appLogo && <div className="w-14 shrink-0" />}
                       </div>
+                      <div className="mt-3 border-t-2 border-double border-neutral-900" />
                     </div>
                   </div>
+                </section>
 
-                  <Separator />
-
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div className="md:col-span-2 space-y-2">
-                      <Label htmlFor="h-name" className="text-xs font-medium">Nama Rumah Sakit</Label>
-                      <Input id="h-name" value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} placeholder="RS Contoh Sejahtera" />
-                    </div>
-                    <div className="md:col-span-2 space-y-2">
-                      <Label htmlFor="h-address" className="text-xs font-medium">Alamat</Label>
-                      <Input id="h-address" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jl. Raya No. 123" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="h-city" className="text-xs font-medium">Kota / Kode Pos</Label>
-                      <Input id="h-city" value={hospitalCity} onChange={(e) => setHospitalCity(e.target.value)} placeholder="Kota, Provinsi, 12345" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="h-phone" className="text-xs font-medium">Telepon</Label>
-                      <Input id="h-phone" value={hospitalPhone} onChange={(e) => setHospitalPhone(e.target.value)} placeholder="(021) 1234567" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="h-email" className="text-xs font-medium">Email</Label>
-                      <Input id="h-email" value={hospitalEmail} onChange={(e) => setHospitalEmail(e.target.value)} placeholder="info@rs.co.id" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="h-web" className="text-xs font-medium">Website</Label>
-                      <Input id="h-web" value={hospitalWebsite} onChange={(e) => setHospitalWebsite(e.target.value)} placeholder="www.rs.co.id" />
-                    </div>
+                {/* Form Profil Faskes */}
+                <section className="border border-neutral-200 dark:border-neutral-800 bg-background">
+                  <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Data Profil Faskes
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Digunakan pada kop surat rekam medis, kwitansi kasir, resep, dan hasil lab.
+                    </p>
                   </div>
-
-                  <Button
-                    onClick={handleSaveHospitalSettings}
-                    disabled={savingHospital}
-                    size="sm"
-                    className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
-                  >
-                    {savingHospital ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-2" />}
-                    Simpan Data Rumah Sakit
-                  </Button>
-                </div>
-              </section>
-
-              {/* Security & Features Section */}
-              <section className="space-y-4">
-                <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-neutral-500" />
-                    Keamanan & Tanda Tangan Digital
-                  </h3>
-                </div>
-                <div className="space-y-8">
-                  {/* Signature Toggle */}
-                  <div className="flex items-start justify-between">
-                    <div className="space-y-1">
-                      <Label className="text-sm font-medium flex items-center gap-2">
-                        Wajib PIN Tanda Tangan
-                        <Badge variant={signaturePinRequired ? "default" : "secondary"} className="h-4 text-[9px] px-1.5 uppercase tracking-wider">
-                          {signaturePinRequired ? "Aktif" : "Off"}
-                        </Badge>
+                  <div className="p-5 grid gap-4 md:grid-cols-2">
+                    <div className="md:col-span-2 space-y-1.5">
+                      <Label htmlFor="h-name" className="text-xs font-semibold">
+                        Nama Faskes / Rumah Sakit
                       </Label>
-                      <p className="text-xs text-muted-foreground leading-relaxed">User wajib memasukkan 6 digit PIN untuk menandatangani dokumen secara digital.</p>
+                      <Input
+                        id="h-name"
+                        value={hospitalName}
+                        onChange={(e) => setHospitalName(e.target.value)}
+                        placeholder="Klinik / RS ..."
+                        className="h-9 rounded-none text-sm"
+                      />
                     </div>
-                    <Switch checked={signaturePinRequired} onCheckedChange={handleSaveSignatureSettings} disabled={savingSignature} />
+                    <div className="md:col-span-2 space-y-1.5">
+                      <Label htmlFor="h-address" className="text-xs font-semibold">
+                        Alamat Lengkap
+                      </Label>
+                      <Input
+                        id="h-address"
+                        value={hospitalAddress}
+                        onChange={(e) => setHospitalAddress(e.target.value)}
+                        placeholder="Jl. Raya No. 123"
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="h-city" className="text-xs font-semibold">
+                        Kota / Kode Pos
+                      </Label>
+                      <Input
+                        id="h-city"
+                        value={hospitalCity}
+                        onChange={(e) => setHospitalCity(e.target.value)}
+                        placeholder="Bojonegoro, Jawa Timur"
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="h-phone" className="text-xs font-semibold">
+                        Telepon
+                      </Label>
+                      <Input
+                        id="h-phone"
+                        value={hospitalPhone}
+                        onChange={(e) => setHospitalPhone(e.target.value)}
+                        placeholder="(0353) ..."
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="h-fax" className="text-xs font-semibold">
+                        Fax <span className="font-normal text-muted-foreground">(opsional)</span>
+                      </Label>
+                      <Input
+                        id="h-fax"
+                        value={hospitalFax}
+                        onChange={(e) => setHospitalFax(e.target.value)}
+                        placeholder="(0353) ..."
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="h-email" className="text-xs font-semibold">
+                        Email
+                      </Label>
+                      <Input
+                        id="h-email"
+                        value={hospitalEmail}
+                        onChange={(e) => setHospitalEmail(e.target.value)}
+                        placeholder="info@klinik.id"
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                    <div className="md:col-span-2 space-y-1.5">
+                      <Label htmlFor="h-web" className="text-xs font-semibold">
+                        Website
+                      </Label>
+                      <Input
+                        id="h-web"
+                        value={hospitalWebsite}
+                        onChange={(e) => setHospitalWebsite(e.target.value)}
+                        placeholder="https://..."
+                        className="h-9 rounded-none text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 flex justify-end">
+                    <Button
+                      onClick={handleSaveHospitalSettings}
+                      disabled={savingHospital}
+                      size="sm"
+                      className="rounded-none h-8 px-4 text-xs font-semibold"
+                    >
+                      {savingHospital ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5 mr-1.5" />
+                      )}
+                      Simpan Profil Faskes
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* SECTION 3: SECURITY & DIGITAL SIGNATURE */}
+            {activeSection === "security" && (
+              <div className="space-y-6">
+                <section className="border border-neutral-200 dark:border-neutral-800 bg-background divide-y divide-neutral-200 dark:divide-neutral-800">
+                  <div className="px-5 py-3.5 bg-neutral-50/60 dark:bg-neutral-900/40">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Tanda Tangan Digital & Verifikasi
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Kebijakan otorisasi tanda tangan elektronik pada dokumen rekam medis.
+                    </p>
                   </div>
 
-                  <Separator />
+                  {/* PIN Toggle Row */}
+                  <div className="p-5 flex items-center justify-between gap-6">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Label className="text-sm font-semibold">Wajib PIN Tanda Tangan</Label>
+                        <span
+                          className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 ${
+                            signaturePinRequired
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                          }`}
+                        >
+                          {signaturePinRequired ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Petugas wajib memasukkan 6 digit PIN setiap kali menandatangani dokumen klinis.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={signaturePinRequired}
+                      onCheckedChange={handleSaveSignatureSettings}
+                      disabled={savingSignature}
+                    />
+                  </div>
 
-                  {/* QR Preview */}
-                  <div className="flex flex-col md:flex-row items-center gap-8">
+                  {/* QR Verification Preview */}
+                  <div className="p-5 flex flex-col sm:flex-row items-start gap-6">
                     <div className="shrink-0 bg-white p-3 border border-neutral-200 dark:border-neutral-800">
                       <QRCodeSVG
                         value={`${window.location.origin}/verify/example-hash`}
-                        size={110}
+                        size={104}
                         level="M"
-                        imageSettings={appLogo ? {
-                          src: `${BASE_URL}${appLogo}`,
-                          height: 22,
-                          width: 22,
-                          excavate: true,
-                        } : undefined}
+                        imageSettings={
+                          appLogo
+                            ? {
+                                src: `${BASE_URL}${appLogo}`,
+                                height: 22,
+                                width: 22,
+                                excavate: true,
+                              }
+                            : undefined
+                        }
                       />
                     </div>
-                    <div className="space-y-3 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-sm font-medium">
-                        <QrCode className="h-4 w-4 text-primary" />
-                        Preview QR Verifikasi
+                    <div className="space-y-2.5 flex-1 min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+                        <QrCode className="h-3.5 w-3.5 text-neutral-500" />
+                        Preview QR Verifikasi Dokumen
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        QR code verifikasi akan muncul otomatis pada dokumen yang sudah ditandatangani. Logo RS akan disematkan di tengah QR code.
+                        Dicetak otomatis pada dokumen yang sudah ditandatangani. Pemindaian QR
+                        mengarah ke halaman verifikasi keaslian dokumen.
                       </p>
-                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-muted-foreground">
-                        <li className="flex items-center gap-2"><div className="w-1 h-1 bg-primary" />Logo dari Identitas Aplikasi</li>
-                        <li className="flex items-center gap-2"><div className="w-1 h-1 bg-primary" />Level redundansi medium (M)</li>
-                        <li className="flex items-center gap-2"><div className="w-1 h-1 bg-primary" />Link ke halaman verifikasi</li>
-                        <li className="flex items-center gap-2"><div className="w-1 h-1 bg-primary" />Excavate logo mode</li>
-                      </ul>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-mono text-neutral-600 dark:text-neutral-400 pt-1">
+                        <span>· Error Correction: M</span>
+                        <span>· Logo: Identitas Aplikasi</span>
+                        <span>· Mode: Excavate</span>
+                        <span>· Target: /verify/:hash</span>
+                      </div>
                     </div>
                   </div>
+                </section>
 
-                  <Separator />
-
-                  {/* Links/Display & Audit Log */}
+                {/* Quick Mobile Links */}
+                <section className="lg:hidden border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
                   <Link
                     to="/settings/display"
-                    className="flex items-center justify-between py-3 border-b border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900/50 px-2 transition-colors group"
+                    className="flex items-center justify-between px-4 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-                        <Tv className="h-4 w-4 text-neutral-700 dark:text-neutral-300" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">Pengaturan Display Antrean</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Atur video, iklan banner, teks berjalan, dan pintasan layar antrean TV.</p>
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-white transition-colors" />
+                    <span className="flex items-center gap-2.5 text-xs font-semibold">
+                      <Tv className="h-4 w-4 text-neutral-500" />
+                      Pengaturan Display Antrean
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
                   </Link>
-
                   <Link
                     to="/settings/audit-log"
-                    className="flex items-center justify-between py-3 border-b border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900/50 px-2 transition-colors group"
+                    className="flex items-center justify-between px-4 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-                        <FileEdit className="h-4 w-4 text-neutral-700 dark:text-neutral-300" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">Audit Log Aktivitas</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Pantau riwayat tanda tangan digital dan perubahan dokumen rekam medis.</p>
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-white transition-colors" />
+                    <span className="flex items-center gap-2.5 text-xs font-semibold">
+                      <FileEdit className="h-4 w-4 text-neutral-500" />
+                      Audit Log Aktivitas
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
                   </Link>
-                </div>
-              </section>
-            </>
-          )}
+                </section>
+              </div>
+            )}
+          </div>
         </div>
       </PageContent>
     </PageShell>

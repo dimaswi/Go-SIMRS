@@ -6,12 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import {
   Plus,
   Trash2,
@@ -447,155 +447,200 @@ export function KfaMappingTab() {
         tableId="unified-kfa-mappings"
       />
 
-      {/* Mapping Dialog */}
-      <Dialog open={mappingDialogOpen} onOpenChange={setMappingDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>Mapping Obat ke KFA</DialogTitle>
-            <DialogDescription>
-              Cari dan pilih data KFA dari SatuSehat untuk obat lokal ini.
-            </DialogDescription>
-          </DialogHeader>
+      {/* Mapping Drawer */}
+      <Sheet open={mappingDialogOpen} onOpenChange={setMappingDialogOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-xl p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        >
+          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 shrink-0 text-left space-y-1">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+              SATUSEHAT · KFA OBAT
+            </p>
+            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+              Mapping Obat ke KFA
+            </SheetTitle>
+            <SheetDescription className="text-xs text-muted-foreground">
+              Hubungkan item obat lokal dengan kode referensi KFA Kemenkes.
+            </SheetDescription>
+          </SheetHeader>
 
           {selectedMedicine && (
-            <div className="flex-1 overflow-y-auto pr-2 space-y-6 py-4">
-              {/* Medicine Info */}
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-1">Obat Lokal</p>
-                <div className="flex items-center gap-3">
-                  <p className="text-xl font-bold text-foreground">{selectedMedicine.name}</p>
-                  <Badge variant="secondary" className="font-mono">{selectedMedicine.code}</Badge>
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+              {/* 01 · Obat Lokal */}
+              <section className="space-y-2.5">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  01 · Obat Lokal
+                </p>
+                <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-base font-bold text-foreground leading-snug">
+                      {selectedMedicine.name}
+                    </p>
+                    <span className="shrink-0 font-mono text-[11px] font-semibold px-2 py-0.5 border border-neutral-300 dark:border-neutral-700 bg-background text-foreground">
+                      {selectedMedicine.code}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Generik</p>
+                      <p className="font-medium text-foreground mt-0.5 truncate">{selectedMedicine.generic_name || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Bentuk</p>
+                      <p className="font-medium text-foreground mt-0.5 truncate">{selectedMedicine.form || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Kekuatan</p>
+                      <p className="font-medium text-foreground mt-0.5 truncate">{selectedMedicine.strength || "—"}</p>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4 text-sm text-muted-foreground pt-1">
-                  <span>Generik: <span className="font-medium text-foreground">{selectedMedicine.generic_name || '-'}</span></span>
-                  <span>Bentuk: <span className="font-medium text-foreground">{selectedMedicine.form || '-'}</span></span>
-                  <span>Kekuatan: <span className="font-medium text-foreground">{selectedMedicine.strength || '-'}</span></span>
-                </div>
-              </div>
+              </section>
 
-              {/* Input Kode KFA with Auto-lookup */}
-              <div className="py-2 space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="kfa-code" className="text-base">Pencarian KFA</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Cari berdasarkan nama atau masukkan kode KFA secara manual.
+              {/* 02 · Pencarian KFA */}
+              <section className="space-y-3">
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                    02 · Referensi KFA
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    Cari berdasarkan nama dagang/generik atau masukkan kode KFA langsung.
+                  </p>
+                </div>
 
-                  {/* Search box for KFA text search */}
-                  <div className="relative pt-2 pb-3 border-b mb-4">
-                    <Search className="absolute left-3 top-[22px] -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Ketik nama obat standar KFA..."
-                      className="pl-9 h-11"
-                      value={kfaSearchQuery}
-                      onChange={(e) => handleSearchKFA(e.target.value)}
-                    />
+                {/* Search box for KFA text search */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Ketik nama obat standar KFA..."
+                    className="pl-9 h-10 rounded-none border-neutral-300 dark:border-neutral-700"
+                    value={kfaSearchQuery}
+                    onChange={(e) => handleSearchKFA(e.target.value)}
+                  />
 
-                    {/* Search Results Dropdown/List */}
-                    {kfaSearchResults.length > 0 && (
-                      <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg max-h-60 overflow-y-auto">
-                        {kfaSearchResults.map((kfa, idx) => (
-                          <button
-                            key={`${kfa.kfa_code}-${idx}`}
-                            type="button"
-                            className="w-full text-left px-4 py-3 hover:bg-muted text-sm border-b last:border-0 transition-colors"
-                            onClick={() => handleSelectKFA(kfa)}
-                          >
-                            <p className="font-semibold text-primary">{kfa.name}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              Kode: <span className="font-mono">{kfa.kfa_code}</span> {kfa.manufacturer && `| Produsen: ${kfa.manufacturer}`}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
+                  {kfaSearchResults.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 border border-neutral-300 dark:border-neutral-700 bg-popover shadow-md max-h-60 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+                      {kfaSearchResults.map((kfa, idx) => (
+                        <button
+                          key={`${kfa.kfa_code}-${idx}`}
+                          type="button"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-800/70 transition-colors"
+                          onClick={() => handleSelectKFA(kfa)}
+                        >
+                          <p className="text-sm font-semibold text-foreground leading-snug">{kfa.name}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+                            {kfa.kfa_code}
+                            {kfa.manufacturer ? ` · ${kfa.manufacturer}` : ""}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-2">
+                  <Input
+                    id="kfa-code"
+                    placeholder="Atau masukkan Kode KFA langsung (contoh: 93001295)"
+                    value={newMapping.kfa_code}
+                    onChange={(e) => setNewMapping({ ...newMapping, kfa_code: e.target.value })}
+                    className="flex-1 h-9 rounded-none font-mono text-xs border-neutral-300 dark:border-neutral-700"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-3 rounded-none text-xs font-semibold shrink-0"
+                    onClick={() => handleLookupKFAByCode(newMapping.kfa_code)}
+                    disabled={!newMapping.kfa_code || newMapping.kfa_code.length < 5 || lookingUpKFA}
+                  >
+                    {lookingUpKFA ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5 mr-1.5" />
                     )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Input
-                      id="kfa-code"
-                      placeholder="Atau masukkan Kode KFA langsung: 93001295"
-                      value={newMapping.kfa_code}
-                      onChange={(e) => setNewMapping({ ...newMapping, kfa_code: e.target.value })}
-                      className="flex-1 font-mono"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => handleLookupKFAByCode(newMapping.kfa_code)}
-                      disabled={!newMapping.kfa_code || newMapping.kfa_code.length < 5 || lookingUpKFA}
-                    >
-                      {lookingUpKFA ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        <Search className="h-4 w-4 mr-2" />
-                      )}
-                      Lookup Kode
-                    </Button>
-                  </div>
+                    Lookup Kode
+                  </Button>
                 </div>
 
                 {/* Selected KFA Display */}
                 {newMapping.kfa_name && (
-                  <div className="p-4 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900 rounded-lg animate-in fade-in slide-in-from-top-2">
-                    <div className="flex items-center gap-2 mb-3">
-                      <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-500" />
-                      <span className="font-semibold text-green-800 dark:text-green-400">Data KFA Terpilih</span>
+                  <div className="border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-emerald-600 bg-neutral-50/50 dark:bg-neutral-900/40 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle className="h-4 w-4 text-emerald-600" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          KFA Terpilih
+                        </span>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {newMapping.kfa_code}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Nama KFA</p>
-                        <p className="font-medium">{newMapping.kfa_name}</p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                      <div className="col-span-2">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Nama KFA</p>
+                        <p className="font-semibold text-foreground mt-0.5">{newMapping.kfa_name}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Bentuk Sediaan</p>
-                        <p className="font-medium">{newMapping.kfa_form || "-"}</p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Bentuk Sediaan</p>
+                        <p className="font-medium text-foreground mt-0.5">{newMapping.kfa_form || "—"}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Pabrikan</p>
-                        <p className="font-medium">{newMapping.kfa_manufacturer || "-"}</p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Pabrikan</p>
+                        <p className="font-medium text-foreground mt-0.5">{newMapping.kfa_manufacturer || "—"}</p>
                       </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">Izin Edar (Farmalkes)</p>
-                        <p className="font-medium">{newMapping.kfa_farmalkes || "-"}</p>
+                      <div className="col-span-2">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Izin Edar (Farmalkes)</p>
+                        <p className="font-mono text-foreground mt-0.5">{newMapping.kfa_farmalkes || "—"}</p>
                       </div>
                     </div>
                   </div>
                 )}
+              </section>
 
-                {/* Notes */}
-                <div className="space-y-2 pt-2">
-                  <Label htmlFor="kfa-notes">Catatan (opsional)</Label>
-                  <Input
-                    id="kfa-notes"
-                    placeholder="Catatan tambahan untuk tim farmasi..."
-                    value={newMapping.notes}
-                    onChange={(e) => setNewMapping({ ...newMapping, notes: e.target.value })}
-                  />
-                </div>
-              </div>
+              {/* 03 · Catatan */}
+              <section className="space-y-2">
+                <Label htmlFor="kfa-notes" className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  03 · Catatan (Opsional)
+                </Label>
+                <Input
+                  id="kfa-notes"
+                  placeholder="Catatan tambahan untuk tim farmasi..."
+                  className="h-9 rounded-none text-xs border-neutral-300 dark:border-neutral-700"
+                  value={newMapping.notes}
+                  onChange={(e) => setNewMapping({ ...newMapping, notes: e.target.value })}
+                />
+              </section>
             </div>
           )}
 
-          <div className="pt-4 border-t flex justify-end gap-3 mt-auto">
-            <Button variant="outline" onClick={() => setMappingDialogOpen(false)}>
+          <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-neutral-800 bg-background flex items-center justify-end gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-4 rounded-none text-xs font-semibold"
+              onClick={() => setMappingDialogOpen(false)}
+            >
               Batal
             </Button>
             <Button
+              size="sm"
+              className="h-9 px-5 rounded-none text-xs font-semibold"
               onClick={handleCreateMapping}
               disabled={!newMapping.kfa_code || !newMapping.kfa_name || savingMapping}
-              className="min-w-[150px]"
             >
               {savingMapping ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
               ) : (
-                <Check className="h-4 w-4 mr-2" />
+                <Check className="h-3.5 w-3.5 mr-1.5" />
               )}
               Simpan Mapping
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

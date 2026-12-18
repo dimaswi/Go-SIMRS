@@ -133,19 +133,22 @@ export function EmptyResult({
   message: string;
 }) {
   return (
-    <div className="w-full rounded-md border border-dashed border-neutral-200 dark:border-neutral-800 bg-muted/10 px-4 py-6 text-center">
-      <p className="text-xs font-medium text-foreground">{title}</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">{message}</p>
+    <div className="w-full border border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/20 px-4 py-8 text-center">
+      <p className="text-xs font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{message}</p>
     </div>
   );
 }
 
 export function ResultCards({ entries }: { entries: Array<[string, unknown]> }) {
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="border border-neutral-200 dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-background">
       {entries.map(([key, value]) => (
-        <div key={key} className="rounded-lg border bg-background px-3 py-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        <div
+          key={key}
+          className="px-3.5 py-2.5 border-b border-r border-neutral-200 dark:border-neutral-800 -mb-px -mr-px"
+        >
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
             {toHumanLabel(key)}
           </p>
           <p className="mt-1 break-words text-xs font-medium text-foreground">
@@ -266,9 +269,9 @@ export function ToolWorkspace({
   resultMeta?: ReactNode;
 }) {
   return (
-    <section className="w-full max-w-full min-w-0 space-y-3">
-      <div className="w-full max-w-full rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 p-2.5 sm:p-3">
-        <div className="flex flex-wrap items-end justify-between gap-2.5 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
+    <section className="w-full max-w-full min-w-0 space-y-4">
+      <div className="w-full max-w-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 p-3.5">
+        <div className="flex flex-wrap items-end justify-between gap-3 [&_label]:font-mono [&_label]:text-[10px] [&_label]:uppercase [&_label]:tracking-wider [&_label]:font-semibold [&_label]:text-neutral-500 [&_input]:h-8 [&_input]:text-xs [&_input]:rounded-none [&_input]:bg-background [&_button]:rounded-none [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs [&_button[role=combobox]]:rounded-none [&_button[role=combobox]]:bg-background">
           <div className="min-w-0 flex-1">{form}</div>
           {resultMeta && <div className="flex shrink-0 items-center gap-2">{resultMeta}</div>}
         </div>

@@ -1,18 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { PageShell, PageHeader, PageContent, PageToolbar } from "@/components/layout/page-shell";
-
+import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Select,
   SelectContent,
@@ -23,18 +21,20 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { setPageTitle } from "@/lib/page-title";
 import {
-  Loader2,
   RefreshCw,
   CheckCircle,
   XCircle,
   Clock,
-  Eye,
   FileText,
   Search,
+  X,
+  Copy,
+  Check,
+  ArrowUpRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 interface SyncLog {
   id: number;
@@ -54,133 +54,161 @@ interface SyncLog {
   created_at: string;
 }
 
+function getMethodStyle(method: string): string {
+  switch (method.toUpperCase()) {
+    case "GET":
+      return "border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300";
+    case "POST":
+      return "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300";
+    case "PUT":
+    case "PATCH":
+      return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+    case "DELETE":
+      return "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300";
+    default:
+      return "border-neutral-300 bg-neutral-100 text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300";
+  }
+}
+
+function formatDate(dateStr: string): string {
+  if (!dateStr) return "—";
+  try {
+    return new Date(dateStr).toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatJSON(jsonStr: string): string {
+  if (!jsonStr) return "";
+  try {
+    return JSON.stringify(JSON.parse(jsonStr), null, 2);
+  } catch {
+    return jsonStr;
+  }
+}
+
 export default function SatuSehatLogsPage() {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<SyncLog[]>([]);
   const [selectedLog, setSelectedLog] = useState<SyncLog | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"req" | "res" | null>(null);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "success" | "failed" | "timeout">("all");
   const [methodFilter, setMethodFilter] = useState<string>("all");
-  const [searchEndpoint, setSearchEndpoint] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [limit, setLimit] = useState("100");
 
   useEffect(() => {
-    loadLogs();
+    setPageTitle("Log SatuSehat");
   }, []);
 
-  const loadLogs = async () => {
+  useEffect(() => {
+    loadLogs(limit);
+  }, [limit]);
+
+  const loadLogs = async (reqLimit = limit) => {
     setLoading(true);
     try {
-      const response = await api.get<{ data: SyncLog[] }>('/integrations/sync-logs', {
+      const response = await api.get<{ data: SyncLog[] }>("/integrations/sync-logs", {
         params: {
-          integration: 'satusehat',
-          limit: parseInt(limit),
-        }
+          integration: "satusehat",
+          limit: parseInt(reqLimit, 10),
+        },
       });
       setLogs(response.data.data || []);
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Gagal memuat log",
+        title: "Gagal",
+        description: "Gagal memuat log SatuSehat.",
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "-";
+  const handleCopy = async (text: string, key: "req" | "res") => {
     try {
-      const date = new Date(dateStr);
-      return date.toLocaleString("id-ID", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
+      await navigator.clipboard.writeText(text || "");
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Gagal",
+        description: "Tidak dapat menyalin ke clipboard.",
       });
-    } catch {
-      return dateStr;
     }
   };
 
-  const viewLogDetail = (log: SyncLog) => {
-    setSelectedLog(log);
-    setDetailOpen(true);
-  };
+  const stats = useMemo(() => {
+    const total = logs.length;
+    const success = logs.filter((l) => l.status === "success").length;
+    const failed = logs.filter((l) => l.status === "failed").length;
+    const timeout = logs.filter((l) => l.status === "timeout").length;
+    const avgDuration =
+      total > 0 ? Math.round(logs.reduce((sum, l) => sum + (l.duration_ms || 0), 0) / total) : 0;
+    const successRate = total > 0 ? Math.round((success / total) * 100) : 0;
+    return { total, success, failed, timeout, avgDuration, successRate };
+  }, [logs]);
 
-  const formatJSON = (jsonStr: string) => {
-    if (!jsonStr) return "";
-    try {
-      const parsed = JSON.parse(jsonStr);
-      return JSON.stringify(parsed, null, 2);
-    } catch {
-      return jsonStr;
-    }
-  };
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return logs.filter((log) => {
+      if (statusFilter !== "all" && log.status !== statusFilter) return false;
+      if (methodFilter !== "all" && log.method.toUpperCase() !== methodFilter) return false;
+      if (q) {
+        const hitEndpoint = log.endpoint?.toLowerCase().includes(q);
+        const hitError = log.error_message?.toLowerCase().includes(q);
+        const hitCode = String(log.response_code || "").includes(q);
+        if (!hitEndpoint && !hitError && !hitCode) return false;
+      }
+      return true;
+    });
+  }, [logs, statusFilter, methodFilter, searchQuery]);
 
-  const getMethodColor = (method: string) => {
-    switch (method.toUpperCase()) {
-      case "GET":
-        return "bg-blue-100 text-blue-800";
-      case "POST":
-        return "bg-green-100 text-green-800";
-      case "PUT":
-        return "bg-yellow-100 text-yellow-800";
-      case "DELETE":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusIcon = (status: string, responseCode: number) => {
-    if (status === "success" && responseCode >= 200 && responseCode < 300) {
-      return <CheckCircle className="h-4 w-4 text-green-500" />;
-    }
-    if (status === "timeout") {
-      return <Clock className="h-4 w-4 text-yellow-500" />;
-    }
-    return <XCircle className="h-4 w-4 text-red-500" />;
-  };
-
-  // Filter logs
-  const filteredLogs = logs.filter(log => {
-    if (statusFilter !== "all" && log.status !== statusFilter) return false;
-    if (methodFilter !== "all" && log.method.toUpperCase() !== methodFilter) return false;
-    if (searchEndpoint && !log.endpoint.toLowerCase().includes(searchEndpoint.toLowerCase())) return false;
-    return true;
-  });
-
-  // Column definitions for DataTable
   const columns: ColumnDef<SyncLog>[] = [
     {
       accessorKey: "request_at",
       header: "Waktu",
       cell: ({ row }) => (
-        <span className="text-xs">{formatDate(row.original.request_at)}</span>
+        <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
+          {formatDate(row.original.request_at)}
+        </span>
       ),
     },
     {
       accessorKey: "method",
       header: "Method",
       cell: ({ row }) => (
-        <Badge className={cn("font-mono", getMethodColor(row.original.method))}>
+        <span
+          className={`inline-block font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border ${getMethodStyle(
+            row.original.method
+          )}`}
+        >
           {row.original.method}
-        </Badge>
+        </span>
       ),
     },
     {
       accessorKey: "endpoint",
       header: "Endpoint",
       cell: ({ row }) => (
-        <span className="font-mono text-xs max-w-[300px] truncate block">
+        <span
+          className="font-mono text-xs text-foreground max-w-[320px] truncate block"
+          title={row.original.endpoint}
+        >
           {row.original.endpoint}
         </span>
       ),
@@ -188,250 +216,434 @@ export default function SatuSehatLogsPage() {
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1">
-          {getStatusIcon(row.original.status, row.original.response_code)}
-          <span className="text-xs capitalize">{row.original.status}</span>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "response_code",
-      header: "Code",
-      cell: ({ row }) => (
-        <Badge variant={row.original.response_code >= 200 && row.original.response_code < 300 ? "outline" : "destructive"}>
-          {row.original.response_code || "-"}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const { status, response_code } = row.original;
+        const ok = status === "success" && response_code >= 200 && response_code < 300;
+        const isTimeout = status === "timeout";
+        return (
+          <span
+            className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold ${
+              ok
+                ? "text-emerald-700 dark:text-emerald-400"
+                : isTimeout
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-red-600 dark:text-red-400"
+            }`}
+          >
+            {ok ? (
+              <CheckCircle className="h-3.5 w-3.5" />
+            ) : isTimeout ? (
+              <Clock className="h-3.5 w-3.5" />
+            ) : (
+              <XCircle className="h-3.5 w-3.5" />
+            )}
+            <span>{response_code || status.toUpperCase()}</span>
+          </span>
+        );
+      },
     },
     {
       accessorKey: "duration_ms",
       header: "Durasi",
-      cell: ({ row }) => (
-        <span className="text-xs">{row.original.duration_ms}ms</span>
-      ),
+      cell: ({ row }) => {
+        const ms = row.original.duration_ms || 0;
+        return (
+          <span
+            className={`font-mono text-[11px] tabular-nums ${
+              ms >= 1500
+                ? "text-red-600 dark:text-red-400 font-semibold"
+                : ms >= 700
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-muted-foreground"
+            }`}
+          >
+            {ms}ms
+          </span>
+        );
+      },
     },
     {
       accessorKey: "error_message",
-      header: "Error",
+      header: "Keterangan",
       cell: ({ row }) => (
-        <span className="text-xs text-red-600 max-w-[150px] truncate block">
-          {row.original.error_message || "-"}
+        <span
+          className={`text-xs max-w-[180px] truncate block ${
+            row.original.error_message
+              ? "text-red-600 dark:text-red-400"
+              : "text-muted-foreground"
+          }`}
+          title={row.original.error_message || ""}
+        >
+          {row.original.error_message || "—"}
         </span>
       ),
     },
     {
       id: "actions",
-      header: () => <div className="text-right">Aksi</div>,
+      header: () => <div className="text-right">Inspeksi</div>,
       cell: ({ row }) => (
         <div className="text-right">
-          <Button variant="ghost" size="icon" onClick={() => viewLogDetail(row.original)}>
-            <Eye className="h-4 w-4" />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 rounded-none px-2.5 text-[11px] font-semibold"
+            onClick={() => setSelectedLog(row.original)}
+          >
+            Detail
+            <ArrowUpRight className="h-3 w-3 ml-1" />
           </Button>
         </div>
       ),
     },
   ];
 
-  // Stats
-  const stats = {
-    total: logs.length,
-    success: logs.filter(l => l.status === "success").length,
-    failed: logs.filter(l => l.status === "failed").length,
-    avgDuration: logs.length > 0
-      ? Math.round(logs.reduce((sum, l) => sum + l.duration_ms, 0) / logs.length)
-      : 0,
-  };
-
-  if (loading && logs.length === 0) {
-    return (
-      <PageShell>
-        <PageContent className="flex items-center justify-center h-[50vh]">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </PageContent>
-      </PageShell>
-    );
-  }
-
   return (
     <PageShell>
       <PageHeader
         title="Log Request SatuSehat"
-        description="Pantau seluruh request integrasi ke platform SatuSehat Kemenkes"
+        description="Riwayat transaksi API FHIR ke platform SatuSehat Kemenkes"
         icon={FileText}
         actions={
-          <Button variant="outline" size="sm" className="rounded-none h-8 px-3 text-xs font-semibold shadow-none" onClick={loadLogs} disabled={loading}>
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-            )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-none h-8 px-3 text-xs font-semibold shadow-none"
+            onClick={() => loadLogs(limit)}
+            disabled={loading}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         }
       />
+
       <PageContent noPadding className="space-y-0">
-        <div className="grid grid-cols-2 xl:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800">
-          <div className="bg-white dark:bg-neutral-950 p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Total Request</p>
-            <div className="mt-1 font-mono text-lg font-bold leading-none text-neutral-900 dark:text-white">{stats.total}</div>
-            <p className="mt-1 font-mono text-[11px] text-neutral-500">Semua request yang tercatat</p>
+        {/* Metric Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y lg:divide-y-0 divide-x divide-neutral-200 dark:divide-neutral-800 bg-background">
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+              Total Request
+            </p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground leading-none">
+              {stats.total}
+            </p>
           </div>
-          <div className="bg-white dark:bg-neutral-950 p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Sukses</p>
-            <div className="mt-1 font-mono text-lg font-bold leading-none text-green-600">{stats.success}</div>
-            <p className="mt-1 font-mono text-[11px] text-neutral-500">Request dengan respons berhasil</p>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+              Sukses
+            </p>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400 leading-none">
+                {stats.success}
+              </span>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {stats.successRate}%
+              </span>
+            </div>
           </div>
-          <div className="bg-white dark:bg-neutral-950 p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Gagal</p>
-            <div className="mt-1 font-mono text-lg font-bold leading-none text-red-600">{stats.failed}</div>
-            <p className="mt-1 font-mono text-[11px] text-neutral-500">Request yang perlu ditinjau</p>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+              Gagal / Timeout
+            </p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-red-600 dark:text-red-400 leading-none">
+              {stats.failed + stats.timeout}
+            </p>
           </div>
-          <div className="bg-white dark:bg-neutral-950 p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Rata-rata Durasi</p>
-            <div className="mt-1 font-mono text-lg font-bold leading-none text-neutral-900 dark:text-white">{stats.avgDuration}ms</div>
-            <p className="mt-1 font-mono text-[11px] text-neutral-500">Respons rata-rata dari API</p>
+          <div className="px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+              Rata-rata Durasi
+            </p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground leading-none">
+              {stats.avgDuration}ms
+            </p>
           </div>
         </div>
 
-        <PageToolbar className="justify-between">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-            <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+        {/* Unified Filter Bar */}
+        <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Quick Status Pills */}
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {(
+              [
+                { id: "all", label: "Semua", count: stats.total },
+                { id: "success", label: "Sukses", count: stats.success },
+                { id: "failed", label: "Gagal", count: stats.failed },
+                { id: "timeout", label: "Timeout", count: stats.timeout },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`h-8 px-2.5 text-xs font-semibold transition-colors flex items-center gap-1.5 border shrink-0 ${
+                    active
+                      ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
+                      : "border-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      active ? "opacity-80" : "text-neutral-400"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search + Method + Limit */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 sm:flex-none sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400" />
               <Input
-                placeholder="Cari endpoint..."
-                value={searchEndpoint}
-                onChange={(e) => setSearchEndpoint(e.target.value)}
-                className="pl-8 h-8 rounded-none text-xs bg-white dark:bg-neutral-950"
+                placeholder="Cari endpoint, kode, atau error..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 pr-7 h-8 rounded-none text-xs bg-background border-neutral-300 dark:border-neutral-700"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[125px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent className="rounded-none">
-                <SelectItem value="all">Semua Status</SelectItem>
-                <SelectItem value="success">Sukses</SelectItem>
-                <SelectItem value="failed">Gagal</SelectItem>
-                <SelectItem value="timeout">Timeout</SelectItem>
-              </SelectContent>
-            </Select>
+
             <Select value={methodFilter} onValueChange={setMethodFilter}>
-              <SelectTrigger className="w-[100px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+              <SelectTrigger className="w-[100px] h-8 rounded-none text-xs bg-background">
                 <SelectValue placeholder="Method" />
               </SelectTrigger>
               <SelectContent className="rounded-none">
-                <SelectItem value="all">Method</SelectItem>
+                <SelectItem value="all">Semua</SelectItem>
                 <SelectItem value="GET">GET</SelectItem>
                 <SelectItem value="POST">POST</SelectItem>
                 <SelectItem value="PUT">PUT</SelectItem>
                 <SelectItem value="DELETE">DELETE</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Select value={limit} onValueChange={(v) => { setLimit(v); }}>
-              <SelectTrigger className="w-[85px] h-8 rounded-none text-xs bg-white dark:bg-neutral-950">
+
+            <Select value={limit} onValueChange={setLimit}>
+              <SelectTrigger className="w-[95px] h-8 rounded-none text-xs bg-background font-mono">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-none">
-                <SelectItem value="50">50</SelectItem>
-                <SelectItem value="100">100</SelectItem>
-                <SelectItem value="200">200</SelectItem>
-                <SelectItem value="500">500</SelectItem>
+                <SelectItem value="50">50 log</SelectItem>
+                <SelectItem value="100">100 log</SelectItem>
+                <SelectItem value="200">200 log</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" className="h-8 rounded-none text-xs px-3 bg-white dark:bg-neutral-950 shadow-none" onClick={loadLogs}>
-              <Search className="h-3.5 w-3.5 mr-1.5" />
-              Terapkan
-            </Button>
           </div>
-        </PageToolbar>
+        </div>
 
         <DataTable
           columns={columns}
           data={filteredLogs}
+          loading={loading}
           pageSize={15}
           tableId="satusehat-logs"
           showSearch={false}
         />
       </PageContent>
 
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Detail Log #{selectedLog?.id}
-            </DialogTitle>
-            <DialogDescription className="flex items-center gap-4">
-              <Badge className={cn("font-mono", getMethodColor(selectedLog?.method || ""))}>
-                {selectedLog?.method}
-              </Badge>
-              <span className="font-mono text-sm">{selectedLog?.endpoint}</span>
-            </DialogDescription>
-          </DialogHeader>
+      {/* Log Inspector Drawer */}
+      <Sheet open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:w-[720px] sm:max-w-[720px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        >
+          {selectedLog && (
+            <div
+              className={`h-1 w-full shrink-0 ${
+                selectedLog.status === "success"
+                  ? "bg-emerald-600"
+                  : selectedLog.status === "timeout"
+                    ? "bg-amber-500"
+                    : "bg-red-600"
+              }`}
+            />
+          )}
+
+          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1.5 text-left shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                SATUSEHAT · INSPEKTOR LOG
+              </span>
+              {selectedLog?.method && (
+                <span
+                  className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border ${getMethodStyle(
+                    selectedLog.method
+                  )}`}
+                >
+                  {selectedLog.method}
+                </span>
+              )}
+            </div>
+            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+              Log #{selectedLog?.id}
+            </SheetTitle>
+            <SheetDescription className="font-mono text-xs text-muted-foreground break-all">
+              {selectedLog?.endpoint}
+            </SheetDescription>
+          </SheetHeader>
 
           {selectedLog && (
-            <div className="space-y-4">
-              {/* Meta Info */}
-              <div className="grid grid-cols-4 gap-4 p-4 bg-muted/30 rounded-lg text-sm">
-                <div>
-                  <p className="text-muted-foreground text-xs">Waktu Request</p>
-                  <p className="font-medium">{formatDate(selectedLog.request_at)}</p>
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+              {/* Metadata Matrix */}
+              <div className="border border-neutral-200 dark:border-neutral-800 grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-neutral-200 dark:divide-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/30 text-xs">
+                <div className="p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+                    Waktu
+                  </p>
+                  <p className="font-mono text-[11px] font-medium text-foreground mt-1">
+                    {formatDate(selectedLog.request_at)}
+                  </p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground text-xs">Status</p>
-                  <div className="flex items-center gap-2">
-                    {getStatusIcon(selectedLog.status, selectedLog.response_code)}
-                    <span className="font-medium capitalize">{selectedLog.status}</span>
-                  </div>
+                <div className="p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+                    Status
+                  </p>
+                  <p
+                    className={`font-mono text-xs font-semibold uppercase mt-1 ${
+                      selectedLog.status === "success"
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : selectedLog.status === "timeout"
+                          ? "text-amber-700 dark:text-amber-400"
+                          : "text-red-600 dark:text-red-400"
+                    }`}
+                  >
+                    {selectedLog.status}
+                  </p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground text-xs">Response Code</p>
-                  <Badge variant={selectedLog.response_code >= 200 && selectedLog.response_code < 300 ? "outline" : "destructive"}>
-                    {selectedLog.response_code}
-                  </Badge>
+                <div className="p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+                    HTTP Code
+                  </p>
+                  <p
+                    className={`font-mono text-xs font-semibold mt-1 ${
+                      selectedLog.response_code >= 200 && selectedLog.response_code < 300
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-red-600 dark:text-red-400"
+                    }`}
+                  >
+                    {selectedLog.response_code || "—"}
+                  </p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground text-xs">Durasi</p>
-                  <p className="font-medium">{selectedLog.duration_ms}ms</p>
+                <div className="p-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+                    Durasi
+                  </p>
+                  <p className="font-mono text-xs font-semibold tabular-nums text-foreground mt-1">
+                    {selectedLog.duration_ms}ms
+                  </p>
                 </div>
               </div>
 
-              {/* Error Message */}
+              {/* Error Banner */}
               {selectedLog.error_message && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-xs text-red-600 font-medium mb-1">Error Message:</p>
-                  <p className="text-sm text-red-800">{selectedLog.error_message}</p>
+                <div className="border border-red-200 dark:border-red-900 border-l-2 border-l-red-600 bg-red-50/40 dark:bg-red-950/20 px-4 py-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-red-700 dark:text-red-400 mb-1">
+                    Pesan Error
+                  </p>
+                  <p className="text-xs text-red-800 dark:text-red-300 break-words">
+                    {selectedLog.error_message}
+                  </p>
                 </div>
               )}
 
-              {/* Request/Response Tabs */}
-              <Tabs defaultValue="request">
-                <TabsList>
-                  <TabsTrigger value="request">Request Body</TabsTrigger>
-                  <TabsTrigger value="response">Response Body</TabsTrigger>
-                </TabsList>
-                <TabsContent value="request">
-                  <ScrollArea className="h-[300px] rounded-md border">
-                    <pre className="p-4 text-xs font-mono whitespace-pre-wrap bg-slate-950 text-slate-50">
-                      {formatJSON(selectedLog.request_body) || "(kosong)"}
+              {/* Payload Tabs */}
+              <Tabs defaultValue="response" className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <TabsList className="rounded-none h-8 p-0.5 bg-neutral-100 dark:bg-neutral-900">
+                    <TabsTrigger value="response" className="rounded-none text-xs font-semibold h-7">
+                      Response Body
+                    </TabsTrigger>
+                    <TabsTrigger value="request" className="rounded-none text-xs font-semibold h-7">
+                      Request Body
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+
+                <TabsContent value="response" className="mt-0 space-y-2">
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none px-2.5 text-[11px] font-mono"
+                      onClick={() => handleCopy(formatJSON(selectedLog.response_body), "res")}
+                    >
+                      {copiedKey === "res" ? (
+                        <>
+                          <Check className="h-3 w-3 mr-1 text-emerald-600" />
+                          Tersalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 mr-1" />
+                          Salin JSON
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <ScrollArea className="h-[420px] border border-neutral-800 bg-neutral-950">
+                    <pre className="p-4 text-[11px] leading-relaxed font-mono whitespace-pre-wrap break-all text-neutral-100">
+                      {formatJSON(selectedLog.response_body) || "(kosong)"}
                     </pre>
                   </ScrollArea>
                 </TabsContent>
-                <TabsContent value="response">
-                  <ScrollArea className="h-[300px] rounded-md border">
-                    <pre className="p-4 text-xs font-mono whitespace-pre-wrap bg-slate-950 text-slate-50">
-                      {formatJSON(selectedLog.response_body) || "(kosong)"}
+
+                <TabsContent value="request" className="mt-0 space-y-2">
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none px-2.5 text-[11px] font-mono"
+                      onClick={() => handleCopy(formatJSON(selectedLog.request_body), "req")}
+                    >
+                      {copiedKey === "req" ? (
+                        <>
+                          <Check className="h-3 w-3 mr-1 text-emerald-600" />
+                          Tersalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 mr-1" />
+                          Salin JSON
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <ScrollArea className="h-[420px] border border-neutral-800 bg-neutral-950">
+                    <pre className="p-4 text-[11px] leading-relaxed font-mono whitespace-pre-wrap break-all text-neutral-100">
+                      {formatJSON(selectedLog.request_body) || "(kosong)"}
                     </pre>
                   </ScrollArea>
                 </TabsContent>
               </Tabs>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+
+          <div className="px-6 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-background flex justify-end shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-none px-4 text-xs font-semibold"
+              onClick={() => setSelectedLog(null)}
+            >
+              Tutup
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </PageShell>
   );
 }

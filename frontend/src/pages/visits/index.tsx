@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
+import { TableRowsSkeleton } from "@/components/ui/page-skeleton";
 import { DataTable } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { PharmacyReview } from "@/components/medical-record/pharmacy-review";
@@ -1084,26 +1085,32 @@ export default function VisitsIndex() {
         </div>
       )}
       <PageContent noPadding className="relative">
-        {loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-[1px]">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
+        {loading && visits.length === 0 ? (
+          <TableRowsSkeleton rows={8} columns={6} />
+        ) : (
+          <>
+            {loading && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-[1px]">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            )}
+            <DataTable
+              columns={columns}
+              data={visits}
+              searchPlaceholder="Cari nomor RM, nama pasien, nomor kunjungan..."
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              pageIndex={pageIndex}
+              onPageIndexChange={setPageIndex}
+              manualPagination
+              totalRows={totalRows}
+              globalFilterValue={searchInput}
+              onGlobalFilterValueChange={setSearchInput}
+              tableId={`visits-${activeTab}`}
+              hideRowCount
+            />
+          </>
         )}
-        <DataTable
-          columns={columns}
-          data={visits}
-          searchPlaceholder="Cari nomor RM, nama pasien, nomor kunjungan..."
-          pageSize={pageSize}
-          onPageSizeChange={setPageSize}
-          pageIndex={pageIndex}
-          onPageIndexChange={setPageIndex}
-          manualPagination
-          totalRows={totalRows}
-          globalFilterValue={searchInput}
-          onGlobalFilterValueChange={setSearchInput}
-          tableId={`visits-${activeTab}`}
-          hideRowCount
-        />
       </PageContent>
 
       <AlertDialog

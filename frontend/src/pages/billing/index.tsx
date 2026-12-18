@@ -499,18 +499,13 @@ export default function BillingIndex() {
       </PageToolbar>
 
       <PageContent noPadding>
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          <DataTable
-            columns={billingColumns}
-            data={filtered}
-            searchPlaceholder="Cari antrian, pasien, No. RM, no. registrasi, atau no. billing..."
-            hideRowCount
-          />
-        )}
+        <DataTable
+          columns={billingColumns}
+          data={filtered}
+          loading={loading}
+          searchPlaceholder="Cari antrian, pasien, No. RM, no. registrasi, atau no. billing..."
+          hideRowCount
+        />
       </PageContent>
     </PageShell>
   );

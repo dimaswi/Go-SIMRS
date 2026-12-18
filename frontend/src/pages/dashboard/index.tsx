@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useAuthStore } from '@/lib/store';
 import { dashboardApi, type DashboardCharts, type DashboardStats, type DashboardSummary, type BedMonitoringData } from '@/lib/api';
+import { DashboardSkeleton } from '@/components/ui/page-skeleton';
 import {
   Activity,
   ArrowDownRight,
@@ -22,7 +23,6 @@ import {
   HeartPulse,
   Hotel,
   LayoutGrid,
-  Loader2,
   Pill,
   Receipt,
   RefreshCw,
@@ -819,11 +819,7 @@ export default function DashboardPage() {
   const visibleSections = dashboardSections.filter((section) => canShowSection(section.permissions));
 
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (

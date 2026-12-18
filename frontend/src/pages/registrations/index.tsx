@@ -1784,6 +1784,7 @@ export default function RegistrationIndex() {
           <DataTable
             columns={admissionColumns}
             data={admissionRequests}
+            loading={loading}
             searchPlaceholder="Cari no. request, nama pasien, atau RM..."
             pageSize={admPageSize}
             onPageSizeChange={setAdmPageSize}
@@ -1800,6 +1801,7 @@ export default function RegistrationIndex() {
           <DataTable
             columns={columns}
             data={registrations}
+            loading={loading}
             searchPlaceholder="Cari no. registrasi, nama pasien, atau no. RM..."
             pageSize={regPageSize}
             onPageSizeChange={setRegPageSize}
