@@ -139,7 +139,7 @@ export default function SPRIMonitoringPage() {
       if (sourceMode === "simrs") {
         const params: Record<string, string | number> = {
           status: statusFilter,
-          limit: 500,
+          limit: 200,
         };
         if (dateType === "kontrol") {
           if (dateFrom) params.tgl_kontrol_from = dateFrom;

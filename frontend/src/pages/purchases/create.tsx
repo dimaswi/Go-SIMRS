@@ -74,7 +74,7 @@ export default function PurchaseCreate() {
     setLoading(true);
     try {
       const [roomsRes, suppliersRes] = await Promise.all([
-        api.get("/rooms", { params: { limit: 500 } }),
+        api.get("/rooms", { params: { limit: 500, lite: true } }),
         suppliersApi.getAllActive(),
       ]);
 

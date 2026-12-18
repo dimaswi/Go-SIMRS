@@ -167,7 +167,7 @@ export default function RujukanMonitoringPage() {
     setLoading(true);
     try {
       if (sourceMode === "simrs") {
-        const params: Record<string, string | number> = { status: statusFilter, limit: 500 };
+        const params: Record<string, string | number> = { status: statusFilter, limit: 200 };
         if (dateType === "rencana") {
           if (dateFrom) params.tgl_rencana_from = dateFrom;
           if (dateTo) params.tgl_rencana_to = dateTo;

@@ -70,7 +70,7 @@ export interface FluidBalance {
   updated_at: string;
   visit_id: number;
   record_date: string;
-  shift_type: string;
+  shift_type?: string;
   // Intake
   oral_drink: number;
   oral_food: number;
@@ -118,7 +118,7 @@ export interface FluidBalance {
 
 export interface CreateFluidBalanceInput {
   record_date: string;
-  shift_type: string;
+  shift_type?: string;
   oral_drink?: number;
   oral_food?: number;
   oral_medicine?: number;

@@ -2,9 +2,23 @@ package routes
 
 import (
 	"starter/backend/middleware"
+	billingRoutes "starter/backend/routes/billing"
+	bpjsRoutes "starter/backend/routes/bpjs"
+	clinicalRoutes "starter/backend/routes/clinical"
+	eklaimRoutes "starter/backend/routes/eklaim"
+	masterRoutes "starter/backend/routes/master"
+	pharmacyRoutes "starter/backend/routes/pharmacy"
+	printRoutes "starter/backend/routes/print"
+	reportRoutes "starter/backend/routes/reports"
+	systemRoutes "starter/backend/routes/system"
 
 	"github.com/gin-gonic/gin"
 )
+
+// SetupPublicQueueRoutes delegates public queue/display routes to the clinical routes module.
+func SetupPublicQueueRoutes(r *gin.Engine) {
+	clinicalRoutes.SetupPublicQueueRoutes(r)
+}
 
 // SetupRoutes configures all application routes
 func SetupRoutes(r *gin.Engine) {
@@ -12,151 +26,102 @@ func SetupRoutes(r *gin.Engine) {
 	api := r.Group("/api")
 	{
 		// Auth routes (public)
-		setupAuthRoutes(api)
+		systemRoutes.SetupAuthRoutes(api)
 
 		// Settings (public read)
-		setupPublicSettingsRoutes(api)
-
-
+		systemRoutes.SetupPublicSettingsRoutes(api)
 
 		// Protected routes
 		protected := api.Group("")
 		protected.Use(middleware.AuthMiddleware())
 		{
 			// Settings (protected write)
-			setupProtectedSettingsRoutes(protected)
+			systemRoutes.SetupProtectedSettingsRoutes(protected)
 
 			// User management
-			setupUserRoutes(protected)
-			setupRoleRoutes(protected)
-			setupPermissionRoutes(protected)
+			systemRoutes.SetupUserRoutes(protected)
+			systemRoutes.SetupRoleRoutes(protected)
+			systemRoutes.SetupPermissionRoutes(protected)
 
-			// Employee management
-			setupEmployeeRoutes(protected)
+			// Master Data & Reference management
+			masterRoutes.SetupEmployeeRoutes(protected)
+			masterRoutes.SetupRegionRoutes(protected)
+			masterRoutes.SetupMasterDataRoutes(protected)
+			masterRoutes.SetupPPKRoutes(protected)
+			masterRoutes.SetupCounterRoutes(protected)
+			masterRoutes.SetupRoomRoutes(protected)
+			masterRoutes.SetupProcedureRoutes(protected)
+			masterRoutes.SetupPatientRoutes(protected)
+			masterRoutes.SetupInventoryRoutes(protected)
+			masterRoutes.SetupRoomInventoryRoutes(protected)
+			masterRoutes.SetupNutritionRoutes(protected)
+			masterRoutes.SetupClinicalPackageRoutes(protected)
 
-			// Region management
-			setupRegionRoutes(protected)
+			// Pharmacy & Logistics management
+			pharmacyRoutes.SetupMedicineRoutes(protected)
+			pharmacyRoutes.SetupStockRequestRoutes(protected)
+			pharmacyRoutes.SetupDistributionRoutes(protected)
+			pharmacyRoutes.SetupPurchaseRoutes(protected)
+			pharmacyRoutes.SetupStockOpnameRoutes(protected)
+			pharmacyRoutes.SetupSupplierRoutes(protected)
+			pharmacyRoutes.SetupRoomMedicineRoutes(protected)
+			pharmacyRoutes.SetupMedicineOrderRoutes(protected)
+			pharmacyRoutes.SetupPharmacySaleRoutes(protected)
 
-			// Master data
-			setupMasterDataRoutes(protected)
-			setupPPKRoutes(protected)
-
-			// Counter management
-			setupCounterRoutes(protected)
-
-			// Room management
-			setupRoomRoutes(protected)
-
-			// Procedure management
-			setupProcedureRoutes(protected)
-
-			// Patient management
-			setupPatientRoutes(protected)
-
-			// Inventory management
-			setupInventoryRoutes(protected)
-
-			// Medicine/Pharmacy management
-			setupMedicineRoutes(protected)
-
-			// Stock Request & Distribution
-			setupStockRequestRoutes(protected)
-			setupDistributionRoutes(protected)
-			setupPurchaseRoutes(protected)
-			setupStockOpnameRoutes(protected)
-			setupSupplierRoutes(protected)
-
-			// Room Stock Management
-			setupRoomMedicineRoutes(protected)
-			setupRoomInventoryRoutes(protected)
-
-			// Medicine Order (Prescription) Management
-			setupMedicineOrderRoutes(protected)
-			setupPharmacySaleRoutes(protected)
-
-			// Procedure Order (Radiology & Laboratory) Management
-			SetupProcedureOrderRoutes(protected)
-
-			// Nutrition/Gizi Management
-			setupNutritionRoutes(protected)
-			setupClinicalPackageRoutes(protected)
+			// Procedure Order (Radiology, Laboratory, Consultation, Surgery)
+			clinicalRoutes.SetupProcedureOrderRoutes(protected)
 		}
 
-		// Queue & Registration (mixed public/protected routes)
-		SetupQueueRoutes(api)
-		SetupRegistrationRoutes(api)
-		SetupVisitRoutes(r)     // Visit routes
-		SetupRoomQueueRoutes(r) // Room Queue routes
+		// Queue, Registration, Visits, Room Queues
+		clinicalRoutes.SetupQueueRoutes(api)
+		clinicalRoutes.SetupRegistrationRoutes(api)
+		clinicalRoutes.SetupVisitRoutes(r)
+		clinicalRoutes.SetupRoomQueueRoutes(r)
 
-		// Building & Floor Plan Routes
-		SetupBuildingRoutes(r)
+		// Building & Floor Plan
+		masterRoutes.SetupBuildingRoutes(r)
 
-		// Billing & Payment routes
-		SetupBillingRoutes(api)
+		// Billing, Cashier Shifts, Quality & Cost
+		billingRoutes.SetupBillingRoutes(api)
+		billingRoutes.SetupCashierShiftRoutes(api)
+		billingRoutes.SetupQualityCostRoutes(api)
 
-		// Cashier Shift routes
-		SetupCashierShiftRoutes(api)
+		// Inpatient & Admission Requests
+		clinicalRoutes.RegisterInpatientRoutes(api)
+		clinicalRoutes.SetupAdmissionRequestRoutes(r)
+		clinicalRoutes.SetupPatientAllergyRoutes(api)
 
-		// Inpatient Routes (CPPT, Fluid Balance)
-		RegisterInpatientRoutes(api)
+		// Master Terminologies (ICD, KFA, LOINC/SNOMED)
+		masterRoutes.SetupICDRoutes(api)
+		masterRoutes.KFARoutes(api)
+		masterRoutes.LoincRoutes(api)
 
-		// Admission Request Routes (Permintaan Rawat Inap)
-		SetupAdmissionRequestRoutes(r)
+		// Integrations & BPJS
+		systemRoutes.IntegrationsRoutes(api)
+		bpjsRoutes.SetupBPJSRoutes(api)
 
-		// ICD Routes (ICD-10, ICD-9-CM, ICD-O) - Public access for search
-		SetupICDRoutes(api)
+		// E-Klaim
+		eklaimRoutes.RegisterEKlaimRoutes(api)
 
-		// Integrations Routes (BPJS, SatuSehat, etc)
-		IntegrationsRoutes(api)
-
-		// KFA Routes (Kode Farmasi Indonesia for SatuSehat MedicationRequest)
-		KFARoutes(api)
-
-		// LOINC/SNOMED Routes (for SatuSehat ServiceRequest - Lab/Radiology)
-		LoincRoutes(api)
-
-		// Patient Allergy Routes (with SNOMED CT codes for SatuSehat AllergyIntolerance)
-		SetupPatientAllergyRoutes(api)
-
-		// BPJS Bridging Routes (legacy, for specific BPJS operations)
-		SetupBPJSRoutes(api)
-
-		// Archive Routes (Medical Record Archive Management)
-		SetupArchiveRoutes(api)
-
-		// Print PDF Routes (Medical Record Document Printing)
-		SetupPrintRoutes(api)
-
-		// Dashboard Routes (Statistics, Charts, Summary)
-		SetupDashboardRoutes(api)
-
-		// Report Routes (Comprehensive SIMRS Reporting System)
-		SetupReportRoutes(api)
-
-		// Quality Control & Cost Management Routes (Kendali Mutu & Biaya)
-		SetupQualityCostRoutes(api)
-
-		// E-Klaim Routes (iDRG & INACBG Grouping per 25 Kriteria KEMENKES)
-		RegisterEKlaimRoutes(api)
-
-		// Digital Signature Routes (PIN Management, Document Signing, Audit Logs)
-		SetupSignatureRoutes(protected)
-
+		// Archive, Print PDF, Dashboard, Reports, Digital Signature
+		systemRoutes.SetupArchiveRoutes(api)
+		printRoutes.SetupPrintRoutes(api)
+		systemRoutes.SetupDashboardRoutes(api)
+		reportRoutes.SetupReportRoutes(api)
+		systemRoutes.SetupSignatureRoutes(protected)
 	}
 
-	// Public Signature Verification (for external parties)
-	SetupPublicSignatureRoutes(api)
+	// Public Signature Verification
+	systemRoutes.SetupPublicSignatureRoutes(api)
 
 	// Notification Routes (with SSE)
-	SetupNotificationRoutes(r)
+	systemRoutes.SetupNotificationRoutes(r)
 
-	// BPJS Webhook Routes (public endpoints that BPJS calls to RS)
-	// These are outside /api group as they have their own auth mechanism
-	SetupBPJSWebhookRoutes(r)
+	// BPJS Webhook Routes (public endpoints for BPJS)
+	bpjsRoutes.SetupBPJSWebhookRoutes(r)
 
-	// Patient Portal Routes (public access with patient authentication)
-	// Allows patients to view their own medical records from home
-	SetupPatientPortalRoutes(r)
+	// Patient Portal Routes
+	systemRoutes.SetupPatientPortalRoutes(r)
 
 	// Health check
 	r.GET("/health", func(c *gin.Context) {

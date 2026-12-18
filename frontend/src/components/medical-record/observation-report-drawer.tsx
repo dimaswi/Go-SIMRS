@@ -502,10 +502,10 @@ export function ObservationReportDrawer({
       .map((record) => {
         const recordDate = parseDateSafe(record.record_date);
         const labelDate = recordDate
-          ? format(recordDate, range === "24h" ? "HH:mm" : "dd/MM", { locale: localeId })
+          ? format(recordDate, range === "24h" ? "HH:mm" : "dd/MM HH:mm", { locale: localeId })
           : "-";
         return {
-          time: `${labelDate} ${record.shift_type ? `(${record.shift_type})` : ""}`.trim(),
+          time: labelDate,
           intake: record.total_intake || 0,
           output: record.total_output || 0,
           balance: record.balance || 0,

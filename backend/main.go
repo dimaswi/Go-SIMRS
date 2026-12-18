@@ -5,7 +5,8 @@ import (
 	"os"
 	"starter/backend/config"
 	"starter/backend/database"
-	"starter/backend/handlers"
+	eklaimHandlers "starter/backend/handlers/eklaim"
+	systemHandlers "starter/backend/handlers/system"
 	"starter/backend/middleware"
 	"starter/backend/routes"
 	"time"
@@ -54,15 +55,16 @@ func main() {
 	}
 
 	// One-time backfill: isi source_order_id dan order_number untuk eklaim_rm_orders lama
-	handlers.BackfillRMOrderSourceIDs()
+	eklaimHandlers.BackfillRMOrderSourceIDs()
 
 	// Initialize SSE Hub for real-time notifications
-	handlers.InitSSEHub()
-	handlers.InitNotificationService()
+	systemHandlers.InitSSEHub()
+	systemHandlers.InitNotificationService()
 	log.Println("SSE Hub initialized for real-time notifications")
 
 	// Setup Gin router
 	r := gin.Default()
+	r.Use(middleware.GzipMiddleware())
 
 	// Serve static files for uploads with long cache lifetime
 	uploadsGroup := r.Group("/uploads")

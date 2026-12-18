@@ -45,6 +45,9 @@ images/*.*
 *.xlsx
 *.csv
 *.pdf
+*.jpeg
+*.png
+*.wa
 form/*
 backend/uploads/*
 bruno/*

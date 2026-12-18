@@ -336,15 +336,15 @@ export default function LogisticsDashboardPage() {
         roomMedicinesRes,
         roomInventoriesRes,
       ] = await Promise.all([
-        permissionFlags.canViewMedicines ? medicinesApi.getAll({ limit: 500, is_active: true }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewInventories ? inventoriesApi.getAll({ limit: 500, is_active: true }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewSuppliers ? suppliersApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewRequests ? stockRequestsApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewDistributions ? distributionsApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewPurchases ? purchasesApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewStockOpname ? stockOpnameApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewRoomMedicines ? roomMedicinesApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
-        permissionFlags.canViewRoomInventories ? roomInventoriesApi.getAll({ limit: 500 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewMedicines ? medicinesApi.getAll({ limit: 200, is_active: true }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewInventories ? inventoriesApi.getAll({ limit: 200, is_active: true }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewSuppliers ? suppliersApi.getAll({ limit: 200 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewRequests ? stockRequestsApi.getAll({ limit: 100 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewDistributions ? distributionsApi.getAll({ limit: 100 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewPurchases ? purchasesApi.getAll({ limit: 100 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewStockOpname ? stockOpnameApi.getAll({ limit: 100 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewRoomMedicines ? roomMedicinesApi.getAll({ limit: 200 }) : Promise.resolve({ data: { data: [] } }),
+        permissionFlags.canViewRoomInventories ? roomInventoriesApi.getAll({ limit: 200 }) : Promise.resolve({ data: { data: [] } }),
       ]);
 
       setMedicines(medicinesRes.data.data || []);

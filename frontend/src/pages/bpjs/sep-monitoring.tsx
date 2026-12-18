@@ -121,7 +121,7 @@ export default function SEPMonitoringPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await vclaimApi.getSEPList({ limit: 500 });
+      const res = await vclaimApi.getSEPList({ limit: 200 });
       const rows = (res.data?.data || []) as SEPRow[];
       setSepList(rows);
     } catch (error: any) {

@@ -135,7 +135,7 @@ export default function QueueDisplay() {
     const loadRooms = async () => {
       try {
         const response = await api.get<{ data: Room[] }>("/public/rooms", {
-          params: { is_active: "true", limit: 500 },
+          params: { is_active: "true", limit: 500, lite: true },
         });
         setRooms(response.data.data || []);
       } catch (error) {
@@ -178,7 +178,7 @@ export default function QueueDisplay() {
     };
 
     void loadCounters();
-    const counterInterval = setInterval(loadCounters, 3000);
+    const counterInterval = setInterval(loadCounters, 15000);
     return () => clearInterval(counterInterval);
   }, []);
 
@@ -189,7 +189,7 @@ export default function QueueDisplay() {
     const interval = setInterval(() => {
       void loadRegistrationQueues();
       void loadRoomQueues();
-    }, 3000);
+    }, 5000);
 
     return () => clearInterval(interval);
   }, [loadRegistrationQueues, loadRoomQueues]);

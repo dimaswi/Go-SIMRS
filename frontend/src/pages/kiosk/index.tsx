@@ -273,7 +273,7 @@ export default function KioskIndex() {
     const loadRooms = async () => {
       try {
         const response = await api.get<{ data: Room[] }>("/public/rooms", {
-          params: { limit: 500, is_active: "true" },
+          params: { limit: 500, is_active: "true", lite: true },
         });
         setAllRooms(response.data.data || []);
       } catch (error) {
@@ -311,7 +311,7 @@ export default function KioskIndex() {
     };
 
     void loadCounters();
-    const interval = setInterval(loadCounters, 5000);
+    const interval = setInterval(loadCounters, 15000);
     return () => clearInterval(interval);
   }, [lockedCounterId, toast]);
 

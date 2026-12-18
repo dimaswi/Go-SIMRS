@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { fluidBalanceApi, medicinesApi, SHIFT_TYPES } from "@/lib/api";
+import { fluidBalanceApi, medicinesApi } from "@/lib/api";
 import type { FluidBalance, CreateFluidBalanceInput, Medicine } from "@/lib/api";
 import { format } from "date-fns";
 import { Loader2, Plus, Droplets, X, Pencil, ChevronDown, ChevronRight } from "lucide-react";
@@ -95,9 +95,8 @@ function FluidBalanceCollapsibleRow({
           </Button>
         </td>
         <td className="px-3 py-2.5 font-mono font-medium text-foreground whitespace-nowrap">
-          {format(new Date(balance.record_date), "dd/MM/yyyy")}
+          {format(new Date(balance.record_date), "dd/MM/yyyy HH:mm")}
         </td>
-        <td className="px-3 py-2.5 capitalize whitespace-nowrap">{balance.shift_type}</td>
         <td className="px-3 py-2.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
           +{intakeTotal} ml
         </td>
@@ -127,7 +126,7 @@ function FluidBalanceCollapsibleRow({
 
       {isOpen && (
         <tr className="bg-neutral-50/30 dark:bg-neutral-900/20">
-          <td colSpan={7} className="px-4 py-3.5 border-t border-neutral-100 dark:border-neutral-800/80 space-y-3">
+          <td colSpan={6} className="px-4 py-3.5 border-t border-neutral-100 dark:border-neutral-800/80 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="border border-neutral-200 dark:border-neutral-800 bg-background p-3 space-y-2">
                 <h4 className="border-l-2 border-emerald-600 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
@@ -188,8 +187,7 @@ function FluidBalanceCollapsibleRow({
 
 
 const defaultFormData: CreateFluidBalanceInput = {
-  record_date: format(new Date(), "yyyy-MM-dd"),
-  shift_type: "pagi",
+  record_date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
   oral_drink: 0,
   oral_food: 0,
   oral_medicine: 0,
@@ -339,7 +337,7 @@ export function FluidBalanceForm({
     setEditingId(null);
     setFormData({
       ...defaultFormData,
-      record_date: format(new Date(), "yyyy-MM-dd"),
+      record_date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
     });
     updateIntakeDetails(() => [
       { type: "oral", label: "Oral", value: 0 },
@@ -364,8 +362,7 @@ export function FluidBalanceForm({
   const handleOpenEdit = (balance: FluidBalance) => {
     setEditingId(balance.id);
     setFormData({
-      record_date: format(new Date(balance.record_date), "yyyy-MM-dd"),
-      shift_type: balance.shift_type || "pagi",
+      record_date: format(new Date(balance.record_date), "yyyy-MM-dd'T'HH:mm"),
       oral_drink: balance.oral_drink || 0,
       oral_food: balance.oral_food || 0,
       oral_medicine: balance.oral_medicine || 0,
@@ -533,11 +530,11 @@ export function FluidBalanceForm({
 
   // Save
   const handleSave = async () => {
-    if (!formData.shift_type) {
+    if (!formData.record_date) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Shift harus dipilih",
+        description: "Tanggal & jam harus diisi",
       });
       return;
     }
@@ -597,7 +594,7 @@ export function FluidBalanceForm({
             Balance Cairan
           </h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Pencatatan intake, output, IWL, dan keseimbangan cairan pasien per shift.
+            Pencatatan intake, output, IWL, dan keseimbangan cairan pasien berdasarkan tanggal & jam.
           </p>
         </div>
 
@@ -626,8 +623,7 @@ export function FluidBalanceForm({
               <thead>
                 <tr className="bg-neutral-50 dark:bg-neutral-900 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
                   <th className="w-10 px-3 py-2 text-left"></th>
-                  <th className="px-3 py-2 text-left">Tanggal</th>
-                  <th className="px-3 py-2 text-left">Shift</th>
+                  <th className="px-3 py-2 text-left">Tanggal & Jam</th>
                   <th className="px-3 py-2 text-right">Intake</th>
                   <th className="px-3 py-2 text-right">Output</th>
                   <th className="px-3 py-2 text-right">Balance</th>
@@ -671,7 +667,7 @@ export function FluidBalanceForm({
                   {editingId ? "Edit Balance Cairan" : "Tambah Balance Cairan"}
                 </DialogTitle>
                 <DialogDescription className="text-xs mt-0.5">
-                  Catat rincian masukan (intake) dan keluaran (output) cairan pasien per shift.
+                  Catat rincian masukan (intake) dan keluaran (output) cairan pasien berdasarkan tanggal & jam.
                 </DialogDescription>
               </div>
             </div>
@@ -687,34 +683,16 @@ export function FluidBalanceForm({
           </DialogHeader>
 
           <div className="flex-1 flex flex-col overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
-            {/* Top Row: Date & Shift */}
+            {/* Top Row: Date & Time */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 shrink-0 px-4 py-3 bg-neutral-50/40 dark:bg-neutral-900/20">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Tanggal</Label>
+                <Label className="text-xs font-medium">Tanggal & Jam</Label>
                 <Input
-                  type="date"
+                  type="datetime-local"
                   value={formData.record_date}
                   onChange={(e) => handleChange("record_date", e.target.value)}
                   className="rounded-none h-9 text-xs"
                 />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Shift</Label>
-                <Select
-                  value={formData.shift_type}
-                  onValueChange={(v) => handleChange("shift_type", v)}
-                >
-                  <SelectTrigger className="rounded-none h-9 text-xs">
-                    <SelectValue placeholder="Pilih shift" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-none">
-                    {SHIFT_TYPES.map((s) => (
-                      <SelectItem key={s.value} value={s.value} className="text-xs">
-                        {s.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
 

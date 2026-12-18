@@ -106,8 +106,8 @@ type FluidBalance struct {
 	CasemixEklaimID *uint `gorm:"index" json:"casemix_eklaim_id,omitempty"`
 
 	// Record Period
-	RecordDate time.Time `gorm:"not null;index" json:"record_date"`  // Tanggal pencatatan
-	ShiftType  string    `gorm:"size:20;not null" json:"shift_type"` // pagi, siang, malam / shift1, shift2, shift3
+	RecordDate time.Time `gorm:"not null;index" json:"record_date"`    // Tanggal & jam pencatatan
+	ShiftType  string    `gorm:"size:20;default:''" json:"shift_type"` // Opsional (legacy shift: pagi/siang/malam)
 
 	// ==================== INTAKE (Masukan) ====================
 	// Oral

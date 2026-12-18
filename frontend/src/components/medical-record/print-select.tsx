@@ -158,160 +158,97 @@ export function MedicalRecordPrintSelect({
   const loadData = async () => {
     setLoading(true);
     try {
-      const visitRes = await visitsApi.getById(visitId);
-      setVisit(visitRes.data);
-      const visitRegistrationId = visitRes.data?.registration_id;
+      const [
+        visitRes,
+        mrRes,
+        poSourceRes,
+        poTargetRes,
+        slRes,
+        hcRes,
+        bcRes,
+        lcRes,
+        mcuRes,
+        ocRes,
+        ccRes,
+        dcRes,
+        utRes,
+        spriVisitRes,
+        skVisitRes,
+        rujukanVisitRes,
+      ] = await Promise.allSettled([
+        visitsApi.getById(visitId),
+        medicalRecordsApi.get(visitId),
+        procedureOrdersApi.getAll({ source_visit_id: visitId }),
+        procedureOrdersApi.getAll({ target_visit_id: visitId }),
+        medicalRecordsApi.getSickLetters(visitId),
+        medicalRecordsApi.getHealthCertificates(visitId),
+        medicalRecordsApi.getBirthCertificates(visitId),
+        medicalRecordsApi.getLeaveCertificates(visitId),
+        medicalRecordsApi.getMCUCertificates(visitId),
+        medicalRecordsApi.getOpnameCertificates(visitId),
+        medicalRecordsApi.getCompanionCertificates(visitId),
+        medicalRecordsApi.getDeathCertificates(visitId),
+        unitTransferApi.getAll(visitId),
+        vclaimApi.getSPRIByVisit(visitId),
+        vclaimApi.getSuratKontrolByVisit(visitId),
+        vclaimApi.getRujukanByVisit(visitId),
+      ]);
 
-      try {
-        const mrRes = await medicalRecordsApi.get(visitId);
-        setMedicalRecord(mrRes.data);
-      } catch {
-        setMedicalRecord(null);
+      const visitData = visitRes.status === "fulfilled" ? visitRes.value.data : null;
+      if (!visitData) {
+        throw new Error("Failed to load visit");
       }
+      setVisit(visitData);
+      const visitRegistrationId = visitData?.registration_id;
 
-      try {
-        // For pharmacy visits, load orders by pharmacy_visit_id (current visit)
-        // For other visits, load orders by source_visit_id (orders created from this visit)
-        const isPharmacy = visitRes.data?.visit_type === "pharmacy" || visitRes.data?.room?.service_type === "farmasi";
-        const moRes = isPharmacy
-          ? await medicineOrdersApi.getAll({ pharmacy_visit_id: visitId })
-          : await medicineOrdersApi.getAll({ source_visit_id: visitId });
-        setMedicineOrders(moRes.data || []);
-      } catch {
-        setMedicineOrders([]);
-      }
+      setMedicalRecord(mrRes.status === "fulfilled" ? mrRes.value.data : null);
 
-      try {
-        // Load from both source and target visit contexts.
-        // Consultation screen often opens from target visit, while order list may be expected from source visit.
-        const [poSourceRes, poTargetRes] = await Promise.all([
-          procedureOrdersApi.getAll({ source_visit_id: visitId }),
-          procedureOrdersApi.getAll({ target_visit_id: visitId }),
-        ]);
+      const mergedOrders = [
+        ...(poSourceRes.status === "fulfilled" ? poSourceRes.value.data || [] : []),
+        ...(poTargetRes.status === "fulfilled" ? poTargetRes.value.data || [] : []),
+      ];
+      const uniqueOrders = Array.from(new Map(mergedOrders.map((order) => [order.id, order])).values());
+      setProcedureOrders(uniqueOrders);
 
-        const mergedOrders = [...(poSourceRes.data || []), ...(poTargetRes.data || [])];
-        const uniqueOrders = Array.from(new Map(mergedOrders.map((order) => [order.id, order])).values());
-        setProcedureOrders(uniqueOrders);
-      } catch {
-        setProcedureOrders([]);
-      }
+      setSickLetters(slRes.status === "fulfilled" ? slRes.value.data || [] : []);
+      setHealthCertificates(hcRes.status === "fulfilled" ? hcRes.value.data || [] : []);
+      setBirthCertificates(bcRes.status === "fulfilled" ? bcRes.value.data || [] : []);
+      setLeaveCertificates(lcRes.status === "fulfilled" ? lcRes.value.data || [] : []);
+      setMcuCertificates(mcuRes.status === "fulfilled" ? mcuRes.value.data || [] : []);
+      setOpnameCertificates(ocRes.status === "fulfilled" ? ocRes.value.data || [] : []);
+      setCompanionCertificates(ccRes.status === "fulfilled" ? ccRes.value.data || [] : []);
+      setDeathCertificates(dcRes.status === "fulfilled" ? dcRes.value.data || [] : []);
+      setUnitTransfers(utRes.status === "fulfilled" ? utRes.value.data?.data || [] : []);
 
-      try {
-        // Load sick letters
-        const slRes = await medicalRecordsApi.getSickLetters(visitId);
-        setSickLetters(slRes.data || []);
-      } catch {
-        setSickLetters([]);
-      }
+      const r = rujukanVisitRes.status === "fulfilled" ? rujukanVisitRes.value.data?.data : null;
+      setHasBPJSReferral(Boolean(r && r.status !== "cancelled" && r.no_rujukan));
 
-      try {
-        const res = await medicalRecordsApi.getHealthCertificates(visitId);
-        setHealthCertificates(res.data || []);
-      } catch {
-        setHealthCertificates([]);
-      }
+      // Wave 2 (parallel): medicineOrders (depends on isPharmacy) + optional SPRI/SK registration fallbacks
+      const isPharmacy = visitData?.visit_type === "pharmacy" || visitData?.room?.service_type === "farmasi";
+      const spriByVisitData = spriVisitRes.status === "fulfilled" ? spriVisitRes.value.data?.data : null;
+      const skByVisitData = skVisitRes.status === "fulfilled" ? skVisitRes.value.data?.data : null;
 
-      try {
-        const res = await medicalRecordsApi.getBirthCertificates(visitId);
-        setBirthCertificates(res.data || []);
-      } catch {
-        setBirthCertificates([]);
-      }
+      const [moRes, spriRegRes, skRegRes] = await Promise.allSettled([
+        isPharmacy
+          ? medicineOrdersApi.getAll({ pharmacy_visit_id: visitId })
+          : medicineOrdersApi.getAll({ source_visit_id: visitId }),
+        !spriByVisitData && visitRegistrationId
+          ? vclaimApi.getSPRIByRegistration(visitRegistrationId)
+          : Promise.resolve(null),
+        !skByVisitData && visitRegistrationId
+          ? vclaimApi.getSuratKontrolByRegistration(visitRegistrationId)
+          : Promise.resolve(null),
+      ]);
 
-      try {
-        const res = await medicalRecordsApi.getLeaveCertificates(visitId);
-        setLeaveCertificates(res.data || []);
-      } catch {
-        setLeaveCertificates([]);
-      }
-
-      try {
-        const res = await medicalRecordsApi.getMCUCertificates(visitId);
-        setMcuCertificates(res.data || []);
-      } catch {
-        setMcuCertificates([]);
-      }
-
-      try {
-        const res = await medicalRecordsApi.getOpnameCertificates(visitId);
-        setOpnameCertificates(res.data || []);
-      } catch {
-        setOpnameCertificates([]);
-      }
-
-      try {
-        const res = await medicalRecordsApi.getCompanionCertificates(visitId);
-        setCompanionCertificates(res.data || []);
-      } catch {
-        setCompanionCertificates([]);
-      }
-
-      try {
-        const res = await medicalRecordsApi.getDeathCertificates(visitId);
-        setDeathCertificates(res.data || []);
-      } catch {
-        setDeathCertificates([]);
-      }
-
-      try {
-        const res = await unitTransferApi.getAll(visitId);
-        setUnitTransfers(res.data?.data || []);
-      } catch {
-        setUnitTransfers([]);
-      }
-
-      try {
-        const res = await vclaimApi.getSPRIByVisit(visitId);
-        if (res.data?.data) {
-          setSpriDoc(res.data.data);
-        } else if (visitRegistrationId) {
-          const regRes = await vclaimApi.getSPRIByRegistration(visitRegistrationId);
-          setSpriDoc(regRes.data?.data || null);
-        } else {
-          setSpriDoc(null);
-        }
-      } catch {
-        if (visitRegistrationId) {
-          try {
-            const regRes = await vclaimApi.getSPRIByRegistration(visitRegistrationId);
-            setSpriDoc(regRes.data?.data || null);
-          } catch {
-            setSpriDoc(null);
-          }
-        } else {
-          setSpriDoc(null);
-        }
-      }
-
-      try {
-        const res = await vclaimApi.getSuratKontrolByVisit(visitId);
-        if (res.data?.data) {
-          setSuratKontrolDoc(res.data.data);
-        } else if (visitRegistrationId) {
-          const regRes = await vclaimApi.getSuratKontrolByRegistration(visitRegistrationId);
-          setSuratKontrolDoc(regRes.data?.data || null);
-        } else {
-          setSuratKontrolDoc(null);
-        }
-      } catch {
-        if (visitRegistrationId) {
-          try {
-            const regRes = await vclaimApi.getSuratKontrolByRegistration(visitRegistrationId);
-            setSuratKontrolDoc(regRes.data?.data || null);
-          } catch {
-            setSuratKontrolDoc(null);
-          }
-        } else {
-          setSuratKontrolDoc(null);
-        }
-      }
-      try {
-        const res = await vclaimApi.getRujukanByVisit(visitId);
-        const r = res.data?.data;
-        setHasBPJSReferral(Boolean(r && r.status !== "cancelled" && r.no_rujukan));
-      } catch {
-        setHasBPJSReferral(false);
-      }
+      setMedicineOrders(moRes.status === "fulfilled" ? moRes.value.data || [] : []);
+      setSpriDoc(
+        spriByVisitData ||
+          (spriRegRes.status === "fulfilled" ? spriRegRes.value?.data?.data || null : null)
+      );
+      setSuratKontrolDoc(
+        skByVisitData ||
+          (skRegRes.status === "fulfilled" ? skRegRes.value?.data?.data || null : null)
+      );
     } catch (error) {
       console.error("Error loading print data:", error);
     } finally {
