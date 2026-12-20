@@ -466,14 +466,9 @@ export default function BPJSQueueMonitoringPage() {
           if (isNonBPJS) {
             return <span className="font-mono text-[11px] text-muted-foreground">Non-BPJS</span>;
           }
-          const visibleTasks = TASK_STEPS.filter(
-            (t) =>
-              t.num >= 3 ||
-              Boolean(queue[`task${t.num}_at` as keyof BPJSQueue])
-          );
           return (
             <div className="flex items-center gap-1 flex-wrap">
-              {visibleTasks.map((t) => {
+              {TASK_STEPS.map((t) => {
                 const st = getTaskStatus(queue, t.num);
                 const shortTime = st.sent && st.time ? format(new Date(st.time), "HH:mm") : null;
                 return (

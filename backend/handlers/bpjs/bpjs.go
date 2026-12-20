@@ -1481,9 +1481,9 @@ func SendBPJSTaskManual(c *gin.Context) {
 		return
 	}
 
-	// Validate task ID (3-7)
-	if req.TaskID < 3 || req.TaskID > 7 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Task ID harus antara 3-7"})
+	// Validate task ID (must be positive, e.g. 1-7 or 99 for batal)
+	if req.TaskID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Task ID tidak valid"})
 		return
 	}
 
@@ -1501,39 +1501,6 @@ func SendBPJSTaskManual(c *gin.Context) {
 
 	if bpjs.IsNonBPJSQueue(queue.JenisPasien) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Antrean Non-BPJS hanya dipantau secara lokal dan tidak dikirim ke BPJS"})
-		return
-	}
-
-	// Validasi urutan task: task sebelumnya harus sudah dikirim
-	// Alur: 3→4→5→(6→7). Task yang lebih kecil harus sudah terkirim.
-	var prevTaskMissing string
-	switch req.TaskID {
-	case 4:
-		if queue.Task3At == nil {
-			prevTaskMissing = "Task 3 (Tunggu Poli)"
-		}
-	case 5:
-		if queue.Task4At == nil {
-			prevTaskMissing = "Task 4 (Dipanggil Dokter)"
-		}
-	case 6:
-		if queue.Task5At == nil {
-			prevTaskMissing = "Task 5 (Selesai Periksa)"
-		}
-	case 7:
-		if queue.Task6At == nil {
-			prevTaskMissing = "Task 6 (Mulai Tunggu Farmasi)"
-		}
-	}
-	if prevTaskMissing != "" {
-		errMsg := fmt.Sprintf("Tidak dapat mengirim Task %d karena %s belum dikirim", req.TaskID, prevTaskMissing)
-		
-		// Update error locally in DB so it appears in the queue list
-		bpjs.UpdateSyncError(queue.KodeBooking, req.TaskID, errMsg)
-		
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": errMsg,
-		})
 		return
 	}
 
@@ -1556,6 +1523,10 @@ func SendBPJSTaskManual(c *gin.Context) {
 	// Sukses kirim ke BPJS → update task timestamp di database
 	waktuTime := time.UnixMilli(waktu)
 	switch req.TaskID {
+	case 1:
+		queue.Task1At = &waktuTime
+	case 2:
+		queue.Task2At = &waktuTime
 	case 3:
 		queue.Task3At = &waktuTime
 	case 4:
