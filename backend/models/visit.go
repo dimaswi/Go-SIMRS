@@ -58,6 +58,8 @@ type Visit struct {
 	InpatientClass string     `gorm:"size:20" json:"inpatient_class,omitempty"` // Kelas rawat inap (untuk billing)
 	BillingRoomID  *uint      `gorm:"index" json:"billing_room_id,omitempty"`   // Kamar acuan tarif billing saat titip kelas
 	InpatientDays  int        `gorm:"default:0" json:"inpatient_days"`          // Jumlah hari rawat inap (computed)
+	MotherVisitID  *uint      `gorm:"index" json:"mother_visit_id,omitempty"`   // Kunjungan Ibu (untuk bayi baru lahir)
+	IsRoomingIn    bool       `gorm:"default:false" json:"is_rooming_in,omitempty"` // Rawat Gabung (ikut kamar Ibu tanpa bed terpisah)
 
 	// Relationships
 	RoomQueue   *RoomQueue `gorm:"foreignKey:VisitID" json:"room_queue,omitempty"` // 1 Visit = 1 RoomQueue

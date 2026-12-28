@@ -187,6 +187,10 @@ export default function RegistrationCreate() {
 
   const handleSelectPatient = (patient: Patient) => {
     setExistingPatient(patient);
+    setPaymentMethod("cash");
+    setBpjsNumber("");
+    setSepNumber("");
+    setSepData(null);
   };
 
   const loadRooms = async () => {

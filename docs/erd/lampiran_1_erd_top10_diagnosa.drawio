@@ -1,0 +1,371 @@
+<mxfile host="app.diagrams.net" modified="2026-12-15T06:06:00.000Z" agent="Go-SIMRS" version="24.7.17" type="device">
+  <diagram id="erd-top10-diagnosa" name="Lampiran 1 - ERD Dashboard TOP 10 Diagnosa">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1050" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- TITLE -->
+        <mxCell id="title1" value="LAMPIRAN 1: ERD DASHBOARD LAPORAN TOP 10 DIAGNOSA (DUKUNGAN KEPUTUSAN STOK OBAT/ALKES &amp; LOKASI BAKSOS)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=15;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="15" width="1020" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- LEGEND -->
+        <mxCell id="leg1" value="Abu-abu = Tabel Existing Go-SIMRS" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#9CA3AF;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="18" width="220" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="leg2" value="Biru = Tabel Agregasi Laporan Dashboard" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1325" y="18" width="265" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== BARIS 1: WILAYAH & KLINIS (EXISTING) ==================== -->
+        <!-- DISTRICTS -->
+        <mxCell id="t_dist" value="DISTRICTS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="200" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="t_dist_f1" value="PK  id : string(7)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_dist">
+          <mxGeometry y="30" width="200" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_dist_f2" value="FK  regency_id : string(4)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_dist">
+          <mxGeometry y="56" width="200" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_dist_f3" value="      name : string(100)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_dist">
+          <mxGeometry y="82" width="200" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- VILLAGES -->
+        <mxCell id="t_villages" value="VILLAGES (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="200" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="t_villages_f1" value="PK  id : string(10)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_villages">
+          <mxGeometry y="30" width="200" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_villages_f2" value="FK  district_id : string(7)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_villages">
+          <mxGeometry y="56" width="200" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_villages_f3" value="      name : string(100)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_villages">
+          <mxGeometry y="82" width="200" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- PATIENTS -->
+        <mxCell id="t_patients" value="PATIENTS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="540" y="70" width="230" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="t_patients_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_patients">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_patients_f2" value="UK  no_rm : string(20)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_patients">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_patients_f3" value="      nama_lengkap : string" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_patients">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_patients_f4" value="FK  village_id : string(10)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_patients">
+          <mxGeometry y="108" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- REGISTRATIONS -->
+        <mxCell id="t_reg" value="REGISTRATIONS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="70" width="230" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="t_reg_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_reg">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_reg_f2" value="UK  registration_number" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_reg">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_reg_f3" value="FK  patient_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_reg">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_reg_f4" value="      registration_date : date" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_reg">
+          <mxGeometry y="108" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- VISITS -->
+        <mxCell id="t_visits" value="VISITS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="70" width="210" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="t_visits_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_visits">
+          <mxGeometry y="30" width="210" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_visits_f2" value="FK  registration_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_visits">
+          <mxGeometry y="56" width="210" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_visits_f3" value="      visit_type : string" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_visits">
+          <mxGeometry y="82" width="210" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_visits_f4" value="      start_time : datetime" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_visits">
+          <mxGeometry y="108" width="210" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- DIAGNOSES -->
+        <mxCell id="t_diag" value="DIAGNOSES (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="70" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="t_diag_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_diag">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_diag_f2" value="FK  visit_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_diag">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_diag_f3" value="FK  icd10_code : string(20)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_diag">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_diag_f4" value="      type : primary | secondary" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_diag">
+          <mxGeometry y="108" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_diag_f5" value="      created_at : datetime" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_diag">
+          <mxGeometry y="134" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== BARIS 2: ICD10 & TRANSAKSI OBAT / STOK (EXISTING) ==================== -->
+        <!-- ICD10 -->
+        <mxCell id="t_icd10" value="ICD10 (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="300" width="230" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="t_icd10_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_icd10">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_icd10_f2" value="UK  code : string(20)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_icd10">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_icd10_f3" value="      display : string(500)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_icd10">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- MEDICINE_ORDERS -->
+        <mxCell id="t_mord" value="MEDICINE_ORDERS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="300" width="230" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mord_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mord">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mord_f2" value="FK  source_visit_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mord">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mord_f3" value="      status : string" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mord">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- MEDICINE_ORDER_ITEMS -->
+        <mxCell id="t_mitem" value="MEDICINE_ORDER_ITEMS (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="470" width="240" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mitem_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mitem">
+          <mxGeometry y="30" width="240" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mitem_f2" value="FK  medicine_order_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mitem">
+          <mxGeometry y="56" width="240" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mitem_f3" value="FK  medicine_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mitem">
+          <mxGeometry y="82" width="240" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mitem_f4" value="      quantity : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_mitem">
+          <mxGeometry y="108" width="240" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- MEDICINES -->
+        <mxCell id="t_med" value="MEDICINES (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="420" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="t_med_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_med">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_med_f2" value="UK  code : string(50)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_med">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_med_f3" value="      name : string(200)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_med">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_med_f4" value="      current_stock : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_med">
+          <mxGeometry y="108" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_med_f5" value="      min_stock : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_med">
+          <mxGeometry y="134" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- INVENTORIES -->
+        <mxCell id="t_inv" value="INVENTORIES / BHP (Existing)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#4B5563;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="650" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="t_inv_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_inv">
+          <mxGeometry y="30" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_inv_f2" value="UK  code : string(50)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_inv">
+          <mxGeometry y="56" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_inv_f3" value="      name : string(200)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_inv">
+          <mxGeometry y="82" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_inv_f4" value="      item_group : bhp | other" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_inv">
+          <mxGeometry y="108" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_inv_f5" value="      current_stock / min_stock : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_inv">
+          <mxGeometry y="134" width="230" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== BARIS 3: LAYER LAPORAN DASHBOARD TOP 10 (USULAN) ==================== -->
+        <!-- TOP10_DIAGNOSIS_REPORTS -->
+        <mxCell id="t_top10" value="TOP10_DIAGNOSIS_REPORTS (Dashboard Wilayah)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="470" y="300" width="330" height="238" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="30" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f2" value="      period_type : weekly | monthly | yearly" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="56" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f3" value="      period_start / period_end : date" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="82" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f4" value="FK  icd10_code : string(20)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="108" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f5" value="FK  district_id : string(7)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="134" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f6" value="FK  village_id : string(10)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="160" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f7" value="      total_cases / unique_patients : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="186" width="330" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_top10_f8" value="      rank_position (1..10) &amp; trend_pct : float" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_top10">
+          <mxGeometry y="212" width="330" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- DIAGNOSIS_RESOURCE_MAPPINGS -->
+        <mxCell id="t_resmap" value="DIAGNOSIS_RESOURCE_MAPPINGS (Pola Kebutuhan)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="960" y="680" width="340" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="t_resmap_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_resmap">
+          <mxGeometry y="30" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_resmap_f2" value="FK  icd10_code : string(20)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_resmap">
+          <mxGeometry y="56" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_resmap_f3" value="FK  medicine_id : uint (nullable)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_resmap">
+          <mxGeometry y="82" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_resmap_f4" value="FK  inventory_id : uint (nullable)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_resmap">
+          <mxGeometry y="108" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_resmap_f5" value="      avg_qty_per_case : float (historis/standar)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_resmap">
+          <mxGeometry y="134" width="340" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- DIAGNOSIS_STOCK_ANALYTICS -->
+        <mxCell id="t_stock_rep" value="DIAGNOSIS_STOCK_ANALYTICS (Dashboard Stok)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="470" y="650" width="340" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f1" value="PK  id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="30" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f2" value="FK  top10_report_id : uint" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="56" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f3" value="FK  medicine_id : uint (nullable)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="82" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f4" value="FK  inventory_id : uint (nullable)" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="108" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f5" value="      projected_need_qty : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="134" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f6" value="      current_stock / gap_qty : int" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="160" width="340" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stock_rep_f7" value="      stock_status : aman | menipis | kritis" style="text;strokeColor=none;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" vertex="1" parent="t_stock_rep">
+          <mxGeometry y="186" width="340" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- CATATAN OUTPUT DASHBOARD -->
+        <mxCell id="note_box" value="OUTPUT DASHBOARD LAPORAN (DECISION SUPPORT):&#xa;1. Peta &amp; Peringkat Wilayah Kasus Tertinggi (dari TOP10_DIAGNOSIS_REPORTS) → Dasar penentuan lokasi Bakti Sosial oleh manajemen.&#xa;2. Ringkasan Proyeksi Kebutuhan vs Stok Aktual (dari DIAGNOSIS_STOCK_ANALYTICS) → Dasar penambahan stok obat &amp; alkes/BHP." style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#FEF9C3;strokeColor=#CA8A04;align=left;spacingLeft=12;spacingRight=12;fontSize=11;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="470" y="910" width="830" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RELASI (CROW'S FOOT) ==================== -->
+        <mxCell id="e1" value="memiliki" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_dist" target="t_villages">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="domisili" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_villages" target="t_patients">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="mendaftar" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_patients" target="t_reg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="kunjungan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_reg" target="t_visits">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="diagnosa" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_visits" target="t_diag">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="referensi" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_icd10" target="t_diag">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="resep obat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_visits" target="t_mord">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="item resep" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_mord" target="t_mitem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="obat dipakai" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#374151;fontSize=10;" edge="1" parent="1" source="t_med" target="t_mitem">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="500" />
+              <mxPoint x="360" y="590" />
+              <mxPoint x="1030" y="590" />
+              <mxPoint x="1030" y="537" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Relasi ke Layer Laporan Dashboard -->
+        <mxCell id="e10" value="per kecamatan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_dist" target="t_top10">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="140" y="340" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="per desa" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_villages" target="t_top10">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="agregasi Top 10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_icd10" target="t_top10">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1340" y="255" />
+              <mxPoint x="635" y="255" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="pola kebutuhan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_icd10" target="t_resmap">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" value="analisis stok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_top10" target="t_stock_rep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="bandingkan stok obat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_med" target="t_stock_rep">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="540" />
+              <mxPoint x="320" y="710" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="bandingkan stok BHP" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#2563EB;fontSize=10;" edge="1" parent="1" source="t_inv" target="t_stock_rep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

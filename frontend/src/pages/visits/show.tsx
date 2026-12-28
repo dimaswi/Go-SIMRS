@@ -1302,7 +1302,28 @@ export default function VisitShow() {
       case "bersalin-partograf":
       case "bersalin-catatan":
       case "bersalin-bayi":
-        return <BersalinForm visitId={visit.id} patientId={patientId || undefined} onSave={handleVisitUpdate} isPatientDischarged={isPatientDischarged} initialTab={activeTab.replace('bersalin-', '') === 'bersalin' ? 'asesmen' : activeTab.replace('bersalin-', '')} />;
+        return (
+          <BersalinForm
+            visitId={visit.id}
+            patientId={patientId || undefined}
+            motherContext={{
+              visitId: visit.id,
+              patientName: visit.registration?.patient?.nama_lengkap || "",
+              noRm: visit.registration?.patient?.no_rm || "",
+              roomId: visit.room_id,
+              roomName: visit.room?.name,
+              bedLabel: visit.bed
+                ? `${visit.bed.room_unit?.name ? `${visit.bed.room_unit.name} · ` : ""}Bed ${visit.bed.bed_number}`
+                : undefined,
+              doctorId: visit.doctor_id,
+              doctorName: visit.doctor?.nama_lengkap,
+              paymentMethod: visit.registration?.payment_method,
+            }}
+            onSave={handleVisitUpdate}
+            isPatientDischarged={isPatientDischarged}
+            initialTab={activeTab.replace('bersalin-', '') === 'bersalin' ? 'asesmen' : activeTab.replace('bersalin-', '')}
+          />
+        );
       case "physical-exam":
         // Physical exam only for clinical visits (not support visits)
         if (isSupportVisit) {

@@ -62,6 +62,7 @@ func SetupVisitRoutes(r *gin.Engine) {
 		visits.GET("/:id/bersalin", middleware.RequirePermission("medical_records.view"), clinicalHandlers.GetBersalinRecord)
 		visits.POST("/:id/bersalin", middleware.RequirePermission("medical_records.physical_exam"), clinicalHandlers.SaveBersalinRecord)
 		visits.PUT("/:id/bersalin", middleware.RequirePermission("medical_records.physical_exam"), clinicalHandlers.SaveBersalinRecord)
+		visits.GET("/:id/newborns", middleware.RequireAnyPermission("medical_records.view", "visits.view", "registrations.view"), clinicalHandlers.GetVisitNewborns)
 
 		visits.GET("/:id/diagnosis", middleware.RequirePermission("medical_records.view"), clinicalHandlers.GetDiagnoses)
 		visits.POST("/:id/diagnosis", middleware.RequirePermission("medical_records.diagnosis"), clinicalHandlers.SaveDiagnoses)
@@ -169,5 +170,13 @@ func SetupVisitRoutes(r *gin.Engine) {
 		visits.PUT("/:id/procedures/:procedureId", middleware.RequirePermission("medical_records.procedure"), clinicalHandlers.SaveVisitProcedureResults)         // Simpan hasil tindakan
 		visits.PUT("/:id/procedures/:procedureId/status", middleware.RequirePermission("medical_records.procedure"), clinicalHandlers.UpdateVisitProcedureStatus) // Update status
 		visits.DELETE("/:id/procedures/:procedureId", middleware.RequirePermission("medical_records.procedure"), clinicalHandlers.DeleteVisitProcedure)           // Hapus tindakan
+	}
+
+	// Newborn (Bayi Baru Lahir) routes
+	newborns := r.Group("/api/newborns")
+	newborns.Use(middleware.AuthMiddleware())
+	{
+		newborns.GET("/eligible-mothers", middleware.RequireAnyPermission("registrations.view", "visits.view", "medical_records.view"), clinicalHandlers.GetEligibleMothersForNewborn)
+		newborns.POST("/register", middleware.RequireAnyPermission("registrations.create", "medical_records.physical_exam", "visits.create"), clinicalHandlers.RegisterNewborn)
 	}
 }

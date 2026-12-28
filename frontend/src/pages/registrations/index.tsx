@@ -20,6 +20,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EditPaymentDialog } from "./edit-payment-dialog";
+import { NewbornRegisterDrawer } from "@/components/newborn/newborn-register-drawer";
 import { printApi } from "@/lib/api";
 import { setPageTitle } from "@/lib/page-title";
 import {
@@ -42,6 +43,7 @@ import {
   Save,
   Shield,
   Link2,
+  Baby,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -187,6 +189,7 @@ export default function RegistrationIndex() {
   const [selectedAdmissionStatus, setSelectedAdmissionStatus] = useState<string>(() => normalizeAdmissionStatus(searchParams.get("admissionStatus") || sessionStorage.getItem("reg_admission_status")));
   const [selectedDate, setSelectedDate] = useState<string>(() => searchParams.get("date") || sessionStorage.getItem("reg_date") || ""); // Empty = show all data
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
+  const [newbornDrawerOpen, setNewbornDrawerOpen] = useState(false);
   const [draftSelectedRoom, setDraftSelectedRoom] = useState<string>("");
   const [draftSelectedStatus, setDraftSelectedStatus] = useState<string>("all");
   const [draftSelectedAdmissionStatus, setDraftSelectedAdmissionStatus] = useState<string>("all");
@@ -1549,10 +1552,21 @@ export default function RegistrationIndex() {
               )}
             </Button>
             {hasPermission("registrations.create") && (
-              <Button onClick={() => navigate("/registrations/create")} size="sm" className="h-8 text-xs">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Tambah Pendaftaran
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setNewbornDrawerOpen(true)}
+                  size="sm"
+                  className="h-8 text-xs"
+                >
+                  <Baby className="mr-1.5 h-3.5 w-3.5" />
+                  Bayi Baru Lahir
+                </Button>
+                <Button onClick={() => navigate("/registrations/create")} size="sm" className="h-8 text-xs">
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Tambah Pendaftaran
+                </Button>
+              </>
             )}
             <Button
               variant={filterDialogOpen ? "secondary" : "outline"}
@@ -2782,6 +2796,15 @@ export default function RegistrationIndex() {
         />
       )}
 
+
+      <NewbornRegisterDrawer
+        open={newbornDrawerOpen}
+        onOpenChange={setNewbornDrawerOpen}
+        onSuccess={() => {
+          loadData();
+          loadSummaryOnly();
+        }}
+      />
 
     </PageShell>
   );

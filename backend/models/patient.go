@@ -148,6 +148,10 @@ type Patient struct {
 	// Nomor Rekam Medis (Medical Record Number) - Auto generated
 	NoRM string `gorm:"size:20;not null" json:"no_rm"`
 
+	// Relasi Bayi Baru Lahir ke Pasien Ibu
+	IsNewborn       bool  `gorm:"default:false;index" json:"is_newborn,omitempty"`
+	MotherPatientID *uint `gorm:"index" json:"mother_patient_id,omitempty"`
+
 	// NIK (Nomor Induk Kependudukan) - 16 digits
 	NIK string `gorm:"size:16" json:"nik"`
 

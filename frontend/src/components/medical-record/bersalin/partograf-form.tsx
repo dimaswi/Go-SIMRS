@@ -8,12 +8,12 @@ import { Plus, X, Pencil } from "lucide-react";
 import type { BersalinRecord } from "@/lib/api";
 import { PartografVisual } from "./partograf-visual";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 
 interface PartografProps {
   formData: Partial<BersalinRecord>;
@@ -79,27 +79,25 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
   };
 
   return (
-    <div className="space-y-6">
-      {/* SINGLE UNIFIED CARD */}
-      <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center justify-between gap-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Data Partograf & Tindakan Persalinan
-          </div>
-          {partografData.length > 0 && (
-            <Button 
-              type="button" 
-              variant="outline" 
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => setIsVisualModalOpen(true)}
-            >
-              Lihat Diagram
-            </Button>
-          )}
+    <section className="px-4 sm:px-5 py-4 space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Data Partograf & Tindakan Persalinan
         </div>
-        
-        <div className="p-3 sm:p-4 space-y-6 bg-slate-50/40 dark:bg-transparent">
+        {partografData.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 rounded-none text-xs"
+            onClick={() => setIsVisualModalOpen(true)}
+          >
+            Lihat Diagram
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-6">
           {/* 1. INFORMASI UMUM & TAMBAHAN */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
             <div className="space-y-1">
@@ -328,120 +326,145 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
               </div>
             </div>
           </div>
-        </div>
       </div>
 
-      <Dialog open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if (!open) setEditIndex(null); }}>
-        <DialogContent className="max-w-md sm:max-w-xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Tambah Data Partograf</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6 py-2">
-            
-            {/* Dasar */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Waktu (Jam)</Label>
-                <TimeInput value={modalData.waktu} onChange={(e) => setModalData({ ...modalData, waktu: e.target.value })} className="h-9" />
+      <Sheet open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if (!open) setEditIndex(null); }}>
+        <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col gap-0 rounded-none">
+          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold">
+              {editIndex !== null ? "Edit Data Partograf" : "Tambah Data Partograf"}
+            </SheetTitle>
+            <SheetDescription className="text-xs">
+              Input hasil pemantauan partograf per 30 menit atau 1 jam.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs">
+            {/* Kondisi Janin */}
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Waktu & Kondisi Janin
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">DJJ (x/mnt)</Label>
-                <Input value={modalData.djj} onChange={(e) => setModalData({ ...modalData, djj: e.target.value })} className="h-9" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Air Ketuban</Label>
-                <Input value={modalData.air_ketuban} onChange={(e) => setModalData({ ...modalData, air_ketuban: e.target.value })} className="h-9" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Penyusupan</Label>
-                <Input value={modalData.penyusupan} onChange={(e) => setModalData({ ...modalData, penyusupan: e.target.value })} className="h-9" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Waktu (Jam)</Label>
+                  <TimeInput value={modalData.waktu} onChange={(e) => setModalData({ ...modalData, waktu: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">DJJ (x/mnt)</Label>
+                  <Input value={modalData.djj} onChange={(e) => setModalData({ ...modalData, djj: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Air Ketuban</Label>
+                  <Input value={modalData.air_ketuban} onChange={(e) => setModalData({ ...modalData, air_ketuban: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Penyusupan</Label>
+                  <Input value={modalData.penyusupan} onChange={(e) => setModalData({ ...modalData, penyusupan: e.target.value })} />
+                </div>
               </div>
             </div>
 
             {/* Kemajuan & Kontraksi */}
-            <div className="rounded-lg border border-border/70 p-4 bg-muted/20 space-y-4">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-2">Kemajuan Persalinan & Kontraksi</h4>
-              <div className="grid grid-cols-2 gap-4">
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Kemajuan Persalinan & Kontraksi
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Pembukaan (cm)</Label>
-                  <Input value={modalData.pembukaan} onChange={(e) => setModalData({ ...modalData, pembukaan: e.target.value })} className="h-9" />
+                  <Input value={modalData.pembukaan} onChange={(e) => setModalData({ ...modalData, pembukaan: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Turunnya Kepala</Label>
-                  <Input value={modalData.turunnya_kepala} onChange={(e) => setModalData({ ...modalData, turunnya_kepala: e.target.value })} className="h-9" />
+                  <Input value={modalData.turunnya_kepala} onChange={(e) => setModalData({ ...modalData, turunnya_kepala: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Jumlah Kontraksi / 10mnt</Label>
-                  <Input value={modalData.kontraksi_jumlah} onChange={(e) => setModalData({ ...modalData, kontraksi_jumlah: e.target.value })} className="h-9" />
+                  <Input value={modalData.kontraksi_jumlah} onChange={(e) => setModalData({ ...modalData, kontraksi_jumlah: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Durasi Kontraksi (dtk)</Label>
-                  <Input value={modalData.kontraksi_durasi} onChange={(e) => setModalData({ ...modalData, kontraksi_durasi: e.target.value })} className="h-9" />
+                  <Input value={modalData.kontraksi_durasi} onChange={(e) => setModalData({ ...modalData, kontraksi_durasi: e.target.value })} />
                 </div>
               </div>
             </div>
 
             {/* Obat & Cairan */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Oksitosin U/L tts/mnt</Label>
-                <Input value={modalData.oksitosin} onChange={(e) => setModalData({ ...modalData, oksitosin: e.target.value })} className="h-9" />
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Oksitosin & Obat / Cairan IV
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Obat & Cairan IV</Label>
-                <Input value={modalData.obat_cairan} onChange={(e) => setModalData({ ...modalData, obat_cairan: e.target.value })} className="h-9" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Oksitosin U/L tts/mnt</Label>
+                  <Input value={modalData.oksitosin} onChange={(e) => setModalData({ ...modalData, oksitosin: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Obat & Cairan IV</Label>
+                  <Input value={modalData.obat_cairan} onChange={(e) => setModalData({ ...modalData, obat_cairan: e.target.value })} />
+                </div>
               </div>
             </div>
 
             {/* Tanda Vital & Urin */}
-            <div className="rounded-lg border border-border/70 p-4 bg-muted/20 space-y-4">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-2">Tanda Vital Ibu & Urin</h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Tanda Vital Ibu & Urin
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Tekanan Darah</Label>
-                  <Input value={modalData.tekanan_darah} onChange={(e) => setModalData({ ...modalData, tekanan_darah: e.target.value })} className="h-9" />
+                  <Input value={modalData.tekanan_darah} onChange={(e) => setModalData({ ...modalData, tekanan_darah: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Suhu</Label>
-                  <Input value={modalData.suhu} onChange={(e) => setModalData({ ...modalData, suhu: e.target.value })} className="h-9" />
+                  <Input value={modalData.suhu} onChange={(e) => setModalData({ ...modalData, suhu: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Nadi</Label>
-                  <Input value={modalData.nadi} onChange={(e) => setModalData({ ...modalData, nadi: e.target.value })} className="h-9" />
+                  <Input value={modalData.nadi} onChange={(e) => setModalData({ ...modalData, nadi: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Volume Urin</Label>
-                  <Input value={modalData.urin_volume} onChange={(e) => setModalData({ ...modalData, urin_volume: e.target.value })} className="h-9" />
+                  <Input value={modalData.urin_volume} onChange={(e) => setModalData({ ...modalData, urin_volume: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Protein Urin</Label>
-                  <Input value={modalData.urin_protein} onChange={(e) => setModalData({ ...modalData, urin_protein: e.target.value })} className="h-9" />
+                  <Input value={modalData.urin_protein} onChange={(e) => setModalData({ ...modalData, urin_protein: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Aseton Urin</Label>
-                  <Input value={modalData.urin_aseton} onChange={(e) => setModalData({ ...modalData, urin_aseton: e.target.value })} className="h-9" />
+                  <Input value={modalData.urin_aseton} onChange={(e) => setModalData({ ...modalData, urin_aseton: e.target.value })} />
                 </div>
               </div>
             </div>
-
           </div>
-          <DialogFooter className="pt-2">
-            <Button variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
-            <Button onClick={handleSaveData}>Simpan Data</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      <Dialog open={isVisualModalOpen} onOpenChange={setIsVisualModalOpen}>
-        <DialogContent className="max-w-5xl overflow-y-auto max-h-[90vh]">
-          <DialogHeader>
-            <DialogTitle>Diagram Partograf</DialogTitle>
-          </DialogHeader>
-          <div className="overflow-x-auto pb-4">
-            <PartografVisual data={partografData} formData={formData} />
+          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={handleSaveData}>
+              Simpan Data
+            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={isVisualModalOpen} onOpenChange={setIsVisualModalOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-4xl p-0 flex flex-col gap-0 rounded-none">
+          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold">Diagram Partograf</SheetTitle>
+            <SheetDescription className="text-xs">
+              Grafik kemajuan persalinan berdasarkan data pemantauan partograf.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-auto p-4 bg-white">
+            <PartografVisual data={partografData} />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </section>
   );
 }

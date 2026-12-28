@@ -15,13 +15,11 @@ interface AsesmenAwalProps {
 
 const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
   return (
-    <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-      <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Asesmen Kebidanan
-        </div>
+    <section className="px-4 sm:px-5 py-4 space-y-3">
+      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        Asesmen Kebidanan
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 p-3 sm:p-4 bg-slate-50/40 dark:bg-transparent">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-1">
           <Label className="text-xs">Jam Datang</Label>
           <TimeInput
@@ -59,7 +57,7 @@ const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
           />
         </div>
       </div>
-    </div>
+    </section>
   );
 }, (prev, next) =>
   prev.formData.jam_datang === next.formData.jam_datang &&
@@ -71,13 +69,11 @@ const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
 
 const TTVUmum = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
-    <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-      <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Pemeriksaan Fisik - TTV & Umum
-        </div>
+    <section className="px-4 sm:px-5 py-4 space-y-4">
+      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        Pemeriksaan Fisik - TTV & Umum
       </div>
-      <div className="p-3 sm:p-4 space-y-4 bg-slate-50/40 dark:bg-transparent">
+      <div className="space-y-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           <div className="space-y-1">
             <Label className="text-xs flex items-center gap-1.5">Suhu</Label>
@@ -205,7 +201,7 @@ const TTVUmum = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }, (prev, next) =>
   prev.fisik.suhu === next.fisik.suhu &&
@@ -226,13 +222,11 @@ const TTVUmum = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 
 const PerutKandungan = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
-    <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-      <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Pemeriksaan Perut & Kandungan
-        </div>
+    <section className="px-4 sm:px-5 py-4 space-y-4">
+      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        Pemeriksaan Perut & Kandungan
       </div>
-      <div className="p-3 sm:p-4 space-y-8 bg-slate-50/40 dark:bg-transparent">
+      <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
           <div className="space-y-1">
             <Label className="text-xs">Luka bekas operasi</Label>
@@ -335,7 +329,7 @@ const PerutKandungan = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }, (prev, next) =>
   prev.fisik.luka_operasi === next.fisik.luka_operasi &&
@@ -353,13 +347,11 @@ const PerutKandungan = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 
 const Genetalia = React.memo(({ genetalia, updateGenetalia, isReadOnly }: any) => {
   return (
-    <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-      <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Genetalia & Pemeriksaan Dalam (VT)
-        </div>
+    <section className="px-4 sm:px-5 py-4 space-y-4">
+      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        Genetalia & Pemeriksaan Dalam (VT)
       </div>
-      <div className="p-3 sm:p-4 space-y-8 bg-slate-50/40 dark:bg-transparent">
+      <div className="space-y-6">
         <div className="space-y-3">
           <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Vulva Vagina</Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
@@ -501,7 +493,7 @@ const Genetalia = React.memo(({ genetalia, updateGenetalia, isReadOnly }: any) =
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }, (prev, next) =>
   prev.genetalia === next.genetalia &&
@@ -510,13 +502,11 @@ const Genetalia = React.memo(({ genetalia, updateGenetalia, isReadOnly }: any) =
 
 const Ekstremitas = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
-    <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-      <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Ekstremitas, Integumen & Neurologi
-        </div>
+    <section className="px-4 sm:px-5 py-4 space-y-4">
+      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        Ekstremitas, Integumen & Neurologi
       </div>
-      <div className="p-3 sm:p-4 space-y-8 bg-slate-50/40 dark:bg-transparent">
+      <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-4">
             <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Anggota Gerak Atas</Label>
@@ -661,7 +651,7 @@ const Ekstremitas = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }, (prev, next) =>
   prev.fisik.gerak_atas_edema === next.fisik.gerak_atas_edema &&
@@ -681,6 +671,8 @@ const Ekstremitas = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 );
 
 export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenAwalProps) {
+  const [subTab, setSubTab] = React.useState<"dasar" | "ttv" | "perut" | "genetalia" | "ekstremitas">("dasar");
+
   const updateFisik = React.useCallback((key: string, value: any) => {
     onChange("pemeriksaan_fisik", {
       ...(formData.pemeriksaan_fisik || {}),
@@ -698,13 +690,51 @@ export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenA
   const fisik = formData.pemeriksaan_fisik || {};
   const genetalia = formData.genetalia || {};
 
+  const subTabs: { key: typeof subTab; label: string }[] = [
+    { key: "dasar", label: "Asesmen Dasar" },
+    { key: "ttv", label: "TTV & Umum" },
+    { key: "perut", label: "Perut & Kandungan" },
+    { key: "genetalia", label: "Genetalia" },
+    { key: "ekstremitas", label: "Ekstremitas & Neuro" },
+  ];
+
   return (
-    <div className="space-y-6 [&_label]:tracking-[0.01em] [&_input:not(.h-9)]:h-10 [&_[role=combobox]:not(.h-9)]:h-10">
-      <AsesmenDasar formData={formData} onChange={onChange} isReadOnly={isReadOnly} />
-      <TTVUmum fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
-      <PerutKandungan fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
-      <Genetalia genetalia={genetalia} updateGenetalia={updateGenetalia} isReadOnly={isReadOnly} />
-      <Ekstremitas fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+    <div>
+      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+        {subTabs.map((t) => {
+          const active = subTab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setSubTab(t.key)}
+              className={`h-7 px-2.5 text-xs font-semibold border transition-colors ${
+                active
+                  ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
+                  : "border-neutral-200 dark:border-neutral-800 text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {subTab === "dasar" && (
+        <AsesmenDasar formData={formData} onChange={onChange} isReadOnly={isReadOnly} />
+      )}
+      {subTab === "ttv" && (
+        <TTVUmum fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+      )}
+      {subTab === "perut" && (
+        <PerutKandungan fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+      )}
+      {subTab === "genetalia" && (
+        <Genetalia genetalia={genetalia} updateGenetalia={updateGenetalia} isReadOnly={isReadOnly} />
+      )}
+      {subTab === "ekstremitas" && (
+        <Ekstremitas fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+      )}
     </div>
   );
 }

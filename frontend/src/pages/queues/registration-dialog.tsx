@@ -334,6 +334,10 @@ export function RegistrationDialog({
 
   const handleSelectPatient = (patient: Patient) => {
     setExistingPatient(patient);
+    setPaymentMethod("cash");
+    setBpjsNumber("");
+    setSepNumber("");
+    setSepData(null);
   };
 
   const loadReferenceData = async () => {

@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import type { BersalinRecord } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ interface AsesmenMedisProps {
 }
 
 export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: AsesmenMedisProps) {
+  const [activeSubTab, setActiveSubTab] = useState<"riwayat" | "kebidanan" | "medis" | "discharge">("riwayat");
   const riwayat = formData.riwayat_medis || {};
   const rencana = formData.rencana_asuhan || {};
   const obstetrik = riwayat.riwayat_obstetrik || [];
@@ -84,17 +86,40 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
     setTempObstetrik(prev => ({ ...prev, [field]: value }));
   };
 
+  const subTabs = [
+    { id: "riwayat" as const, label: "Riwayat Kesehatan" },
+    { id: "kebidanan" as const, label: "Asuhan Kebidanan" },
+    { id: "medis" as const, label: "Penunjang & Medis" },
+    { id: "discharge" as const, label: "Discharge Planning" },
+  ];
+
   return (
-    <div className="space-y-6 [&_label]:tracking-[0.01em] [&_input:not(.h-9):not(.h-8)]:h-10 [&_[role=combobox]:not(.h-9):not(.h-8)]:h-10">
+    <div>
+      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+        {subTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveSubTab(tab.id)}
+            className={cn(
+              "h-7 px-2.5 text-xs font-semibold border transition-colors",
+              activeSubTab === tab.id
+                ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
+                : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {/* 1. Riwayat Kesehatan Pasien */}
-      <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Riwayat Kesehatan Pasien (Asesmen Medis)
-          </div>
+      {activeSubTab === "riwayat" && (
+      <section className="px-4 sm:px-5 py-4 space-y-4">
+        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          Riwayat Kesehatan Pasien (Asesmen Medis)
         </div>
-        <div className="p-3 sm:p-4 space-y-8 bg-slate-50/40 dark:bg-transparent">
+        <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div className="space-y-1">
               <Label className="text-xs">Pemeriksaan Antenatal di Klinik Muhammadiyah</Label>
@@ -330,19 +355,17 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
             </div>
           </div>
         </div>
-      </div>
+      </section>
+      )}
 
       {/* 2. Analisa & Rencana Asuhan */}
-      <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Analisa dan Rencana Asuhan
-          </div>
-        </div>
-        <div className="flex flex-col divide-y divide-border bg-slate-50/40 dark:bg-transparent">
+      {activeSubTab !== "riwayat" && (
+      <div>
+        <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
 
           {/* KOLOM KEBIDANAN */}
-          <div className="p-3 sm:p-4 space-y-6">
+          {activeSubTab === "kebidanan" && (
+          <section className="px-4 sm:px-5 py-4 space-y-5">
             <div className="font-semibold text-primary uppercase tracking-wider text-sm border-b pb-2 mb-4">ASUHAN KEBIDANAN</div>
 
             <div className="space-y-1">
@@ -455,10 +478,12 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
               <Label className="text-xs">Hasil yang diharapkan / Outcome (Prognosa)</Label>
               <Textarea value={rencana.prognosa_kebidanan || ""} onChange={(e) => updateRencana("prognosa_kebidanan", e.target.value)} disabled={isReadOnly} rows={3} className="resize-none" />
             </div>
-          </div>
+          </section>
+          )}
 
           {/* KOLOM MEDIS */}
-          <div className="p-3 sm:p-4 space-y-6">
+          {activeSubTab === "medis" && (
+          <section className="px-4 sm:px-5 py-4 space-y-5">
             <div className="font-semibold text-primary uppercase tracking-wider text-sm border-b pb-2 mb-4">ASUHAN MEDIS</div>
 
             <div className="space-y-4">
@@ -753,11 +778,13 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
               <Label className="text-xs">Kriteria Pulang</Label>
               <Textarea value={rencana.kriteria_pulang || ""} onChange={(e) => updateRencana("kriteria_pulang", e.target.value)} disabled={isReadOnly} rows={2} className="resize-none" />
             </div>
-          </div>
+          </section>
+          )}
         </div>
 
         {/* Discharge Planning */}
-        <div className="border-t border-border/50 bg-primary/5 p-3 sm:p-4 rounded-b-lg">
+        {activeSubTab === "discharge" && (
+        <section className="px-4 sm:px-5 py-4 space-y-4">
           <Label className="text-base font-semibold block mb-6 text-primary">Perencanaan Pemulangan Pasien (P3) / Discharge Planning</Label>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
             <div className="flex items-center justify-between border-b border-primary/10 pb-3">
@@ -805,105 +832,120 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary text-xs font-bold">i</span>
             Bila salah satu jawaban "ya" dari kriteria perencanaan pulang di atas, maka akan dilanjutkan dengan perencanaan pulang.
           </p>
-        </div>
+        </section>
+        )}
       </div>
+      )}
 
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>{modalMode === "add" ? "Tambah Riwayat Obstetrik" : "Edit Riwayat Obstetrik"}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Keadaan Kehamilan</Label>
-              <Select value={tempObstetrik.kehamilan || ""} onValueChange={v => updateTemp("kehamilan", v)}>
-                <SelectTrigger className="col-span-3 h-9"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Normal">Normal</SelectItem>
-                  <SelectItem value="Mual/Muntah Berlebih">Mual/Muntah Berlebih</SelectItem>
-                  <SelectItem value="Abortus">Abortus</SelectItem>
-                  <SelectItem value="Prematur">Prematur</SelectItem>
-                  <SelectItem value="Lainnya">Lainnya</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Cara Persalinan</Label>
-              <Select value={tempObstetrik.cara_persalinan || ""} onValueChange={v => updateTemp("cara_persalinan", v)}>
-                <SelectTrigger className="col-span-3 h-9"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Normal">Normal</SelectItem>
-                  <SelectItem value="Caesar (SC)">Caesar (SC)</SelectItem>
-                  <SelectItem value="Vakum">Vakum</SelectItem>
-                  <SelectItem value="Forceps">Forceps</SelectItem>
-                  <SelectItem value="Kuret">Kuret</SelectItem>
-                  <SelectItem value="Lainnya">Lainnya</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">BB Lahir</Label>
-              <div className="relative col-span-3">
-                <Input type="number" className="h-9 pr-8 w-full" value={tempObstetrik.bb_lahir} onChange={e => updateTemp("bb_lahir", e.target.value)} placeholder="Dalam gram" />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">gr</span>
+      <Sheet open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0 rounded-none">
+          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold">
+              {modalMode === "add" ? "Tambah Riwayat Obstetrik" : "Edit Riwayat Obstetrik"}
+            </SheetTitle>
+            <SheetDescription className="text-xs">
+              Data riwayat kehamilan dan persalinan pasien sebelumnya.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Keadaan Kehamilan</Label>
+                <Select value={tempObstetrik.kehamilan || ""} onValueChange={v => updateTemp("kehamilan", v)}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                    <SelectItem value="Mual/Muntah Berlebih">Mual/Muntah Berlebih</SelectItem>
+                    <SelectItem value="Abortus">Abortus</SelectItem>
+                    <SelectItem value="Prematur">Prematur</SelectItem>
+                    <SelectItem value="Lainnya">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Cara Persalinan</Label>
+                <Select value={tempObstetrik.cara_persalinan || ""} onValueChange={v => updateTemp("cara_persalinan", v)}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                    <SelectItem value="Caesar (SC)">Caesar (SC)</SelectItem>
+                    <SelectItem value="Vakum">Vakum</SelectItem>
+                    <SelectItem value="Forceps">Forceps</SelectItem>
+                    <SelectItem value="Kuret">Kuret</SelectItem>
+                    <SelectItem value="Lainnya">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">BB Lahir</Label>
+                <div className="relative">
+                  <Input type="number" className="pr-8 w-full" value={tempObstetrik.bb_lahir} onChange={e => updateTemp("bb_lahir", e.target.value)} placeholder="Dalam gram" />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">gr</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Umur Bayi</Label>
+                <Input value={tempObstetrik.umur_bayi} onChange={e => updateTemp("umur_bayi", e.target.value)} placeholder="Misal: 1 tahun" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Jenis Kelamin</Label>
+                <Select value={tempObstetrik.jenis_kelamin || ""} onValueChange={v => updateTemp("jenis_kelamin", v)}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
+                  <SelectContent><SelectItem value="L">Laki-laki</SelectItem><SelectItem value="P">Perempuan</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Keadaan Anak</Label>
+                <Select value={tempObstetrik.keadaan_anak || ""} onValueChange={v => updateTemp("keadaan_anak", v)}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Sehat">Sehat</SelectItem>
+                    <SelectItem value="Sakit">Sakit</SelectItem>
+                    <SelectItem value="Cacat">Cacat</SelectItem>
+                    <SelectItem value="Meninggal">Meninggal</SelectItem>
+                    <SelectItem value="Lainnya">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Tempat / Penolong</Label>
+                <Select value={tempObstetrik.tempat_penolong || ""} onValueChange={v => updateTemp("tempat_penolong", v)}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Rumah Sakit">Rumah Sakit</SelectItem>
+                    <SelectItem value="Puskesmas">Puskesmas</SelectItem>
+                    <SelectItem value="Klinik / Bidan">Klinik / Bidan</SelectItem>
+                    <SelectItem value="Rumah">Rumah</SelectItem>
+                    <SelectItem value="Lainnya">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Umur Bayi</Label>
-              <Input className="col-span-3 h-9" value={tempObstetrik.umur_bayi} onChange={e => updateTemp("umur_bayi", e.target.value)} placeholder="Misal: 1 tahun" />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Jenis Kelamin</Label>
-              <Select value={tempObstetrik.jenis_kelamin || ""} onValueChange={v => updateTemp("jenis_kelamin", v)}>
-                <SelectTrigger className="col-span-3 h-9"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
-                <SelectContent><SelectItem value="L">Laki-laki</SelectItem><SelectItem value="P">Perempuan</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Keadaan Anak</Label>
-              <Select value={tempObstetrik.keadaan_anak || ""} onValueChange={v => updateTemp("keadaan_anak", v)}>
-                <SelectTrigger className="col-span-3 h-9"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Sehat">Sehat</SelectItem>
-                  <SelectItem value="Sakit">Sakit</SelectItem>
-                  <SelectItem value="Cacat">Cacat</SelectItem>
-                  <SelectItem value="Meninggal">Meninggal</SelectItem>
-                  <SelectItem value="Lainnya">Lainnya</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right text-xs">Tempat/Penolong</Label>
-              <Select value={tempObstetrik.tempat_penolong || ""} onValueChange={v => updateTemp("tempat_penolong", v)}>
-                <SelectTrigger className="col-span-3 h-9"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Rumah Sakit">Rumah Sakit</SelectItem>
-                  <SelectItem value="Puskesmas">Puskesmas</SelectItem>
-                  <SelectItem value="Klinik / Bidan">Klinik / Bidan</SelectItem>
-                  <SelectItem value="Rumah">Rumah</SelectItem>
-                  <SelectItem value="Lainnya">Lainnya</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
-            <Button onClick={saveObstetrik}>Simpan</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
+          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={saveObstetrik}>
+              Simpan
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={deleteIndex !== null} onOpenChange={(open) => !open && setDeleteIndex(null)}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[400px] rounded-none">
           <DialogHeader>
-            <DialogTitle>Hapus Riwayat</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-sm font-bold">Hapus Riwayat</DialogTitle>
+            <DialogDescription className="text-xs">
               Apakah Anda yakin ingin menghapus data riwayat obstetrik ini? Data yang sudah dihapus tidak dapat dikembalikan.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4 gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setDeleteIndex(null)}>Batal</Button>
-            <Button variant="destructive" onClick={executeDelete}>Hapus Data</Button>
+          <DialogFooter className="mt-4 gap-2 sm:gap-2">
+            <Button variant="outline" size="sm" className="h-8 rounded-none text-xs" onClick={() => setDeleteIndex(null)}>Batal</Button>
+            <Button variant="destructive" size="sm" className="h-8 rounded-none text-xs" onClick={executeDelete}>Hapus Data</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

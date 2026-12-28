@@ -1,12 +1,12 @@
 interface PartografVisualProps {
   data: any[];
-  formData?: any;
 }
 
-export function PartografVisual({ data, formData }: PartografVisualProps) {
-  // Constants for dimensions
+export function PartografVisual({ data }: PartografVisualProps) {
+  // Constants for dimensions (diagram-only viewBox covering DJJ y=50 through Urin y=980)
   const width = 800;
-  const height = 1150; // Increased height to accommodate the bottom section
+  const viewBoxY = 38;
+  const viewBoxHeight = 960;
   const offsetX = 120;
   const cols = 16;
   const colWidth = 40; // 1 hour = 40px
@@ -58,17 +58,6 @@ export function PartografVisual({ data, formData }: PartografVisualProps) {
 
     return <g key={`grid-group-${yStart}`}>{lines}{texts}</g>;
   };
-
-  // Header Texts
-  const headerTexts = [];
-  if (formData) {
-    headerTexts.push(<text key="h-ketuban" x={offsetX + 400} y={15} fontSize="11">Ketuban pecah sejak jam: {formData.ketuban_pecah_jam || "......"}</text>);
-    headerTexts.push(<text key="h-mules" x={offsetX + 400} y={30} fontSize="11">Mules sejak jam: {formData.mules_sejak_jam || "......"}</text>);
-    
-    // Patient Data Placeholders (in a real app, pass patient info here)
-    headerTexts.push(<text key="h-reg" x={offsetX} y={15} fontSize="11">No. Register: .....................</text>);
-    headerTexts.push(<text key="h-nama" x={offsetX} y={30} fontSize="11">Nama Ibu: ........................ Umur: .... G .. P .. A ..</text>);
-  }
 
   // 1. DJJ Grid
   const djjLabels = [200, 190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80];
@@ -342,13 +331,14 @@ export function PartografVisual({ data, formData }: PartografVisualProps) {
   };
 
   return (
-    <div className="w-full overflow-x-auto bg-white border rounded-lg shadow-sm p-4">
-      <div className="min-w-[800px] flex justify-center mb-4">
-        <h3 className="font-bold text-lg tracking-widest uppercase text-muted-foreground">Partograf</h3>
-      </div>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block text-xs" style={{ backgroundColor: 'white' }}>
-        {headerTexts}
-
+    <div className="w-full overflow-x-auto bg-white">
+      <svg
+        width={width}
+        height={viewBoxHeight}
+        viewBox={`0 ${viewBoxY} ${width} ${viewBoxHeight}`}
+        className="mx-auto block text-xs"
+        style={{ backgroundColor: "white" }}
+      >
         {/* Texts for side labels */}
         <text x="20" y="140" transform="rotate(-90, 20, 140)" fontSize="11" fontWeight="bold" textAnchor="middle">Denyut Jantung Janin (/menit)</text>
         <text x="20" y="400" transform="rotate(-90, 20, 400)" fontSize="11" fontWeight="bold" textAnchor="middle">Pembukaan Serviks (cm) tanda X</text>
@@ -379,25 +369,6 @@ export function PartografVisual({ data, formData }: PartografVisualProps) {
 
         <rect x={offsetX - 80} y={590} width={12} height={12} fill="#000" />
         <text x={offsetX - 60} y={596} fontSize="9" dominantBaseline="middle">&gt; 40 dtk</text>
-
-        {/* Bottom Section: Makan, Minum, Penolong */}
-        <text x={offsetX} y={1050} fontSize="11">Makan terakhir : Pukul {formData?.catatan_kala_1?.makan_terakhir_jam || "............"} Jenis : {formData?.catatan_kala_1?.makan_terakhir_jenis || "........................"} Porsi : {formData?.catatan_kala_1?.makan_terakhir_porsi || "............"}</text>
-        <text x={offsetX} y={1080} fontSize="11">Minum terakhir : Pukul {formData?.catatan_kala_1?.minum_terakhir_jam || "............"} Jenis : {formData?.catatan_kala_1?.minum_terakhir_jenis || "........................"} Porsi : {formData?.catatan_kala_1?.minum_terakhir_porsi || "............"}</text>
-        
-        {/* Penolong Signature Area */}
-        <text x={offsetX + 450} y={1040} fontSize="11" textAnchor="middle">Penolong</text>
-        <line x1={offsetX + 380} y1={1100} x2={offsetX + 520} y2={1100} stroke="#000" strokeWidth="1" strokeDasharray="2 2" />
-        <text x={offsetX + 370} y={1100} fontSize="11">)</text>
-        <text x={offsetX + 530} y={1100} fontSize="11">(</text>
-
-        {/* Catatan Persalinan in the Pembukaan grid */}
-        {formData?.catatan_kala_1?.catatan_persalinan && (
-           <foreignObject x={offsetX + 350} y={310} width={250} height={180}>
-             <div style={{ fontSize: '11px', fontFamily: 'monospace', lineHeight: '1.2', color: '#000', whiteSpace: 'pre-wrap' }}>
-               {formData.catatan_kala_1.catatan_persalinan}
-             </div>
-           </foreignObject>
-        )}
 
         {renderData()}
       </svg>

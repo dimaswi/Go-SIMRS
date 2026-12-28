@@ -7,8 +7,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Plus, X, Pencil } from "lucide-react";
 import type { BersalinRecord } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 
 interface CatatanPersalinanProps {
   formData: Partial<BersalinRecord>;
@@ -17,6 +18,7 @@ interface CatatanPersalinanProps {
 }
 
 export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: CatatanPersalinanProps) {
+  const [activeSubTab, setActiveSubTab] = useState<"umum_kala1" | "kala2" | "kala3" | "kala4">("umum_kala1");
   const kala1 = formData.catatan_kala_1 || {};
   const kala2 = formData.catatan_kala_2 || {};
   const kala3 = formData.catatan_kala_3 || {};
@@ -60,21 +62,39 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
     onChange("pemantauan_kala_4", newList);
   };
 
+  const subTabs = [
+    { id: "umum_kala1" as const, label: "Data Umum & Kala I" },
+    { id: "kala2" as const, label: "Kala II" },
+    { id: "kala3" as const, label: "Kala III" },
+    { id: "kala4" as const, label: `Pemantauan Kala IV${kala4.length ? ` (${kala4.length})` : ""}` },
+  ];
+
   return (
-    <div className="space-y-6 [&_label]:tracking-[0.01em] [&_input:not(.h-9):not(.h-8)]:h-10 [&_[role=combobox]:not(.h-9):not(.h-8)]:h-10">
+    <div>
+      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+        {subTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveSubTab(tab.id)}
+            className={cn(
+              "h-7 px-2.5 text-xs font-semibold border transition-colors",
+              activeSubTab === tab.id
+                ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
+                : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-      {/* SINGLE CARD WRAPPER */}
-      <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="border-b border-border/50 bg-muted/40 px-4 py-3 flex items-center gap-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Catatan Persalinan (Kala I - IV)
-          </div>
-        </div>
-
-        <div className="p-3 sm:p-4 space-y-8 bg-slate-50/40 dark:bg-transparent">
-          {/* DATA UMUM */}
+      <section className="px-4 sm:px-5 py-4 space-y-6">
+          {/* DATA UMUM & KALA I */}
+          {activeSubTab === "umum_kala1" && (
+          <div className="space-y-6">
           <div className="space-y-4">
-            <h4 className="text-[11px] font-semibold uppercase text-muted-foreground">Data Umum</h4>
+            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">Data Umum</div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <Label className="text-xs">Tanggal</Label>
@@ -164,10 +184,13 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
               </div>
             </div>
           </div>
+          </div>
+          )}
 
           {/* KALA II */}
-          <div className="pt-6 border-t border-border/40 space-y-4">
-            <h4 className="text-[11px] font-semibold uppercase text-muted-foreground">Kala II</h4>
+          {activeSubTab === "kala2" && (
+          <div className="space-y-4">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Kala II</h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-3">
                 <Label className="text-xs">Episiotomi</Label>
@@ -254,10 +277,12 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
               </div>
             </div>
           </div>
+          )}
 
           {/* KALA III */}
-          <div className="pt-6 border-t border-border/40 space-y-4">
-            <h4 className="text-[11px] font-semibold uppercase text-muted-foreground">Kala III</h4>
+          {activeSubTab === "kala3" && (
+          <div className="space-y-4">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Kala III</h4>
             
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="space-y-1">
@@ -434,9 +459,11 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
               </div>
             </div>
           </div>
+          )}
 
           {/* KALA IV */}
-          <div className="pt-6 border-t border-border/40 space-y-4">
+          {activeSubTab === "kala4" && (
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-[11px] font-semibold uppercase text-muted-foreground tracking-[0.1em]">
                 Kala IV (Pemantauan)
@@ -509,77 +536,95 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
               </div>
             </div>
           </div>
-        </div>
-      </div>
+          )}
+      </section>
 
-      <Dialog open={isKala4ModalOpen} onOpenChange={(open) => { setIsKala4ModalOpen(open); if (!open) setEditKala4Index(null); }}>
-        <DialogContent className="max-w-md sm:max-w-xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editKala4Index !== null ? "Edit Pemantauan Kala IV" : "Tambah Pemantauan Kala IV"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6 py-2">
+      <Sheet open={isKala4ModalOpen} onOpenChange={(open) => { setIsKala4ModalOpen(open); if (!open) setEditKala4Index(null); }}>
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0 rounded-none">
+          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold">
+              {editKala4Index !== null ? "Edit Pemantauan Kala IV" : "Tambah Pemantauan Kala IV"}
+            </SheetTitle>
+            <SheetDescription className="text-xs">
+              Pemantauan tanda vital, kontraksi rahim, dan pendarahan pasca persalinan.
+            </SheetDescription>
+          </SheetHeader>
 
+          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs">
             {/* Waktu */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Jam Ke</Label>
-                <Input value={kala4ModalData.jam_ke} onChange={(e) => setKala4ModalData({ ...kala4ModalData, jam_ke: e.target.value })} className="h-9" placeholder="1" />
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Waktu Pemantauan
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Waktu</Label>
-                <TimeInput value={kala4ModalData.waktu} onChange={(e) => setKala4ModalData({ ...kala4ModalData, waktu: e.target.value })} className="h-9" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Jam Ke</Label>
+                  <Input value={kala4ModalData.jam_ke} onChange={(e) => setKala4ModalData({ ...kala4ModalData, jam_ke: e.target.value })} placeholder="1" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Waktu</Label>
+                  <TimeInput value={kala4ModalData.waktu} onChange={(e) => setKala4ModalData({ ...kala4ModalData, waktu: e.target.value })} />
+                </div>
               </div>
             </div>
 
             {/* Tanda Vital */}
-            <div className="rounded-lg border border-border/70 p-4 bg-muted/20 space-y-4">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-2">Tanda Vital</h4>
-              <div className="grid grid-cols-3 gap-4">
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Tanda Vital
+              </div>
+              <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Tekanan Darah</Label>
-                  <Input value={kala4ModalData.tekanan_darah} onChange={(e) => setKala4ModalData({ ...kala4ModalData, tekanan_darah: e.target.value })} className="h-9" placeholder="120/80" />
+                  <Input value={kala4ModalData.tekanan_darah} onChange={(e) => setKala4ModalData({ ...kala4ModalData, tekanan_darah: e.target.value })} placeholder="120/80" />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Nadi</Label>
-                  <Input value={kala4ModalData.nadi} onChange={(e) => setKala4ModalData({ ...kala4ModalData, nadi: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.nadi} onChange={(e) => setKala4ModalData({ ...kala4ModalData, nadi: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Suhu</Label>
-                  <Input value={kala4ModalData.suhu} onChange={(e) => setKala4ModalData({ ...kala4ModalData, suhu: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.suhu} onChange={(e) => setKala4ModalData({ ...kala4ModalData, suhu: e.target.value })} />
                 </div>
               </div>
             </div>
 
             {/* Kondisi Rahim & Pendarahan */}
-            <div className="rounded-lg border border-border/70 p-4 bg-muted/20 space-y-4">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-2">Kondisi & Pemantauan</h4>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
+            <div className="px-5 py-4 space-y-3">
+              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                Kondisi Rahim & Pendarahan
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
                   <Label className="text-xs">Tinggi Fundus</Label>
-                  <Input value={kala4ModalData.tinggi_fundus} onChange={(e) => setKala4ModalData({ ...kala4ModalData, tinggi_fundus: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.tinggi_fundus} onChange={(e) => setKala4ModalData({ ...kala4ModalData, tinggi_fundus: e.target.value })} />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <Label className="text-xs">Kontraksi</Label>
-                  <Input value={kala4ModalData.kontraksi} onChange={(e) => setKala4ModalData({ ...kala4ModalData, kontraksi: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.kontraksi} onChange={(e) => setKala4ModalData({ ...kala4ModalData, kontraksi: e.target.value })} />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <Label className="text-xs">Kandung Kemih</Label>
-                  <Input value={kala4ModalData.kandung_kemih} onChange={(e) => setKala4ModalData({ ...kala4ModalData, kandung_kemih: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.kandung_kemih} onChange={(e) => setKala4ModalData({ ...kala4ModalData, kandung_kemih: e.target.value })} />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <Label className="text-xs">Pendarahan</Label>
-                  <Input value={kala4ModalData.pendarahan} onChange={(e) => setKala4ModalData({ ...kala4ModalData, pendarahan: e.target.value })} className="h-9" />
+                  <Input value={kala4ModalData.pendarahan} onChange={(e) => setKala4ModalData({ ...kala4ModalData, pendarahan: e.target.value })} />
                 </div>
               </div>
             </div>
-
           </div>
-          <DialogFooter className="pt-2">
-            <Button variant="outline" onClick={() => setIsKala4ModalOpen(false)}>Batal</Button>
-            <Button onClick={handleSaveKala4Data}>Simpan Data</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
+          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsKala4ModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={handleSaveKala4Data}>
+              Simpan Data
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div >
   );
 }

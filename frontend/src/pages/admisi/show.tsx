@@ -782,11 +782,9 @@ export default function AdmissionRequestShowPage() {
 
   const patient = getPatient(request);
   const isPending = request.status === "pending";
-  // Check payment method from registration first, fallback to patient jenis_jaminan
-  const registrationPaymentMethod = request.registration?.payment_method;
-  const isBPJS = registrationPaymentMethod
-    ? registrationPaymentMethod === "bpjs"
-    : patientDetail && (patientDetail.jenis_jaminan === "BPJS" || patientDetail.jenis_jaminan === "JKN");
+  // Gunakan metode pembayaran dari registrasi (default Umum/cash, tidak otomatis ikut master pasien BPJS)
+  const registrationPaymentMethod = request.registration?.payment_method || "cash";
+  const isBPJS = registrationPaymentMethod === "bpjs";
 
   return (
     <PageShell>
