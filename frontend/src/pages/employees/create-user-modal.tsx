@@ -86,64 +86,82 @@ export function CreateUserModal({ isOpen, onClose, employee, onSuccess }: Create
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5" />
-              Buat Akun Pegawai
-            </DialogTitle>
-            <DialogDescription>
-              Buat akun akses aplikasi untuk {employee.nama_lengkap}. NIP/NIK akan digunakan sebagai Username.
-            </DialogDescription>
+      <DialogContent className="sm:max-w-[480px] p-0 gap-0 overflow-hidden">
+        <form onSubmit={handleSubmit} className="w-full min-w-0 flex flex-col">
+          <DialogHeader className="!m-0 px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0 text-left">
+            <div className="flex items-center gap-2.5 pr-8 min-w-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Buat Akun Pegawai
+                </DialogTitle>
+                <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)] leading-snug">
+                  NIP/NIK digunakan otomatis sebagai username login.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Nama Lengkap
-              </Label>
-              <div className="font-medium">{employee.nama_lengkap}</div>
+
+          <div className="p-5 bg-[var(--subtle)] space-y-4 min-w-0">
+            <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+                  Nama Lengkap
+                </span>
+                <p className="mt-0.5 text-xs font-semibold text-[var(--ink)] truncate" title={employee.nama_lengkap}>
+                  {employee.nama_lengkap}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+                  Username (Otomatis)
+                </span>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--wa)] truncate">
+                  {username}
+                </p>
+              </div>
             </div>
-            <div className="grid gap-2">
-              <Label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Username (Otomatis)
-              </Label>
-              <div className="font-medium text-primary">{username}</div>
-            </div>
-            <div className="grid gap-2 mt-2">
-              <Label htmlFor="role" className="text-xs font-medium">
-                Pilih Role <span className="text-destructive">*</span>
-              </Label>
-              <Combobox
-                options={roles.map(r => ({ value: r.id.toString(), label: r.name }))}
-                value={roleId}
-                onValueChange={setRoleId}
-                placeholder="-- Pilih Role --"
-                searchPlaceholder="Cari role..."
-                emptyText="Role tidak ditemukan."
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password" className="text-xs font-medium">
-                Password Akses <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password awal"
-                className="h-9"
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1 min-w-0">
+                <Label htmlFor="role" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
+                  Pilih Role <span className="text-destructive">*</span>
+                </Label>
+                <Combobox
+                  options={roles.map(r => ({ value: r.id.toString(), label: r.name }))}
+                  value={roleId}
+                  onValueChange={setRoleId}
+                  placeholder="Pilih role..."
+                  searchPlaceholder="Cari role..."
+                  emptyText="Role tidak ditemukan."
+                  className="h-8 w-full rounded-[5px] bg-[var(--canvas)] text-xs"
+                />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <Label htmlFor="password" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
+                  Password Akses <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password awal..."
+                  className="h-8 w-full rounded-[5px] bg-[var(--canvas)] text-xs"
+                />
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
+
+          <DialogFooter className="!m-0 px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] gap-2">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={onClose} disabled={loading}>
               Batal
             </Button>
-            <Button type="submit" disabled={loading || !password || !roleId}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" disabled={loading || !password || !roleId}>
+              {loading && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Buat Akun
             </Button>
           </DialogFooter>

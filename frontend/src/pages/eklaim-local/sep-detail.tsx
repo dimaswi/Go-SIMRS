@@ -208,7 +208,7 @@ export default function SEPDetailPage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           {/* Info SEP */}
-          <div className="rounded-none border border-neutral-200 dark:border-neutral-800 p-4 space-y-3 bg-white dark:bg-neutral-950">
+          <div className="rounded-[6px] border border-[var(--line)] p-4 space-y-3 bg-[var(--canvas)]">
             <div>
               <h3 className="text-sm font-semibold">Data SEP</h3>
               <p className="text-xs text-muted-foreground">Informasi Surat Eligibilitas Peserta</p>
@@ -230,7 +230,7 @@ export default function SEPDetailPage() {
           </div>
 
           {/* Info Pasien */}
-          <div className="rounded-none border border-neutral-200 dark:border-neutral-800 p-4 space-y-3 bg-white dark:bg-neutral-950">
+          <div className="rounded-[6px] border border-[var(--line)] p-4 space-y-3 bg-[var(--canvas)]">
             <div>
               <h3 className="text-sm font-semibold">Data Pasien</h3>
               <p className="text-xs text-muted-foreground">Informasi pasien</p>

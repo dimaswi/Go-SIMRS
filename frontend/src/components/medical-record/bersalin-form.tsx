@@ -288,10 +288,10 @@ export function BersalinForm({
 
   return (
     <div className="-mx-4 sm:-mx-5 -my-4 sm:-my-5">
-      {/* Flat Top Stepper Bar (No Card Wrapper, No Sticky Overlap) */}
-      <div className="bg-background border-b border-neutral-200 dark:border-neutral-800">
-        <div className="px-4 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto">
-          <div className="flex items-center gap-1 shrink-0">
+      {/* Top Stepper Bar — Warm Paper Segmented Tabs */}
+      <div className="bg-[var(--canvas)] border-b border-[var(--line)]">
+        <div className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="inline-flex items-center gap-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 overflow-x-auto max-w-full">
             {BERSALIN_SECTIONS.map((sec) => {
               const active = activeSection === sec.key;
               const filled = filledSections[sec.key];
@@ -301,23 +301,18 @@ export function BersalinForm({
                   type="button"
                   onClick={() => setActiveSection(sec.key)}
                   className={cn(
-                    "h-8 px-2.5 text-xs font-semibold transition-colors flex items-center gap-1.5 border shrink-0",
+                    "h-7 px-2.5 rounded-[4px] text-xs transition-colors flex items-center gap-1.5 shrink-0",
                     active
-                      ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                      : "border-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                      ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                      : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]"
                   )}
                 >
-                  <span className={cn("font-mono text-[10px]", active ? "opacity-75" : "text-neutral-400")}>
+                  <span className={cn("font-mono text-[10px]", active ? "text-[var(--wa)] font-bold" : "text-[var(--ink-3)]")}>
                     {sec.step}
                   </span>
                   <span>{sec.shortLabel}</span>
                   {filled && (
-                    <CheckCircle2
-                      className={cn(
-                        "h-3 w-3 shrink-0",
-                        active ? "text-emerald-400 dark:text-emerald-600" : "text-emerald-600 dark:text-emerald-400"
-                      )}
-                    />
+                    <CheckCircle2 className="h-3 w-3 shrink-0 text-[var(--wa)]" />
                   )}
                 </button>
               );
@@ -326,13 +321,13 @@ export function BersalinForm({
 
           <div className="flex items-center gap-2 shrink-0">
             {signatureStatus?.is_signed && (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-[4px] border border-[var(--wa)]/25 bg-[var(--wa-tint)] text-[var(--wa)]">
                 <ShieldCheck className="h-3 w-3" />
                 Tertandatangani
               </span>
             )}
             {!isReadOnly && hasUnsavedChanges && (
-              <span className="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <span className="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-[4px] border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
                 Belum Disimpan
               </span>
             )}
@@ -341,13 +336,13 @@ export function BersalinForm({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none px-2.5 text-xs font-semibold"
+                className="h-8 rounded-[5px] px-2.5 text-xs font-medium"
                 onClick={() => setNewbornDrawerOpen(true)}
               >
-                <Baby className="h-3.5 w-3.5 mr-1.5" />
+                <Baby className="h-3.5 w-3.5 mr-1.5 text-[var(--wa)]" />
                 Daftarkan Bayi
                 {newborns.length > 0 && (
-                  <span className="ml-1.5 font-mono text-[10px] px-1 bg-neutral-200 dark:bg-neutral-800">
+                  <span className="ml-1.5 font-mono text-[10px] px-1.5 py-0.2 rounded-[4px] bg-[var(--wa-tint)] text-[var(--wa)]">
                     {newborns.length}
                   </span>
                 )}
@@ -357,11 +352,11 @@ export function BersalinForm({
         </div>
       </div>
 
-      {/* Active Section Content — Flat Full-Bleed Canvas Matching AnamnesisForm */}
+      {/* Active Section Content — Dense Warm Paper Form Layout */}
       <form onSubmit={handleSubmit}>
         <fieldset
           disabled={isReadOnly}
-          className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_label]:text-xs [&_label]:font-medium [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_.rounded-xl]:rounded-none [&_.rounded-lg]:rounded-none [&_.shadow-sm]:shadow-none"
+          className="bg-[var(--subtle)] divide-y divide-[var(--line)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)] [&_input]:border-[var(--line)] [&_input]:shadow-none [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs [&_[role=combobox]]:bg-[var(--canvas)] [&_[role=combobox]]:border-[var(--line)] [&_[role=combobox]]:shadow-none [&_textarea]:rounded-[5px] [&_textarea]:text-xs [&_textarea]:bg-[var(--canvas)] [&_textarea]:border-[var(--line)] [&_textarea]:shadow-none [&_.shadow-sm]:shadow-none"
         >
             {activeSection === "asesmen" && (
               <AsesmenAwalBersalin
@@ -420,23 +415,24 @@ export function BersalinForm({
             )}
           </fieldset>
 
-          {/* Newborn Inpatient Registration Section (Flat, No Card) */}
+          {/* Newborn Inpatient Registration Section */}
           {activeSection === "bayi" && (
-            <section className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 space-y-3">
+            <section className="px-4 sm:px-5 py-4 border-t border-[var(--line)] bg-[var(--canvas)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Rawat Inap Bayi Baru Lahir
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1 pl-3">
+                  <p className="text-[11px] text-[var(--ink-3)] mt-1 pl-3">
                     Buat No. RM, registrasi rawat inap, dan billing bayi (rawat gabung, bed perinatologi, & kembar).
                   </p>
                 </div>
                 {motherContext && (
                   <Button
                     type="button"
+                    variant="brand"
                     size="sm"
-                    className="h-8 rounded-none px-3 text-xs font-semibold"
+                    className="h-8 rounded-[5px] px-3 text-xs font-medium"
                     onClick={() => setNewbornDrawerOpen(true)}
                   >
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
@@ -445,30 +441,30 @@ export function BersalinForm({
                 )}
               </div>
 
-              <div className="divide-y divide-neutral-200 dark:divide-neutral-800 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
                 {newborns.length === 0 ? (
-                  <div className="py-4 text-xs text-muted-foreground">
+                  <div className="py-4 text-xs text-[var(--ink-3)]">
                     Belum ada bayi yang didaftarkan ke Rawat Inap dari persalinan ini.
                   </div>
                 ) : (
                   newborns.map((baby) => (
                     <div
                       key={baby.id}
-                      className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                      className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-foreground">
+                          <span className="font-semibold text-[var(--ink)]">
                             {baby.registration?.patient?.nama_lengkap || "Bayi"}
                           </span>
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-300 dark:border-neutral-700 text-foreground">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] text-[var(--ink-2)]">
                             RM {baby.registration?.patient?.no_rm}
                           </span>
-                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[4px] border border-[var(--wa)]/25 bg-[var(--wa-tint)] text-[var(--wa)]">
                             {baby.is_rooming_in ? "Rawat Gabung" : "Bed Bayi"}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground font-mono">
+                        <p className="text-[11px] text-[var(--ink-3)] font-mono">
                           {baby.registration?.registration_number} · {baby.room?.name || "Rawat Inap"}
                           {baby.bed ? ` · Bed ${baby.bed.bed_number}` : ""}
                           {baby.complaint ? ` · ${baby.complaint}` : ""}
@@ -478,7 +474,7 @@ export function BersalinForm({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-7 rounded-none px-2.5 text-[11px] font-semibold shrink-0"
+                        className="h-7 rounded-[5px] px-2.5 text-[11px] font-medium shrink-0"
                         onClick={() => navigate(`/visits/${baby.id}`)}
                       >
                         Buka RM Bayi
@@ -491,15 +487,15 @@ export function BersalinForm({
             </section>
           )}
 
-        {/* Bottom Stepper Strip (Flat, No Duplicate Save Button — Global Footer Submits Form) */}
-        <div className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2">
+        {/* Bottom Stepper Strip */}
+        <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-between gap-2">
           <div>
             {prevSection && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none px-3 text-xs font-semibold"
+                className="h-8 rounded-[5px] px-3 text-xs font-medium"
                 onClick={() => setActiveSection(prevSection.key)}
               >
                 <ChevronLeft className="h-3.5 w-3.5 mr-1" />
@@ -514,7 +510,7 @@ export function BersalinForm({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none px-3 text-xs font-semibold"
+                className="h-8 rounded-[5px] px-3 text-xs font-medium"
                 onClick={() => setActiveSection(nextSection.key)}
               >
                 {nextSection.step} · {nextSection.shortLabel}

@@ -31,8 +31,8 @@ const TabsList = React.forwardRef<
       ref={ref}
       className={cn(
         variant === "inline"
-          ? "inline-flex h-auto items-center w-full justify-start rounded-none border-b border-border bg-transparent p-0 text-muted-foreground"
-          : "inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground",
+          ? "inline-flex h-auto items-center w-full justify-start rounded-none border-b border-[var(--line)] bg-transparent p-0 gap-1 text-[var(--ink-3)]"
+          : "inline-flex h-8 items-center justify-center rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 text-[var(--ink-2)]",
         className
       )}
       {...props}
@@ -51,8 +51,8 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       className={cn(
         variant === "inline"
-          ? "inline-flex items-center justify-center whitespace-nowrap px-4 py-2 -mb-px text-sm font-medium text-muted-foreground border-b-2 border-transparent transition-colors hover:text-foreground data-[state=active]:text-foreground data-[state=active]:border-primary data-[state=active]:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-          : "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow",
+          ? "inline-flex items-center justify-center whitespace-nowrap px-3 py-2 -mb-px text-xs font-medium text-[var(--ink-3)] border-b-2 border-transparent transition-colors hover:text-[var(--ink)] data-[state=active]:text-[var(--ink)] data-[state=active]:font-semibold data-[state=active]:border-[var(--wa)] data-[state=active]:shadow-none focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+          : "inline-flex items-center justify-center whitespace-nowrap rounded-[4px] px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 hover:text-[var(--ink)] data-[state=active]:bg-[var(--canvas)] data-[state=active]:text-[var(--ink)] data-[state=active]:font-semibold data-[state=active]:shadow-[0_1px_2px_rgba(24,23,21,0.06)]",
         className
       )}
       {...props}

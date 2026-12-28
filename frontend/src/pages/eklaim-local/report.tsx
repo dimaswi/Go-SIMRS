@@ -313,39 +313,35 @@ export default function EklaimReportPage() {
       />
 
       <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-2xl p-0">
-          <DialogHeader>
-            <div className="border-b border-border bg-muted/20 px-4 py-4">
-              <DialogTitle>Filter Laporan E-Klaim</DialogTitle>
-              <DialogDescription className="mt-1">
-                Atur periode rawat, jenis rawat, dan status klaim sebelum mengambil rekap laporan.
-              </DialogDescription>
-            </div>
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Filter Laporan E-Klaim
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Atur periode rawat, jenis rawat, dan status klaim sebelum mengambil rekap laporan.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-border">
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Tanggal Masuk</p>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <p className="pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tanggal Masuk</p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Dari</Label>
-                  <Input type="date" value={draftTglFrom} onChange={(e) => setDraftTglFrom(e.target.value)} className="h-9" />
+                  <Label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Dari</Label>
+                  <Input type="date" value={draftTglFrom} onChange={(e) => setDraftTglFrom(e.target.value)} className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Sampai</Label>
-                  <Input type="date" value={draftTglTo} onChange={(e) => setDraftTglTo(e.target.value)} className="h-9" />
+                  <Label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Sampai</Label>
+                  <Input type="date" value={draftTglTo} onChange={(e) => setDraftTglTo(e.target.value)} className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs" />
                 </div>
               </div>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Jenis Rawat</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Jenis Rawat</p>
               <Select value={draftJenisRawat} onValueChange={setDraftJenisRawat}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue placeholder="Semua" />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,12 +353,10 @@ export default function EklaimReportPage() {
               </Select>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status</p>
               <Select value={draftStatusFilter} onValueChange={setDraftStatusFilter}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue placeholder="Semua" />
                 </SelectTrigger>
                 <SelectContent>
@@ -379,11 +373,11 @@ export default function EklaimReportPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
               onClick={() => {
                 setDraftTglFrom(initialTglFrom);
                 setDraftTglTo(initialTglTo);
@@ -391,31 +385,34 @@ export default function EklaimReportPage() {
                 setDraftStatusFilter('all');
               }}
             >
-              Reset
+              Reset Filter
             </Button>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setFilterDialogOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                setTglFrom(draftTglFrom);
-                setTglTo(draftTglTo);
-                setJenisRawat(draftJenisRawat);
-                setStatusFilter(draftStatusFilter);
-                void handleSearch({
-                  tglFrom: draftTglFrom,
-                  tglTo: draftTglTo,
-                  jenisRawat: draftJenisRawat,
-                  statusFilter: draftStatusFilter,
-                });
-                setFilterDialogOpen(false);
-              }}
-            >
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Terapkan
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setFilterDialogOpen(false)}>
+                Batal
+              </Button>
+              <Button
+                variant="brand"
+                size="sm"
+                className="h-8 rounded-[5px] px-3.5 text-xs"
+                onClick={() => {
+                  setTglFrom(draftTglFrom);
+                  setTglTo(draftTglTo);
+                  setJenisRawat(draftJenisRawat);
+                  setStatusFilter(draftStatusFilter);
+                  void handleSearch({
+                    tglFrom: draftTglFrom,
+                    tglTo: draftTglTo,
+                    jenisRawat: draftJenisRawat,
+                    statusFilter: draftStatusFilter,
+                  });
+                  setFilterDialogOpen(false);
+                }}
+              >
+                {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                Terapkan
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

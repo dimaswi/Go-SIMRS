@@ -397,7 +397,7 @@ export default function BedMonitoringIndex() {
                 return (
                   <section
                     key={room.id}
-                    className="bg-white dark:bg-neutral-950"
+                    className="bg-[var(--canvas)]"
                   >
                     {/* Room Header Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-3">

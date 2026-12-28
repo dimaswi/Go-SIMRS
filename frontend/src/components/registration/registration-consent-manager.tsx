@@ -21,41 +21,21 @@ export function RegistrationConsentManager({
 
   const tabs = useMemo(() => {
     const type = registration.registration_type;
-    const isActuallyInpatient =
-      type === "inpatient" || registration.destination_room?.service_type === "rawat_inap";
+    const isEmergency =
+      type === "emergency" || registration.destination_room?.service_type === "gawat_darurat";
 
-    if (isActuallyInpatient) {
-      return [
-        {
-          id: "general_outpatient",
-          label: "Persetujuan Umum",
-          code: "RM-02",
-          icon: <ClipboardList className="w-4 h-4" />,
-        },
-        {
-          id: "general_inpatient",
-          label: "Persetujuan Rawat Inap",
-          code: "RM-03",
-          icon: <FileCheck2 className="w-4 h-4" />,
-        },
-      ];
-    }
-    if (type === "emergency" || registration.destination_room?.service_type === "gawat_darurat") {
-      return [
-        {
-          id: "general_emergency",
-          label: "Persetujuan Umum",
-          code: "RM-02",
-          icon: <ClipboardList className="w-4 h-4" />,
-        },
-      ];
-    }
     return [
       {
-        id: "general_outpatient",
+        id: isEmergency ? "general_emergency" : "general_outpatient",
         label: "Persetujuan Umum",
         code: "RM-02",
         icon: <ClipboardList className="w-4 h-4" />,
+      },
+      {
+        id: "general_inpatient",
+        label: "Persetujuan Rawat Inap",
+        code: "RM-03",
+        icon: <FileCheck2 className="w-4 h-4" />,
       },
     ];
   }, [registration.registration_type, registration.destination_room?.service_type]);
@@ -82,26 +62,29 @@ export function RegistrationConsentManager({
   const patientName = registration.patient?.nama_lengkap || registration.patient?.name || "-";
   const patientNoRm = registration.patient?.no_rm || registration.patient?.medical_record_number || "-";
   const visitId = registration.visit?.id;
+  const inpatientVisitId =
+    registration.visits?.find((v) => v.visit_type === "inpatient" && v.status !== "cancelled")?.id ||
+    visitId;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-white dark:bg-neutral-950 p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="flex flex-1 min-h-0 flex-col border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-        {/* Top Unified Admin Header */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 py-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--subtle)] p-3 sm:p-4 animate-in fade-in duration-150">
+      <div className="flex flex-1 min-h-0 flex-col rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
+        {/* Top Unified Warm Paper Header */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
               <FileCheck2 className="size-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold uppercase tracking-tight text-neutral-900 dark:text-white">
+              <h2 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
                 Manajemen Consent
               </h2>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-neutral-500">
-                <span className="font-sans font-semibold text-neutral-800 dark:text-neutral-200">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[var(--ink-3)]">
+                <span className="font-sans font-semibold text-[var(--ink)]">
                   {patientName}
                 </span>
                 <span>•</span>
-                <span>No. RM: {patientNoRm}</span>
+                <span>RM {patientNoRm}</span>
                 <span>•</span>
                 <span>{registration.registration_number}</span>
               </div>
@@ -113,7 +96,7 @@ export function RegistrationConsentManager({
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="h-8 rounded-none border-neutral-200 dark:border-neutral-800 px-2.5 text-xs"
+            className="h-8 rounded-[5px] px-3 text-xs"
           >
             <X className="w-3.5 h-3.5 mr-1.5" />
             Tutup
@@ -122,10 +105,9 @@ export function RegistrationConsentManager({
 
         {/* Workspace Container */}
         <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
-          {/* Show document sidebar only when multiple consent documents apply (e.g. Rawat Inap) */}
           {tabs.length > 1 && (
-            <aside className="shrink-0 w-full md:w-56 border-b md:border-b-0 md:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-2">
-              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500 hidden md:block">
+            <aside className="shrink-0 w-full md:w-56 border-b md:border-b-0 md:border-r border-[var(--line)] bg-[var(--rail)] p-2.5">
+              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)] hidden md:block">
                 Daftar Dokumen
               </div>
               <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible">
@@ -137,16 +119,16 @@ export function RegistrationConsentManager({
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        "flex items-center gap-2.5 px-3 py-2 text-left text-xs font-medium transition-colors border-l-2 shrink-0 md:shrink",
+                        "flex items-center gap-2.5 rounded-[5px] px-3 py-2 text-left text-xs transition-colors border shrink-0 md:shrink",
                         isActive
-                          ? "border-neutral-900 dark:border-white bg-white dark:bg-neutral-950 font-semibold text-neutral-900 dark:text-white shadow-xs"
-                          : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-white/70 dark:hover:bg-neutral-900 hover:text-neutral-900"
+                          ? "border-[var(--wa)]/30 bg-[var(--canvas)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                          : "border-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--canvas)]/60 hover:text-[var(--ink)]"
                       )}
                     >
-                      <span className="shrink-0">{tab.icon}</span>
+                      <span className={cn("shrink-0", isActive ? "text-[var(--wa)]" : "text-[var(--ink-3)]")}>{tab.icon}</span>
                       <div className="min-w-0">
                         <div className="truncate">{tab.label}</div>
-                        <div className="font-mono text-[10px] text-neutral-400">{tab.code}</div>
+                        <div className="font-mono text-[10px] text-[var(--ink-3)]">{tab.code}</div>
                       </div>
                     </button>
                   );
@@ -155,16 +137,16 @@ export function RegistrationConsentManager({
             </aside>
           )}
 
-          {/* Main Form Area (Non-overlapping scroll + pinned footer handled inside each form) */}
-          <main className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden bg-white dark:bg-neutral-950">
+          {/* Main Form Area */}
+          <main className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--canvas)]">
             {!visitId ? (
-              <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+              <div className="flex flex-1 items-center justify-center p-8 text-xs text-[var(--ink-3)]">
                 Data kunjungan untuk pendaftaran ini belum tersedia.
               </div>
             ) : activeTab === "general_outpatient" || activeTab === "general_emergency" ? (
               <GeneralConsentForm visitId={visitId} />
             ) : activeTab === "general_inpatient" ? (
-              <GeneralConsentInpatientForm visitId={visitId} />
+              <GeneralConsentInpatientForm visitId={inpatientVisitId || visitId} />
             ) : null}
           </main>
         </div>

@@ -330,34 +330,31 @@ export function SatuSehatEncounterDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:w-[780px] sm:max-w-[780px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        className="w-full sm:w-[780px] sm:max-w-[780px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
       >
         {/* Sticky Top Header */}
-        <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-3 text-left shrink-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-2.5 text-left shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                  SATUSEHAT · PENGIRIMAN ENCOUNTER
-                </span>
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] truncate">
+                  {statusData ? statusData.summary.patient_name : "Pengiriman FHIR"}
+                </SheetTitle>
                 {statusData && (
                   <span
-                    className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 ${
+                    className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[4px] ${
                       statusData.summary.status === "Lengkap"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                        ? "bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/25"
                         : statusData.summary.status === "Sebagian"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          : "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25"
+                          : "bg-[var(--rail)] text-[var(--ink-3)] border border-[var(--line)]"
                     }`}
                   >
                     {statusData.summary.status}
                   </span>
                 )}
               </div>
-              <SheetTitle className="text-base font-bold tracking-tight text-foreground truncate">
-                {statusData ? statusData.summary.patient_name : "Pengiriman FHIR"}
-              </SheetTitle>
-              <SheetDescription className="font-mono text-xs text-muted-foreground">
+              <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
                 {statusData
                   ? `Visit ${statusData.summary.visit_number} · ${statusData.summary.sent_required}/${statusData.summary.required_resources} resource wajib terkirim`
                   : "Memuat status resource kunjungan..."}
@@ -371,7 +368,7 @@ export function SatuSehatEncounterDrawer({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-none px-2.5 text-xs"
+                    className="h-8 rounded-[5px] px-2.5 text-xs"
                     onClick={() => onRefreshStatus(visitId)}
                     disabled={loading}
                     title="Muat ulang status"

@@ -772,7 +772,7 @@ export default function PatientEdit() {
           handleSubmit();
         }}
       >
-        <div className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_label]:tracking-[0.01em] [&_input]:h-9 [&_input]:rounded-none [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_textarea]:rounded-none">
+        <div className="divide-y divide-[var(--line)]">
             {/* Section: Identitas */}
             <section className="p-4 sm:p-5 space-y-4">
               <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">

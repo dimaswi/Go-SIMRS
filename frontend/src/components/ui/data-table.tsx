@@ -328,19 +328,20 @@ export function DataTable<TData, TValue>({
         </div>
       )}
 
-      {/* 2. Enterprise Flat Table (ala Go-Akuntansi) */}
+      {/* 2. Warm Paper Workbench Table */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead>
+        <table data-slot="table" className="w-full text-left text-[12px] border-collapse tabular-nums">
+          <thead data-slot="table-header">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-100/75 dark:bg-neutral-900/75 text-xs font-bold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider"
+                className="border-b border-[var(--line)] bg-[var(--rail)] text-[11px] font-semibold text-[var(--ink-2)] uppercase tracking-wider"
               >
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300 whitespace-nowrap align-middle [&_button]:h-auto [&_button]:p-0 [&_button]:font-bold [&_button]:uppercase [&_button]:tracking-wider [&_button]:text-xs [&_button]:text-neutral-700 dark:[&_button]:text-neutral-300 [&_button]:hover:bg-transparent"
+                    data-slot="table-head"
+                    className="h-9 py-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] border-r border-r-[var(--hover)] last:border-r-0 whitespace-nowrap align-middle [&_button]:h-auto [&_button]:p-0 [&_button]:font-semibold [&_button]:uppercase [&_button]:tracking-wider [&_button]:text-[11px] [&_button]:text-[var(--ink-2)] [&_button]:hover:bg-transparent"
                   >
                     {header.isPlaceholder
                       ? null
@@ -354,7 +355,7 @@ export function DataTable<TData, TValue>({
             ))}
           </thead>
 
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <tbody data-slot="table-body" className="divide-y divide-[var(--line)]">
             {loading && table.getRowModel().rows.length === 0 ? (
               Array.from({ length: Math.min(pageSize || 8, 8) }).map((_, rIdx) => (
                 <tr key={`skeleton-row-${rIdx}`}>
@@ -397,16 +398,18 @@ export function DataTable<TData, TValue>({
                 return (
                   <React.Fragment key={row.id}>
                     <tr
+                      data-slot="table-row"
                       data-state={row.getIsSelected() && "selected"}
                       className={cn(
-                        "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/50 transition-colors",
+                        "even:bg-[var(--subtle)] hover:bg-[var(--hover)] data-[state=selected]:bg-[var(--wa-tint)] transition-colors",
                         customRowClass,
                       )}
                     >
                       {row.getVisibleCells().map((cell) => (
                         <td
                           key={cell.id}
-                          className="py-2.5 px-3 text-xs sm:text-sm text-neutral-800 dark:text-neutral-200 align-middle"
+                          data-slot="table-cell"
+                          className="h-[38px] py-0 px-2.5 text-[12px] text-[var(--ink)] border-r border-r-[var(--hover)] last:border-r-0 align-middle whitespace-nowrap"
                         >
                           {flexRender(
                             cell.column.columnDef.cell,
@@ -433,15 +436,15 @@ export function DataTable<TData, TValue>({
         </table>
       </div>
 
-      {/* 3. Card Footer Pagination Bar (ala Go-Akuntansi) */}
+      {/* 3. Workbench Footer Pagination Bar */}
       {showPagination && (
-        <div className="p-3 px-4 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-600 dark:text-neutral-400">
+        <div className="p-3 px-4 border-t border-[var(--line)] bg-[var(--canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--ink-2)]">
           <div className="flex flex-wrap items-center gap-2">
             <span>Baris per halaman:</span>
             <select
               value={pageSize}
               onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="h-7 border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2 text-xs text-neutral-900 dark:text-neutral-100 rounded-none shadow-none cursor-pointer outline-none"
+              className="h-7 border border-[var(--line-strong)] bg-[var(--canvas)] px-2 text-xs text-[var(--ink)] rounded-[5px] shadow-none cursor-pointer outline-none"
             >
               {[10, 20, 30, 50, 100].map((size) => (
                 <option key={size} value={size}>
@@ -449,7 +452,7 @@ export function DataTable<TData, TValue>({
                 </option>
               ))}
             </select>
-            <span className="font-mono text-neutral-400 ml-1">
+            <span className="font-mono text-[var(--ink-3)] ml-1">
               Menampilkan {fromRow} - {toRow} dari {filteredCount.toLocaleString("id-ID")} data
             </span>
           </div>

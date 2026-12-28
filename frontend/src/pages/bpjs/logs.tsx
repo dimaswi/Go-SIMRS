@@ -432,28 +432,16 @@ export default function BPJSLogsPage() {
       <Sheet open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[720px] sm:max-w-[720px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[720px] sm:max-w-[720px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          {selectedLog && (
-            <div
-              className={`h-1 w-full shrink-0 ${
-                selectedLog.status === "success"
-                  ? "bg-emerald-600"
-                  : selectedLog.status === "timeout"
-                    ? "bg-amber-500"
-                    : "bg-red-600"
-              }`}
-            />
-          )}
-
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1.5 text-left shrink-0">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                BPJS · INSPEKTOR LOG
-              </span>
+              <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                Log BPJS #{selectedLog?.id}
+              </SheetTitle>
               {selectedLog?.method && (
                 <span
-                  className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border ${getMethodStyle(
+                  className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[4px] border ${getMethodStyle(
                     selectedLog.method
                   )}`}
                 >
@@ -461,10 +449,7 @@ export default function BPJSLogsPage() {
                 </span>
               )}
             </div>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
-              Log #{selectedLog?.id}
-            </SheetTitle>
-            <SheetDescription className="font-mono text-xs text-muted-foreground break-all">
+            <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)] break-all">
               {selectedLog?.endpoint}
             </SheetDescription>
           </SheetHeader>

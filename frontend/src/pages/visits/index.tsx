@@ -32,7 +32,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { TableRowsSkeleton } from "@/components/ui/page-skeleton";
 import { DataTable } from "@/components/ui/data-table";
@@ -852,8 +851,8 @@ export default function VisitsIndex() {
           </div>
         }
       />
-      <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5 flex items-center justify-between">
-        <div className="flex min-w-0 overflow-x-auto gap-1.5">
+      <div className="border-b border-[var(--line)] bg-[var(--canvas)] px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="inline-flex min-w-0 max-w-full overflow-x-auto items-center gap-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5">
           {availableTabs.map((tab) => {
             const isActive = activeTab === tab.key;
             const tabCount = tabBadgeCounts[tab.key] ?? 0;
@@ -864,66 +863,66 @@ export default function VisitsIndex() {
                 type="button"
                 onClick={() => handleVisitTabChange(tab.key)}
                 className={cn(
-                  "flex items-center gap-2 rounded-none px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors border",
+                  "h-7 flex items-center gap-1.5 rounded-[4px] px-2.5 text-xs transition-colors shrink-0",
                   isActive
-                    ? "bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white"
-                    : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white",
+                    ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                    : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]",
                 )}
               >
-                {tab.label}
-                <Badge
+                <span>{tab.label}</span>
+                <span
                   className={cn(
-                    "h-4 min-w-4 flex items-center justify-center rounded-none px-1.5 font-mono text-[10px] font-bold border-none transition-colors",
+                    "h-4 min-w-4 inline-flex items-center justify-center rounded-[4px] px-1 font-mono text-[10px] font-semibold",
                     isActive
-                      ? "bg-white/20 text-white dark:bg-neutral-900/20 dark:text-neutral-900"
+                      ? "bg-[var(--wa-tint)] text-[var(--wa)]"
                       : tabCount > 0
-                        ? "bg-red-600 text-white hover:bg-red-600"
-                        : "bg-neutral-200/70 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
+                        ? "bg-[var(--canvas)] text-[var(--ink-2)] border border-[var(--line)]"
+                        : "text-[var(--ink-3)]"
                   )}
                 >
                   {tabCount}
-                </Badge>
+                </span>
               </button>
             );
           })}
         </div>
         {hasActiveFilters && (
-          <div className="text-[10px] bg-green-100 text-green-700 font-semibold uppercase tracking-wider whitespace-nowrap ml-4 flex items-center gap-1.5 border border-green-300 px-2 py-1 rounded-none">
-            <span className="h-1.5 w-1.5 bg-green-600 rounded-none" />
+          <div className="text-[11px] font-mono text-[var(--wa)] whitespace-nowrap shrink-0 flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--wa)]" />
             Filter aktif
           </div>
         )}
       </div>
 
       <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-2xl p-0">
-          <DialogHeader>
-            <div className="border-b border-border bg-muted/20 px-4 py-4">
-              <DialogTitle>Filter Kunjungan</DialogTitle>
-              <DialogDescription className="mt-1">
-                Jenis kunjungan tetap dipilih dari strip utama. Modal ini khusus untuk penyaringan operasional.
-              </DialogDescription>
-            </div>
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Filter Kunjungan
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Jenis kunjungan dipilih dari strip tab utama. Modal ini khusus penyaringan operasional.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-border">
-            <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Tanggal</p>
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <div className="pt-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tanggal</p>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Input
                   type="date"
                   value={draftSelectedDate}
                   onChange={(e) => setDraftSelectedDate(e.target.value)}
-                  className="h-9 w-full text-sm"
+                  className="h-8 w-full rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs"
+                    className="h-7 rounded-[5px] px-2.5 text-[11px]"
                     onClick={() => setDraftSelectedDate(new Date().toISOString().split("T")[0])}
                   >
                     Hari Ini
@@ -932,7 +931,7 @@ export default function VisitsIndex() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 text-xs"
+                    className="h-7 rounded-[5px] px-2.5 text-[11px] text-[var(--ink-3)]"
                     onClick={() => setDraftSelectedDate("")}
                   >
                     Kosongkan Tanggal
@@ -941,20 +940,20 @@ export default function VisitsIndex() {
               </div>
             </div>
 
-            <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Ruangan</p>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <div className="pt-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Ruangan</p>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {renderRoomFilterSlot(draftSelectedRoom, setDraftSelectedRoom)}
               </div>
             </div>
 
-            <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status</p>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <div className="pt-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {VISIT_STATUS_OPTIONS.map((option) => {
                   const isActive = draftSelectedStatus === option.value;
 
@@ -965,10 +964,10 @@ export default function VisitsIndex() {
                       variant="ghost"
                       size="sm"
                       className={cn(
-                        "h-8 border px-3 text-xs",
+                        "h-7 rounded-[5px] border px-2.5 text-xs transition-colors",
                         isActive
-                          ? "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-                          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                          ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)] font-semibold hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                          : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]",
                       )}
                       onClick={() => setDraftSelectedStatus(option.value)}
                     >
@@ -979,20 +978,20 @@ export default function VisitsIndex() {
               </div>
             </div>
             {isDoctor && (
-              <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start border-t border-border">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Tampilan Pasien</p>
+              <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+                <div className="pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tampilan Pasien</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "h-8 border px-3 text-xs",
+                      "h-7 rounded-[5px] border px-2.5 text-xs transition-colors",
                       draftShowMyPatientsOnly
-                        ? "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)] font-semibold hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                        : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
                     )}
                     onClick={() => setDraftShowMyPatientsOnly(true)}
                   >
@@ -1003,10 +1002,10 @@ export default function VisitsIndex() {
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "h-8 border px-3 text-xs",
+                      "h-7 rounded-[5px] border px-2.5 text-xs transition-colors",
                       !draftShowMyPatientsOnly
-                        ? "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)] font-semibold hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                        : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
                     )}
                     onClick={() => setDraftShowMyPatientsOnly(false)}
                   >
@@ -1017,24 +1016,34 @@ export default function VisitsIndex() {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
+              onClick={() => {
+                setDraftSelectedDate("");
+                setDraftSelectedRoom("");
+                setDraftSelectedStatus("active");
+                setDraftShowMyPatientsOnly(isDoctor);
+              }}
+            >
+              Reset Filter
+            </Button>
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-xs"
-                onClick={() => {
-                  setDraftSelectedDate("");
-                  setDraftSelectedRoom("");
-                  setDraftSelectedStatus("active");
-                  setDraftShowMyPatientsOnly(isDoctor);
-                }}
-              >
-                Reset
-              </Button>
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                className="h-8 rounded-[5px] px-3 text-xs"
+                onClick={() => setFilterDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
                 onClick={() => {
                   setFilterDialogOpen(false);
                   setSelectedDate(draftSelectedDate);
@@ -1042,7 +1051,7 @@ export default function VisitsIndex() {
                   setSelectedStatus(draftSelectedStatus);
                   setShowMyPatientsOnly(draftShowMyPatientsOnly);
                 }}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground h-8 text-xs"
+                className="h-8 rounded-[5px] px-3.5 text-xs"
               >
                 Terapkan
               </Button>

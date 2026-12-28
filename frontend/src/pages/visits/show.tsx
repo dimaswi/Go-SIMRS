@@ -2137,8 +2137,8 @@ export default function VisitShow() {
   })();
 
   return (
-    <div className="medical-record-workspace flex h-full min-h-0 flex-col bg-white dark:bg-neutral-950 p-3 sm:p-4">
-      <div className="flex min-h-0 flex-1 flex-col border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+    <div className="medical-record-workspace flex h-full min-h-0 flex-col bg-[var(--subtle)] p-4 md:p-5">
+      <div className="flex min-h-0 flex-1 flex-col rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
         <PageHeader
           icon={Stethoscope}
           title={formattedPatientName}
@@ -2314,9 +2314,9 @@ export default function VisitShow() {
             </div>
           </aside>
 
-          <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-white dark:bg-neutral-950">
+          <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--canvas)]">
             {!!medicalRecordSummary?.visit_medicine_items?.length && (
-              <div className="shrink-0 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 p-3 sm:px-4">
+              <div className="shrink-0 border-b border-[var(--line)] bg-[var(--subtle)] p-3 sm:px-4">
                 <VisitMedicineSummary items={medicalRecordSummary?.visit_medicine_items} />
               </div>
             )}
@@ -2339,7 +2339,7 @@ export default function VisitShow() {
             </div>
 
             {!isEditTab && (!isNoButtonTab || activeTab === "informed-consent") && (
-              <div className="mr-footer shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 py-2.5">
+              <div className="mr-footer shrink-0 border-t border-[var(--line)] bg-[var(--canvas)] px-4 py-2.5">
                 <div className="flex items-center justify-end gap-2">
                   {!isNoButtonTab && (
                     <Button

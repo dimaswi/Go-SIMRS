@@ -95,17 +95,17 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
 
   return (
     <div>
-      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+      <div className="px-4 sm:px-5 flex flex-wrap items-center gap-1 border-b border-[var(--line)] bg-[var(--canvas)]">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveSubTab(tab.id)}
             className={cn(
-              "h-7 px-2.5 text-xs font-semibold border transition-colors",
+              "px-3 py-2 -mb-px text-xs border-b-2 transition-colors",
               activeSubTab === tab.id
-                ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                ? "border-[var(--wa)] text-[var(--ink)] font-semibold"
+                : "border-transparent text-[var(--ink-3)] font-medium hover:text-[var(--ink)]"
             )}
           >
             {tab.label}
@@ -116,7 +116,7 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
       {/* 1. Riwayat Kesehatan Pasien */}
       {activeSubTab === "riwayat" && (
       <section className="px-4 sm:px-5 py-4 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Riwayat Kesehatan Pasien (Asesmen Medis)
         </div>
         <div className="space-y-6">
@@ -838,17 +838,17 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
       )}
 
       <Sheet open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0 rounded-none">
-          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
-            <SheetTitle className="text-sm font-bold">
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0">
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold text-[var(--ink)]">
               {modalMode === "add" ? "Tambah Riwayat Obstetrik" : "Edit Riwayat Obstetrik"}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Data riwayat kehamilan dan persalinan pasien sebelumnya.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs">
+          <div className="flex-1 overflow-y-auto px-5 py-4 bg-[var(--subtle)] space-y-3 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)] [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs [&_[role=combobox]]:bg-[var(--canvas)]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Keadaan Kehamilan</Label>
@@ -924,11 +924,11 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
             </div>
           </div>
 
-          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
-            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsModalOpen(false)}>
+          <div className="px-5 py-3 border-t border-[var(--line)] flex items-center justify-end gap-2 bg-[var(--canvas)]">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setIsModalOpen(false)}>
               Batal
             </Button>
-            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={saveObstetrik}>
+            <Button type="button" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={saveObstetrik}>
               Simpan
             </Button>
           </div>
@@ -936,16 +936,16 @@ export function AsesmenMedisBersalin({ formData, onChange, isReadOnly }: Asesmen
       </Sheet>
 
       <Dialog open={deleteIndex !== null} onOpenChange={(open) => !open && setDeleteIndex(null)}>
-        <DialogContent className="sm:max-w-[400px] rounded-none">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold">Hapus Riwayat</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription className="text-[11px] font-mono">
               Apakah Anda yakin ingin menghapus data riwayat obstetrik ini? Data yang sudah dihapus tidak dapat dikembalikan.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4 gap-2 sm:gap-2">
-            <Button variant="outline" size="sm" className="h-8 rounded-none text-xs" onClick={() => setDeleteIndex(null)}>Batal</Button>
-            <Button variant="destructive" size="sm" className="h-8 rounded-none text-xs" onClick={executeDelete}>Hapus Data</Button>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => setDeleteIndex(null)}>Batal</Button>
+            <Button variant="destructive" size="sm" className="h-8 rounded-[5px] text-xs" onClick={executeDelete}>Hapus Data</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

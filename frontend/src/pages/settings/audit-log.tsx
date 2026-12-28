@@ -749,15 +749,10 @@ export default function AuditLogPage() {
       <Sheet open={!!selectedEntry} onOpenChange={(open) => !open && setSelectedEntry(null)}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[500px] sm:max-w-[500px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[520px] sm:max-w-[520px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              {selectedEntry?.kind === "signature"
-                ? "AUDIT LOG · TANDA TANGAN DIGITAL"
-                : "AUDIT LOG · PERUBAHAN REKAM MEDIS"}
-            </p>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
               {selectedEntry?.kind === "signature"
                 ? DOCUMENT_TYPE_LABELS[selectedEntry.log.document_type] ||
                   selectedEntry.log.document_type
@@ -766,7 +761,8 @@ export default function AuditLogPage() {
                     selectedEntry.log.record_type
                   : "Detail Log"}
             </SheetTitle>
-            <SheetDescription className="font-mono text-xs text-muted-foreground">
+            <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
+              {selectedEntry?.kind === "signature" ? "AUDIT TTD" : "AUDIT RM"} •{" "}
               {selectedEntry
                 ? formatDateTime(
                     selectedEntry.kind === "signature"

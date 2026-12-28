@@ -57,7 +57,7 @@ export function BPJSSectionPanel({
   return (
     <section className={cn("space-y-4", className)}>
       {(title || description || actions) && (
-        <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
+        <div className="border-b border-[var(--line)] pb-2.5">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
               {title && (
@@ -89,7 +89,7 @@ interface BPJSMetricCueProps {
 
 export function BPJSMetricCue({ label, value, hint, className }: BPJSMetricCueProps) {
   return (
-    <div className={cn("bg-white dark:bg-neutral-950 p-3.5", className)}>
+    <div className={cn("bg-[var(--canvas)] p-3.5", className)}>
       <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
         {label}
       </p>
@@ -133,7 +133,7 @@ export function EmptyResult({
   message: string;
 }) {
   return (
-    <div className="w-full border border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/40 dark:bg-neutral-900/20 px-4 py-8 text-center">
+    <div className="w-full rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--subtle)] px-4 py-8 text-center">
       <p className="text-xs font-semibold text-foreground">{title}</p>
       <p className="mt-1 text-xs text-muted-foreground">{message}</p>
     </div>
@@ -142,11 +142,11 @@ export function EmptyResult({
 
 export function ResultCards({ entries }: { entries: Array<[string, unknown]> }) {
   return (
-    <div className="border border-neutral-200 dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-background">
+    <div className="rounded-[6px] border border-[var(--line)] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-[var(--canvas)]">
       {entries.map(([key, value]) => (
         <div
           key={key}
-          className="px-3.5 py-2.5 border-b border-r border-neutral-200 dark:border-neutral-800 -mb-px -mr-px"
+          className="px-3.5 py-2.5 border-b border-r border-[var(--line)] -mb-px -mr-px"
         >
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
             {toHumanLabel(key)}
@@ -270,7 +270,7 @@ export function ToolWorkspace({
 }) {
   return (
     <section className="w-full max-w-full min-w-0 space-y-4">
-      <div className="w-full max-w-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 p-3.5">
+      <div className="w-full max-w-full rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3.5">
         <div className="flex flex-wrap items-end justify-between gap-3 [&_label]:font-mono [&_label]:text-[10px] [&_label]:uppercase [&_label]:tracking-wider [&_label]:font-semibold [&_label]:text-neutral-500 [&_input]:h-8 [&_input]:text-xs [&_input]:rounded-none [&_input]:bg-background [&_button]:rounded-none [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs [&_button[role=combobox]]:rounded-none [&_button[role=combobox]]:bg-background">
           <div className="min-w-0 flex-1">{form}</div>
           {resultMeta && <div className="flex shrink-0 items-center gap-2">{resultMeta}</div>}

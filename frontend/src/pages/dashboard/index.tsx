@@ -1,106 +1,74 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { useAuthStore } from '@/lib/store';
-import { dashboardApi, type DashboardCharts, type DashboardStats, type DashboardSummary, type BedMonitoringData } from '@/lib/api';
-import { DashboardSkeleton } from '@/components/ui/page-skeleton';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
   Bed,
-  CheckCircle2,
-  CircleAlert,
+  ChevronRight,
   Clock,
-  Command,
   DollarSign,
-  HeartPulse,
-  Hotel,
   LayoutGrid,
-  Pill,
-  Receipt,
+  Plus,
   RefreshCw,
-  ShieldCheck,
   Stethoscope,
+  TrendingUp,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { setPageTitle } from '@/lib/page-title';
-import { Button } from '@/components/ui/button';
 import {
   Area,
   AreaChart,
   CartesianGrid,
-  Bar,
-  BarChart,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import {
+  dashboardApi,
+  type BedMonitoringData,
+  type DashboardCharts,
+  type DashboardStats,
+  type DashboardSummary,
+} from '@/lib/api';
+import { DashboardSkeleton } from '@/components/ui/page-skeleton';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useAuthStore } from '@/lib/store';
 import { usePermission } from '@/hooks/usePermission';
-import { DASHBOARD_PERMISSION_GROUPS, DASHBOARD_WORKSPACES, type DashboardPermissionKey } from './config';
+import { setPageTitle } from '@/lib/page-title';
+import { cn } from '@/lib/utils';
+import {
+  DASHBOARD_PERMISSION_GROUPS,
+  DASHBOARD_WORKSPACES,
+  type DashboardPermissionKey,
+} from './config';
 
-const CHART_COLORS = ['#0f766e', '#b45309', '#1d4ed8', '#b91c1c', '#52525b', '#15803d'];
-const FLAT_PANEL_CLASS = 'rounded-none border border-neutral-200 dark:border-neutral-800 bg-background';
-const FLAT_TINTED_PANEL_CLASS = 'rounded-none border border-neutral-200 dark:border-neutral-800';
-const DASHBOARD_MONO_FAMILY = '"IBM Plex Mono", "SFMono-Regular", Consolas, monospace';
-
-interface MetricCardConfig {
-  key: string;
-  title: string;
-  value: string;
-  detail?: string;
-  trend?: number;
-  icon: LucideIcon;
-  tintClass: string;
-  iconClass: string;
-  permissions: DashboardPermissionKey[];
-}
-
-interface DashboardSectionConfig {
-  key: string;
-  title: string;
-  description: string;
-  permissions: DashboardPermissionKey[];
-  content: ReactNode;
-}
-
-interface DistributionRowProps {
-  label: string;
-  value: number;
-  total: number;
-  fill: string;
-  suffix?: string;
-}
-
-const formatCurrency = (value: number): string => {
-  if (value >= 1000000000) return `Rp ${(value / 1000000000).toFixed(1)}M`;
-  if (value >= 1000000) return `Rp ${(value / 1000000).toFixed(1)}jt`;
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
+const formatCurrency = (value?: number): string => {
+  const n = value || 0;
+  if (n >= 1_000_000_000) return `Rp ${(n / 1_000_000_000).toFixed(1)}M`;
+  if (n >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(1)}jt`;
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+  }).format(n);
 };
 
-const formatNumber = (value: number): string => new Intl.NumberFormat('id-ID').format(value);
+const formatNumber = (value?: number): string =>
+  new Intl.NumberFormat('id-ID').format(value || 0);
 
 const formatChartDate = (dateStr: string): string => {
   try {
     const date = new Date(dateStr);
     if (Number.isNaN(date.getTime())) {
       const parts = dateStr.split('-');
-      if (parts.length === 3) {
-        return `${parts[2]}/${parts[1]}`;
-      }
-      return dateStr;
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : dateStr;
     }
     return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
   } catch {
@@ -112,9 +80,9 @@ const getVisitTypeLabel = (type: string): string => {
   const labels: Record<string, string> = {
     outpatient: 'Rawat Jalan',
     inpatient: 'Rawat Inap',
-    emergency: 'IGD',
+    emergency: 'IGD / UGD',
     consultation: 'Konsultasi',
-    lab: 'Lab',
+    lab: 'Laboratorium',
     radiology: 'Radiologi',
     pharmacy: 'Farmasi',
     other: 'Lainnya',
@@ -124,115 +92,23 @@ const getVisitTypeLabel = (type: string): string => {
 
 const getPaymentMethodLabel = (method: string): string => {
   const labels: Record<string, string> = {
-    cash: 'Tunai',
-    bpjs: 'BPJS',
+    cash: 'Umum / Tunai',
+    bpjs: 'BPJS Kesehatan',
     insurance: 'Asuransi',
-    debit: 'Debit',
-    credit: 'Kredit',
-    transfer: 'Transfer',
+    company: 'Perusahaan',
   };
   return labels[method] || method;
 };
 
-function DashboardShellCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-none border-0 bg-transparent shadow-none", className)}>{children}</div>;
-}
-
-function SectionBlock({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-col gap-1 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.28em] text-foreground/80" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>{title}</h2>
-        <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>{description}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function DashboardPanel({
-  eyebrow,
-  title,
-  description,
-  action,
-  children,
-  className,
-  contentClassName,
-}: {
-  eyebrow: string;
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  contentClassName?: string;
-}) {
-  return (
-    <section className={cn('space-y-4', className)}>
-      <CardHeader className="border-b border-neutral-200 dark:border-neutral-800 px-0 py-2.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <div className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>{eyebrow}</div>
-            <CardTitle className="text-sm font-bold uppercase tracking-wider">{title}</CardTitle>
-            {description && <CardDescription className="text-xs uppercase tracking-[0.16em]">{description}</CardDescription>}
-          </div>
-          {action}
-        </div>
-      </CardHeader>
-      <CardContent className={cn('p-0 space-y-4', contentClassName)}>{children}</CardContent>
-    </section>
-  );
-}
-
-function DistributionRow({ label, value, total, fill, suffix }: DistributionRowProps) {
-  const percentage = total > 0 ? Math.min((value / total) * 100, 100) : 0;
-
-  return (
-    <div className="space-y-2 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0">
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <div className="min-w-0">
-          <div className="truncate font-medium">{label}</div>
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>
-            {percentage.toFixed(0)}%
-          </div>
-        </div>
-        <div className="shrink-0 text-right font-semibold">
-          {formatNumber(value)}
-          {suffix ? <span className="ml-1 text-xs font-normal text-muted-foreground">{suffix}</span> : null}
-        </div>
-      </div>
-      <div className="h-2 bg-muted">
-        <div className="h-full transition-all duration-500" style={{ width: `${percentage}%`, backgroundColor: fill }} />
-      </div>
-    </div>
-  );
-}
-
-function SummaryRow({ icon: Icon, label, value, iconClass, badgeVariant = 'outline' }: {
-  icon: LucideIcon;
-  label: string;
-  value: string | number;
-  iconClass: string;
-  badgeVariant?: 'outline' | 'secondary';
-}) {
-  return (
-    <div className="flex items-center justify-between border-b border-dashed border-border/70 py-3 first:pt-0 last:border-b-0 last:pb-0">
-      <div className="flex items-center gap-2">
-        <Icon className={cn('h-4 w-4', iconClass)} />
-        <span className="text-sm">{label}</span>
-      </div>
-      <Badge variant={badgeVariant} className="rounded-none">{value}</Badge>
-    </div>
-  );
-}
-
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { hasAnyPermission, getPermissionsByModule, getUserPermissions } = usePermission();
+  const { hasAnyPermission, hasPermission } = usePermission();
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [chartPeriod, setChartPeriod] = useState<'week' | 'month' | 'year'>('week');
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [lastUpdated, setLastUpdated] = useState('');
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [charts, setCharts] = useState<DashboardCharts | null>(null);
@@ -240,38 +116,48 @@ export default function DashboardPage() {
   const [bedMonitoring, setBedMonitoring] = useState<BedMonitoringData | null>(null);
 
   const permissionMatrix = useMemo<Record<DashboardPermissionKey, boolean>>(() => {
-    return Object.entries(DASHBOARD_PERMISSION_GROUPS).reduce((accumulator, [key, permissions]) => {
-      accumulator[key as DashboardPermissionKey] = hasAnyPermission(permissions);
-      return accumulator;
+    return Object.entries(DASHBOARD_PERMISSION_GROUPS).reduce((acc, [key, perms]) => {
+      acc[key as DashboardPermissionKey] = hasAnyPermission(perms);
+      return acc;
     }, {} as Record<DashboardPermissionKey, boolean>);
   }, [hasAnyPermission]);
 
   const canShowSection = useCallback(
-    (permissions: DashboardPermissionKey[]) => permissions.some((permission) => permissionMatrix[permission]),
-    [permissionMatrix],
+    (permissions: DashboardPermissionKey[]) =>
+      permissions.some((p) => permissionMatrix[p]),
+    [permissionMatrix]
   );
 
-  const loadDashboardData = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) setRefreshing(true);
-      const [statsRes, chartsRes, summaryRes, bedRes] = await Promise.all([
-        dashboardApi.getStats(),
-        dashboardApi.getCharts(chartPeriod),
-        dashboardApi.getSummary(),
-        dashboardApi.getBedMonitoring(),
-      ]);
-      if (statsRes.data.success) setStats(statsRes.data.data);
-      if (chartsRes.data.success) setCharts(chartsRes.data.data);
-      if (summaryRes.data.success) setSummary(summaryRes.data.data);
-      if (bedRes.data.success) setBedMonitoring(bedRes.data.data);
-      setLastUpdatedAt(new Date());
-    } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [chartPeriod]);
+  const loadDashboardData = useCallback(
+    async (isRefresh = false) => {
+      try {
+        if (isRefresh) setRefreshing(true);
+        const [statsRes, chartsRes, summaryRes, bedRes] = await Promise.all([
+          dashboardApi.getStats(),
+          dashboardApi.getCharts(chartPeriod),
+          dashboardApi.getSummary(),
+          dashboardApi.getBedMonitoring(),
+        ]);
+        if (statsRes.data.success) setStats(statsRes.data.data);
+        if (chartsRes.data.success) setCharts(chartsRes.data.data);
+        if (summaryRes.data.success) setSummary(summaryRes.data.data);
+        if (bedRes.data.success) setBedMonitoring(bedRes.data.data);
+        setLastUpdated(
+          new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+      } catch (error) {
+        console.error('Failed to load dashboard data:', error);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [chartPeriod]
+  );
 
   useEffect(() => {
     setPageTitle('Dashboard');
@@ -280,969 +166,610 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!loading) {
-      dashboardApi.getCharts(chartPeriod).then((res) => {
-        if (res.data.success) setCharts(res.data.data);
-      });
+      dashboardApi
+        .getCharts(chartPeriod)
+        .then((res) => {
+          if (res.data.success) setCharts(res.data.data);
+        })
+        .catch(() => {});
     }
   }, [chartPeriod, loading]);
 
-  const registrationTrendData = charts?.registration_trends?.map((item) => ({
-    date: formatChartDate(item.label),
-    value: item.count,
-  })) || [];
+  const registrationTrendData = useMemo(
+    () =>
+      charts?.registration_trends?.map((item) => ({
+        date: formatChartDate(item.label),
+        value: item.count,
+      })) || [],
+    [charts?.registration_trends]
+  );
 
-  const visitTypeData = charts?.visit_type_trends?.map((item, index) => ({
-    name: getVisitTypeLabel(item.label),
-    value: item.count,
-    fill: CHART_COLORS[index % CHART_COLORS.length],
-  })) || [];
+  const visitTypeData = useMemo(
+    () =>
+      charts?.visit_type_trends?.map((item) => ({
+        name: getVisitTypeLabel(item.label),
+        value: item.count,
+      })) || [],
+    [charts?.visit_type_trends]
+  );
 
-  const paymentMethodData = charts?.payment_method_trends?.map((item, index) => ({
-    name: getPaymentMethodLabel(item.label),
-    value: item.count,
-    fill: CHART_COLORS[index % CHART_COLORS.length],
-  })) || [];
+  const paymentMethodData = useMemo(
+    () =>
+      charts?.payment_method_trends?.map((item) => ({
+        name: getPaymentMethodLabel(item.label),
+        value: item.count,
+      })) || [],
+    [charts?.payment_method_trends]
+  );
 
-  const bedOccupancy = bedMonitoring?.summary.occupancy_rate || stats?.bed_occupancy_rate || 0;
+  const visitTypeTotal = useMemo(
+    () => visitTypeData.reduce((sum, item) => sum + item.value, 0),
+    [visitTypeData]
+  );
+
+  const paymentMethodTotal = useMemo(
+    () => paymentMethodData.reduce((sum, item) => sum + item.value, 0),
+    [paymentMethodData]
+  );
+
+  const accessibleWorkspaces = useMemo(
+    () =>
+      DASHBOARD_WORKSPACES.filter(
+        (ws) => ws.href !== '/dashboard' && hasAnyPermission(ws.permissions)
+      ).slice(0, 8),
+    [hasAnyPermission]
+  );
+
   const showFrontOffice = canShowSection(['frontOffice']);
   const showRooms = canShowSection(['rooms']);
   const showBilling = canShowSection(['billing']);
   const showPharmacy = canShowSection(['pharmacy']);
   const showProcedures = canShowSection(['procedures']);
-  const serviceTotal = (stats?.outpatient_today || 0) + (stats?.inpatient_today || 0) + (stats?.emergency_today || 0);
-  const attentionCount = (stats?.visits_waiting || 0) + (stats?.pending_billings || 0) + (stats?.pending_medicine_orders || 0) + (stats?.pending_procedure_orders || 0);
-  const completionRate = (stats?.registrations_today || 0) > 0
-    ? ((stats?.visits_completed_today || 0) / (stats?.registrations_today || 1)) * 100
-    : 0;
-  const lastUpdatedLabel = lastUpdatedAt
-    ? new Intl.DateTimeFormat('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(lastUpdatedAt)
-    : '-';
-  const currentDateLabel = useMemo(() => new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date()), []);
 
-  const metricCards: MetricCardConfig[] = [
-    {
-      key: 'registrations-today',
-      title: 'Kunjungan Hari Ini',
-      value: formatNumber(stats?.registrations_today || 0),
-      detail: 'registrasi',
-      trend: summary?.today.registrations_change,
-      icon: Users,
-      tintClass: 'bg-cyan-50',
-      iconClass: 'text-cyan-700',
-      permissions: ['frontOffice'],
-    },
-    {
-      key: 'revenue-today',
-      title: 'Pendapatan Hari Ini',
-      value: formatCurrency(stats?.revenue_today || 0),
-      detail: 'kasir aktif',
-      icon: DollarSign,
-      tintClass: 'bg-emerald-50',
-      iconClass: 'text-emerald-700',
-      permissions: ['billing'],
-    },
-    {
-      key: 'active-queue',
-      title: 'Antrian Aktif',
-      value: formatNumber((stats?.visits_waiting || 0) + (stats?.visits_in_progress || 0)),
-      detail: 'pasien',
-      icon: Clock,
-      tintClass: 'bg-amber-50',
-      iconClass: 'text-amber-700',
-      permissions: ['frontOffice'],
-    },
-    {
-      key: 'bed-occupancy',
-      title: 'BOR',
-      value: `${bedOccupancy.toFixed(1)}%`,
-      detail: `${bedMonitoring?.summary.occupied_beds || 0}/${bedMonitoring?.summary.total_beds || 0} bed`,
-      icon: Bed,
-      tintClass: 'bg-slate-100',
-      iconClass: 'text-slate-700',
-      permissions: ['rooms'],
-    },
-    {
-      key: 'pending-billings',
-      title: 'Tagihan Pending',
-      value: formatNumber(stats?.pending_billings || 0),
-      detail: formatCurrency(stats?.unpaid_billing_amount || 0),
-      icon: Receipt,
-      tintClass: 'bg-rose-50',
-      iconClass: 'text-rose-700',
-      permissions: ['billing'],
-    },
-    {
-      key: 'pending-orders',
-      title: 'Order Farmasi Pending',
-      value: formatNumber(stats?.pending_medicine_orders || 0),
-      detail: `${formatNumber(stats?.medicine_orders_today || 0)} order hari ini`,
-      icon: Pill,
-      tintClass: 'bg-lime-50',
-      iconClass: 'text-lime-700',
-      permissions: ['pharmacy'],
-    },
-    {
-      key: 'procedure-orders',
-      title: 'Tindakan Pending',
-      value: formatNumber(stats?.pending_procedure_orders || 0),
-      detail: `${formatNumber((stats?.lab_orders_today || 0) + (stats?.radiology_orders_today || 0))} lab/rad hari ini`,
-      icon: Activity,
-      tintClass: 'bg-violet-50',
-      iconClass: 'text-violet-700',
-      permissions: ['procedures'],
-    },
-  ];
-
-  const visibleMetricCards = metricCards.filter((card) => canShowSection(card.permissions));
-  const userPermissions = getUserPermissions();
-  const permissionsByModule = getPermissionsByModule();
-
-  const visibleWorkspaces = DASHBOARD_WORKSPACES.filter((workspace) =>
-    workspace.permissions.some((permission) => userPermissions.some((userPermission) => userPermission.name === permission)),
-  );
-
-  const visibleModuleSummaries = Object.entries(permissionsByModule)
-    .sort((left, right) => right[1].length - left[1].length)
-    .slice(0, 8);
-
-  const sortedVisitTypeData = [...visitTypeData].sort((left, right) => right.value - left.value);
-  const sortedPaymentMethodData = [...paymentMethodData].sort((left, right) => right.value - left.value);
-  const totalVisitTypeValue = sortedVisitTypeData.reduce((total, item) => total + item.value, 0);
-  const totalPaymentMethodValue = sortedPaymentMethodData.reduce((total, item) => total + item.value, 0);
-  const dominantVisitType = sortedVisitTypeData[0];
-  const dominantPaymentMethod = sortedPaymentMethodData[0];
-  const quickStats = [
-    {
-      label: 'Role Aktif',
-      value: user?.role?.name || 'Tanpa Role',
-      detail: `${userPermissions.length} permission`,
-    },
-    {
-      label: 'Workspace',
-      value: formatNumber(visibleWorkspaces.length),
-      detail: 'jalur kerja terbuka',
-    },
-    {
-      label: 'Prioritas',
-      value: formatNumber(attentionCount),
-      detail: 'item perlu tindak lanjut',
-    },
-  ];
-  const commandRows = [
-    showFrontOffice
-      ? { icon: Clock, label: 'Menunggu', value: stats?.visits_waiting || 0, hint: 'antrian aktif', tone: 'text-amber-700' }
-      : null,
-    showFrontOffice
-      ? { icon: Activity, label: 'Dilayani', value: stats?.visits_in_progress || 0, hint: 'visit berjalan', tone: 'text-violet-700' }
-      : null,
-    showFrontOffice
-      ? { icon: CheckCircle2, label: 'Selesai', value: stats?.visits_completed_today || 0, hint: `${completionRate.toFixed(0)}% dari registrasi`, tone: 'text-emerald-700' }
-      : null,
-    showBilling
-      ? { icon: Receipt, label: 'Tagihan Pending', value: stats?.pending_billings || 0, hint: formatCurrency(stats?.unpaid_billing_amount || 0), tone: 'text-rose-700' }
-      : null,
-    showPharmacy
-      ? { icon: Pill, label: 'Farmasi Pending', value: stats?.pending_medicine_orders || 0, hint: `${formatNumber(stats?.medicine_orders_today || 0)} order`, tone: 'text-lime-700' }
-      : null,
-    showProcedures
-      ? { icon: Stethoscope, label: 'Lab/Rad Pending', value: stats?.pending_procedure_orders || 0, hint: `${formatNumber((stats?.lab_orders_today || 0) + (stats?.radiology_orders_today || 0))} order`, tone: 'text-sky-700' }
-      : null,
-    showRooms
-      ? { icon: Bed, label: 'BOR', value: `${bedOccupancy.toFixed(1)}%`, hint: `${bedMonitoring?.summary.occupied_beds || 0}/${bedMonitoring?.summary.total_beds || 0} bed`, tone: 'text-slate-700' }
-      : null,
-  ].filter(Boolean) as Array<{ icon: LucideIcon; label: string; value: string | number; hint: string; tone: string }>;
-
-  const dashboardSections: DashboardSectionConfig[] = [
-    {
-      key: 'front-office-trend',
-      title: 'Front Office',
-      description: 'Kunjungan, jenis layanan, dan pola pembayaran sesuai permission operasional pendaftaran.',
-      permissions: ['frontOffice'],
-      content: (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]">
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-base">Tren Kunjungan</CardTitle>
-                  <CardDescription>Pergerakan registrasi pasien berdasarkan periode aktif.</CardDescription>
-                </div>
-                <Select value={chartPeriod} onValueChange={(value) => setChartPeriod(value as 'week' | 'month' | 'year')}>
-                  <SelectTrigger className="h-9 w-[120px] rounded-none border-border/70 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-none">
-                    <SelectItem value="week">7 Hari</SelectItem>
-                    <SelectItem value="month">30 Hari</SelectItem>
-                    <SelectItem value="year">1 Tahun</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={registrationTrendData}>
-                  <defs>
-                    <linearGradient id="dashboard-registration-trend" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0f766e" stopOpacity={0.24} />
-                      <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#d4d4d8" />
-                  <XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 0 }} />
-                  <Area type="monotone" dataKey="value" stroke="#0f766e" fill="url(#dashboard-registration-trend)" strokeWidth={2} name="Kunjungan" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </DashboardShellCard>
-
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-            <DashboardShellCard>
-              <CardHeader className="border-b border-border/70 pb-3">
-                <CardTitle className="text-base">Jenis Kunjungan</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-5">
-                <ResponsiveContainer width="100%" height={180}>
-                  <PieChart>
-                    <Pie
-                      data={visitTypeData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {visitTypeData.map((entry, index) => (
-                        <Cell key={`visit-type-${index}`} fill={entry.fill} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 0 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="mt-3 grid gap-2 text-xs">
-                  {visitTypeData.slice(0, 4).map((item) => (
-                    <div key={item.name} className="flex items-center justify-between border-b border-dashed border-border/70 pb-2 last:border-b-0 last:pb-0">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-none" style={{ backgroundColor: item.fill }} />
-                        <span className="text-muted-foreground">{item.name}</span>
-                      </div>
-                      <span className="font-medium">{formatNumber(item.value)}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </DashboardShellCard>
-
-            <DashboardShellCard>
-              <CardHeader className="border-b border-border/70 pb-3">
-                <CardTitle className="text-base">Metode Bayar</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-5">
-                <ResponsiveContainer width="100%" height={180}>
-                  <PieChart>
-                    <Pie
-                      data={paymentMethodData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {paymentMethodData.map((entry, index) => (
-                        <Cell key={`payment-method-${index}`} fill={entry.fill} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 0 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="mt-3 grid gap-2 text-xs">
-                  {paymentMethodData.slice(0, 4).map((item) => (
-                    <div key={item.name} className="flex items-center justify-between border-b border-dashed border-border/70 pb-2 last:border-b-0 last:pb-0">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-none" style={{ backgroundColor: item.fill }} />
-                        <span className="text-muted-foreground">{item.name}</span>
-                      </div>
-                      <span className="font-medium">{formatNumber(item.value)}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </DashboardShellCard>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'service-summary',
-      title: 'Layanan Hari Ini',
-      description: 'Ringkasan operasional rawat jalan, rawat inap, dan IGD untuk pengguna klinis.',
-      permissions: ['frontOffice', 'procedures'],
-      content: (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Ringkasan Hari Ini</CardTitle>
-              <CardDescription>Per status layanan dan progres antrean saat ini.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <SummaryRow icon={Stethoscope} label="Rawat Jalan" value={stats?.outpatient_today || 0} iconClass="text-cyan-700" badgeVariant="secondary" />
-              <SummaryRow icon={Bed} label="Rawat Inap" value={stats?.inpatient_today || 0} iconClass="text-emerald-700" badgeVariant="secondary" />
-              <SummaryRow icon={HeartPulse} label="IGD" value={stats?.emergency_today || 0} iconClass="text-rose-700" badgeVariant="secondary" />
-              <SummaryRow icon={Clock} label="Menunggu" value={stats?.visits_waiting || 0} iconClass="text-amber-700" />
-              <SummaryRow icon={Activity} label="Dilayani" value={stats?.visits_in_progress || 0} iconClass="text-violet-700" />
-              <SummaryRow icon={CheckCircle2} label="Selesai" value={stats?.visits_completed_today || 0} iconClass="text-emerald-700" />
-            </CardContent>
-          </DashboardShellCard>
-
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Ruangan Terbanyak Dikunjungi</CardTitle>
-              <CardDescription>Top ruangan berdasarkan volume kunjungan.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={charts?.top_rooms?.slice(0, 6)} layout="vertical" margin={{ left: 8 }}>
-                  <CartesianGrid strokeDasharray="4 4" horizontal vertical={false} />
-                  <XAxis type="number" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="room_name" fontSize={11} width={120} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 0 }} />
-                  <Bar dataKey="count" fill="#2563eb" name="Kunjungan" />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </DashboardShellCard>
-        </div>
-      ),
-    },
-    {
-      key: 'room-monitoring',
-      title: 'Manajemen Ruangan',
-      description: 'Panel BOR dan status tempat tidur untuk role yang punya akses ruangan.',
-      permissions: ['rooms'],
-      content: (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Status Tempat Tidur</CardTitle>
-              <CardDescription>Komposisi ketersediaan bed secara real-time.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-5">
-              <div className="space-y-1 text-center">
-                <div className="text-4xl font-semibold tracking-tight">{bedOccupancy.toFixed(1)}%</div>
-                <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Bed Occupancy Rate</p>
-              </div>
-              <Progress value={bedOccupancy} className="h-2 rounded-none bg-slate-200" />
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className={cn(FLAT_PANEL_CLASS, 'p-3')}>
-                  <div className="text-xl font-semibold">{bedMonitoring?.summary.total_beds || 0}</div>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Total</div>
-                </div>
-                <div className={cn(FLAT_TINTED_PANEL_CLASS, 'border-emerald-200 bg-emerald-50 p-3')}>
-                  <div className="text-xl font-semibold text-emerald-700">{bedMonitoring?.summary.available_beds || 0}</div>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Tersedia</div>
-                </div>
-                <div className={cn(FLAT_TINTED_PANEL_CLASS, 'border-amber-200 bg-amber-50 p-3')}>
-                  <div className="text-xl font-semibold text-amber-700">{bedMonitoring?.summary.occupied_beds || 0}</div>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Terisi</div>
-                </div>
-              </div>
-            </CardContent>
-          </DashboardShellCard>
-
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Peta Bed per Ruangan</CardTitle>
-              <CardDescription>Prioritas monitoring di ruangan dengan okupansi tertinggi.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <div className="space-y-3">
-                {bedMonitoring?.rooms?.slice(0, 5).map((room) => (
-                  <div key={room.room_id} className="grid gap-2 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_120px] md:items-center">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Hotel className="h-4 w-4 text-slate-600" />
-                        <span className="font-medium">{room.room_name}</span>
-                      </div>
-                      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{room.room_code} · {room.room_class}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{room.occupied_beds}/{room.total_beds} bed</span>
-                        <span>{room.occupancy_rate.toFixed(0)}%</span>
-                      </div>
-                      <Progress value={room.occupancy_rate} className="h-2 rounded-none bg-slate-200" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </DashboardShellCard>
-        </div>
-      ),
-    },
-    {
-      key: 'billing-finance',
-      title: 'Billing',
-      description: 'Kartu keuangan khusus permission billing dan laporan tagihan berjalan.',
-      permissions: ['billing'],
-      content: (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Keuangan</CardTitle>
-              <CardDescription>Ringkasan pendapatan dan outstanding billing.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Minggu Ini</div>
-                  <div className="mt-2 text-xl font-semibold">{formatCurrency(stats?.revenue_week || 0)}</div>
-                </div>
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Bulan Ini</div>
-                  <div className="mt-2 text-xl font-semibold">{formatCurrency(stats?.revenue_month || 0)}</div>
-                </div>
-              </div>
-              <div className={cn(FLAT_TINTED_PANEL_CLASS, 'border-rose-200 bg-rose-50 p-4')}>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Belum Dibayar</div>
-                    <div className="mt-1 text-xl font-semibold text-rose-700">{formatCurrency(stats?.unpaid_billing_amount || 0)}</div>
-                  </div>
-                  <Badge variant="outline" className="rounded-none border-rose-300 bg-transparent">{stats?.pending_billings || 0} tagihan</Badge>
-                </div>
-              </div>
-            </CardContent>
-          </DashboardShellCard>
-
-          <DashboardShellCard>
-            <CardHeader className="border-b border-border/70 pb-3">
-              <CardTitle className="text-base">Metode Pembayaran Dominan</CardTitle>
-              <CardDescription>Komposisi pembayaran paling aktif di periode yang dipilih.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <div className="space-y-3">
-                {paymentMethodData.slice(0, 5).map((item) => (
-                  <div key={item.name} className="grid gap-2 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_140px] md:items-center">
-                    <div className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-none" style={{ backgroundColor: item.fill }} />
-                      <span className="text-sm">{item.name}</span>
-                    </div>
-                    <div className="text-right text-sm font-medium">{formatNumber(item.value)} transaksi</div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </DashboardShellCard>
-        </div>
-      ),
-    },
-    {
-      key: 'orders',
-      title: 'Farmasi & Tindakan',
-      description: 'Panel order pending untuk unit farmasi, laboratorium, dan radiologi.',
-      permissions: ['pharmacy', 'procedures'],
-      content: (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {canShowSection(['pharmacy']) && (
-            <DashboardShellCard>
-              <CardHeader className="border-b border-border/70 pb-3">
-                <CardTitle className="text-base">Farmasi</CardTitle>
-                <CardDescription>Performa order obat dan stok operasional.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-5">
-                <div className={cn(FLAT_TINTED_PANEL_CLASS, 'border-lime-200 bg-lime-50 p-4')}>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Order Obat Pending</div>
-                  <div className="mt-2 text-2xl font-semibold text-lime-700">{formatNumber(stats?.pending_medicine_orders || 0)}</div>
-                </div>
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Order Hari Ini</span>
-                    <span className="font-semibold">{formatNumber(stats?.medicine_orders_today || 0)}</span>
-                  </div>
-                </div>
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Selesai Hari Ini</span>
-                    <span className="font-semibold">{formatNumber(stats?.completed_medicine_orders_today || 0)}</span>
-                  </div>
-                </div>
-              </CardContent>
-            </DashboardShellCard>
-          )}
-
-          {canShowSection(['procedures']) && (
-            <DashboardShellCard>
-              <CardHeader className="border-b border-border/70 pb-3">
-                <CardTitle className="text-base">Lab & Radiologi</CardTitle>
-                <CardDescription>Monitoring tindakan penunjang yang masih berjalan.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-5">
-                <div className={cn(FLAT_TINTED_PANEL_CLASS, 'border-violet-200 bg-violet-50 p-4')}>
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Tindakan Pending</div>
-                  <div className="mt-2 text-2xl font-semibold text-violet-700">{formatNumber(stats?.pending_procedure_orders || 0)}</div>
-                </div>
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Lab Hari Ini</span>
-                    <span className="font-semibold">{formatNumber(stats?.lab_orders_today || 0)}</span>
-                  </div>
-                </div>
-                <div className={cn(FLAT_PANEL_CLASS, 'p-4')}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Radiologi Hari Ini</span>
-                    <span className="font-semibold">{formatNumber(stats?.radiology_orders_today || 0)}</span>
-                  </div>
-                </div>
-              </CardContent>
-            </DashboardShellCard>
-          )}
-        </div>
-      ),
-    },
-  ];
-
-  const visibleSections = dashboardSections.filter((section) => canShowSection(section.permissions));
+  const bedOccupancy = bedMonitoring?.summary.occupancy_rate ?? stats?.bed_occupancy_rate ?? 0;
+  const totalBeds = bedMonitoring?.summary.total_beds ?? stats?.total_beds ?? 0;
+  const occupiedBeds = bedMonitoring?.summary.occupied_beds ?? stats?.occupied_beds ?? 0;
+  const availableBeds = bedMonitoring?.summary.available_beds ?? stats?.available_beds ?? 0;
+  const activeQueueCount = (stats?.visits_waiting || 0) + (stats?.visits_in_progress || 0);
+  const regChange = summary?.today.registrations_change ?? 0;
 
   if (loading) {
     return <DashboardSkeleton />;
   }
 
   return (
-    <PageShell>
-      <PageHeader
-        icon={LayoutGrid}
-        title="DASHBOARD EKSEKUTIF MANAJEMEN RUMAH SAKIT (SIMRS)"
-        description={`${currentDateLabel} • Kunjungan, kapasitas bed, billing, farmasi, dan tindakan dalam satu board operasional`}
-        actions={
-          <Button variant="outline" size="sm" className="h-8 rounded-none text-xs" onClick={() => loadDashboardData(true)} disabled={refreshing}>
-            <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', refreshing && 'animate-spin')} />
-            Refresh
-          </Button>
-        }
-      />
-
-      {/* KPI Strip ala Go-Akuntansi */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
-        {quickStats.map((item) => (
-          <div key={item.label} className="px-4 py-3">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">{item.label}</div>
-            <div className="mt-1 text-base font-bold leading-tight text-neutral-900 dark:text-white">{item.value}</div>
-            <div className="mt-0.5 text-[11px] font-mono text-neutral-500">{item.detail}</div>
-          </div>
-        ))}
-        <div className="px-4 py-3">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">Last Sync</div>
-          <div className="mt-1 text-base font-bold leading-tight text-neutral-900 dark:text-white">{lastUpdatedLabel}</div>
-          <div className="mt-0.5 text-[11px] font-mono text-neutral-500">data terakhir</div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">Throughput</div>
-          <div className="mt-1 text-base font-bold leading-tight text-neutral-900 dark:text-white">{completionRate.toFixed(0)}%</div>
-          <div className="mt-0.5 text-[11px] font-mono text-neutral-500">visit selesai</div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500">Service Load</div>
-          <div className="mt-1 text-base font-bold leading-tight text-neutral-900 dark:text-white">{formatNumber(serviceTotal)}</div>
-          <div className="mt-0.5 text-[11px] font-mono text-neutral-500">rajal, ranap, IGD</div>
-        </div>
-      </div>
-
-      <PageContent className="space-y-6">
-        {visibleMetricCards.length > 0 && (
-          <SectionBlock title="Snapshot" description="angka utama sesuai permission aktif">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border-t border-l border-neutral-200 dark:border-neutral-800 [&>*]:border-r [&>*]:border-b [&>*]:border-neutral-200 dark:[&>*]:border-neutral-800 bg-white dark:bg-neutral-950">
-              {visibleMetricCards.map((card, idx) => {
-                const Icon = card.icon;
-                const spanTwoOnXl = idx === visibleMetricCards.length - 1 && visibleMetricCards.length % 4 === 3;
-                const spanTwoOnSm = idx === visibleMetricCards.length - 1 && visibleMetricCards.length % 2 === 1;
-
-                return (
-                  <div
-                    key={card.key}
-                    className={cn(
-                      'bg-background px-4 py-4 min-w-0',
-                      spanTwoOnSm && 'sm:col-span-2',
-                      spanTwoOnXl ? 'xl:col-span-2' : 'xl:col-span-1',
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>{card.title}</div>
-                        <div className="mt-2.5 text-2xl xl:text-3xl font-mono font-bold leading-none tracking-tight break-words">{card.value}</div>
-                      </div>
-                      <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-neutral-200 dark:border-neutral-800', card.tintClass)}>
-                        <Icon className={cn('h-4 w-4', card.iconClass)} />
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {typeof card.trend === 'number' && (
-                        <span className={cn('inline-flex items-center gap-1 font-medium', card.trend >= 0 ? 'text-emerald-700' : 'text-rose-700')}>
-                          {card.trend >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                          {Math.abs(card.trend).toFixed(0)}%
-                        </span>
-                      )}
-                      {card.detail && <span className="uppercase tracking-[0.16em]">{card.detail}</span>}
-                    </div>
-                  </div>
-                );
-              })}
+    <div className="w-full p-4 md:p-5 space-y-4">
+      {/* Top Executive Workbench Container */}
+      <div className="w-full border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden shadow-none">
+        {/* Header Bar */}
+        <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--canvas)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+              <LayoutGrid className="size-4" />
             </div>
-          </SectionBlock>
-        )}
+            <div className="min-w-0">
+              <h1 className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)] truncate">
+                Dashboard Operasional SIMRS
+              </h1>
+              <p className="text-[11.5px] text-[var(--ink-3)] font-mono flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span>{user?.full_name || user?.username}</span>
+                {lastUpdated && (
+                  <>
+                    <span>•</span>
+                    <span>Update: {lastUpdated}</span>
+                  </>
+                )}
+                {refreshing && <RefreshCw className="size-3 animate-spin text-[var(--ink-3)] ml-1" />}
+              </p>
+            </div>
+          </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_340px] xl:grid-cols-[minmax(0,1.35fr)_380px] lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
-          {showFrontOffice && (
-            <DashboardPanel
-              eyebrow="Traffic"
-              title="Pergerakan Pasien"
-              description="registrasi dan ritme layanan"
-              className="lg:pr-6"
-              action={
-                <Select value={chartPeriod} onValueChange={(value) => setChartPeriod(value as 'week' | 'month' | 'year')}>
-                  <SelectTrigger className="h-9 w-[124px] rounded-none border-border/70 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-none">
-                    <SelectItem value="week">7 Hari</SelectItem>
-                    <SelectItem value="month">30 Hari</SelectItem>
-                    <SelectItem value="year">1 Tahun</SelectItem>
-                  </SelectContent>
-                </Select>
-              }
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Select
+              value={chartPeriod}
+              onValueChange={(v) => setChartPeriod(v as 'week' | 'month' | 'year')}
             >
-              {registrationTrendData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={286}>
-                  <AreaChart data={registrationTrendData}>
-                    <defs>
-                      <linearGradient id="dashboard-registration-trend" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0f766e" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#d4d4d8" />
-                    <XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis fontSize={11} tickLine={false} axisLine={false} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 0, border: '1px solid #d4d4d8' }} />
-                    <Area type="monotone" dataKey="value" stroke="#0f766e" fill="url(#dashboard-registration-trend)" strokeWidth={2.25} name="Kunjungan" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-[286px] items-center justify-center border border-dashed border-border/70 text-sm text-muted-foreground">
-                  Belum ada data tren kunjungan.
-                </div>
-              )}
+              <SelectTrigger className="h-8 w-[124px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="week" className="text-xs">7 Hari Terakhir</SelectItem>
+                <SelectItem value="month" className="text-xs">30 Hari Terakhir</SelectItem>
+                <SelectItem value="year" className="text-xs">1 Tahun</SelectItem>
+              </SelectContent>
+            </Select>
 
-              <div className="mt-4 grid gap-px bg-border/70 lg:grid-cols-3">
-                <div className="bg-background px-4 py-4">
-                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Visit Dominan</div>
-                  <div className="mt-2 text-lg font-semibold">{dominantVisitType?.name || '-'}</div>
-                  <div className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">{formatNumber(dominantVisitType?.value || 0)} kunjungan</div>
-                </div>
-                <div className="bg-background px-4 py-4">
-                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Pembayaran Dominan</div>
-                  <div className="mt-2 text-lg font-semibold">{dominantPaymentMethod?.name || '-'}</div>
-                  <div className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">{formatNumber(dominantPaymentMethod?.value || 0)} transaksi</div>
-                </div>
-                <div className="bg-background px-4 py-4">
-                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Registrasi Hari Ini</div>
-                  <div className="mt-2 text-lg font-semibold">{formatNumber(stats?.registrations_today || 0)}</div>
-                  <div className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">pergerakan front office</div>
-                </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => loadDashboardData(true)}
+              disabled={refreshing}
+              title="Segarkan Data Dashboard"
+            >
+              <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />
+            </Button>
+
+            {hasPermission('visits.view') && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate('/visits')}
+                className="font-semibold"
+              >
+                <Stethoscope className="size-3.5 text-[var(--ink-3)]" />
+                <span>Kunjungan</span>
+              </Button>
+            )}
+
+            {hasPermission('registrations.create') && (
+              <Button
+                type="button"
+                variant="brand"
+                onClick={() => navigate('/registrations/create')}
+                className="font-semibold"
+              >
+                <Plus className="size-3.5" />
+                <span>Pendaftaran Baru</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Primary KPI Row (4-col workbench strip) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] border-b border-[var(--line)]">
+          {showFrontOffice && (
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                <span>KUNJUNGAN HARI INI</span>
+                <Users className="size-3.5 text-[var(--ink-3)]" />
               </div>
-            </DashboardPanel>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-bold font-mono text-[var(--ink)] tabular-nums">
+                  {formatNumber(stats?.registrations_today)}
+                </span>
+                {regChange !== 0 && (
+                  <Badge variant={regChange > 0 ? 'success' : 'warning'}>
+                    {regChange > 0 ? `+${regChange.toFixed(0)}%` : `${regChange.toFixed(0)}%`}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[11px] font-mono text-[var(--ink-3)]">
+                RJ: {formatNumber(stats?.outpatient_today)} • RI: {formatNumber(stats?.inpatient_today)} • UGD: {formatNumber(stats?.emergency_today)}
+              </p>
+            </div>
           )}
 
-          <DashboardPanel eyebrow="Command" title="Prioritas Hari Ini" description="item yang perlu ditutup lebih dulu" className="lg:pl-6">
-            {commandRows.length > 0 ? (
-              <div className="space-y-3">
-                {commandRows.map((item) => {
-                  const Icon = item.icon;
-
-                  return (
-                    <div key={item.label} className="grid gap-3 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center border border-border/70 bg-muted/20">
-                          <Icon className={cn('h-4 w-4', item.tone)} />
-                        </div>
-                        <div className="space-y-1">
-                          <div className="font-medium">{item.label}</div>
-                          <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{item.hint}</div>
-                        </div>
-                      </div>
-                      <div className="text-left text-2xl font-semibold sm:text-right">{item.value}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex min-h-[286px] items-center justify-center border border-dashed border-border/70 text-sm text-muted-foreground">
-                Belum ada panel prioritas untuk permission ini.
-              </div>
-            )}
-          </DashboardPanel>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
           {showFrontOffice && (
-            <DashboardPanel eyebrow="Mix" title="Komposisi Kunjungan" description="jenis layanan yang paling aktif">
-              {sortedVisitTypeData.length > 0 ? (
-                <div className="space-y-3">
-                  {sortedVisitTypeData.slice(0, 5).map((item) => (
-                    <DistributionRow key={item.name} label={item.name} value={item.value} total={totalVisitTypeValue} fill={item.fill} suffix="visit" />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-sm text-muted-foreground">Belum ada data jenis kunjungan.</div>
-              )}
-            </DashboardPanel>
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                <span>ANTRIAN &amp; PELAYANAN</span>
+                <Clock className="size-3.5 text-[var(--ink-3)]" />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-bold font-mono text-[var(--ink)] tabular-nums">
+                  {formatNumber(activeQueueCount)} Aktif
+                </span>
+                {(stats?.visits_waiting || 0) > 0 && (
+                  <Badge variant="warning">
+                    Tunggu: {stats?.visits_waiting}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[11px] font-mono text-[var(--ink-3)]">
+                Dilayani: {formatNumber(stats?.visits_in_progress)} • Selesai hari ini: {formatNumber(stats?.visits_completed_today)}
+              </p>
+            </div>
           )}
 
           {showRooms && (
-            <DashboardPanel eyebrow="Capacity" title="Kapasitas Rawat Inap" description="bor dan tekanan ruangan">
-              <div className="space-y-5">
-                <div className="grid gap-px bg-border/70 sm:grid-cols-3">
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>BOR</div>
-                    <div className="mt-2 text-3xl font-semibold">{bedOccupancy.toFixed(1)}%</div>
-                  </div>
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Bed Tersedia</div>
-                    <div className="mt-2 text-3xl font-semibold text-emerald-700">{bedMonitoring?.summary.available_beds || 0}</div>
-                  </div>
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Bed Terisi</div>
-                    <div className="mt-2 text-3xl font-semibold text-amber-700">{bedMonitoring?.summary.occupied_beds || 0}</div>
-                  </div>
-                </div>
-
-                <Progress value={bedOccupancy} className="h-2 rounded-none bg-slate-200" />
-
-                <div className="space-y-3">
-                  {(bedMonitoring?.rooms || []).slice(0, 5).map((room) => (
-                    <div key={room.room_id} className="space-y-2 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate font-medium">{room.room_name}</div>
-                          <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{room.room_code} · {room.room_class}</div>
-                        </div>
-                        <div className="text-right text-sm font-semibold">{room.occupied_beds}/{room.total_beds}</div>
-                      </div>
-                      <Progress value={room.occupancy_rate} className="h-2 rounded-none bg-slate-200" />
-                    </div>
-                  ))}
-
-                  {(bedMonitoring?.rooms || []).length === 0 && (
-                    <div className="text-sm text-muted-foreground">Belum ada data bed per ruangan.</div>
-                  )}
-                </div>
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                <span>UTILISASI BED (BOR)</span>
+                <Bed className={cn('size-3.5', bedOccupancy >= 85 ? 'text-[var(--danger)]' : 'text-[var(--wa)]')} />
               </div>
-            </DashboardPanel>
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={cn(
+                    'text-xl font-bold font-mono tabular-nums',
+                    bedOccupancy >= 85
+                      ? 'text-[var(--danger)]'
+                      : bedOccupancy >= 65
+                        ? 'text-[var(--warn-ink)]'
+                        : 'text-[var(--wa)]'
+                  )}
+                >
+                  {bedOccupancy.toFixed(1)}%
+                </span>
+                <span className="text-[11px] font-mono text-[var(--ink-2)]">
+                  {occupiedBeds}/{totalBeds} bed
+                </span>
+              </div>
+              <p className="text-[11px] font-mono text-[var(--ink-3)]">
+                Tersedia: {formatNumber(availableBeds)} bed • Pasien RI: {formatNumber(stats?.current_inpatients)}
+              </p>
+            </div>
           )}
 
           {showBilling && (
-            <DashboardPanel eyebrow="Finance" title="Billing & Pendapatan" description="arus tagihan berjalan">
-              <div className="grid gap-px bg-border/70 sm:grid-cols-2">
-                <div className="bg-background px-4 py-4">
-                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Hari Ini</div>
-                  <div className="mt-2 text-2xl font-semibold">{formatCurrency(stats?.revenue_today || 0)}</div>
-                </div>
-                <div className="bg-background px-4 py-4">
-                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Bulan Ini</div>
-                  <div className="mt-2 text-2xl font-semibold">{formatCurrency(stats?.revenue_month || 0)}</div>
-                </div>
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                <span>PENDAPATAN HARI INI</span>
+                <DollarSign className="size-3.5 text-[var(--wa)]" />
               </div>
-
-              <div className={cn(FLAT_TINTED_PANEL_CLASS, 'mt-4 border-rose-200 bg-rose-50 p-4')}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Outstanding</div>
-                    <div className="mt-2 text-2xl font-semibold text-rose-700">{formatCurrency(stats?.unpaid_billing_amount || 0)}</div>
-                  </div>
-                  <Badge variant="outline" className="rounded-none border-rose-300 bg-transparent text-rose-700">{formatNumber(stats?.pending_billings || 0)} tagihan</Badge>
-                </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-bold font-mono text-[var(--ink)] tabular-nums">
+                  {formatCurrency(stats?.revenue_today)}
+                </span>
               </div>
-
-              <div className="mt-4 space-y-3">
-                {sortedPaymentMethodData.length > 0 ? (
-                  sortedPaymentMethodData.slice(0, 4).map((item) => (
-                    <DistributionRow key={item.name} label={item.name} value={item.value} total={totalPaymentMethodValue} fill={item.fill} suffix="trx" />
-                  ))
-                ) : (
-                  <div className="text-sm text-muted-foreground">Belum ada data metode pembayaran.</div>
-                )}
-              </div>
-            </DashboardPanel>
-          )}
-
-          {(showPharmacy || showProcedures) && (
-            <DashboardPanel eyebrow="Orders" title="Farmasi & Tindakan" description="antrean order penunjang">
-              <div className="grid gap-px bg-border/70 sm:grid-cols-2">
-                {showPharmacy && (
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Farmasi Pending</div>
-                    <div className="mt-2 text-3xl font-semibold text-lime-700">{formatNumber(stats?.pending_medicine_orders || 0)}</div>
-                    <div className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">{formatNumber(stats?.medicine_orders_today || 0)} order hari ini</div>
-                  </div>
-                )}
-                {showProcedures && (
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Lab / Rad Pending</div>
-                    <div className="mt-2 text-3xl font-semibold text-sky-700">{formatNumber(stats?.pending_procedure_orders || 0)}</div>
-                    <div className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">{formatNumber((stats?.lab_orders_today || 0) + (stats?.radiology_orders_today || 0))} order hari ini</div>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 grid gap-px bg-border/70 sm:grid-cols-2">
-                {showPharmacy && (
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Farmasi Selesai</div>
-                    <div className="mt-2 text-2xl font-semibold">{formatNumber(stats?.completed_medicine_orders_today || 0)}</div>
-                  </div>
-                )}
-                {showProcedures && (
-                  <div className="bg-background px-4 py-4">
-                    <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>Lab + Radiologi</div>
-                    <div className="mt-2 text-2xl font-semibold">{formatNumber((stats?.lab_orders_today || 0) + (stats?.radiology_orders_today || 0))}</div>
-                  </div>
-                )}
-              </div>
-            </DashboardPanel>
+              <p className="text-[11px] font-mono text-[var(--ink-3)]">
+                Lunas: {formatNumber(stats?.paid_billings_today)} • Pending: {formatNumber(stats?.pending_billings)} ({formatCurrency(stats?.unpaid_billing_amount)})
+              </p>
+            </div>
           )}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
-          <DashboardPanel eyebrow="Workspace" title="Akses Kerja" description="jalur masuk modul harian" className="lg:pr-6">
-            {visibleWorkspaces.length > 0 ? (
-              <div className="space-y-2">
-                {visibleWorkspaces.slice(0, 8).map((workspace) => {
-                  const Icon = workspace.icon;
-                  const accessCount = workspace.permissions.filter((permission) =>
-                    userPermissions.some((userPermission) => userPermission.name === permission),
-                  ).length;
+        {/* Operational Sub-Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] bg-[var(--subtle)] text-xs">
+          <div className="px-4 py-3 space-y-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+              ORDER FARMASI PENDING
+            </span>
+            <span className="font-mono font-bold text-[var(--ink)] tabular-nums">
+              {showPharmacy ? `${formatNumber(stats?.pending_medicine_orders)} pending` : '-'}
+              {showPharmacy && (
+                <span className="font-normal text-[var(--ink-3)] ml-1.5">
+                  ({formatNumber(stats?.medicine_orders_today)} hari ini)
+                </span>
+              )}
+            </span>
+          </div>
 
-                  return (
-                    <div key={workspace.key} className="grid gap-3 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-center">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center border border-border/70', workspace.tintClass)}>
-                          <Icon className={cn('h-4 w-4', workspace.iconClass)} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate font-medium">{workspace.title}</div>
-                          <div className="truncate text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{workspace.description}</div>
-                        </div>
-                      </div>
+          <div className="px-4 py-3 space-y-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+              ORDER LAB &amp; RADIOLOGI
+            </span>
+            <span className="font-mono font-bold text-[var(--staff-ink)] tabular-nums">
+              {showProcedures
+                ? `${formatNumber(stats?.pending_procedure_orders)} pending`
+                : '-'}
+              {showProcedures && (
+                <span className="font-normal text-[var(--ink-3)] ml-1.5">
+                  (Lab {formatNumber(stats?.lab_orders_today)} • Rad {formatNumber(stats?.radiology_orders_today)})
+                </span>
+              )}
+            </span>
+          </div>
 
-                      <div className="flex items-center gap-2 sm:justify-end">
-                        <Badge variant="outline" className="rounded-none">{accessCount}</Badge>
-                        <Button asChild variant="outline" size="sm" className="rounded-none">
-                          <Link to={workspace.href}>
-                            Buka
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex min-h-[220px] items-center justify-center border border-dashed border-border/70 text-sm text-muted-foreground">
-                Belum ada workspace yang aktif untuk role ini.
-              </div>
-            )}
-          </DashboardPanel>
+          <div className="px-4 py-3 space-y-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+              STOK OBAT MENIPIS
+            </span>
+            <span
+              className={cn(
+                'font-mono font-bold tabular-nums',
+                (stats?.low_stock_medicines || 0) > 0 ? 'text-[var(--warn-ink)]' : 'text-[var(--wa)]'
+              )}
+            >
+              {showPharmacy
+                ? `${formatNumber(stats?.low_stock_medicines)} item`
+                : '-'}
+              {showPharmacy && (
+                <span className="font-normal text-[var(--ink-3)] ml-1.5">
+                  dari {formatNumber(stats?.total_medicines)} obat
+                </span>
+              )}
+            </span>
+          </div>
 
-          <DashboardPanel eyebrow="Access" title="Peta Permission" description="modul dan permission aktif" className="lg:pl-6">
-            <div className="grid gap-px bg-border/70 sm:grid-cols-3">
-              <div className="bg-background px-4 py-4">
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Permission
+          <div className="px-4 py-3 space-y-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">
+              TOTAL PASIEN TERDAFTAR
+            </span>
+            <span className="font-mono font-bold text-[var(--ink)] tabular-nums">
+              {formatNumber(stats?.total_patients)}
+              <span className="font-normal text-[var(--wa)] ml-1.5">
+                +{formatNumber(stats?.new_patients_today)} baru
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main 12-Column Workbench Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left 8 Columns: Trend Chart, Bed Table, Distribution */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Registration Trend Chart */}
+          {showFrontOffice && (
+            <div className="border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="size-4 text-[var(--wa)]" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Tren Kunjungan Pasien
+                  </h2>
                 </div>
-                <div className="mt-2 text-3xl font-semibold">{userPermissions.length}</div>
+                <span className="text-[11px] font-mono text-[var(--ink-3)]">
+                  {chartPeriod === 'week'
+                    ? '7 Hari Terakhir'
+                    : chartPeriod === 'month'
+                      ? '30 Hari Terakhir'
+                      : '12 Bulan Terakhir'}
+                </span>
               </div>
-              <div className="bg-background px-4 py-4">
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Modul
-                </div>
-                <div className="mt-2 text-3xl font-semibold">{visibleModuleSummaries.length}</div>
-              </div>
-              <div className="bg-background px-4 py-4">
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-muted-foreground" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>
-                  <Command className="h-3.5 w-3.5" />
-                  User
-                </div>
-                <div className="mt-2 text-lg font-semibold leading-tight">{user?.full_name || '-'}</div>
+              <div className="p-4 h-[230px]">
+                {registrationTrendData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={registrationTrendData} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="wbVisitFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0e6f56" stopOpacity={0.18} />
+                          <stop offset="95%" stopColor="#0e6f56" stopOpacity={0.01} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 11, fill: 'var(--ink-3)', fontFamily: '"JetBrains Mono", monospace' }}
+                        axisLine={{ stroke: 'var(--line)' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 11, fill: 'var(--ink-3)', fontFamily: '"JetBrains Mono", monospace' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--canvas)',
+                          borderColor: 'var(--line-strong)',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontFamily: '"JetBrains Mono", monospace',
+                          boxShadow: 'none',
+                        }}
+                        formatter={(val: any) => [`${formatNumber(Number(val))} pasien`, 'Kunjungan']}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke="#0e6f56"
+                        strokeWidth={2}
+                        fill="url(#wbVisitFill)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-xs font-mono text-[var(--ink-3)]">
+                    Belum ada data tren kunjungan pada periode ini.
+                  </div>
+                )}
               </div>
             </div>
+          )}
 
-            <div className="mt-4 space-y-3">
-              {visibleModuleSummaries.length > 0 ? (
-                visibleModuleSummaries.map(([moduleName, permissions]) => (
-                  <div key={moduleName} className="grid gap-2 border-b border-dashed border-border/70 pb-3 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_150px] md:items-center">
-                    <div>
-                      <div className="font-medium">{moduleName}</div>
-                      <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                        {permissions.slice(0, 3).map((permission) => permission.name).join(' · ')}
+          {/* Bed Monitoring Table */}
+          {showRooms && (
+            <div className="border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Bed className="size-4 text-[var(--wa)]" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Ketersediaan Bed Rawat Inap per Ruangan
+                  </h2>
+                </div>
+                <Link
+                  to="/bed-monitoring"
+                  className="text-xs font-mono text-[var(--ink-3)] hover:text-[var(--ink)] inline-flex items-center gap-0.5"
+                >
+                  <span>Monitoring Bed</span>
+                  <ChevronRight className="size-3.5" />
+                </Link>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-[12px] border-collapse tabular-nums">
+                  <thead>
+                    <tr className="border-b border-[var(--line)] bg-[var(--rail)] text-[var(--ink-2)] font-semibold uppercase text-[11px]">
+                      <th className="h-9 px-3 text-left">Ruangan</th>
+                      <th className="h-9 px-3 text-left">Kelas</th>
+                      <th className="h-9 px-3 text-center">Terisi</th>
+                      <th className="h-9 px-3 text-center">Kosong</th>
+                      <th className="h-9 px-3 text-right">BOR</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--line)]">
+                    {(bedMonitoring?.rooms || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="h-16 text-center text-xs font-mono text-[var(--ink-3)]">
+                          Belum ada data ruangan rawat inap.
+                        </td>
+                      </tr>
+                    ) : (
+                      (bedMonitoring?.rooms || []).slice(0, 8).map((room) => (
+                        <tr
+                          key={room.room_id}
+                          className="h-[38px] even:bg-[var(--subtle)] hover:bg-[var(--hover)] transition-colors"
+                        >
+                          <td className="px-3 font-medium text-[var(--ink)] whitespace-nowrap">
+                            {room.room_name}
+                          </td>
+                          <td className="px-3 text-[var(--ink-2)] whitespace-nowrap">
+                            {room.room_class || '-'}
+                          </td>
+                          <td className="px-3 text-center font-mono text-[var(--ink)]">
+                            {room.occupied_beds}/{room.total_beds}
+                          </td>
+                          <td className="px-3 text-center font-mono font-semibold text-[var(--wa)]">
+                            {room.available_beds}
+                          </td>
+                          <td className="px-3 text-right whitespace-nowrap">
+                            <Badge
+                              variant={
+                                room.occupancy_rate >= 85
+                                  ? 'destructive'
+                                  : room.occupancy_rate >= 65
+                                    ? 'warning'
+                                    : 'success'
+                              }
+                            >
+                              {room.occupancy_rate.toFixed(0)}%
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Distribution Breakdown (Visit Types + Payment Methods) */}
+          {showFrontOffice && (visitTypeData.length > 0 || paymentMethodData.length > 0) && (
+            <div className="border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--line)]">
+              <div className="p-4 space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
+                  Distribusi Jenis Layanan
+                </div>
+                <div className="space-y-2.5">
+                  {visitTypeData.slice(0, 5).map((item) => {
+                    const pct = visitTypeTotal > 0 ? (item.value / visitTypeTotal) * 100 : 0;
+                    return (
+                      <div key={item.name} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--ink)] truncate pr-2">{item.name}</span>
+                          <span className="font-mono text-[11px] text-[var(--ink-2)] shrink-0">
+                            {formatNumber(item.value)} ({pct.toFixed(0)}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--rail)] overflow-hidden">
+                          <div
+                            className="h-full bg-[var(--wa)]"
+                            style={{ width: `${Math.min(100, pct)}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <Progress value={Math.min((permissions.length / Math.max(userPermissions.length, 1)) * 100, 100)} className="h-2 rounded-none bg-slate-200" />
-                      <span className="min-w-8 text-right text-sm font-semibold">{permissions.length}</span>
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
+                  Metode Pembayaran
+                </div>
+                <div className="space-y-2.5">
+                  {paymentMethodData.slice(0, 5).map((item) => {
+                    const pct = paymentMethodTotal > 0 ? (item.value / paymentMethodTotal) * 100 : 0;
+                    return (
+                      <div key={item.name} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--ink)] truncate pr-2">{item.name}</span>
+                          <span className="font-mono text-[11px] text-[var(--ink-2)] shrink-0">
+                            {formatNumber(item.value)} ({pct.toFixed(0)}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--rail)] overflow-hidden">
+                          <div
+                            className="h-full bg-[var(--staff-ink)]"
+                            style={{ width: `${Math.min(100, pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right 4 Columns: Top Units/Doctors & Quick Access */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Top Rooms & Doctors */}
+          {showFrontOffice && ((charts?.top_rooms?.length || 0) > 0 || (charts?.top_doctors?.length || 0) > 0) && (
+            <div className="border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--line)] flex items-center gap-2">
+                <Activity className="size-4 text-[var(--wa)]" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Unit &amp; Dokter Teraktif
+                </h2>
+              </div>
+
+              {(charts?.top_rooms?.length || 0) > 0 && (
+                <div className="divide-y divide-[var(--line)]">
+                  <div className="px-4 py-2 bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    Ruangan / Poliklinik
                   </div>
-                ))
-              ) : (
-                <div className="flex min-h-[220px] items-center justify-center border border-dashed border-border/70 text-sm text-muted-foreground">
-                  Belum ada permission modul yang dipetakan.
+                  {(charts?.top_rooms || []).slice(0, 5).map((r) => (
+                    <div key={r.room_id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--ink)] truncate">{r.room_name}</span>
+                      <span className="font-mono font-semibold text-[var(--ink-2)] shrink-0">
+                        {formatNumber(r.count)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(charts?.top_doctors?.length || 0) > 0 && (
+                <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+                  <div className="px-4 py-2 bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    Dokter / DPJP
+                  </div>
+                  {(charts?.top_doctors || []).slice(0, 5).map((d) => (
+                    <div key={d.doctor_id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--ink)] truncate">{d.doctor_name}</span>
+                      <span className="font-mono font-semibold text-[var(--ink-2)] shrink-0">
+                        {formatNumber(d.count)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-          </DashboardPanel>
+          )}
+
+          {/* Quick Access Rail (matching Estetika-Mata-Group) */}
+          {accessibleWorkspaces.length > 0 && (
+            <div className="border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--line)]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Akses Cepat Modul
+                </h2>
+              </div>
+              <div className="divide-y divide-[var(--line)]">
+                {accessibleWorkspaces.map((ws) => {
+                  const Icon = ws.icon;
+                  return (
+                    <button
+                      key={ws.key}
+                      type="button"
+                      onClick={() => navigate(ws.href)}
+                      className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--hover)] text-left transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon className="size-4 text-[var(--ink-2)] shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[var(--ink)] truncate">
+                            {ws.title}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-3)] truncate">
+                            {ws.description}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="size-3.5 text-[var(--ink-3)] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-
-        <SectionBlock title="Panel Modul" description="ringkasan operasional tambahan">
-          <div className="grid gap-4">
-            {visibleSections.map((section) => (
-              <DashboardPanel key={section.key} eyebrow="Module" title={section.title} description={section.description}>
-                {section.content}
-              </DashboardPanel>
-            ))}
-
-            {visibleSections.length === 0 && visibleMetricCards.length === 0 && (
-              <DashboardShellCard>
-                <CardContent className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">
-                  <CircleAlert className="h-8 w-8 text-muted-foreground" />
-                  <div className="space-y-1">
-                    <p className="text-lg font-semibold">Belum ada panel untuk permission ini</p>
-                    <p className="max-w-md text-sm text-muted-foreground">
-                      Dashboard tetap aktif, tetapi role ini belum punya permission yang dipetakan ke panel operasional.
-                    </p>
-                  </div>
-                </CardContent>
-              </DashboardShellCard>
-            )}
-          </div>
-        </SectionBlock>
-      </PageContent>
-    </PageShell>
+      </div>
+    </div>
   );
 }

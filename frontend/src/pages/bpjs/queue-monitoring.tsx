@@ -944,16 +944,13 @@ export default function BPJSQueueMonitoringPage() {
       >
         <SheetContent
           side="right"
-          className="w-full sm:w-[600px] sm:max-w-[600px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[600px] sm:max-w-[600px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              ANTREAN LOKAL · DETAIL PENDAFTARAN
-            </p>
-            <SheetTitle className="text-base font-bold font-mono tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <SheetTitle className="text-sm font-bold font-mono uppercase tracking-tight text-[var(--ink)]">
               {selectedQueueDetail?.kode_booking}
             </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               {selectedQueueDetail?.nama_poli} · {selectedQueueDetail?.nama_dokter}
             </SheetDescription>
           </SheetHeader>
@@ -1164,16 +1161,13 @@ export default function BPJSQueueMonitoringPage() {
       >
         <SheetContent
           side="right"
-          className="w-full sm:w-[640px] sm:max-w-[640px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[640px] sm:max-w-[640px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              BPJS ANTRIAN ONLINE
-            </p>
-            <SheetTitle className="text-base font-bold font-mono tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <SheetTitle className="text-sm font-bold font-mono uppercase tracking-tight text-[var(--ink)]">
               {antreanExpandedItem}
             </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Riwayat task dan detail pendaftaran langsung dari server BPJS.
             </SheetDescription>
           </SheetHeader>
@@ -1337,16 +1331,13 @@ export default function BPJSQueueMonitoringPage() {
       <Sheet open={!!sendTaskDrawer} onOpenChange={(open) => !open && setSendTaskDrawer(null)}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[440px] sm:max-w-[440px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[440px] sm:max-w-[440px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              BPJS · KIRIM TASK MANUAL
-            </p>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
               Task {sendTaskDrawer?.taskNum} · {sendTaskDrawer?.taskName}
             </SheetTitle>
-            <SheetDescription className="font-mono text-xs text-muted-foreground">
+            <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
               {sendTaskDrawer?.queue.kode_booking}
             </SheetDescription>
           </SheetHeader>

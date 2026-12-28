@@ -34,6 +34,7 @@ import {
   Search,
   type LucideIcon,
   Plus,
+  X,
 } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { SearchModal } from "@/components/sep/search-modal";
@@ -124,7 +125,7 @@ export interface DispositionFormData {
   transfer_reason?: string;
 }
 
-const DISPOSITION_BODY_CLASS = "flex w-full max-w-full flex-col gap-5 [&_input]:rounded-none [&_input]:border-border/70 [&_input]:bg-background [&_textarea]:rounded-none [&_textarea]:border-border/70 [&_textarea]:bg-background [&_[role=combobox]]:h-10 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:border-border/70 [&_[role=combobox]]:bg-background [&_[role=combobox]]:shadow-none";
+const DISPOSITION_BODY_CLASS = "flex w-full max-w-full flex-col gap-5 [&_input]:rounded-[5px] [&_input]:border-[var(--line-strong)] [&_input]:bg-[var(--canvas)] [&_textarea]:rounded-[5px] [&_textarea]:border-[var(--line-strong)] [&_textarea]:bg-[var(--canvas)] [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:border-[var(--line-strong)] [&_[role=combobox]]:bg-[var(--canvas)] [&_[role=combobox]]:shadow-none";
 const DISPOSITION_TEXTAREA_CLASS = "min-h-[96px] resize-y";
 
 
@@ -168,24 +169,24 @@ function DispositionSheetShell({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         className={cn(
-          "flex w-full flex-col gap-0 p-0 sm:max-w-[720px] border-l border-neutral-200 dark:border-neutral-800",
+          "flex w-full flex-col gap-0 p-0 sm:max-w-[720px] border-l border-[var(--line-strong)]",
           contentClassName
         )}
       >
-        <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 px-5 py-3.5">
+        <div className="border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
           <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0 gap-3">
             <div className="flex items-center gap-3 min-w-0 text-left">
-              <div className="h-8 w-8 shrink-0 border border-neutral-300 dark:border-neutral-700 bg-background flex items-center justify-center text-foreground">
+              <div className="size-8 shrink-0 rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)] flex items-center justify-center">
                 <Icon className="h-4 w-4" />
               </div>
               <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-bold leading-tight tracking-tight truncate">{title}</h4>
-                  <Badge variant="outline" className="rounded-none text-[10px] h-5 px-1.5 font-semibold tracking-wider">
+                  <h4 className="font-heading text-[13.5px] font-bold leading-tight tracking-[-0.015em] text-[var(--ink)] truncate">{title}</h4>
+                  <Badge variant="secondary">
                     {metaLabel}
                   </Badge>
                 </div>
-                <p className="text-[11px] text-muted-foreground truncate">
+                <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">
                   {patientData ? `${patientData.nama_lengkap} • RM ${patientData.no_rm}` : "Data Pasien Tidak Tersedia"}
                 </p>
               </div>
@@ -194,13 +195,13 @@ function DispositionSheetShell({
           </SheetHeader>
         </div>
 
-        <ScrollArea className="flex-1 min-h-0">
+        <ScrollArea className="flex-1 min-h-0 bg-[var(--subtle)]">
           <div className="px-5 py-4">
             <div className={bodyClassName ?? DISPOSITION_BODY_CLASS}>{children}</div>
           </div>
         </ScrollArea>
 
-        <SheetFooter className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/50 sm:justify-end gap-2">
+        <SheetFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] sm:justify-end gap-2">
           {footer}
         </SheetFooter>
       </SheetContent>
@@ -348,11 +349,11 @@ export function DischargeDrawer({
 
   const footer = (
     <div className="flex w-full justify-end gap-2">
-      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 rounded-none text-xs">
+      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
         Batal
       </Button>
-      <Button size="sm" onClick={onSubmit} disabled={saving || isDisabled} className="h-8 rounded-none text-xs">
-        {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+      <Button variant="brand" size="sm" onClick={onSubmit} disabled={saving || isDisabled}>
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
         {submitLabel}
       </Button>
     </div>
@@ -455,13 +456,13 @@ export function DischargeDrawer({
 
       {/* Discharge Condition & Instructions */}
       <div className="space-y-3">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
           Kondisi &amp; Catatan Pemulangan
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label className="text-xs font-medium">
+            <Label className="text-xs font-medium text-[var(--ink-2)]">
               Kondisi Pasien Saat Pulang
             </Label>
             <Combobox
@@ -472,12 +473,12 @@ export function DischargeDrawer({
               searchPlaceholder="Cari kondisi..."
               emptyText="Kondisi tidak ditemukan"
               disabled={isDisabled}
-              className="h-8 text-xs rounded-none"
+              className="h-8 text-xs"
             />
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="disposition_note_drawer" className="text-xs font-medium">
+            <Label htmlFor="disposition_note_drawer" className="text-xs font-medium text-[var(--ink-2)]">
               Catatan Pemulangan
             </Label>
             <Input
@@ -486,14 +487,14 @@ export function DischargeDrawer({
               value={formData.disposition_note}
               onChange={(e) => onFormChange("disposition_note", e.target.value)}
               disabled={isDisabled}
-              className="h-8 text-xs rounded-none"
+              className="h-8 text-xs"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="discharge_instruction_drawer" className="text-xs font-medium">
+            <Label htmlFor="discharge_instruction_drawer" className="text-xs font-medium text-[var(--ink-2)]">
               Instruksi untuk Pasien
             </Label>
             <Textarea
@@ -501,13 +502,13 @@ export function DischargeDrawer({
               placeholder="Instruksi yang harus diikuti pasien setelah pulang..."
               value={formData.discharge_instruction}
               onChange={(e) => onFormChange("discharge_instruction", e.target.value)}
-              className="min-h-[64px] resize-y text-xs rounded-none"
+              className="min-h-[68px] resize-y text-xs"
               disabled={isDisabled}
             />
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="discharge_medication_drawer" className="text-xs font-medium">
+            <Label htmlFor="discharge_medication_drawer" className="text-xs font-medium text-[var(--ink-2)]">
               Obat Pulang
             </Label>
             <Textarea
@@ -515,7 +516,7 @@ export function DischargeDrawer({
               placeholder="Daftar obat yang dibawa pulang beserta aturan pakai..."
               value={formData.discharge_medication}
               onChange={(e) => onFormChange("discharge_medication", e.target.value)}
-              className="min-h-[64px] resize-y text-xs rounded-none"
+              className="min-h-[68px] resize-y text-xs"
               disabled={isDisabled}
             />
           </div>
@@ -561,23 +562,23 @@ export function DischargeDrawer({
 
       {/* Jadwal Kontrol SIMRS — hanya untuk pasien Umum / Non-BPJS jika belum ada jadwal terdaftar */}
       {isKontrol && !isBPJS && !existingFollowUp && (
-        <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 space-y-3">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+        <div className="border-t border-[var(--line)] pt-4 space-y-3">
+          <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
             Jadwal Kontrol &amp; Antrean Kontrol SIMRS
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Tanggal Kontrol</Label>
+              <Label className="text-xs font-medium text-[var(--ink-2)]">Tanggal Kontrol</Label>
               <Input
                 type="date"
                 value={formData.follow_up_date || ""}
                 onChange={(e) => onFormChange("follow_up_date", e.target.value)}
                 disabled={isDisabled}
-                className="h-8 text-xs rounded-none"
+                className="h-8 text-xs"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Poli Tujuan Kontrol</Label>
+              <Label className="text-xs font-medium text-[var(--ink-2)]">Poli Tujuan Kontrol</Label>
               <Combobox
                 options={followUpRooms.map((r) => ({ value: String(r.id), label: r.name }))}
                 value={formData.follow_up_room_id ? String(formData.follow_up_room_id) : ""}
@@ -588,12 +589,12 @@ export function DischargeDrawer({
                 placeholder="Pilih poli kontrol..."
                 searchPlaceholder="Cari poli..."
                 disabled={isDisabled}
-                className="h-8 text-xs rounded-none"
+                className="h-8 text-xs"
               />
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs font-medium">Dokter Tujuan</Label>
+            <Label className="text-xs font-medium text-[var(--ink-2)]">Dokter Tujuan</Label>
             <Combobox
               options={availableDoctors.map((d) => ({
                 value: String(d.employee_id),
@@ -605,16 +606,16 @@ export function DischargeDrawer({
               searchPlaceholder="Cari dokter..."
               emptyText="Tidak ada jadwal praktik pada tanggal tersebut"
               disabled={isDisabled || loadingDoctors}
-              className="h-8 text-xs rounded-none"
+              className="h-8 text-xs"
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs font-medium">Instruksi / Catatan Kontrol</Label>
+            <Label className="text-xs font-medium text-[var(--ink-2)]">Instruksi / Catatan Kontrol</Label>
             <Textarea
               placeholder="Catatan atau instruksi saat pasien kontrol kembali..."
               value={formData.follow_up_instruction || ""}
               onChange={(e) => onFormChange("follow_up_instruction", e.target.value)}
-              className="min-h-[56px] resize-y text-xs rounded-none"
+              className="min-h-[60px] resize-y text-xs"
               disabled={isDisabled}
             />
           </div>
@@ -669,12 +670,12 @@ export function AdmissionDrawer({
   const [bedModalOpen, setBedModalOpen] = useState(false);
 
   const footer = (
-    <div className="flex w-full justify-end gap-3">
-      <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-none border-border/70">
+    <div className="flex w-full justify-end gap-2">
+      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
         Batal
       </Button>
-      <Button onClick={onSubmit} disabled={saving || isDisabled} className="rounded-none">
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+      <Button variant="brand" size="sm" onClick={onSubmit} disabled={saving || isDisabled}>
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
         Simpan &amp; Lanjut Rawat Inap
       </Button>
     </div>
@@ -722,45 +723,44 @@ export function AdmissionDrawer({
       ) : null}
 
       {/* Saran Bed Selection */}
-      <div className="space-y-2">
-        <Label className="text-sm">Saran Tempat Tidur</Label>
-        <div className="border-2 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-sm">
-            {formData.suggested_bed_name ? (
-              <>
-                <span className="text-muted-foreground">Saran Bed:</span>{" "}
-                <span className="font-semibold text-primary">{formData.suggested_bed_name}</span>
-              </>
-            ) : (
-              <span className="text-muted-foreground">Belum ada tempat tidur yang disarankan.</span>
-            )}
-          </div>
-          <div className="flex gap-2">
-            {formData.suggested_bed_id && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onFormChange("suggested_bed_id", undefined);
-                  onFormChange("suggested_bed_name", "");
-                }}
-                disabled={isDisabled}
-              >
-                Hapus
-              </Button>
-            )}
+      <div className="space-y-1.5">
+        <Label className="text-xs font-medium text-[var(--ink-2)]">Saran Tempat Tidur</Label>
+        <div className="flex items-center">
+          <Input
+            readOnly
+            value={formData.suggested_bed_name || ""}
+            placeholder="Belum ada tempat tidur yang disarankan..."
+            disabled={isDisabled}
+            onClick={() => !isDisabled && setBedModalOpen(true)}
+            className="h-8 text-xs rounded-r-none border-r-0 cursor-pointer flex-1"
+          />
+          {formData.suggested_bed_id && (
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setBedModalOpen(true)}
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                onFormChange("suggested_bed_id", undefined);
+                onFormChange("suggested_bed_name", "");
+              }}
               disabled={isDisabled}
+              className="h-8 w-8 rounded-none border-r-0 shrink-0 text-[var(--ink-3)] hover:text-[var(--danger)]"
+              title="Hapus Saran Bed"
             >
-              <Search className="h-4 w-4 mr-2" />
-              {formData.suggested_bed_id ? "Ubah Saran Bed" : "Pilih Saran Bed"}
+              <X className="size-3.5" />
             </Button>
-          </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setBedModalOpen(true)}
+            disabled={isDisabled}
+            className="h-8 w-8 rounded-l-none shrink-0"
+            title={formData.suggested_bed_id ? "Ubah Saran Bed" : "Pilih Saran Bed"}
+          >
+            <Search className="size-3.5" />
+          </Button>
         </div>
       </div>
 
@@ -776,55 +776,60 @@ export function AdmissionDrawer({
       />
 
       {/* Priority Selection */}
-      <div className="space-y-2">
-        <Label className="text-sm">
+      <div className="space-y-1.5">
+        <Label className="text-xs font-medium text-[var(--ink-2)]">
           Prioritas <span className="text-destructive">*</span>
         </Label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {[
-            { value: "normal", label: "Normal", desc: "Prioritas standar", color: "text-green-600" },
-            { value: "urgent", label: "Urgent", desc: "Perlu segera", color: "text-orange-600" },
-            { value: "emergency", label: "Emergency", desc: "Sangat mendesak", color: "text-red-600" },
-          ].map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onFormChange("admission_priority", opt.value)}
-              disabled={isDisabled}
-              className={cn(
-                "p-4 rounded-lg border-2 text-left transition-all",
-                formData.admission_priority === opt.value
-                  ? "border-primary bg-primary/10 ring-2 ring-primary/20"
-                  : "border-muted hover:border-primary/50 hover:bg-muted/30"
-              )}
-            >
-              <div className={cn("font-semibold text-sm", opt.color)}>{opt.label}</div>
-              <div className="text-xs text-muted-foreground mt-1">{opt.desc}</div>
-            </button>
-          ))}
+            { value: "normal", label: "Normal", desc: "Prioritas standar", activeClass: "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)]" },
+            { value: "urgent", label: "Urgent", desc: "Perlu segera", activeClass: "border-[var(--warn)] bg-[var(--warn-tint)] text-[var(--warn-ink)]" },
+            { value: "emergency", label: "Emergency", desc: "Sangat mendesak", activeClass: "border-[var(--danger)] bg-[var(--danger-tint)] text-[var(--danger)]" },
+          ].map((opt) => {
+            const active = formData.admission_priority === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onFormChange("admission_priority", opt.value)}
+                disabled={isDisabled}
+                className={cn(
+                  "px-3 py-2.5 rounded-[6px] border text-left transition-colors cursor-pointer",
+                  active
+                    ? opt.activeClass
+                    : "border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--hover)]"
+                )}
+              >
+                <div className="font-semibold text-xs">{opt.label}</div>
+                <div className={cn("text-[11px] mt-0.5", active ? "opacity-85" : "text-[var(--ink-3)]")}>{opt.desc}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-sm">Alasan / Indikasi Rawat Inap</Label>
-        <Textarea
-          placeholder="Jelaskan alasan klinis pasien perlu dirawat inap..."
-          value={formData.admission_reason}
-          onChange={(e) => onFormChange("admission_reason", e.target.value)}
-          className={DISPOSITION_TEXTAREA_CLASS}
-          disabled={isDisabled}
-        />
-      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs font-medium text-[var(--ink-2)]">Alasan / Indikasi Rawat Inap</Label>
+          <Textarea
+            placeholder="Jelaskan alasan klinis pasien perlu dirawat inap..."
+            value={formData.admission_reason}
+            onChange={(e) => onFormChange("admission_reason", e.target.value)}
+            className="min-h-[84px] resize-y text-xs"
+            disabled={isDisabled}
+          />
+        </div>
 
-      <div className="space-y-2">
-        <Label className="text-sm">Catatan Khusus</Label>
-        <Textarea
-          placeholder="Catatan khusus untuk bagian admisi (misal: perlu ruang isolasi, dll)..."
-          value={formData.special_notes || ""}
-          onChange={(e) => onFormChange("special_notes", e.target.value)}
-          className={DISPOSITION_TEXTAREA_CLASS}
-          disabled={isDisabled}
-        />
+        <div className="space-y-1">
+          <Label className="text-xs font-medium text-[var(--ink-2)]">Catatan Khusus</Label>
+          <Textarea
+            placeholder="Catatan khusus untuk bagian admisi (misal: ruang isolasi, dll)..."
+            value={formData.special_notes || ""}
+            onChange={(e) => onFormChange("special_notes", e.target.value)}
+            className="min-h-[84px] resize-y text-xs"
+            disabled={isDisabled}
+          />
+        </div>
       </div>
     </DispositionSheetShell>
   );
@@ -1343,25 +1348,24 @@ export function ReferralDrawer({
                     Fasilitas Tujuan <span className="text-destructive">*</span>
                   </Label>
                   {manualFaskesSource === "bpjs" ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center">
                       <Input
                         placeholder="Pilih faskes dari referensi BPJS..."
                         value={formData.referral_facility}
                         onChange={(e) => onFormChange("referral_facility", e.target.value)}
                         disabled={isDisabled}
-                        className="h-8 text-xs rounded-md flex-1"
+                        className="h-8 text-xs rounded-r-none border-r-0 flex-1"
                       />
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
+                        size="icon"
                         onClick={() => setPpkSearchModalOpen(true)}
                         disabled={isDisabled}
-                        className="h-8 px-2.5 text-xs shrink-0"
+                        className="h-8 w-8 rounded-l-none shrink-0"
                         title="Cari faskes dari referensi BPJS"
                       >
-                        <Search className="h-3.5 w-3.5 mr-1" />
-                        Cari
+                        <Search className="size-3.5" />
                       </Button>
                     </div>
                   ) : (

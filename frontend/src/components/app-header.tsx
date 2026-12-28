@@ -35,6 +35,7 @@ const routeLabels: Record<string, string> = {
   'audit-log': 'Audit Log',
   'account': 'Profil Akun',
   'signature-pin': 'PIN Tanda Tangan',
+  'notifications': 'Notifikasi',
   'employees': 'Pegawai',
   'regions': 'Wilayah',
   'provinces': 'Provinsi',
@@ -177,10 +178,10 @@ export function AppHeader() {
   }
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border/50 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4 bg-background">
-      <div className="flex items-center gap-2 flex-1 min-w-0">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--canvas)] px-4 md:px-5 transition-[width,height] ease-linear select-none">
+      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+        <SidebarTrigger className="-ml-1 rounded-[5px] text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]" />
+        <Separator orientation="vertical" className="mr-1 h-4 bg-[var(--line)]" />
         <Breadcrumb>
           <BreadcrumbList>
             {breadcrumbs.map((crumb, index) => {
@@ -218,12 +219,12 @@ export function AppHeader() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
                   onClick={() => navigate('/patients/create')}
-                  className="h-8 w-8 rounded-none"
+                  className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
                 >
-                  <UserPlus className="h-4 w-4" />
+                  <UserPlus className="size-3.5" />
                   <span className="sr-only">Registrasi Pasien Baru</span>
                 </Button>
               </TooltipTrigger>
@@ -242,15 +243,16 @@ export function AppHeader() {
 
         {/* Theme Toggle */}
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
           onClick={toggleTheme}
-          className="h-8 w-8 rounded-none"
+          className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
+          title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
         >
           {theme === 'light' ? (
-            <Moon className="h-4 w-4" />
+            <Moon className="size-3.5" />
           ) : (
-            <Sun className="h-4 w-4" />
+            <Sun className="size-3.5" />
           )}
           <span className="sr-only">Toggle theme</span>
         </Button>

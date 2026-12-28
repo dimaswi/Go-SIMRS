@@ -57,22 +57,27 @@ export function createEmployeeColumns({
       },
       cell: ({ row }) => {
         const employee = row.original
+        const idNum = employee.nip || employee.nik || ""
         return (
-          <div className="flex items-center gap-3">
-            <Avatar className="h-8 w-8">
-              <AvatarFallback className="text-xs">
+          <div className="flex items-center gap-2 min-w-0 max-w-[260px]">
+            <Avatar className="size-6 shrink-0">
+              <AvatarFallback className="text-[10px] font-semibold bg-[var(--rail)] text-[var(--ink-2)]">
                 {employee.nama_lengkap.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <div className="flex flex-col">
-              <button
-                onClick={() => onView(employee.id)}
-                className="font-medium text-primary hover:underline text-left"
-              >
-                {employee.nama_lengkap}
-              </button>
-              <span className="text-sm text-muted-foreground">{employee.nip || employee.nik}</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => onView(employee.id)}
+              title={idNum ? `${employee.nama_lengkap} (${idNum})` : employee.nama_lengkap}
+              className="text-xs font-medium text-[var(--ink)] hover:text-[var(--wa)] hover:underline text-left truncate cursor-pointer"
+            >
+              {employee.nama_lengkap}
+            </button>
+            {idNum && (
+              <span className="font-mono text-[10px] text-[var(--ink-3)] whitespace-nowrap shrink-0">
+                {idNum}
+              </span>
+            )}
           </div>
         )
       },
@@ -183,13 +188,13 @@ export function createEmployeeColumns({
       cell: ({ row }) => {
         const employee = row.original
         return (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-1">
             {hasCreateUserPermission && !employee.user && (
               <Button
                 variant="outline"
                 size="icon"
                 onClick={() => onCreateUser(employee)}
-                className="size-7 rounded-none border border-indigo-200 text-indigo-600 bg-indigo-50/20 hover:bg-indigo-100/50 hover:text-indigo-700 p-0 shadow-none"
+                className="size-7 rounded-[5px] border border-indigo-200 text-indigo-600 bg-indigo-50/30 hover:bg-indigo-100/60 p-0 shadow-none"
                 title="Buat Akun Pegawai"
               >
                 <Lock className="size-3.5" />
@@ -200,7 +205,7 @@ export function createEmployeeColumns({
                 variant="outline"
                 size="icon"
                 onClick={() => onView(employee.id)}
-                className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                className="size-7 rounded-[5px] border border-blue-200 text-blue-600 bg-blue-50/30 hover:bg-blue-100/60 p-0 shadow-none"
                 title="Lihat Detail Pegawai"
               >
                 <Eye className="size-3.5" />
@@ -211,7 +216,7 @@ export function createEmployeeColumns({
                 variant="outline"
                 size="icon"
                 onClick={() => onEdit(employee.id)}
-                className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/30 hover:bg-amber-100/60 p-0 shadow-none"
                 title="Edit Pegawai"
               >
                 <Edit className="size-3.5" />
@@ -222,7 +227,7 @@ export function createEmployeeColumns({
                 variant="outline"
                 size="icon"
                 onClick={() => onDelete(employee.id)}
-                className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                className="size-7 rounded-[5px] border border-rose-200 text-rose-600 bg-rose-50/30 hover:bg-rose-100/60 p-0 shadow-none"
                 title="Hapus Pegawai"
               >
                 <Trash2 className="size-3.5" />

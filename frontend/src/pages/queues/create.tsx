@@ -125,7 +125,7 @@ export default function QueueCreate() {
         onBack={() => navigate("/queues")}
       />
       <PageContent>
-        <div className="rounded-none border border-neutral-200 dark:border-neutral-800 p-6 max-w-2xl mx-auto w-full bg-white dark:bg-neutral-950">
+        <div className="rounded-[6px] border border-[var(--line)] p-6 max-w-2xl mx-auto w-full bg-[var(--canvas)]">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <FormField

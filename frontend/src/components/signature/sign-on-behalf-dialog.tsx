@@ -3,6 +3,8 @@ import Webcam from "react-webcam";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -586,87 +588,98 @@ export function SignOnBehalfDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md overflow-visible">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
-            {step === "pin" ? (isRevoking ? "Konfirmasi PIN Keamanan (Hapus)" : "Konfirmasi PIN Keamanan") : documentTitle}
-          </DialogTitle>
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+              <ShieldCheck className="size-4" />
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="truncate">
+                {step === "pin" ? (isRevoking ? "Konfirmasi PIN Keamanan (Hapus)" : "Konfirmasi PIN Keamanan") : documentTitle}
+              </DialogTitle>
+              <DialogDescription>
+                {step === "pin"
+                  ? "Masukkan PIN 6 digit untuk verifikasi tanda tangan digital"
+                  : "Pilih slot dan penandatangan untuk pengesahan dokumen"}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {(step === "pick" || step === "form") && (
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label className="text-xs">Pilih Slot TTD</Label>
-              <div className="rounded-md border-2 p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={cn(
-                      "h-28 justify-center border-2 text-base font-semibold transition-all",
-                      slot === "left" && "border-primary bg-primary/5",
-                      signedSlots.left && "border-green-600 bg-green-50 hover:bg-green-100"
-                    )}
-                    disabled={loading || loadingStatus}
-                    onClick={() => {
-                      setSlot("left");
-                      if (fixedRoles?.left) setRole(fixedRoles.left);
-                      setStep("form");
-                    }}
-                  >
-                    <span className="flex flex-col items-center gap-1 px-2 text-center">
-                      {signedSlots.left ? (
-                        <>
-                          <CheckCircle2 className="h-6 w-6 text-green-600" />
-                          <span className="text-sm font-semibold text-green-800">{leftSlotLabel}</span>
-                          {slotDetails.left?.signer_name && (
-                            <span className="text-[11px] font-normal text-green-700 truncate max-w-[160px]">
-                              {slotDetails.left.signer_name}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="h-7 w-7" />
-                          <span>{leftSlotLabel}</span>
-                        </>
+          <div className="space-y-3.5">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Pilih Slot TTD</Label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  className={cn(
+                    "h-16 px-3 rounded-[6px] border bg-[var(--canvas)] flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer disabled:opacity-50",
+                    slot === "left"
+                      ? "border-[var(--ink)] bg-[var(--active)] text-[var(--ink)]"
+                      : "border-[var(--line-strong)] text-[var(--ink-2)] hover:bg-[var(--hover)]",
+                    signedSlots.left && "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)]"
+                  )}
+                  disabled={loading || loadingStatus}
+                  onClick={() => {
+                    setSlot("left");
+                    if (fixedRoles?.left) setRole(fixedRoles.left);
+                    setStep("form");
+                  }}
+                >
+                  {signedSlots.left ? (
+                    <>
+                      <div className="inline-flex items-center gap-1 text-xs font-semibold">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{leftSlotLabel}</span>
+                      </div>
+                      {slotDetails.left?.signer_name && (
+                        <span className="text-[10.5px] font-mono truncate max-w-[160px] opacity-85">
+                          {slotDetails.left.signer_name}
+                        </span>
                       )}
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={cn(
-                      "h-28 justify-center border-2 text-base font-semibold transition-all",
-                      slot === "right" && "border-primary bg-primary/5",
-                      signedSlots.right && "border-green-600 bg-green-50 hover:bg-green-100"
-                    )}
-                    disabled={loading || loadingStatus}
-                    onClick={() => {
-                      setSlot("right");
-                      if (fixedRoles?.right) setRole(fixedRoles.right);
-                      setStep("form");
-                    }}
-                  >
-                    <span className="flex flex-col items-center gap-1 px-2 text-center">
-                      {signedSlots.right ? (
-                        <>
-                          <CheckCircle2 className="h-6 w-6 text-green-600" />
-                          <span className="text-sm font-semibold text-green-800">{rightSlotLabel}</span>
-                          {slotDetails.right?.signer_name && (
-                            <span className="text-[11px] font-normal text-green-700 truncate max-w-[160px]">
-                              {slotDetails.right.signer_name}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="h-7 w-7" />
-                          <span>{rightSlotLabel}</span>
-                        </>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4 opacity-75" />
+                      <span className="text-xs font-semibold">{leftSlotLabel}</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-16 px-3 rounded-[6px] border bg-[var(--canvas)] flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer disabled:opacity-50",
+                    slot === "right"
+                      ? "border-[var(--ink)] bg-[var(--active)] text-[var(--ink)]"
+                      : "border-[var(--line-strong)] text-[var(--ink-2)] hover:bg-[var(--hover)]",
+                    signedSlots.right && "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)]"
+                  )}
+                  disabled={loading || loadingStatus}
+                  onClick={() => {
+                    setSlot("right");
+                    if (fixedRoles?.right) setRole(fixedRoles.right);
+                    setStep("form");
+                  }}
+                >
+                  {signedSlots.right ? (
+                    <>
+                      <div className="inline-flex items-center gap-1 text-xs font-semibold">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{rightSlotLabel}</span>
+                      </div>
+                      {slotDetails.right?.signer_name && (
+                        <span className="text-[10.5px] font-mono truncate max-w-[160px] opacity-85">
+                          {slotDetails.right.signer_name}
+                        </span>
                       )}
-                    </span>
-                  </Button>
-                </div>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4 opacity-75" />
+                      <span className="text-xs font-semibold">{rightSlotLabel}</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
             {step === "form" && (
@@ -828,10 +841,10 @@ export function SignOnBehalfDialog({
 
             {/* Actions for Form Step */}
             {step === "form" && (
-              <div className="flex items-center justify-between pt-4">
+              <DialogFooter className="sm:justify-between">
                 {signedSlots[slot as keyof typeof signedSlots] ? (
                   <Button variant="destructive" size="sm" onClick={() => { setIsRevoking(true); setStep("pin"); }} type="button" disabled={loading}>
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                     Hapus TTD
                   </Button>
                 ) : (
@@ -842,6 +855,7 @@ export function SignOnBehalfDialog({
                     Batal
                   </Button>
                   <Button
+                    variant="brand"
                     size="sm"
                     onClick={handleNext}
                     disabled={
@@ -854,7 +868,7 @@ export function SignOnBehalfDialog({
                     {signedSlots[slot as keyof typeof signedSlots] ? "Ganti TTD" : "Lanjut"}
                   </Button>
                 </div>
-              </div>
+              </DialogFooter>
             )}
           </div>
         )}

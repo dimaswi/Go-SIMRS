@@ -31,6 +31,7 @@ import {
   X,
   Search,
   Printer,
+  FileText,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -282,16 +283,21 @@ export function SEPDetailSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
-          <div className="flex flex-col border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 px-5 py-3 pr-12">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px] bg-[var(--subtle)] border-l border-[var(--line)]">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
             <SheetHeader className="flex flex-row items-center justify-between space-y-0">
-              <div className="space-y-0.5 text-left">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold uppercase tracking-wider leading-tight">Detail SEP</h4>
-                  <Badge variant="outline" className="h-5 rounded-none text-[10px] font-mono">SEP</Badge>
-                  {getStatusBadge(sep.status)}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <FileText className="h-4 w-4" />
                 </div>
-                <p className="font-mono text-xs text-muted-foreground">{sep.no_sep}</p>
+                <div className="min-w-0 space-y-0.5 text-left">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">Detail SEP</h4>
+                    <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 text-[10px] font-mono">SEP</Badge>
+                    {getStatusBadge(sep.status)}
+                  </div>
+                  <p className="font-mono text-[11px] text-[var(--ink-3)] truncate">{sep.no_sep}</p>
+                </div>
               </div>
             </SheetHeader>
           </div>
@@ -310,12 +316,12 @@ export function SEPDetailSheet({
 
             {!isEditing ? (
               /* Detail View */
-              <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                <div className="px-5 py-3.5 space-y-2.5">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+              <div className="divide-y divide-[var(--line)]">
+                <div className="px-5 py-4 bg-[var(--subtle)] space-y-2.5">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                     Informasi SEP
                   </div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-4">
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
                       <p className="mt-0.5 font-mono font-semibold text-foreground break-all">{sep.no_sep}</p>
@@ -338,7 +344,7 @@ export function SEPDetailSheet({
                 </div>
 
                 <div className="px-5 py-3.5 space-y-2.5">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                     Data Peserta
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-4">
@@ -362,7 +368,7 @@ export function SEPDetailSheet({
                 </div>
 
                 <div className="px-5 py-3.5 space-y-2.5">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                     Rujukan &amp; Layanan
                   </div>
                   <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-3">
@@ -404,7 +410,7 @@ export function SEPDetailSheet({
 
                 {sep.catatan && (
                   <div className="px-5 py-3.5 space-y-1.5">
-                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
+                    <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                       Catatan
                     </div>
                     <p className="text-xs leading-relaxed text-foreground">{sep.catatan}</p>

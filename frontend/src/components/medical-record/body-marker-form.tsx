@@ -353,7 +353,7 @@ export function BodyMarkerForm({
   }
 
   const renderCanvas = (item: BodyMarkerItem, imgUrl: string, interactive: boolean) => (
-    <div className="h-full w-full flex items-center justify-center bg-neutral-50/50 dark:bg-neutral-900/30 overflow-hidden">
+    <div className="h-full w-full flex items-center justify-center bg-[var(--subtle)] rounded-[6px] border border-[var(--line)] overflow-hidden">
       <div className="relative inline-block max-w-full max-h-full">
         <img
           ref={interactive ? imageRef : undefined}
@@ -368,8 +368,8 @@ export function BodyMarkerForm({
           onError={() => setImageLoadErrors((p) => ({ ...p, [String(item.id || "")]: true }))}
         />
         {imageLoadErrors[String(item.id || "")] && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/90">
-            <p className="text-xs text-muted-foreground">Gambar tidak dapat ditampilkan.</p>
+          <div className="absolute inset-0 flex items-center justify-center bg-[var(--canvas)]/90">
+            <p className="text-xs text-[var(--ink-3)]">Gambar tidak dapat ditampilkan.</p>
           </div>
         )}
         {item.markers.map((marker, index) => {
@@ -379,8 +379,8 @@ export function BodyMarkerForm({
               key={mid}
               type="button"
               className={cn(
-                "absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border border-white bg-rose-600 text-[10px] font-bold text-white shadow",
-                selectedMarkerId === mid && "ring-2 ring-rose-200",
+                "absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[var(--danger)] text-[10px] font-mono font-bold text-white shadow-sm transition-transform",
+                selectedMarkerId === mid && "scale-110 ring-2 ring-[var(--danger)]/35",
               )}
               style={{ left: `${asPercent(marker.x)}%`, top: `${asPercent(marker.y)}%` }}
               onClick={(e) => {
@@ -397,44 +397,45 @@ export function BodyMarkerForm({
   );
 
   const renderMarkerTable = (item: BodyMarkerItem, editable: boolean) => (
-    <div className="border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
       <table className="w-full table-fixed text-xs">
         <colgroup>
-          <col className="w-[52px]" />
+          <col className="w-[48px]" />
           <col />
-          {editable && <col className="w-[44px]" />}
+          {editable && <col className="w-[42px]" />}
         </colgroup>
-        <thead className="bg-neutral-50 dark:bg-neutral-900">
-          <tr className="border-b border-neutral-200 dark:border-neutral-800">
-            <th className="h-8 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground">
+        <thead className="bg-[var(--rail)]">
+          <tr className="border-b border-[var(--line)]">
+            <th className="h-8 px-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
               No
             </th>
-            <th className="h-8 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground">
+            <th className="h-8 px-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
               Catatan Temuan
             </th>
             {editable && (
-              <th className="h-8 px-2 text-center font-bold uppercase tracking-wider text-muted-foreground">
+              <th className="h-8 px-2 text-center text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                 Aksi
               </th>
             )}
           </tr>
         </thead>
-        <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        <tbody className="divide-y divide-[var(--line)]">
           {item.markers.map((marker, index) => {
             const mid = String(marker.id || "");
             return (
               <tr
                 key={mid}
                 className={cn(
+                  "transition-colors",
                   selectedMarkerId === mid
-                    ? "bg-neutral-100/70 dark:bg-neutral-900/60"
-                    : "bg-white dark:bg-neutral-950",
+                    ? "bg-[var(--wa-tint)]/50"
+                    : "bg-[var(--canvas)] hover:bg-[var(--subtle)]",
                 )}
               >
                 <td className="px-2.5 py-2 align-middle">
                   <button
                     type="button"
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--danger)] text-[10px] font-mono font-bold text-white"
                     onClick={() => setSelectedMarkerId(mid)}
                   >
                     {toMarkerLabel(marker.label, index + 1)}
@@ -446,10 +447,10 @@ export function BodyMarkerForm({
                       value={marker.note || ""}
                       onChange={(e) => updateMarkerNote(mid, e.target.value)}
                       placeholder="Tulis keterangan lokasi / lesi / nyeri..."
-                      className="h-8 w-full text-xs rounded-none"
+                      className="h-8 w-full text-xs rounded-[5px] border-[var(--line)] bg-[var(--canvas)] shadow-none"
                     />
                   ) : (
-                    <span className="text-xs text-foreground">{marker.note || "-"}</span>
+                    <span className="text-xs text-[var(--ink)]">{marker.note || "-"}</span>
                   )}
                 </td>
                 {editable && (
@@ -458,7 +459,7 @@ export function BodyMarkerForm({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 rounded-none text-muted-foreground hover:text-destructive"
+                      className="h-7 w-7 rounded-[5px] text-[var(--ink-3)] hover:text-[var(--danger)]"
                       onClick={() => removeMarker(mid)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -482,16 +483,16 @@ export function BodyMarkerForm({
             handleSave();
           }}
         >
-          <div className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
-            <section className="px-4 sm:px-5 py-4 space-y-3">
+          <div className="divide-y divide-[var(--line)] border-b border-[var(--line)]">
+            <section className="px-4 sm:px-5 py-4 space-y-3 bg-[var(--subtle)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Marker Bagian Tubuh
                   </div>
                   <Badge
-                    variant={items.length > 0 ? "default" : "secondary"}
-                    className="rounded-none h-5 px-1.5 text-[10px] font-mono"
+                    variant={items.length > 0 ? "info" : "secondary"}
+                    className="h-5 px-1.5 text-[10px] font-mono rounded-[4px]"
                   >
                     {items.length} Gambar • {totalMarkers} Titik
                   </Badge>
@@ -500,10 +501,10 @@ export function BodyMarkerForm({
                 {!isFormDisabled && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="brand"
                     size="sm"
                     onClick={openEditModal}
-                    className="h-8 rounded-none px-3 text-xs gap-1.5"
+                    className="h-8 rounded-[5px] px-3 text-xs gap-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Tambah Marker Tubuh
@@ -512,26 +513,26 @@ export function BodyMarkerForm({
               </div>
 
               {items.length > 0 ? (
-                <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800">
-                  <div className="grid grid-cols-12 gap-2 px-3.5 h-9 items-center bg-neutral-50 dark:bg-neutral-900 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
+                <div className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+                  <div className="grid grid-cols-12 gap-2 px-3.5 h-8 items-center bg-[var(--rail)] text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)] border-b border-[var(--line)]">
                     <div className="col-span-1"></div>
                     <div className="col-span-4">Bagian / Gambar Anatomi</div>
                     <div className="col-span-3">Kategori</div>
                     <div className="col-span-2">Jumlah Titik</div>
                     <div className="col-span-2 text-right">Aksi</div>
                   </div>
-                  <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  <div className="divide-y divide-[var(--line)]">
                     {items.map((item) => {
                       const iid = String(item.id || "");
                       return (
                         <Collapsible key={iid} className="group">
-                          <div className="flex items-center gap-2 px-3.5 py-2.5 hover:bg-muted/30 transition-colors">
+                          <div className="flex items-center gap-2 px-3.5 h-10 hover:bg-[var(--subtle)] transition-colors">
                             <CollapsibleTrigger asChild>
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 w-7 p-0 rounded-none shrink-0"
+                                className="h-7 w-7 p-0 rounded-[5px] shrink-0"
                                 title="Tampilkan Daftar Titik Marker"
                               >
                                 <ChevronRight className="h-3.5 w-3.5 group-data-[state=open]:hidden" />
@@ -539,16 +540,16 @@ export function BodyMarkerForm({
                               </Button>
                             </CollapsibleTrigger>
                             <div className="flex-1 grid grid-cols-12 gap-2 items-center text-xs">
-                              <div className="col-span-5 font-semibold text-foreground truncate">
+                              <div className="col-span-5 font-semibold text-[var(--ink)] truncate">
                                 {item.image_name}
                               </div>
-                              <div className="col-span-3 text-muted-foreground truncate">
+                              <div className="col-span-3 text-[var(--ink-3)] truncate">
                                 {item.category_name || "-"}
                               </div>
                               <div className="col-span-2">
                                 <Badge
-                                  variant={item.markers.length > 0 ? "default" : "secondary"}
-                                  className="rounded-none h-5 px-1.5 text-[10px] font-mono"
+                                  variant={item.markers.length > 0 ? "info" : "secondary"}
+                                  className="h-5 px-1.5 text-[10px] font-mono rounded-[4px]"
                                 >
                                   {item.markers.length} Titik
                                 </Badge>
@@ -558,7 +559,7 @@ export function BodyMarkerForm({
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 rounded-none"
+                                  className="h-7 w-7 rounded-[5px]"
                                   onClick={() => openViewModal(iid)}
                                   title="Lihat Gambar & Marker"
                                 >
@@ -570,7 +571,7 @@ export function BodyMarkerForm({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7 rounded-none"
+                                      className="h-7 w-7 rounded-[5px]"
                                       onClick={() => openEditItemModal(iid)}
                                       title="Edit Titik Marker"
                                     >
@@ -580,7 +581,7 @@ export function BodyMarkerForm({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7 rounded-none text-muted-foreground hover:text-destructive"
+                                      className="h-7 w-7 rounded-[5px] text-[var(--ink-3)] hover:text-[var(--danger)]"
                                       onClick={() => removeImageFromItems(iid)}
                                       title="Hapus Gambar Marker"
                                     >
@@ -592,11 +593,11 @@ export function BodyMarkerForm({
                             </div>
                           </div>
                           <CollapsibleContent>
-                            <div className="px-4 py-3 bg-neutral-50/50 dark:bg-neutral-900/30 border-t border-neutral-200 dark:border-neutral-800">
+                            <div className="px-4 py-3 bg-[var(--subtle)] border-t border-[var(--line)]">
                               {item.markers.length > 0 ? (
                                 renderMarkerTable(item, false)
                               ) : (
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-[var(--ink-3)]">
                                   Belum ada titik marker yang ditandai pada gambar ini.
                                 </p>
                               )}
@@ -608,7 +609,7 @@ export function BodyMarkerForm({
                   </div>
                 </div>
               ) : (
-                <div className="border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <div className="rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--canvas)] px-3.5 py-3 text-xs text-[var(--ink-3)]">
                   {useExternalData
                     ? "Tidak ada data marker tubuh yang tercatat pada rekam medis ini."
                     : "Belum ada marker bagian tubuh yang tercatat."}
@@ -621,19 +622,19 @@ export function BodyMarkerForm({
 
       {/* EDIT MODAL */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent className="!max-w-[100vw] !w-[100vw] !h-[100dvh] !max-h-[100dvh] !rounded-none !border-none !p-0 !m-0 !fixed !top-0 !left-0 !translate-x-0 !translate-y-0 bg-white dark:bg-neutral-950 overflow-hidden flex flex-col [&>button]:hidden">
-          <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0 flex flex-row items-center justify-between">
+        <DialogContent className="!max-w-[100vw] !w-[100vw] !h-[100dvh] !max-h-[100dvh] !rounded-none !border-none !p-0 !m-0 !fixed !top-0 !left-0 !translate-x-0 !translate-y-0 bg-[var(--subtle)] overflow-hidden flex flex-col [&>button]:hidden">
+          <DialogHeader className="!m-0 px-5 py-3 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0 flex flex-row items-center justify-between space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
                 <ImageIcon className="h-4 w-4" />
               </div>
               <div className="text-left">
-                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
                   {editModalStep === "pick"
                     ? "Pilih Gambar Anatomi Tubuh"
                     : activeItem?.image_name || "Penandaan Marker Tubuh"}
                 </DialogTitle>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-[var(--ink-3)] font-mono">
                   {editModalStep === "pick"
                     ? "Pilih kategori dan gambar bagian tubuh yang akan diberikan penanda klinis."
                     : "Klik pada area gambar untuk menambahkan titik marker dan isi keterangannya di panel kanan."}
@@ -646,7 +647,7 @@ export function BodyMarkerForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-none h-8 px-3 text-xs"
+                  className="rounded-[5px] h-8 px-3 text-xs"
                   onClick={() => setEditModalStep("pick")}
                 >
                   <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
@@ -658,7 +659,7 @@ export function BodyMarkerForm({
                 variant="outline"
                 size="icon"
                 onClick={() => setIsEditModalOpen(false)}
-                className="h-8 w-8 rounded-none"
+                className="h-8 w-8 rounded-[5px]"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -666,15 +667,15 @@ export function BodyMarkerForm({
           </DialogHeader>
 
           {editModalStep === "pick" ? (
-            <div className="flex-1 flex items-center justify-center p-6 bg-neutral-50/40 dark:bg-neutral-900/20">
-              <div className="w-full max-w-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+            <div className="flex-1 flex items-center justify-center p-6 bg-[var(--subtle)]">
+              <div className="w-full max-w-lg rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] p-5 space-y-4">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                   Pilih Gambar Bagian Tubuh
                 </div>
 
-                <div className="space-y-3 [&_input]:h-9 [&_[role=combobox]]:h-9 [&_input]:rounded-none [&_[role=combobox]]:rounded-none [&_input]:text-xs [&_[role=combobox]]:text-xs">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Kategori Anatomi</Label>
+                <div className="space-y-3 [&_input]:h-8 [&_[role=combobox]]:h-8 [&_input]:rounded-[5px] [&_[role=combobox]]:rounded-[5px] [&_input]:text-xs [&_[role=combobox]]:text-xs">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Kategori Anatomi</Label>
                     <Combobox
                       allowCustomValue
                       options={categoryOptions}
@@ -685,8 +686,8 @@ export function BodyMarkerForm({
                       emptyText="Tidak ditemukan"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Gambar Bagian Tubuh</Label>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Gambar Bagian Tubuh</Label>
                     <Combobox
                       allowCustomValue
                       options={bodyPartOptions}
@@ -702,7 +703,8 @@ export function BodyMarkerForm({
 
                 <Button
                   type="button"
-                  className="w-full h-9 rounded-none text-xs"
+                  variant="brand"
+                  className="w-full h-8 rounded-[5px] text-xs"
                   onClick={addImageToItems}
                   disabled={!selectedImageMasterId}
                 >
@@ -713,26 +715,26 @@ export function BodyMarkerForm({
             </div>
           ) : activeItem ? (
             <div className="flex-1 flex min-h-0">
-              <div className="flex-1 min-h-0 flex flex-col border-r border-neutral-200 dark:border-neutral-800">
-                <div className="px-4 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 text-xs text-muted-foreground shrink-0 flex items-center justify-between">
+              <div className="flex-1 min-h-0 flex flex-col border-r border-[var(--line)] bg-[var(--subtle)]">
+                <div className="px-4 py-2 border-b border-[var(--line)] bg-[var(--rail)] text-xs text-[var(--ink-2)] shrink-0 flex items-center justify-between">
                   <span>Klik pada gambar untuk menambahkan titik marker baru.</span>
-                  <Badge variant="secondary" className="rounded-none h-5 px-1.5 text-[10px] font-mono">
+                  <Badge variant="outline" className="rounded-[4px] h-5 px-2 text-[10px] font-mono bg-[var(--canvas)]">
                     Total Titik: {activeItem.markers.length}
                   </Badge>
                 </div>
-                <div className="flex-1 min-h-0 p-2">
+                <div className="flex-1 min-h-0 p-3">
                   {renderCanvas(activeItem, activeItemImageUrl, true)}
                 </div>
               </div>
-              <div className="w-[420px] flex flex-col min-h-0 shrink-0 bg-white dark:bg-neutral-950">
-                <div className="px-4 py-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 shrink-0">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="w-[420px] flex flex-col min-h-0 shrink-0 bg-[var(--canvas)]">
+                <div className="px-4 py-2.5 border-b border-[var(--line)] bg-[var(--rail)] shrink-0">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Daftar Titik Marker ({activeItem.markers.length})
                   </div>
                 </div>
-                <div className="flex-1 min-h-0 overflow-y-auto p-3.5">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 bg-[var(--subtle)]">
                   {activeItem.markers.length === 0 ? (
-                    <div className="border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <div className="rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--canvas)] px-3.5 py-3 text-xs text-[var(--ink-3)]">
                       Klik area pada gambar di sebelah kiri untuk menambahkan titik marker.
                     </div>
                   ) : (
@@ -743,11 +745,11 @@ export function BodyMarkerForm({
             </div>
           ) : null}
 
-          <div className="shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-4 py-3 flex items-center justify-end gap-2">
+          <div className="shrink-0 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              className="rounded-none px-4 text-xs h-8"
+              className="rounded-[5px] px-3.5 text-xs h-8"
               onClick={() => setIsEditModalOpen(false)}
             >
               Batal
@@ -755,7 +757,8 @@ export function BodyMarkerForm({
             {footerSaveOnly ? (
               <Button
                 type="button"
-                className="rounded-none px-4 text-xs h-8"
+                variant="brand"
+                className="rounded-[5px] px-3.5 text-xs h-8"
                 onClick={() => setIsEditModalOpen(false)}
               >
                 Selesai
@@ -763,7 +766,8 @@ export function BodyMarkerForm({
             ) : (
               <Button
                 type="button"
-                className="rounded-none px-4 text-xs h-8"
+                variant="brand"
+                className="rounded-[5px] px-3.5 text-xs h-8"
                 onClick={handleSave}
                 disabled={saving}
               >
@@ -781,17 +785,17 @@ export function BodyMarkerForm({
 
       {/* VIEW MODAL */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
-        <DialogContent className="!max-w-[100vw] !w-[100vw] !h-[100dvh] !max-h-[100dvh] !rounded-none !border-none !p-0 !m-0 !fixed !top-0 !left-0 !translate-x-0 !translate-y-0 bg-white dark:bg-neutral-950 overflow-hidden flex flex-col [&>button]:hidden">
-          <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0 flex flex-row items-center justify-between">
+        <DialogContent className="!max-w-[100vw] !w-[100vw] !h-[100dvh] !max-h-[100dvh] !rounded-none !border-none !p-0 !m-0 !fixed !top-0 !left-0 !translate-x-0 !translate-y-0 bg-[var(--subtle)] overflow-hidden flex flex-col [&>button]:hidden">
+          <DialogHeader className="!m-0 px-5 py-3 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0 flex flex-row items-center justify-between space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
                 <Eye className="h-4 w-4" />
               </div>
               <div className="text-left">
-                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
                   {viewItem?.image_name || "Detail Marker Tubuh"}
                 </DialogTitle>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-[var(--ink-3)] font-mono">
                   {viewItem?.category_name ? `Kategori: ${viewItem.category_name}` : "Pratinjau gambar dan daftar catatan titik marker"}
                 </p>
               </div>
@@ -801,25 +805,25 @@ export function BodyMarkerForm({
               variant="outline"
               size="icon"
               onClick={() => setIsViewModalOpen(false)}
-              className="h-8 w-8 rounded-none"
+              className="h-8 w-8 rounded-[5px]"
             >
               <X className="h-4 w-4" />
             </Button>
           </DialogHeader>
           {viewItem && (
             <div className="flex-1 flex min-h-0">
-              <div className="flex-1 min-h-0 p-2 border-r border-neutral-200 dark:border-neutral-800">
+              <div className="flex-1 min-h-0 p-3 border-r border-[var(--line)] bg-[var(--subtle)]">
                 {renderCanvas(viewItem, viewItemImageUrl, false)}
               </div>
-              <div className="w-[420px] flex flex-col min-h-0 shrink-0 bg-white dark:bg-neutral-950">
-                <div className="px-4 py-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 shrink-0">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="w-[420px] flex flex-col min-h-0 shrink-0 bg-[var(--canvas)]">
+                <div className="px-4 py-2.5 border-b border-[var(--line)] bg-[var(--rail)] shrink-0">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Daftar Titik Marker ({viewItem.markers.length})
                   </div>
                 </div>
-                <div className="flex-1 min-h-0 overflow-y-auto p-3.5">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 bg-[var(--subtle)]">
                   {viewItem.markers.length === 0 ? (
-                    <div className="border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/10 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <div className="rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--canvas)] px-3.5 py-3 text-xs text-[var(--ink-3)]">
                       Belum ada titik marker pada gambar ini.
                     </div>
                   ) : (

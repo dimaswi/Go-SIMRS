@@ -141,26 +141,13 @@ const calculateAge = (birthDate: string) => {
 const getStatusBadge = (status: string) => {
   const variants: Record<string, { variant: any; label: string }> = {
     waiting: { variant: "secondary", label: "Menunggu" },
-    in_queue: { variant: "default", label: "Dalam Antrian" },
-    in_progress: { variant: "default", label: "Sedang Dilayani" },
+    in_queue: { variant: "info", label: "Antrian" },
+    in_progress: { variant: "default", label: "Dilayani" },
     completed: { variant: "outline", label: "Selesai" },
-    cancelled: { variant: "destructive", label: "Dibatalkan" },
+    cancelled: { variant: "destructive", label: "Batal" },
   };
   const config = variants[status] || { variant: "secondary", label: status };
-  return <Badge variant={config.variant} className="rounded-none">{config.label}</Badge>;
-};
-
-const getQueueStatusBadge = (status: string) => {
-  const variants: Record<string, { variant: any; label: string }> = {
-    waiting: { variant: "secondary", label: "Menunggu" },
-    called: { variant: "default", label: "Dipanggil" },
-    serving: { variant: "default", label: "Dilayani" },
-    completed: { variant: "outline", label: "Selesai" },
-    skipped: { variant: "destructive", label: "Dilewati" },
-    cancelled: { variant: "destructive", label: "Dibatalkan" },
-  };
-  const config = variants[status] || { variant: "secondary", label: status };
-  return <Badge variant={config.variant} className="rounded-none">{config.label}</Badge>;
+  return <Badge variant={config.variant}>{config.label}</Badge>;
 };
 
 // Cek apakah ini kunjungan order atau kunjungan normal
@@ -276,14 +263,12 @@ export const createVisitColumns = ({
       header: "Antrian",
       cell: ({ row }) => {
         const queue = row.original.room_queue;
-        if (!queue?.queue_number) return <span className="text-muted-foreground text-xs">-</span>;
+        if (!queue?.queue_number) return <span className="text-[var(--ink-3)] font-mono text-xs">-</span>;
 
         return (
-          <div className="flex flex-col gap-0.5">
-            <span className="font-bold text-lg text-foreground">
-              {queue.queue_number}
-            </span>
-          </div>
+          <span className="font-mono font-bold text-xs text-[var(--ink)]">
+            {queue.queue_number}
+          </span>
         );
       },
     },
@@ -295,24 +280,12 @@ export const createVisitColumns = ({
         const age = patient?.tanggal_lahir
           ? calculateAge(patient.tanggal_lahir)
           : null;
+        const displayName = formatPatientName(patient?.nama_lengkap, patient?.jenis_kelamin, undefined, patient?.tanggal_lahir);
+        const metaTitle = `${displayName} · RM ${patient?.no_rm || "-"}${patient?.jenis_kelamin ? ` · ${patient.jenis_kelamin}` : ""}${age !== null ? ` · ${age} th` : ""}`;
         return (
-          <div className="flex flex-col gap-0.5">
-            <span className="font-medium">{formatPatientName(patient?.nama_lengkap, patient?.jenis_kelamin, undefined, patient?.tanggal_lahir)}</span>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="font-mono">{patient?.no_rm || "-"}</span>
-              {patient?.jenis_kelamin && (
-                <>
-                  <span>•</span>
-                  <span>{patient.jenis_kelamin === "L" ? "L" : "P"}</span>
-                </>
-              )}
-              {age !== null && (
-                <>
-                  <span>•</span>
-                  <span>{age} th</span>
-                </>
-              )}
-            </div>
+          <div className="inline-flex items-center gap-1.5 min-w-0 max-w-[230px]" title={metaTitle}>
+            <span className="font-medium text-[var(--ink)] truncate">{displayName}</span>
+            <span className="font-mono text-[11px] text-[var(--ink-3)] shrink-0">{patient?.no_rm || "-"}</span>
           </div>
         );
       },
@@ -324,33 +297,26 @@ export const createVisitColumns = ({
     },
     {
       id: "room_bed",
-      header: isSupportOrderTab ? "Ruangan Order" : "Ruangan / Kamar / Bed",
+      header: isSupportOrderTab ? "Ruangan Order" : "Ruangan / Bed",
       cell: ({ row }) => {
         const visit = row.original;
-        if (isSupportOrderVisit(visit)) {
-          const orderLocation = visit.referral_visit
-            ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).location
-            : visit.order_room?.name || "-";
-          const orderRoomClass = visit.referral_visit
-            ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).roomClass
-            : "";
-          return (
-            <div className="space-y-0.5">
-              <div className="text-sm">{orderLocation}</div>
-              {orderRoomClass && (
-                <div className="text-[11px] text-muted-foreground">{orderRoomClass}</div>
-              )}
-            </div>
-          );
-        }
-        const { location, roomClass } = formatVisitRoomBed(visit);
+        const resolved = isSupportOrderVisit(visit)
+          ? {
+              location: visit.referral_visit
+                ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).location
+                : visit.order_room?.name || "-",
+              roomClass: visit.referral_visit
+                ? formatVisitRoomBed(visit.referral_visit, visit.order_room?.name).roomClass
+                : "",
+            }
+          : formatVisitRoomBed(visit);
         return (
-          <div className="space-y-0.5">
-            <div className="text-sm">{location}</div>
-            {roomClass && (
-              <div className="text-[11px] text-muted-foreground">{roomClass}</div>
-            )}
-          </div>
+          <span
+            className="block max-w-[140px] truncate text-xs text-[var(--ink)]"
+            title={resolved.roomClass ? `${resolved.location} (${resolved.roomClass})` : resolved.location}
+          >
+            {resolved.location}
+          </span>
         );
       },
     },
@@ -359,15 +325,17 @@ export const createVisitColumns = ({
       header: isSupportOrderTab ? "Petugas" : "Dokter",
       cell: ({ row }) => {
         const visit = row.original;
-        if (isSupportOrderVisit(visit)) {
-          const doctorName =
-            visit.order_doctor?.nama_lengkap ||
+        const doctorName = isSupportOrderVisit(visit)
+          ? visit.order_doctor?.nama_lengkap ||
             visit.referral_visit?.doctor?.nama_lengkap ||
             visit.doctor?.nama_lengkap ||
-            "-";
-          return <div className="text-sm">{doctorName}</div>;
-        }
-        return <div className="text-sm">{visit.doctor?.nama_lengkap || "-"}</div>;
+            "-"
+          : visit.doctor?.nama_lengkap || "-";
+        return (
+          <span className="block max-w-[140px] truncate text-xs text-[var(--ink)]" title={doctorName}>
+            {doctorName}
+          </span>
+        );
       },
     },
     {
@@ -377,29 +345,24 @@ export const createVisitColumns = ({
         const registration = row.original.registration;
         const { billingClass, isTitipKelas } = formatVisitRoomBed(row.original);
         const isBpjs = registration?.payment_method === "bpjs";
-        // Tampilkan hanya SEP yang benar-benar resolved dari backend, bukan raw `sep_number`
-        // yang bisa tertinggal setelah SEP dibatalkan/dihapus.
         const sepNumber = row.original.sep?.no_sep || registration?.sep?.no_sep;
 
         if (!isBpjs && !isTitipKelas) {
-          return <span className="text-muted-foreground text-xs">-</span>;
+          return <span className="text-[var(--ink-3)] font-mono text-xs">-</span>;
         }
 
         return (
-          <div className="flex flex-col items-start gap-1 min-w-[130px]">
+          <div className="inline-flex items-center gap-1 max-w-[125px]" title={sepNumber || "Belum ada SEP"}>
             {!isBpjs ? (
-              <span className="text-muted-foreground text-xs">-</span>
+              <span className="text-[var(--ink-3)] text-xs">-</span>
             ) : sepNumber ? (
-              <span className="font-mono text-xs whitespace-nowrap">{sepNumber}</span>
+              <span className="font-mono text-[11px] truncate">{sepNumber}</span>
             ) : (
-              <span className="text-muted-foreground text-xs italic whitespace-nowrap">Belum ada</span>
+              <span className="text-[var(--ink-3)] text-[11px] italic">Belum ada</span>
             )}
             {isTitipKelas && (
-              <Badge
-                variant="outline"
-                className="rounded-none px-1.5 py-0.5 text-[10px] leading-tight font-medium whitespace-nowrap bg-amber-50 text-amber-800 border-amber-300"
-              >
-                Titip Kelas{billingClass ? ` (${billingClass})` : ""}
+              <Badge variant="warning" title={`Titip Kelas${billingClass ? ` (${billingClass})` : ""}`}>
+                Titip
               </Badge>
             )}
           </div>
@@ -408,17 +371,16 @@ export const createVisitColumns = ({
     },
     {
       accessorKey: "check_in_time",
-      header: "Waktu Masuk",
+      header: "Masuk",
       cell: ({ row }) => {
-        // Use check_in_time if available, otherwise fallback to created_at
         const time = row.original.check_in_time || row.original.created_at;
-        if (!time) return <span className="text-muted-foreground text-xs">-</span>;
+        if (!time) return <span className="text-[var(--ink-3)] text-xs">-</span>;
         const date = new Date(time);
         return (
-          <div className="flex flex-col text-xs">
-            <span>{date.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</span>
-            <span className="text-muted-foreground">{date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
-          </div>
+          <span className="font-mono text-[11px] text-[var(--ink-2)] whitespace-nowrap">
+            {date.toLocaleDateString("id-ID", { day: "2-digit", month: "short" })}{" "}
+            {date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+          </span>
         );
       },
     },
@@ -428,33 +390,12 @@ export const createVisitColumns = ({
       cell: ({ row }) => {
         const priority = (row.original.room_queue?.priority || "normal").toLowerCase();
         if (priority === "emergency") {
-          return (
-            <Badge
-              variant="outline"
-              className="rounded-none text-[10px] font-semibold uppercase tracking-wider bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
-            >
-              Darurat
-            </Badge>
-          );
+          return <Badge variant="destructive">Darurat</Badge>;
         }
         if (priority === "urgent") {
-          return (
-            <Badge
-              variant="outline"
-              className="rounded-none text-[10px] font-semibold uppercase tracking-wider bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-            >
-              Mendesak
-            </Badge>
-          );
+          return <Badge variant="warning">Mendesak</Badge>;
         }
-        return (
-          <Badge
-            variant="outline"
-            className="rounded-none text-[10px] font-normal uppercase tracking-wider text-muted-foreground"
-          >
-            Normal
-          </Badge>
-        );
+        return <Badge variant="outline">Normal</Badge>;
       },
     },
     {
@@ -464,13 +405,8 @@ export const createVisitColumns = ({
         const visit = row.original;
         const queue = visit.room_queue;
         return (
-          <div className="flex flex-col gap-1">
+          <div className="inline-flex items-center gap-1" title={queue ? `Antrian: ${queue.status}` : undefined}>
             {getStatusBadge(visit.status)}
-            {queue && queue.status !== visit.status && (
-              <span className="text-[10px] text-muted-foreground">
-                Antrian: {getQueueStatusBadge(queue.status)}
-              </span>
-            )}
           </div>
         );
       },

@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Check, X, ExternalLink, Activity, FileText, Pill, LogOut, Package, CheckCheck, AlertTriangle, AlertOctagon, Clock, Receipt, Download, Hotel } from "lucide-react";
+import { Bell, Check, X, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { useNotifications } from "@/contexts/notification-context";
+import {
+  getNotificationMeta,
+  getNotificationTargetUrl,
+  formatNotificationRelative,
+} from "@/lib/notification-utils";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from "date-fns";
-import { id as idLocale } from "date-fns/locale";
 
 export function NotificationBell() {
   const navigate = useNavigate();
@@ -38,99 +38,14 @@ export function NotificationBell() {
       markAsRead(notification.id);
     }
 
-    // Navigate based on notification type
-    try {
-      const data = notification.data ? JSON.parse(notification.data) : {};
-
-      switch (notification.type) {
-        case "visit_created":
-          if (data.visit_id) {
-            navigate(`/visits/${data.visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "admission_request":
-          if (data.request_id) {
-            navigate(`/registrations?tab=admission_requests`);
-            setOpen(false);
-          }
-          break;
-        case "admission_approved":
-          if (data.inpatient_visit_id) {
-            navigate(`/visits/${data.inpatient_visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "procedure_order":
-          if (data.target_visit_id) {
-            navigate(`/visits/${data.target_visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "medicine_order":
-          if (data.pharmacy_visit_id) {
-            navigate(`/visits/${data.pharmacy_visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "bed_transfer":
-          if (data.visit_id) {
-            navigate(`/visits/${data.visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "discharge":
-          if (data.visit_id) {
-            navigate(`/visits/${data.visit_id}`);
-            setOpen(false);
-          }
-          break;
-        case "stock_request_created":
-        case "stock_request_approved":
-        case "stock_request_rejected":
-        case "stock_request_completed":
-          if (data.stock_request_id) {
-            navigate(`/stock-requests/${data.stock_request_id}`);
-            setOpen(false);
-          }
-          break;
-        case "purchase_created":
-        case "purchase_received":
-          if (data.purchase_id) {
-            navigate(`/purchases/${data.purchase_id}`);
-            setOpen(false);
-          }
-          break;
-        default:
-          break;
-      }
-    } catch {
-      // Ignore parse errors
+    const targetUrl = getNotificationTargetUrl(notification);
+    if (targetUrl) {
+      navigate(targetUrl);
+      setOpen(false);
     }
   };
 
-  const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case "visit_created": return <Activity className="h-5 w-5 text-blue-500" />;
-      case "admission_request": return <FileText className="h-5 w-5 text-amber-500" />;
-      case "admission_approved": return <Check className="h-5 w-5 text-emerald-500" />;
-      case "admission_rejected": return <X className="h-5 w-5 text-red-500" />;
-      case "procedure_order": return <Activity className="h-5 w-5 text-purple-500" />;
-      case "medicine_order": return <Pill className="h-5 w-5 text-green-500" />;
-      case "bed_transfer": return <Hotel className="h-5 w-5 text-indigo-500" />;
-      case "discharge": return <LogOut className="h-5 w-5 text-slate-500" />;
-      case "stock_request_created": return <Package className="h-5 w-5 text-blue-500" />;
-      case "stock_request_approved": return <Check className="h-5 w-5 text-emerald-500" />;
-      case "stock_request_rejected": return <X className="h-5 w-5 text-red-500" />;
-      case "stock_request_completed": return <CheckCheck className="h-5 w-5 text-emerald-600" />;
-      case "low_stock": return <AlertTriangle className="h-5 w-5 text-amber-500" />;
-      case "out_of_stock": return <AlertOctagon className="h-5 w-5 text-red-500" />;
-      case "item_expiring": return <Clock className="h-5 w-5 text-orange-500" />;
-      case "purchase_created": return <Receipt className="h-5 w-5 text-blue-500" />;
-      case "purchase_received": return <Download className="h-5 w-5 text-emerald-500" />;
-      default: return <Bell className="h-5 w-5 text-slate-500" />;
-    }
-  };
+  const recentNotifications = notifications.slice(0, 12);
 
   return (
     <Popover
@@ -143,123 +58,144 @@ export function NotificationBell() {
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8 relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative h-8 w-8 rounded-[5px] text-[var(--ink-2)] hover:text-[var(--ink)]"
+        >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <Badge
-              variant="destructive"
-              className="absolute -top-1 -right-1 h-5 min-w-5 px-1 text-[10px] font-bold flex items-center justify-center"
-            >
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B91C1C] px-1 font-mono text-[10px] font-semibold leading-none text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
-            </Badge>
+            </span>
           )}
           <span className="sr-only">Notifikasi</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between p-3 border-b">
-          <h4 className="font-semibold text-sm">Notifikasi</h4>
+
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        className="w-[380px] overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] p-0 shadow-[0_12px_32px_rgba(24,23,21,0.12)]"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
+          <div className="flex items-center gap-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Notifikasi
+            </h4>
+            {unreadCount > 0 && (
+              <span className="rounded-[4px] bg-[var(--wa-tint)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--wa)]">
+                {unreadCount} baru
+              </span>
+            )}
+          </div>
           {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => markAllAsRead()}
+            <button
+              type="button"
+              onClick={() => void markAllAsRead()}
+              className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 text-[11px] font-medium text-[var(--wa)] transition-colors hover:bg-[var(--wa-tint)]"
             >
-              <Check className="h-3 w-3 mr-1" />
-              Tandai semua dibaca
-            </Button>
+              <Check className="h-3 w-3" />
+              Tandai dibaca
+            </button>
           )}
         </div>
 
-        <ScrollArea className="h-[300px]">
+        {/* List */}
+        <div className="max-h-[360px] overflow-y-auto divide-y divide-[var(--line)]">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-[var(--ink-3)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--wa)]" />
+              Memuat notifikasi...
             </div>
-          ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-              <Bell className="h-8 w-8 mb-2 opacity-50" />
-              <p className="text-sm">Tidak ada notifikasi</p>
+          ) : recentNotifications.length === 0 ? (
+            <div className="px-4 py-10 text-center">
+              <p className="text-xs font-medium text-[var(--ink-2)]">Belum ada notifikasi</p>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Pemberitahuan aktivitas layanan akan muncul di sini.
+              </p>
             </div>
           ) : (
-            <div className="divide-y">
-              {notifications.map((notification) => (
+            recentNotifications.map((notification) => {
+              const meta = getNotificationMeta(notification.type);
+              const Icon = meta.icon;
+              return (
                 <div
                   key={notification.id}
-                  className={cn(
-                    "p-3 hover:bg-muted/50 cursor-pointer transition-colors relative group",
-                    !notification.is_read && "bg-primary/5"
-                  )}
                   onClick={() => handleNotificationClick(notification)}
+                  className={cn(
+                    "group relative flex items-start gap-2.5 px-3.5 py-2.5 transition-colors cursor-pointer",
+                    !notification.is_read
+                      ? "bg-[var(--wa-tint)]/30 hover:bg-[var(--wa-tint)]/50"
+                      : "bg-[var(--canvas)] hover:bg-[var(--subtle)]"
+                  )}
                 >
-                  <div className="flex gap-3">
-                    <span className="flex-shrink-0 mt-0.5">
-                      {getNotificationIcon(notification.type)}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <p
-                          className={cn(
-                            "text-sm font-medium truncate",
-                            !notification.is_read && "text-primary"
-                          )}
-                        >
-                          {notification.title}
-                        </p>
-                        {!notification.is_read && (
-                          <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0 mt-1.5" />
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
-                        {notification.message}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        {formatDistanceToNow(new Date(notification.created_at), {
-                          addSuffix: true,
-                          locale: idLocale,
-                        })}
-                      </p>
-                    </div>
+                  <div
+                    className={cn(
+                      "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-[5px]",
+                      meta.toneClass
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
                   </div>
 
-                  {/* Delete button - show on hover */}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteNotification(notification.id);
-                    }}
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        className={cn(
+                          "truncate text-xs leading-tight",
+                          !notification.is_read
+                            ? "font-semibold text-[var(--ink)]"
+                            : "font-medium text-[var(--ink-2)]"
+                        )}
+                      >
+                        {notification.title}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="font-mono text-[10px] text-[var(--ink-3)] group-hover:hidden">
+                          {formatNotificationRelative(notification.created_at)}
+                        </span>
+                        {!notification.is_read && (
+                          <span className="size-1.5 rounded-full bg-[var(--wa)] group-hover:hidden" />
+                        )}
+                        <button
+                          type="button"
+                          title="Hapus notifikasi"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void deleteNotification(notification.id);
+                          }}
+                          className="hidden h-5 w-5 items-center justify-center rounded-[4px] text-[var(--ink-3)] transition-colors hover:bg-[var(--line)]/60 hover:text-[var(--ink)] group-hover:inline-flex"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--ink-2)]">
+                      {notification.message}
+                    </p>
+                  </div>
                 </div>
-              ))}
-            </div>
+              );
+            })
           )}
-        </ScrollArea>
+        </div>
 
-        {notifications.length > 0 && (
-          <>
-            <Separator />
-            <div className="p-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full text-xs text-muted-foreground"
-                onClick={() => {
-                  // Could navigate to a full notifications page if we create one
-                  setOpen(false);
-                }}
-              >
-                <ExternalLink className="h-3 w-3 mr-1" />
-                Lihat semua notifikasi
-              </Button>
-            </div>
-          </>
-        )}
+        {/* Footer */}
+        <div className="border-t border-[var(--line)] bg-[var(--subtle)] px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              navigate("/notifications");
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-[5px] py-1 text-xs font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--canvas)] hover:text-[var(--ink)]"
+          >
+            Lihat semua notifikasi
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   );

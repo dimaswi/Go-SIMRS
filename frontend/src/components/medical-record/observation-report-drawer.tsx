@@ -575,7 +575,7 @@ export function ObservationReportDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-screen max-w-[100vw] p-0 sm:w-[80vw] sm:max-w-[80vw]">
+      <SheetContent side="right" className="w-full p-0 gap-0 flex flex-col sm:max-w-4xl">
         <SheetHeader className="border-b bg-muted/30 px-4 py-3">
           <div className="pr-10">
             <SheetTitle className="text-base font-semibold">Laporan Observasi</SheetTitle>
@@ -602,7 +602,7 @@ export function ObservationReportDrawer({
           </div>
 
           {hasHistoricalDataOutsideRange && (
-            <Card className="mb-4 rounded-none border-amber-300 bg-amber-50 p-3">
+            <Card className="mb-4 rounded-[6px] border-[var(--warn)]/30 bg-[var(--warn-tint)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-amber-800">
                   Ada data observasi di luar periode ini. Pilih periode lebih panjang atau tampilkan semua data.
@@ -639,7 +639,7 @@ export function ObservationReportDrawer({
           {!loading && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs text-muted-foreground">TTV Terakhir</p>
                     <Activity className="h-4 w-4 text-primary" />
@@ -653,7 +653,7 @@ export function ObservationReportDrawer({
                   </div>
                 </Card>
 
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs text-muted-foreground">Neraca Cairan</p>
                     <Droplets className="h-4 w-4 text-primary" />
@@ -672,7 +672,7 @@ export function ObservationReportDrawer({
                   </div>
                 </Card>
 
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs text-muted-foreground">Kepatuhan Obat</p>
                     <Pill className="h-4 w-4 text-primary" />
@@ -685,7 +685,7 @@ export function ObservationReportDrawer({
                   </div>
                 </Card>
 
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs text-muted-foreground">Catatan CPPT</p>
                     <NotebookPen className="h-4 w-4 text-primary" />
@@ -700,7 +700,7 @@ export function ObservationReportDrawer({
                 </Card>
               </div>
 
-              <Card className="rounded-none p-3">
+              <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                 <p className="mb-3 text-sm font-semibold">Grafik Tanda Vital</p>
                 {vitalTrendData.length > 0 ? (
                   <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
@@ -743,7 +743,7 @@ export function ObservationReportDrawer({
               </Card>
 
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <p className="mb-3 text-sm font-semibold">Tren Intake/Output Cairan</p>
                   {fluidTrendData.length > 0 ? (
                     <div className="h-64">
@@ -772,7 +772,7 @@ export function ObservationReportDrawer({
                   )}
                 </Card>
 
-                <Card className="rounded-none p-3">
+                <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                   <p className="mb-3 text-sm font-semibold">Status Pemberian Obat</p>
                   {hasTimesheetData ? (
                     <div className="h-64">
@@ -806,7 +806,7 @@ export function ObservationReportDrawer({
                 </Card>
               </div>
 
-              <Card className="rounded-none p-3">
+              <Card className="rounded-[6px] border-[var(--line)] bg-[var(--canvas)] p-3">
                 <p className="mb-3 text-sm font-semibold">Timeline CPPT Terbaru</p>
                 {cpptTimeline.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Belum ada catatan CPPT.</p>

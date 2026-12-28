@@ -905,7 +905,7 @@ export default function FloorPlanPage() {
                 className={cn(
                   "px-4 py-2 rounded-lg border text-sm font-medium transition-colors shadow-sm backdrop-blur",
                   activeFloor === floor
-                    ? "bg-primary text-primary-foreground border-primary shadow-md"
+                    ? "bg-[var(--ink)] text-[var(--canvas)] border-[var(--ink)]"
                     : "bg-background/90 hover:bg-accent border-border"
                 )}
                 onClick={() => setActiveFloor(floor)}
@@ -1235,7 +1235,7 @@ export default function FloorPlanPage() {
       {/* Properties Panel (Edit mode)                                     */}
       {/* ================================================================ */}
       {editMode && propertiesOpen && selectedItem && (
-        <div className="absolute right-4 top-20 w-64 bg-background border rounded-lg shadow-lg p-4 z-10">
+        <div className="absolute right-4 top-20 w-64 bg-[var(--canvas)] border border-[var(--line-strong)] rounded-[6px] shadow-[0_8px_24px_rgba(24,23,21,0.12)] p-4 z-10">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold flex items-center gap-1">
               <Move className="h-3 w-3" />
@@ -1336,7 +1336,7 @@ export default function FloorPlanPage() {
       {/* ================================================================ */}
       {contextMenu && (
         <div
-          className="fixed z-[999] min-w-[180px] rounded-lg border bg-white shadow-xl py-1 text-sm animate-in fade-in-0 zoom-in-95"
+          className="fixed z-[999] min-w-[180px] rounded-[6px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink)] shadow-[0_8px_24px_rgba(24,23,21,0.12)] py-1 text-xs animate-in fade-in-0 zoom-in-95"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >

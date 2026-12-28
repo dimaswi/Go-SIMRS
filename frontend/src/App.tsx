@@ -28,6 +28,7 @@ const SettingsPage = lazy(() => import('./pages/settings/index'));
 const SignaturePINSetupPage = lazy(() => import('./pages/account/signature-pin'));
 const AuditLogPage = lazy(() => import('./pages/settings/audit-log'));
 const DisplaySettingsPage = lazy(() => import('./pages/settings/display'));
+const NotificationsPage = lazy(() => import('./pages/notifications/index'));
 
 // Public Bed Monitoring
 const PublicBedMonitoring = lazy(() => import('./pages/rooms/public-monitoring'));
@@ -164,6 +165,7 @@ function App() {
             } />
             <Route path="/account" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
             <Route path="/account/signature-pin" element={<ProtectedRoute><SignaturePINSetupPage /></ProtectedRoute>} />
+            <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
             <Route path="/settings" element={
               <ProtectedRoute>
                 <PermissionGuard permission="settings.view">

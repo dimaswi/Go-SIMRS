@@ -71,9 +71,9 @@ import { BPJSPageFrame } from "./shared-page-chrome";
 import { PageToolbar } from "@/components/layout/page-shell";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  active: { label: "Aktif (Belum SEP)", className: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700 font-semibold" },
-  used: { label: "Digunakan (Sudah SEP)", className: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold" },
-  cancelled: { label: "Dibatalkan", className: "bg-red-50 text-red-700 border-red-200" },
+  active: { label: "Aktif", className: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700 font-semibold" },
+  used: { label: "Digunakan", className: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold" },
+  cancelled: { label: "Batal", className: "bg-red-50 text-red-700 border-red-200" },
 };
 
 export default function SuratKontrolMonitoringPage() {
@@ -123,7 +123,7 @@ export default function SuratKontrolMonitoringPage() {
   // TTD Dialog
   const [signDoc, setSignDoc] = useState<{ id: number; type: string; title: string } | null>(null);
   const [showSignDialog, setShowSignDialog] = useState(false);
-  const [signatureStatuses, setSignatureStatuses] = useState<Record<string, { is_signed: boolean; signed_signatures?: number; required_signatures?: number }>>({});
+  const [, setSignatureStatuses] = useState<Record<string, { is_signed: boolean; signed_signatures?: number; required_signatures?: number }>>({});
 
   useEffect(() => {
     setPageTitle("Kontrol");
@@ -484,14 +484,9 @@ export default function SuratKontrolMonitoringPage() {
       cell: ({ row }) => {
         const item = row.original;
         return (
-          <div className="flex items-center gap-2 font-mono text-sm font-semibold text-purple-700">
-            <span>{item.no_surat_kontrol}</span>
-            {item.source_type === "simrs" && (
-              <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700 border-slate-300">
-                SIMRS
-              </Badge>
-            )}
-          </div>
+          <span className="font-mono text-xs font-semibold text-purple-700 dark:text-purple-400">
+            {item.no_surat_kontrol}
+          </span>
         );
       }
     },
@@ -501,9 +496,10 @@ export default function SuratKontrolMonitoringPage() {
       cell: ({ row }) => {
         const item = row.original;
         return (
-          <div className="max-w-[140px]">
-            <p className="font-medium text-sm truncate" title={item.nama || ""}>{item.nama || "-"}</p>
-            <p className="text-xs text-muted-foreground font-mono">{item.no_kartu}</p>
+          <div className="max-w-[180px]">
+            <p className="font-medium text-xs truncate uppercase" title={item.no_kartu ? `${item.nama || "-"} (${item.no_kartu})` : (item.nama || "")}>
+              {item.nama || "-"}
+            </p>
           </div>
         );
       }
@@ -540,25 +536,6 @@ export default function SuratKontrolMonitoringPage() {
       cell: ({ row }) => <div className="text-sm max-w-[120px]"><p className="truncate" title={row.original.nama_dokter || ""}>{row.original.nama_dokter || row.original.kode_dokter || "-"}</p></div>
     },
 
-    {
-      id: "status_ttd",
-      header: () => <div className="text-center">TTD</div>,
-      cell: ({ row }) => {
-        const item = row.original;
-        const sigStatus = signatureStatuses[`surat_kontrol:${item.id}`];
-        const signed = sigStatus?.signed_signatures || (sigStatus?.is_signed ? 2 : 0);
-        const required = sigStatus?.required_signatures || 2;
-        return (
-          <div className="flex justify-center">
-            {signed === required ? (
-              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] whitespace-nowrap">Lengkap</Badge>
-            ) : (
-              <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] whitespace-nowrap">{signed}/{required}</Badge>
-            )}
-          </div>
-        );
-      }
-    },
     {
       id: "status",
       header: () => <div className="text-center">Status</div>,
@@ -637,7 +614,7 @@ export default function SuratKontrolMonitoringPage() {
         );
       }
     }
-  ], [signatureStatuses, printingKey, handleOpenDetail, handleOpenEdit, handleSign, handlePrint, handleConfirmDelete]);
+  ], [printingKey, handleOpenDetail, handleOpenEdit, handleSign, handlePrint, handleConfirmDelete]);
 
   const handleOpenBPJSDetail = async (noSuratKontrol: string) => {
     setBpjsDetail(null);
@@ -944,83 +921,92 @@ export default function SuratKontrolMonitoringPage() {
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-purple-600" />
-              Detail Surat Kontrol
-            </DialogTitle>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden bg-[var(--canvas)] border-[var(--line-strong)]">
+          <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] pr-12 flex items-start justify-between gap-2">
+            <div>
+              <DialogTitle className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)]">
+                Detail Surat Kontrol
+              </DialogTitle>
+              <p className="text-[11px] font-mono text-[var(--ink-3)] mt-0.5">
+                {selected
+                  ? `${selected.no_surat_kontrol} • ${selected.nama || "-"}`
+                  : "Informasi rencana kontrol pasien"}
+              </p>
+            </div>
+            {selected && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {selected.is_prb && <Badge variant="info">PRB</Badge>}
+                {getStatusBadge(selected.status)}
+              </div>
+            )}
+          </div>
+
           {selected && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-purple-700 text-base">{selected.no_surat_kontrol}</span>
-                <div className="flex items-center gap-2">
-                  {selected.is_prb && (
-                    <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200">PRB</Badge>
-                  )}
-                  {getStatusBadge(selected.status)}
+            <>
+              <div className="divide-y divide-[var(--line)] bg-[var(--subtle)] text-xs">
+                <div className="px-5 py-3.5 space-y-2">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Data Peserta</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Nama</span><p className="font-medium text-[var(--ink)] mt-0.5">{selected.nama || "-"}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">No. Kartu</span><p className="font-mono text-[var(--ink)] mt-0.5">{selected.no_kartu || "-"}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Kelamin</span><p className="text-[var(--ink)] mt-0.5">{selected.kelamin === "L" || selected.kelamin === "1" ? "Laki-laki" : "Perempuan"}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Tgl Lahir</span><p className="font-mono text-[var(--ink)] mt-0.5">{selected.tgl_lahir || "-"}</p></div>
+                    <div className="col-span-2"><span className="text-[11px] text-[var(--ink-3)]">No. SEP</span><p className="font-mono text-[var(--ink)] mt-0.5">{selected.no_sep || "-"}</p></div>
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 space-y-2">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Rencana Kontrol</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Tgl Terbit</span><p className="font-mono text-[var(--ink)] mt-0.5">{format(new Date(selected.created_at), "dd/MM/yyyy", { locale: idLocale })}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Tgl Rencana Kontrol</span><p className="font-mono font-medium text-[var(--ink)] mt-0.5">{selected.tgl_rencana_kontrol ? format(new Date(selected.tgl_rencana_kontrol), "dd/MM/yyyy", { locale: idLocale }) : "-"}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Poli</span><p className="text-[var(--ink)] mt-0.5">{selected.nama_poli || selected.kode_poli || "-"}</p></div>
+                    <div><span className="text-[11px] text-[var(--ink-3)]">Dokter DPJP</span><p className="text-[var(--ink)] mt-0.5">{selected.nama_dokter || selected.kode_dokter || "-"}</p></div>
+                    <div className="col-span-2"><span className="text-[11px] text-[var(--ink-3)]">Diagnosa</span><p className="text-[var(--ink)] mt-0.5">{selected.nama_diagnosa || "-"}</p></div>
+                    {selected.is_prb && (
+                      <div className="col-span-2"><span className="text-[11px] text-[var(--ink-3)]">Program PRB</span><p className="font-medium text-[var(--staff-ink)] mt-0.5">{selected.nama_status_prb || selected.kd_status_prb || "-"}</p></div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-lg border p-3 space-y-2 bg-muted/20">
-                <p className="text-xs font-medium text-muted-foreground uppercase">Data Peserta</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  <div><span className="text-muted-foreground text-xs">Nama</span><p className="font-medium">{selected.nama || "-"}</p></div>
-                  <div><span className="text-muted-foreground text-xs">No. Kartu</span><p className="font-mono">{selected.no_kartu || "-"}</p></div>
-                  <div><span className="text-muted-foreground text-xs">Kelamin</span><p>{selected.kelamin === "L" || selected.kelamin === "1" ? "Laki-laki" : "Perempuan"}</p></div>
-                  <div><span className="text-muted-foreground text-xs">Tgl Lahir</span><p>{selected.tgl_lahir || "-"}</p></div>
-                  <div className="col-span-2"><span className="text-muted-foreground text-xs">No. SEP</span><p className="font-mono">{selected.no_sep || "-"}</p></div>
-                </div>
-              </div>
-
-              <div className="rounded-lg border p-3 space-y-2 bg-muted/20">
-                <p className="text-xs font-medium text-muted-foreground uppercase">Rencana Kontrol</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  <div><span className="text-muted-foreground text-xs">Tgl Terbit</span><p>{format(new Date(selected.created_at), "dd/MM/yyyy", { locale: idLocale })}</p></div>
-                  <div><span className="text-muted-foreground text-xs">Tgl Rencana Kontrol</span><p className="font-medium">{selected.tgl_rencana_kontrol ? format(new Date(selected.tgl_rencana_kontrol), "dd/MM/yyyy", { locale: idLocale }) : "-"}</p></div>
-                  <div><span className="text-muted-foreground text-xs">Poli</span><p>{selected.nama_poli || selected.kode_poli || "-"}</p></div>
-                  <div><span className="text-muted-foreground text-xs">Dokter DPJP</span><p>{selected.nama_dokter || selected.kode_dokter || "-"}</p></div>
-                  <div className="col-span-2"><span className="text-muted-foreground text-xs">Diagnosa</span><p>{selected.nama_diagnosa || "-"}</p></div>
-                  {selected.is_prb && (
-                    <div className="col-span-2"><span className="text-muted-foreground text-xs">Program PRB</span><p className="font-medium text-blue-700">{selected.nama_status_prb || selected.kd_status_prb || "-"}</p></div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-2">
+              <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setDetailOpen(false)}>
+                  Tutup
+                </Button>
                 <Button
-                  className="flex-1"
                   variant="outline"
+                  size="sm"
                   disabled={printingKey === getPrintKey(selected)}
                   onClick={async () => {
                     await handlePrint(selected);
                     setDetailOpen(false);
                   }}
                 >
-                  {printingKey === getPrintKey(selected) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                  {printingKey === getPrintKey(selected) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                   {selected.source_type === "simrs" ? "Cetak Kontrol SIMRS" : "Cetak Surat Kontrol"}
                 </Button>
                 {selected.status === "active" && (
                   <Button
                     variant="outline"
+                    size="sm"
                     onClick={() => {
                       setDetailOpen(false);
                       handleOpenEdit(selected);
                     }}
                   >
-                    <Pencil className="mr-2 h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5" />
                     {selected.source_type === "simrs" ? "Reschedule" : "Edit"}
                   </Button>
                 )}
                 {selected.status === "active" && selected.source_type !== "simrs" && (
-                  <Button variant="destructive" onClick={() => { setDetailOpen(false); handleConfirmDelete(selected); }}>
-                    <Trash2 className="mr-2 h-4 w-4" />
+                  <Button variant="destructive" size="sm" onClick={() => { setDetailOpen(false); handleConfirmDelete(selected); }}>
+                    <Trash2 className="h-3.5 w-3.5" />
                     Hapus
                   </Button>
                 )}
               </div>
-            </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
@@ -1070,79 +1056,83 @@ export default function SuratKontrolMonitoringPage() {
 
       {/* Edit Sheet */}
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
-        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[660px] sm:max-w-[660px]">
-          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[640px] sm:max-w-[640px] bg-[var(--subtle)] border-l border-[var(--line)]">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
             <SheetHeader className="flex flex-row items-center justify-between space-y-0">
-              <div className="space-y-0.5 text-left">
-                <div className="flex items-center gap-2">
-                  <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
-                    <Pencil className="h-4 w-4 text-purple-600" />
-                    {isEditingSIMRS ? "Reschedule Kontrol SIMRS" : "Edit Surat Kontrol"}
-                  </SheetTitle>
-                  <Badge variant="outline" className="h-5 text-[10px]">
-                    {isEditingSIMRS ? "SIMRS" : "BPJS"}
-                  </Badge>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <Pencil className="h-4 w-4" />
                 </div>
-                {editingItem && (
-                  <p className="text-xs text-muted-foreground">
-                    {editingItem.nama || "-"} • <span className="font-mono">{editingItem.no_kartu}</span>
-                  </p>
-                )}
+                <div className="min-w-0 space-y-0.5 text-left">
+                  <div className="flex items-center gap-1.5">
+                    <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">
+                      {isEditingSIMRS ? "Reschedule Kontrol SIMRS" : "Edit Surat Kontrol"}
+                    </SheetTitle>
+                    <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 font-mono text-[10px]">
+                      {isEditingSIMRS ? "SIMRS" : "BPJS"}
+                    </Badge>
+                  </div>
+                  {editingItem && (
+                    <p className="font-mono text-[11px] text-[var(--ink-3)] truncate">
+                      {editingItem.nama || "-"} • {editingItem.no_kartu}
+                    </p>
+                  )}
+                </div>
               </div>
             </SheetHeader>
           </div>
 
           {editingItem && (
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {/* Info peserta */}
-              <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Data Peserta
+            <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+              {/* 01 · Info peserta */}
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  01 · Data Peserta
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Surat Kontrol</span>
-                    <p className="mt-0.5 font-mono font-semibold text-purple-700">{editingItem.no_surat_kontrol}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">No. Surat Kontrol</span>
+                    <p className="mt-0.5 font-mono font-semibold text-[var(--wa)]">{editingItem.no_surat_kontrol}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SEP</span>
-                    <p className="mt-0.5 font-mono font-medium text-foreground">{editingItem.no_sep}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">No. SEP</span>
+                    <p className="mt-0.5 font-mono font-medium text-[var(--ink)]">{editingItem.no_sep}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
-                    <p className="mt-0.5 font-medium text-foreground">{editingItem.nama || "-"}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Nama Peserta</span>
+                    <p className="mt-0.5 font-medium text-[var(--ink)]">{editingItem.nama || "-"}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu</span>
-                    <p className="mt-0.5 font-mono font-medium text-foreground">{editingItem.no_kartu}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">No. Kartu</span>
+                    <p className="mt-0.5 font-mono font-medium text-[var(--ink)]">{editingItem.no_kartu}</p>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diagnosa</span>
-                    <p className="mt-0.5 font-medium text-foreground">{editingItem.nama_diagnosa || "-"}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Diagnosa</span>
+                    <p className="mt-0.5 font-medium text-[var(--ink)]">{editingItem.nama_diagnosa || "-"}</p>
                   </div>
                   {editingItem.is_prb && (
                     <div className="col-span-2">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Program PRB</span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Program PRB</span>
                       <p className="mt-0.5 font-medium text-blue-700">{editingItem.nama_status_prb || editingItem.kd_status_prb || "-"}</p>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Editable fields */}
-              <div className="rounded-lg border bg-background p-4 space-y-3">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Informasi Surat Kontrol
+              {/* 02 · Editable fields */}
+              <div className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  02 · Informasi Surat Kontrol
                 </div>
-                <div className={cn("grid gap-3", !isEditingSIMRS ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1")}>
+                <div className={cn("grid gap-3", !isEditingSIMRS ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
                   {!isEditingSIMRS && (
                     <div className="space-y-1">
-                      <Label className="text-xs font-medium">Endpoint Update BPJS</Label>
+                      <Label>Endpoint Update BPJS</Label>
                       <Select
                         value={editForm.version}
                         onValueChange={(v) => setEditForm((prev) => ({ ...prev, version: v as "v1" | "v2" }))}
                       >
-                        <SelectTrigger className="h-8 text-xs">
+                        <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1153,7 +1143,7 @@ export default function SuratKontrolMonitoringPage() {
                     </div>
                   )}
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">
+                    <Label>
                       Tanggal Rencana Kontrol <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -1163,7 +1153,7 @@ export default function SuratKontrolMonitoringPage() {
                         const newDate = e.target.value;
                         setEditForm(prev => ({ ...prev, tgl_rencana_kontrol: newDate }));
                       }}
-                      className="h-8 w-full text-xs rounded-md"
+                      className="h-8 w-full rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                     />
                   </div>
                 </div>
@@ -1204,11 +1194,11 @@ export default function SuratKontrolMonitoringPage() {
             </div>
           )}
 
-          <SheetFooter className="border-t bg-muted/20 px-5 py-3 sm:justify-end gap-2">
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditOpen(false)} disabled={saving}>
+          <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2 shrink-0">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setEditOpen(false)} disabled={saving}>
               Batal
             </Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSaveEdit} disabled={saving}>
+            <Button variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" onClick={handleSaveEdit} disabled={saving}>
               {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
               {isEditingSIMRS ? "Simpan Reschedule" : "Simpan ke BPJS"}
             </Button>

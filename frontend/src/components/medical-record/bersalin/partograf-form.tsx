@@ -81,7 +81,7 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
   return (
     <section className="px-4 sm:px-5 py-4 space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Data Partograf & Tindakan Persalinan
         </div>
         {partografData.length > 0 && (
@@ -329,20 +329,20 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
       </div>
 
       <Sheet open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if (!open) setEditIndex(null); }}>
-        <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col gap-0 rounded-none">
-          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
-            <SheetTitle className="text-sm font-bold">
+        <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col gap-0">
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold text-[var(--ink)]">
               {editIndex !== null ? "Edit Data Partograf" : "Tambah Data Partograf"}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Input hasil pemantauan partograf per 30 menit atau 1 jam.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs">
+          <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)] bg-[var(--subtle)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)]">
             {/* Kondisi Janin */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Waktu & Kondisi Janin
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -367,7 +367,7 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
 
             {/* Kemajuan & Kontraksi */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Kemajuan Persalinan & Kontraksi
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -392,7 +392,7 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
 
             {/* Obat & Cairan */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Oksitosin & Obat / Cairan IV
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -409,7 +409,7 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
 
             {/* Tanda Vital & Urin */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Tanda Vital Ibu & Urin
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -441,11 +441,11 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
             </div>
           </div>
 
-          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
-            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsModalOpen(false)}>
+          <div className="px-5 py-3 border-t border-[var(--line)] flex items-center justify-end gap-2 bg-[var(--canvas)]">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setIsModalOpen(false)}>
               Batal
             </Button>
-            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={handleSaveData}>
+            <Button type="button" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={handleSaveData}>
               Simpan Data
             </Button>
           </div>
@@ -453,14 +453,14 @@ export function PartografBersalin({ formData, onChange, isReadOnly }: PartografP
       </Sheet>
 
       <Sheet open={isVisualModalOpen} onOpenChange={setIsVisualModalOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-4xl p-0 flex flex-col gap-0 rounded-none">
-          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
-            <SheetTitle className="text-sm font-bold">Diagram Partograf</SheetTitle>
-            <SheetDescription className="text-xs">
+        <SheetContent side="right" className="w-full sm:max-w-4xl p-0 flex flex-col gap-0">
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold text-[var(--ink)]">Diagram Partograf</SheetTitle>
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Grafik kemajuan persalinan berdasarkan data pemantauan partograf.
             </SheetDescription>
           </SheetHeader>
-          <div className="flex-1 overflow-auto p-4 bg-white">
+          <div className="flex-1 overflow-auto p-4 bg-[var(--subtle)]">
             <PartografVisual data={partografData} />
           </div>
         </SheetContent>

@@ -12,13 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Combobox } from "@/components/ui/combobox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -494,53 +487,70 @@ export function SEPInapFormSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[760px] sm:max-w-[760px]">
-          <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
-            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
-              <div className="space-y-0.5 text-left">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-base font-bold tracking-tight">Form SEP Rawat Inap</h4>
-                  <Badge variant="outline" className="text-[11px] border-blue-200 bg-blue-50 text-blue-700">
-                    Rawat Inap (SPRI)
-                  </Badge>
-                  <Badge
-                    variant={peserta ? "default" : pesertaError ? "destructive" : "secondary"}
-                    className="text-[11px]"
-                  >
-                    {loadingPeserta
-                      ? "Mengecek..."
-                      : peserta
-                      ? "Peserta Aktif"
-                      : pesertaError
-                      ? "Peserta Error"
-                      : "Belum Verifikasi"}
-                  </Badge>
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[760px] sm:max-w-[760px] bg-[var(--subtle)] border-l border-[var(--line)]">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
+            <SheetHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <FileCheck className="h-4 w-4" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {formatPatientName(
-                    patient.nama_lengkap,
-                    patient.jenis_kelamin,
-                    patient.status_perkawinan,
-                    patient.tanggal_lahir
-                  )}{" "}
-                  &bull; RM {patient.no_rm} &bull; BPJS {noKartu || "-"}
-                </p>
+                <div className="min-w-0 space-y-0.5 text-left">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h4 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">Form SEP Rawat Inap</h4>
+                    <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 text-[10px] font-mono border-blue-200 bg-blue-50 text-blue-700">
+                      Ranap (SPRI)
+                    </Badge>
+                    <Badge
+                      variant={peserta ? "info" : pesertaError ? "destructive" : "secondary"}
+                      className="h-4 rounded-[4px] px-1.5 text-[10px]"
+                    >
+                      {loadingPeserta
+                        ? "Mengecek..."
+                        : peserta
+                        ? "Peserta Aktif"
+                        : pesertaError
+                        ? "Peserta Error"
+                        : "Belum Verifikasi"}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                    {formatPatientName(
+                      patient.nama_lengkap,
+                      patient.jenis_kelamin,
+                      patient.status_perkawinan,
+                      patient.tanggal_lahir
+                    )}{" "}
+                    &bull; RM {patient.no_rm} &bull; BPJS {noKartu || "-"}
+                  </p>
+                </div>
               </div>
 
               {canAssignExisting && (
-                <Select value={entryMode} onValueChange={(val: "form" | "search") => setEntryMode(val)}>
-                  <SelectTrigger className="h-8 w-[170px] text-xs bg-background">
-                    <SelectValue placeholder="Mode" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="form" className="text-xs">
-                      Buat SEP Baru
-                    </SelectItem>
-                    <SelectItem value="search" className="text-xs">
-                      Cari Berdasarkan SEP
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="inline-flex items-center rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 shrink-0">
+                  {(
+                    [
+                      { value: "form", label: "Form SEP" },
+                      { value: "search", label: "Cari Data" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = entryMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setEntryMode(opt.value)}
+                        className={cn(
+                          "h-7 rounded-[4px] px-2.5 text-xs transition-colors",
+                          active
+                            ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                            : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </SheetHeader>
           </div>
@@ -654,9 +664,9 @@ export function SEPInapFormSheet({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Tanggal SEP *</Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+                    <div className="space-y-1">
+                      <Label>Tanggal SEP *</Label>
                       <Input
                         type="date"
                         value={tglSEP}
@@ -667,30 +677,30 @@ export function SEPInapFormSheet({
                             setTglRujukan(newDate);
                           }
                         }}
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Nomor SPRI *</Label>
+                    <div className="space-y-1">
+                      <Label>Nomor SPRI *</Label>
                       <div className="relative">
                         <Input
                           value={noSuratKontrol}
                           onChange={(e) => setNoSuratKontrol(e.target.value)}
                           placeholder="Nomor SPRI BPJS"
-                          className="h-9 pr-9 text-xs font-mono"
+                          className="h-8 pr-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
                         />
                         <button
                           type="button"
                           onClick={() => noKartu && setSkdpModalOpen(true)}
-                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                          className="absolute right-2.5 top-2 text-[var(--ink-3)] hover:text-[var(--ink)]"
                           title="Cari SPRI dari BPJS"
                         >
-                          <Calendar className="h-4 w-4" />
+                          <Calendar className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Tanggal Rujukan Internal *</Label>
+                    <div className="space-y-1">
+                      <Label>Tanggal Rujukan Internal *</Label>
                       <Input
                         type="date"
                         value={tglRujukan}
@@ -698,33 +708,33 @@ export function SEPInapFormSheet({
                           setTglRujukanTouched(true);
                           setTglRujukan(e.target.value);
                         }}
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">No. Rujukan Internal</Label>
+                    <div className="space-y-1">
+                      <Label>No. Rujukan Internal</Label>
                       <Input
                         value={noRujukan}
                         onChange={(e) => setNoRujukan(e.target.value)}
                         placeholder="Auto-generated"
-                        className="h-9 text-xs font-mono"
+                        className="h-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Kelas Rawat Hak *</Label>
+                  <div className={cn("grid grid-cols-1 gap-3 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]", klsRawatNaik ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+                    <div className="space-y-1">
+                      <Label>Kelas Rawat Hak *</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.kelasRawat)}
                         value={klsRawatHak}
                         onValueChange={setKlsRawatHak}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Naik Kelas</Label>
+                    <div className="space-y-1">
+                      <Label>Naik Kelas</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.kelasRawatNaik)}
                         value={klsRawatNaik}
@@ -733,54 +743,54 @@ export function SEPInapFormSheet({
                           if (!val) setPembiayaan("");
                         }}
                         placeholder="Tidak naik"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
                     {klsRawatNaik && (
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium">Pembiayaan Naik Kelas</Label>
+                      <div className="space-y-1">
+                        <Label>Pembiayaan Naik Kelas</Label>
                         <Combobox
                           options={toComboOptions(SEP_OPTIONS.pembiayaanNaikKelas)}
                           value={pembiayaan}
                           onValueChange={setPembiayaan}
                           placeholder="Pilih"
-                          className="h-9 text-xs"
+                          className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                         />
                       </div>
                     )}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">No. Telepon</Label>
+                    <div className="space-y-1">
+                      <Label>No. Telepon</Label>
                       <Input
                         value={noTelp}
                         onChange={(e) => setNoTelp(e.target.value)}
                         placeholder="08xxxxxxxxxx"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* === 2. DOKTER DPJP & DIAGNOSA === */}
-                <div className="px-6 py-4 space-y-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-5 py-4 bg-[var(--canvas)] space-y-3 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Dokter DPJP &amp; Diagnosa
                   </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Dokter DPJP</Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label>Dokter DPJP</Label>
                       <div className="relative">
                         <Input
                           value={namaDPJP ? `${kodeDPJP} - ${namaDPJP}` : kodeDPJP || ""}
-                          placeholder="Klik untuk cari dokter DPJP (kode spesialis, misal: INT)"
+                          placeholder="Klik untuk cari dokter DPJP (misal: INT)"
                           readOnly
-                          className="h-9 pr-9 text-xs cursor-pointer bg-muted/20"
+                          className="h-8 pr-8 rounded-[5px] text-xs cursor-pointer bg-[var(--canvas)]"
                           onClick={() => setDokterModalOpen(true)}
                         />
-                        <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Diagnosa Awal (ICD-10) *</Label>
+                    <div className="space-y-1">
+                      <Label>Diagnosa Awal (ICD-10) *</Label>
                       <div className="relative">
                         <Input
                           value={
@@ -792,80 +802,78 @@ export function SEPInapFormSheet({
                           }
                           placeholder="Pilih diagnosa awal"
                           readOnly
-                          className="h-9 pr-9 text-xs cursor-pointer bg-muted/20"
+                          className="h-8 pr-8 rounded-[5px] text-xs cursor-pointer bg-[var(--canvas)]"
                           onClick={() => setDiagnosaModalOpen(true)}
                         />
-                        <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* === 3. PENJAMINAN & CATATAN === */}
-                <div className="px-6 py-4 space-y-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-5 py-4 bg-[var(--subtle)] space-y-3 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Penjaminan &amp; Catatan
                   </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Tujuan Kunjungan</Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <Label>Tujuan Kunjungan</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.tujuanKunjungan)}
                         value={tujuanKunj}
                         onValueChange={setTujuanKunj}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Flag Procedure</Label>
+                    <div className="space-y-1">
+                      <Label>Flag Procedure</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.flagProcedure)}
                         value={flagProcedure}
                         onValueChange={setFlagProcedure}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Penunjang</Label>
+                    <div className="space-y-1">
+                      <Label>Penunjang</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.kdPenunjang)}
                         value={kdPenunjang}
                         onValueChange={setKdPenunjang}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Assessment Pelayanan</Label>
+                    <div className="space-y-1">
+                      <Label>Assessment Pelayanan</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.assesmentPelayanan)}
                         value={assesmentPel}
                         onValueChange={setAssesmentPel}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium">Kecelakaan Lalu Lintas</Label>
+                    <div className="space-y-1">
+                      <Label>Kecelakaan Lalu Lintas</Label>
                       <Combobox
                         options={toComboOptions(SEP_OPTIONS.lakaLantas)}
                         value={lakaLantas}
                         onValueChange={setLakaLantas}
                         placeholder="Pilih"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
-                    <div className="space-y-1.5 md:col-span-2">
-                      <Label className="text-xs font-medium">Catatan</Label>
+                    <div className="space-y-1">
+                      <Label>Catatan</Label>
                       <Input
                         value={catatan}
                         onChange={(e) => setCatatan(e.target.value)}
                         placeholder="Catatan SEP (opsional)"
-                        className="h-9 text-xs"
+                        className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                       />
                     </div>
                   </div>
@@ -875,11 +883,13 @@ export function SEPInapFormSheet({
           </ScrollArea>
 
           {entryMode === "form" && (
-            <SheetFooter className="border-t bg-background px-6 py-3.5">
+            <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 shrink-0">
               <div className="flex w-full justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[5px] px-3 text-xs"
                   onClick={() => onOpenChange(false)}
                   disabled={loadingSubmit}
                 >
@@ -887,17 +897,20 @@ export function SEPInapFormSheet({
                 </Button>
                 <Button
                   type="button"
+                  variant="brand"
+                  size="sm"
+                  className="h-8 rounded-[5px] px-3.5 text-xs"
                   onClick={handleSubmitSEP}
                   disabled={loadingSubmit || !peserta}
                 >
                   {loadingSubmit ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                       Membuat SEP...
                     </>
                   ) : (
                     <>
-                      <FileCheck className="mr-2 h-4 w-4" />
+                      <FileCheck className="mr-1.5 h-3.5 w-3.5" />
                       Buat SEP Rawat Inap
                     </>
                   )}

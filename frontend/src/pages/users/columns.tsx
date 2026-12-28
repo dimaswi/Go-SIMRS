@@ -43,21 +43,19 @@ export function createUserColumns({
       cell: ({ row }) => {
         const user = row.original
         return (
-          <div className="flex items-center gap-3">
-            <Avatar className="h-8 w-8">
-              <AvatarFallback className="text-xs">
+          <div className="inline-flex items-center gap-2 min-w-0 max-w-[280px]" title={`${user.full_name} (@${user.username})`}>
+            <Avatar className="h-6 w-6 shrink-0">
+              <AvatarFallback className="text-[10px] font-semibold bg-[var(--wa-tint)] text-[var(--wa)]">
                 {user.full_name.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <div className="flex flex-col">
-              <button
-                onClick={() => onView(user.id)}
-                className="font-medium text-primary hover:underline text-left"
-              >
-                {user.full_name}
-              </button>
-              <span className="text-sm text-muted-foreground">@{user.username}</span>
-            </div>
+            <button
+              onClick={() => onView(user.id)}
+              className="font-medium text-xs text-[var(--ink)] hover:underline text-left truncate"
+            >
+              {user.full_name}
+            </button>
+            <span className="text-[11px] font-mono text-[var(--ink-3)] shrink-0">@{user.username}</span>
           </div>
         )
       },

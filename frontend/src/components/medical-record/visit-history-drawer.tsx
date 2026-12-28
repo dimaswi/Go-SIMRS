@@ -945,29 +945,29 @@ export function VisitHistoryDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex h-full w-screen max-w-[100vw] flex-col gap-0 p-0 sm:w-[82vw] sm:max-w-[82vw]"
+        className="flex h-full w-screen max-w-[100vw] flex-col gap-0 p-0 sm:w-[82vw] sm:max-w-[82vw] bg-[var(--subtle)] border-l border-[var(--line)]"
       >
         {/* Top Drawer Header */}
-        <SheetHeader className="border-b px-6 py-4 pr-12 space-y-0 shrink-0 text-left">
+        <SheetHeader className="border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 space-y-0 shrink-0 text-left">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-muted/30">
-                <History className="h-4 w-4 text-foreground" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <History className="h-4 w-4" />
               </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <SheetTitle className="text-base font-bold leading-none">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">
                     Riwayat Rekam Medis Pasien
                   </SheetTitle>
-                  <Badge variant="outline" className="font-mono text-[11px] font-semibold">
-                    RM: {displayNoRm}
+                  <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 font-mono text-[10px] font-semibold">
+                    RM {displayNoRm}
                   </Badge>
-                  <Badge variant="secondary" className="text-[11px] font-medium">
+                  <Badge variant="info" className="h-4 rounded-[4px] px-1.5 font-mono text-[10px]">
                     {registrations.length} Pendaftaran
                   </Badge>
                 </div>
-                <SheetDescription className="text-xs text-muted-foreground">
-                  Arsip longitudinal per nomor pendaftaran mencakup alur rawat jalan, UGD, rawat inap, anamnesa, triase, order lab, radiologi, dan terapi obat.
+                <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                  Arsip longitudinal per nomor pendaftaran mencakup rawat jalan, UGD, rawat inap, order, dan terapi.
                 </SheetDescription>
               </div>
             </div>
@@ -976,7 +976,7 @@ export function VisitHistoryDrawer({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 text-xs shrink-0"
+              className="h-8 rounded-[5px] px-3 text-xs shrink-0"
               onClick={() => void loadHistory()}
               disabled={loading}
             >
@@ -987,7 +987,7 @@ export function VisitHistoryDrawer({
         </SheetHeader>
 
         {/* Patient Info Strip */}
-        <div className="grid grid-cols-2 gap-4 border-b bg-muted/20 px-6 py-3 sm:grid-cols-6 shrink-0">
+        <div className="grid grid-cols-2 gap-4 border-b border-[var(--line)] bg-[var(--rail)] px-5 py-2.5 sm:grid-cols-6 shrink-0">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Nama Pasien

@@ -406,7 +406,7 @@ export default function EmployeeEdit() {
         onBack={() => navigate("/employees")}
       />
       <PageContent noPadding className="flex-none min-w-0">
-        <form onSubmit={handleSubmit} className="[&_label]:tracking-[0.01em] [&_input]:h-9 [&_input]:rounded-none [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_textarea]:rounded-none">
+        <form onSubmit={handleSubmit}>
           <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {/* Status Card */}
           <section className="p-4 sm:p-5 space-y-4">

@@ -178,12 +178,17 @@ export function PoliDokterSelector({
 
   // Switch row component
   const SwitchRow = ({ size = "default" }: { size?: "compact" | "default" }) => (
-    <div className={`flex items-center ${size === "compact" ? "justify-start gap-2.5 mb-2" : "justify-between mb-4"}`}>
-      <div className="flex items-center gap-1.5">
-        <Database className={size === "compact" ? "h-3.5 w-3.5 text-muted-foreground" : "h-4 w-4 text-muted-foreground"} />
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-[5px] border border-[var(--line)] bg-[var(--rail)] px-3",
+        size === "compact" ? "py-1.5 mb-3" : "py-2 mb-3.5"
+      )}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <Database className="h-3.5 w-3.5 shrink-0 text-[var(--wa)]" />
         <Label
           htmlFor="use-mapping-switch"
-          className={`cursor-pointer select-none font-medium ${size === "compact" ? "text-xs" : "text-sm"} ${useMapping ? "text-foreground" : "text-muted-foreground"}`}
+          className="cursor-pointer select-none text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]"
         >
           Gunakan Mapping Lokal
         </Label>
@@ -199,41 +204,41 @@ export function PoliDokterSelector({
 
   // BPJS API fields (compact)
   const BpjsFieldsCompact = () => (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-1">
-        <Label className="text-xs font-medium flex items-center gap-1">
-          <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-          Poli Tujuan
+        <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+          <Building2 className="h-3 w-3 text-[var(--ink-3)]" />
+          {poliFieldLabel} <span className="text-destructive">*</span>
         </Label>
         <div className="relative">
           <Input
             value={namaPoli || kodePoli}
-            placeholder="Klik untuk cari poli..."
+            placeholder={poliInputPlaceholder || "Klik untuk cari poli..."}
             readOnly
             onClick={() => !disabled && setPoliModalOpen(true)}
-            className="h-8 pr-8 text-xs cursor-pointer bg-muted/20"
+            className="h-8 pr-8 rounded-[5px] text-xs cursor-pointer bg-[var(--canvas)] border-[var(--line)]"
           />
-          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
         </div>
       </div>
       <div className="space-y-1">
-        <Label className="text-xs font-medium flex items-center gap-1">
-          <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
-          Dokter
+        <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+          <Stethoscope className="h-3 w-3 text-[var(--ink-3)]" />
+          {dokterFieldLabel} <span className="text-destructive">*</span>
         </Label>
         <div className="relative">
           <Input
             value={namaDokter || kodeDokter}
-            placeholder={kodePoli ? "Klik untuk cari dokter..." : "Pilih poli terlebih dahulu"}
+            placeholder={kodePoli ? dokterInputPlaceholder || "Klik untuk cari dokter..." : dokterInputPlaceholderDisabled || "Pilih poli terlebih dahulu"}
             readOnly
             onClick={() => !disabled && kodePoli && setDokterModalOpen(true)}
-            className={cn("h-8 pr-8 text-xs", kodePoli && !disabled ? "cursor-pointer bg-muted/20" : "bg-muted")}
+            className={cn(
+              "h-8 pr-8 rounded-[5px] text-xs border-[var(--line)]",
+              kodePoli && !disabled ? "cursor-pointer bg-[var(--canvas)]" : "bg-[var(--rail)] text-[var(--ink-3)]"
+            )}
           />
-          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
         </div>
-        {!kodePoli && (
-          <p className="text-[11px] text-muted-foreground">Pilih poli terlebih dahulu</p>
-        )}
       </div>
     </div>
   );
@@ -242,7 +247,7 @@ export function PoliDokterSelector({
   const MappingFieldsCompact = () => {
     if (loadingMappings) {
       return (
-        <div className="flex items-center gap-2 py-3 justify-center text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 py-3 justify-center text-xs text-[var(--ink-3)]">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Memuat data mapping...
         </div>
@@ -250,17 +255,17 @@ export function PoliDokterSelector({
     }
     if (poliMappings.length === 0) {
       return (
-        <div className="py-3 text-center text-xs text-muted-foreground">
+        <div className="rounded-[5px] border border-dashed border-[var(--line-strong)] bg-[var(--subtle)] py-3 px-3 text-center text-xs text-[var(--ink-3)]">
           Belum ada mapping poli. Silakan atur di menu BPJS &gt; Mapping.
         </div>
       );
     }
     return (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs font-medium flex items-center gap-1">
-            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-            Poli Tujuan
+          <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+            <Building2 className="h-3 w-3 text-[var(--ink-3)]" />
+            {poliFieldLabel} <span className="text-destructive">*</span>
           </Label>
           <Combobox
             options={poliOptions}
@@ -271,13 +276,13 @@ export function PoliDokterSelector({
             emptyText="Poli tidak ditemukan"
             disabled={disabled}
             loading={loadingMappings}
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs font-medium flex items-center gap-1">
-            <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
-            Dokter
+          <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+            <Stethoscope className="h-3 w-3 text-[var(--ink-3)]" />
+            {dokterFieldLabel} <span className="text-destructive">*</span>
           </Label>
           <Combobox
             options={dokterOptions}
@@ -287,11 +292,8 @@ export function PoliDokterSelector({
             searchPlaceholder="Ketik nama dokter..."
             emptyText="Dokter tidak ditemukan"
             disabled={disabled || !selectedPoliMappingId}
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
           />
-          {!selectedPoliMappingId && (
-            <p className="text-[11px] text-muted-foreground">Pilih poli terlebih dahulu</p>
-          )}
         </div>
       </div>
     );

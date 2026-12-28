@@ -21,7 +21,7 @@ export function VisitMedicineSummary({ items = [] }: VisitMedicineSummaryProps) 
   }
 
   return (
-    <Card className="border-emerald-200/70 bg-gradient-to-r from-emerald-50/80 via-background to-lime-50/60 shadow-sm">
+    <Card className="border-[var(--line)] bg-[var(--canvas)] shadow-none">
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
@@ -55,7 +55,7 @@ export function VisitMedicineSummary({ items = [] }: VisitMedicineSummaryProps) 
             return (
               <div
                 key={item.id}
-                className="rounded-xl border border-emerald-200/70 bg-background/90 p-3 sm:p-4"
+                className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 sm:p-4"
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="space-y-2 min-w-0">

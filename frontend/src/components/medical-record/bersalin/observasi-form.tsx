@@ -78,7 +78,7 @@ export function ObservasiBersalin({ formData, onChange, isReadOnly }: ObservasiP
   return (
     <section className="px-4 sm:px-5 py-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Lembar Observasi Bersalin
         </div>
         {!isReadOnly && (
@@ -135,17 +135,17 @@ export function ObservasiBersalin({ formData, onChange, isReadOnly }: ObservasiP
       </div>
 
       <Sheet open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if (!open) setEditIndex(null); }}>
-        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0 rounded-none">
-          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
-            <SheetTitle className="text-sm font-bold">
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0">
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold text-[var(--ink)]">
               {editIndex !== null ? "Edit Data Observasi" : "Tambah Data Observasi"}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Catat perkembangan His, DJJ, dan pemberian cairan/obat observasi.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs">
+          <div className="flex-1 overflow-y-auto px-5 py-4 bg-[var(--subtle)] space-y-3.5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)]">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Tanggal</Label>
@@ -179,11 +179,11 @@ export function ObservasiBersalin({ formData, onChange, isReadOnly }: ObservasiP
             </div>
           </div>
 
-          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
-            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsModalOpen(false)}>
+          <div className="px-5 py-3 border-t border-[var(--line)] flex items-center justify-end gap-2 bg-[var(--canvas)]">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setIsModalOpen(false)}>
               Batal
             </Button>
-            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={handleSaveData}>
+            <Button type="button" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={handleSaveData}>
               Simpan Data
             </Button>
           </div>

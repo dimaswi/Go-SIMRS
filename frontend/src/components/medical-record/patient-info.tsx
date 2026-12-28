@@ -751,14 +751,14 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
       </div>
 
       {/* Pinned Footer */}
-      <div className="shrink-0 flex items-center justify-between gap-2 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5">
-        <div className="text-[11px] font-mono text-muted-foreground">
+      <div className="shrink-0 flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
+        <div className="text-[11.5px] font-mono text-[var(--ink-3)]">
           No. RM: {modalPatient?.no_rm || "-"}
         </div>
         <Button
           type="button"
           size="sm"
-          className="h-8 rounded-none px-5 text-xs font-semibold"
+          className="px-4"
           onClick={() => setPatientDetailOpen(false)}
         >
           Tutup
@@ -770,17 +770,17 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
   const modalsBlock = (
     <>
       <Dialog open={patientDetailOpen} onOpenChange={setPatientDetailOpen}>
-        <DialogContent className="w-[95vw] max-w-7xl max-h-[92vh] overflow-hidden rounded-none p-0 flex flex-col gap-0">
-          <DialogHeader className="shrink-0 border-b border-neutral-200 dark:border-neutral-800 px-4 py-3">
+        <DialogContent className="w-[95vw] max-w-6xl max-h-[90vh] overflow-hidden p-0 flex flex-col gap-0">
+          <DialogHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pb-3.5">
             <div className="flex items-center gap-3 pr-8">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-neutral-900 text-xs font-bold text-white dark:bg-white dark:text-neutral-900">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 text-xs font-bold">
                 {getInitials(modalPatient?.nama_lengkap)}
               </div>
               <div className="min-w-0 text-left">
-                <DialogTitle className="text-sm font-bold uppercase tracking-tight truncate">
+                <DialogTitle className="text-[14px] font-bold tracking-[-0.015em] text-[var(--ink)] truncate">
                   {formattedModalName}
                 </DialogTitle>
-                <p className="text-[11px] font-mono text-muted-foreground">
+                <p className="text-[11.5px] font-mono text-[var(--ink-3)]">
                   No. RM: {modalPatient?.no_rm || "-"} • {modalGenderLabel}
                   {modalAgeLabel ? ` • ${modalAgeLabel}` : ""}
                 </p>

@@ -71,17 +71,17 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
 
   return (
     <div>
-      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+      <div className="px-4 sm:px-5 flex flex-wrap items-center gap-1 border-b border-[var(--line)] bg-[var(--canvas)]">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveSubTab(tab.id)}
             className={cn(
-              "h-7 px-2.5 text-xs font-semibold border transition-colors",
+              "px-3 py-2 -mb-px text-xs border-b-2 transition-colors",
               activeSubTab === tab.id
-                ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                ? "border-[var(--wa)] text-[var(--ink)] font-semibold"
+                : "border-transparent text-[var(--ink-3)] font-medium hover:text-[var(--ink)]"
             )}
           >
             {tab.label}
@@ -94,7 +94,7 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
           {activeSubTab === "umum_kala1" && (
           <div className="space-y-6">
           <div className="space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">Data Umum</div>
+            <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">Data Umum</div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <Label className="text-xs">Tanggal</Label>
@@ -540,20 +540,20 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
       </section>
 
       <Sheet open={isKala4ModalOpen} onOpenChange={(open) => { setIsKala4ModalOpen(open); if (!open) setEditKala4Index(null); }}>
-        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0 rounded-none">
-          <SheetHeader className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 space-y-0.5 text-left">
-            <SheetTitle className="text-sm font-bold">
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 flex flex-col gap-0">
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <SheetTitle className="text-sm font-bold text-[var(--ink)]">
               {editKala4Index !== null ? "Edit Pemantauan Kala IV" : "Tambah Pemantauan Kala IV"}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Pemantauan tanda vital, kontraksi rahim, dan pendarahan pasca persalinan.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs">
+          <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)] bg-[var(--subtle)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)]">
             {/* Waktu */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Waktu Pemantauan
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -570,7 +570,7 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
 
             {/* Tanda Vital */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Tanda Vital
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -591,7 +591,7 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
 
             {/* Kondisi Rahim & Pendarahan */}
             <div className="px-5 py-4 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Kondisi Rahim & Pendarahan
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -615,11 +615,11 @@ export function CatatanPersalinanBersalin({ formData, onChange, isReadOnly }: Ca
             </div>
           </div>
 
-          <div className="px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2 bg-background">
-            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-3 text-xs" onClick={() => setIsKala4ModalOpen(false)}>
+          <div className="px-5 py-3 border-t border-[var(--line)] flex items-center justify-end gap-2 bg-[var(--canvas)]">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setIsKala4ModalOpen(false)}>
               Batal
             </Button>
-            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs font-semibold" onClick={handleSaveKala4Data}>
+            <Button type="button" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={handleSaveKala4Data}>
               Simpan Data
             </Button>
           </div>

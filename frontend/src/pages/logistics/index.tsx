@@ -163,7 +163,7 @@ function MetricCard({
   iconClass: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 bg-white dark:bg-neutral-950 px-4 py-3.5 min-w-0">
+    <div className="flex items-start justify-between gap-3 bg-[var(--canvas)] px-4 py-3.5 min-w-0">
       <div className="space-y-1 min-w-0 flex-1">
         <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-500 dark:text-neutral-400" style={{ fontFamily: DASHBOARD_MONO_FAMILY }}>{title}</div>
         <div className="text-lg xl:text-xl font-mono font-bold tracking-tight text-neutral-900 dark:text-white break-words">{value}</div>
@@ -901,7 +901,7 @@ export default function LogisticsDashboardPage() {
               ].filter((item) => item.enabled).map((item) => {
                 const Icon = item.icon;
                 return (
-                  <Link key={item.href} to={item.href} className="group flex items-center justify-between gap-2 bg-white dark:bg-neutral-950 px-3.5 py-3 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                  <Link key={item.href} to={item.href} className="group flex items-center justify-between gap-2 bg-[var(--canvas)] px-3.5 py-3 transition-colors hover:bg-[var(--hover)]">
                     <div className="flex items-center gap-2 min-w-0">
                       <Icon className="h-4 w-4 text-neutral-600 dark:text-neutral-400 shrink-0" />
                       <span className="text-xs font-semibold truncate">{item.label}</span>

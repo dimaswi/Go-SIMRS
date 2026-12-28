@@ -334,7 +334,7 @@ export default function RoomQueueManagement() {
         )}
 
         {/* Filter & Queue Table */}
-        <div className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+        <div className="border-t border-[var(--line)] bg-[var(--canvas)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider">Queue List ({today})</h3>

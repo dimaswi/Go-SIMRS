@@ -568,16 +568,13 @@ export function LoincMappingTab() {
       <Sheet open={mappingDialogOpen} onOpenChange={setMappingDialogOpen}>
         <SheetContent
           side="right"
-          className="w-full sm:max-w-2xl p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:max-w-2xl p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 shrink-0 text-left space-y-1">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              SATUSEHAT · LOINC &amp; SNOMED CT
-            </p>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0 text-left space-y-0.5">
+            <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
               Mapping LOINC &amp; SNOMED CT
             </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
+            <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               Tetapkan kode pemeriksaan LOINC dan atribut SNOMED CT untuk prosedur lokal.
             </SheetDescription>
           </SheetHeader>

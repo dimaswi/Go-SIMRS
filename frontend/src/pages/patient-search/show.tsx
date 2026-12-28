@@ -1919,7 +1919,7 @@ export default function PatientSearchShow() {
                       <div className="flex-1 bg-muted/20 flex flex-col">
                         {rmLoadingPdf ? (
                           <div className="flex-1 flex flex-col items-center justify-center">
-                            <div className="h-12 w-12 rounded-none bg-background shadow-lg flex items-center justify-center mb-3">
+                            <div className="h-12 w-12 rounded-[6px] bg-[var(--subtle)] border border-[var(--line)] flex items-center justify-center mb-3">
                               <Loader2 className="h-6 w-6 animate-spin text-primary" />
                             </div>
                             <p className="text-xs font-medium text-muted-foreground">Menyiapkan Dokumen Digital...</p>
@@ -1946,7 +1946,7 @@ export default function PatientSearchShow() {
                               <p className="text-xs font-bold leading-none">{rmSelectedDocs.size} Dokumen Terpilih</p>
                             </div>
                             <div className="h-8 w-px bg-border" />
-                            <Button size="sm" onClick={handleRmBundle} disabled={rmIsBundling} className="h-9 px-5 gap-2 shadow-lg shadow-primary/20 rounded-none">
+                            <Button size="sm" variant="brand" onClick={handleRmBundle} disabled={rmIsBundling} className="h-9 px-5 gap-2">
                               {rmIsBundling ? (
                                 <>
                                   <Loader2 className="h-4 w-4 animate-spin" />

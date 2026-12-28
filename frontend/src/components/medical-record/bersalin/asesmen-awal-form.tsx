@@ -15,13 +15,13 @@ interface AsesmenAwalProps {
 
 const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
   return (
-    <section className="px-4 sm:px-5 py-4 space-y-3">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+    <section className="px-4 sm:px-5 py-4 bg-[var(--subtle)] border-b border-[var(--line)] space-y-3.5">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Asesmen Kebidanan
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="space-y-1">
-          <Label className="text-xs">Jam Datang</Label>
+          <Label>Jam Datang</Label>
           <TimeInput
             value={formData.jam_datang || ""}
             onChange={(e) => onChange("jam_datang", e.target.value)}
@@ -29,15 +29,15 @@ const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Jam Pengkajian</Label>
+          <Label>Jam Pengkajian</Label>
           <TimeInput
             value={formData.jam_pengkajian || ""}
             onChange={(e) => onChange("jam_pengkajian", e.target.value)}
             disabled={isReadOnly}
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Anamnese</Label>
+        <div className="space-y-1 sm:col-span-2">
+          <Label>Anamnese</Label>
           <Select value={formData.anamnesis_type || "Autoanamnesis"} onValueChange={(v) => onChange("anamnesis_type", v)} disabled={isReadOnly}>
             <SelectTrigger className="w-full"><SelectValue placeholder="Silahkan Pilih" /></SelectTrigger>
             <SelectContent>
@@ -46,13 +46,14 @@ const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2 md:col-span-3">
-          <Label className="text-xs">Keluhan Utama</Label>
+        <div className="space-y-1 sm:col-span-2 lg:col-span-4">
+          <Label>Keluhan Utama</Label>
           <Textarea
             value={formData.keluhan_utama || ""}
             onChange={(e) => onChange("keluhan_utama", e.target.value)}
             disabled={isReadOnly}
-            rows={3}
+            rows={2}
+            placeholder="Tuliskan keluhan utama pasien saat datang..."
             className="resize-none"
           />
         </div>
@@ -70,7 +71,7 @@ const AsesmenDasar = React.memo(({ formData, onChange, isReadOnly }: any) => {
 const TTVUmum = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
     <section className="px-4 sm:px-5 py-4 space-y-4">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Pemeriksaan Fisik - TTV & Umum
       </div>
       <div className="space-y-4">
@@ -223,7 +224,7 @@ const TTVUmum = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 const PerutKandungan = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
     <section className="px-4 sm:px-5 py-4 space-y-4">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Pemeriksaan Perut & Kandungan
       </div>
       <div className="space-y-6">
@@ -348,7 +349,7 @@ const PerutKandungan = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 const Genetalia = React.memo(({ genetalia, updateGenetalia, isReadOnly }: any) => {
   return (
     <section className="px-4 sm:px-5 py-4 space-y-4">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Genetalia & Pemeriksaan Dalam (VT)
       </div>
       <div className="space-y-6">
@@ -503,7 +504,7 @@ const Genetalia = React.memo(({ genetalia, updateGenetalia, isReadOnly }: any) =
 const Ekstremitas = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
   return (
     <section className="px-4 sm:px-5 py-4 space-y-4">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Ekstremitas, Integumen & Neurologi
       </div>
       <div className="space-y-6">
@@ -671,7 +672,7 @@ const Ekstremitas = React.memo(({ fisik, updateFisik, isReadOnly }: any) => {
 );
 
 export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenAwalProps) {
-  const [subTab, setSubTab] = React.useState<"dasar" | "ttv" | "perut" | "genetalia" | "ekstremitas">("dasar");
+  const [subTab, setSubTab] = React.useState<"dasar" | "perut" | "genetalia" | "ekstremitas">("dasar");
 
   const updateFisik = React.useCallback((key: string, value: any) => {
     onChange("pemeriksaan_fisik", {
@@ -691,8 +692,7 @@ export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenA
   const genetalia = formData.genetalia || {};
 
   const subTabs: { key: typeof subTab; label: string }[] = [
-    { key: "dasar", label: "Asesmen Dasar" },
-    { key: "ttv", label: "TTV & Umum" },
+    { key: "dasar", label: "Asesmen & TTV" },
     { key: "perut", label: "Perut & Kandungan" },
     { key: "genetalia", label: "Genetalia" },
     { key: "ekstremitas", label: "Ekstremitas & Neuro" },
@@ -700,7 +700,7 @@ export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenA
 
   return (
     <div>
-      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+      <div className="px-4 sm:px-5 flex flex-wrap items-center gap-1 border-b border-[var(--line)] bg-[var(--canvas)]">
         {subTabs.map((t) => {
           const active = subTab === t.key;
           return (
@@ -708,10 +708,10 @@ export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenA
               key={t.key}
               type="button"
               onClick={() => setSubTab(t.key)}
-              className={`h-7 px-2.5 text-xs font-semibold border transition-colors ${
+              className={`px-3 py-2 -mb-px text-xs border-b-2 transition-colors ${
                 active
-                  ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                  : "border-neutral-200 dark:border-neutral-800 text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                  ? "border-[var(--wa)] text-[var(--ink)] font-semibold"
+                  : "border-transparent text-[var(--ink-3)] font-medium hover:text-[var(--ink)]"
               }`}
             >
               {t.label}
@@ -721,10 +721,12 @@ export function AsesmenAwalBersalin({ formData, onChange, isReadOnly }: AsesmenA
       </div>
 
       {subTab === "dasar" && (
-        <AsesmenDasar formData={formData} onChange={onChange} isReadOnly={isReadOnly} />
-      )}
-      {subTab === "ttv" && (
-        <TTVUmum fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+        <>
+          <AsesmenDasar formData={formData} onChange={onChange} isReadOnly={isReadOnly} />
+          <div className="bg-[var(--canvas)]">
+            <TTVUmum fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />
+          </div>
+        </>
       )}
       {subTab === "perut" && (
         <PerutKandungan fisik={fisik} updateFisik={updateFisik} isReadOnly={isReadOnly} />

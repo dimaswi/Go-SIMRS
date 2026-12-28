@@ -166,7 +166,7 @@ export function RegistrationDetailSheet({
   if (loading) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-[80vw] max-w-[80vw] overflow-y-auto sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="w-full sm:max-w-3xl overflow-y-auto">
           <div className="flex items-center justify-center h-full">
             <div className="flex flex-col items-center gap-4">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -181,7 +181,7 @@ export function RegistrationDetailSheet({
   if (!registration) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-[80vw] max-w-[80vw] sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent className="w-full sm:max-w-3xl">
           <div className="flex items-center justify-center h-full">
             <p className="text-muted-foreground">Data tidak ditemukan</p>
           </div>
@@ -192,7 +192,7 @@ export function RegistrationDetailSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[80vw] max-w-[80vw] overflow-y-auto sm:w-[80vw] sm:max-w-[80vw]">
+      <SheetContent className="w-full sm:max-w-3xl overflow-y-auto">
         <SheetHeader>
           <div className="flex items-center justify-between">
             <div>

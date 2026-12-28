@@ -337,25 +337,30 @@ export function SPRIFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
-        <div className="flex flex-col border-b bg-muted/20 px-5 py-3 pr-12">
-          <SheetHeader className="flex flex-row items-center justify-between space-y-0">
-            <div className="space-y-0.5 text-left">
-              <div className="flex items-center gap-2">
-                <h4 className="text-base font-bold leading-tight">Form SPRI Rawat Inap</h4>
-                <Badge variant="outline" className="h-5 text-[10px]">SPRI</Badge>
-                <Badge
-                  variant={peserta ? "default" : pesertaError ? "destructive" : "secondary"}
-                  className="h-5 text-[10px]"
-                >
-                  {loadingPeserta ? "Mengecek..." : peserta ? "Peserta Aktif" : pesertaError ? "Peserta Error" : "Belum Verifikasi"}
-                </Badge>
+      <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[640px] sm:max-w-[640px] bg-[var(--subtle)] border-l border-[var(--line)]">
+        <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
+          <SheetHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <FileCheck className="h-4 w-4" />
               </div>
-              <p className="text-xs text-muted-foreground">{patient.nama_lengkap} • {patient.no_rm}</p>
+              <div className="min-w-0 space-y-0.5 text-left">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h4 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">Form SPRI Rawat Inap</h4>
+                  <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 text-[10px] font-mono">SPRI</Badge>
+                  <Badge
+                    variant={peserta ? "info" : pesertaError ? "destructive" : "secondary"}
+                    className="h-4 rounded-[4px] px-1.5 text-[10px]"
+                  >
+                    {loadingPeserta ? "Mengecek..." : peserta ? "Peserta Aktif" : pesertaError ? "Peserta Error" : "Belum Verifikasi"}
+                  </Badge>
+                </div>
+                <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">{patient.nama_lengkap} • RM {patient.no_rm}</p>
+              </div>
             </div>
 
             {canAssignExisting && (
-              <div className="inline-flex items-center rounded-md border border-border/60 bg-muted p-0.5">
+              <div className="inline-flex items-center rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 shrink-0">
                 {(
                   [
                     { value: "form", label: "Form SPRI" },
@@ -369,10 +374,10 @@ export function SPRIFormSheet({
                       type="button"
                       onClick={() => setEntryMode(opt.value)}
                       className={cn(
-                        "h-7 rounded-sm px-2.5 text-xs font-medium transition-colors",
+                        "h-7 rounded-[4px] px-2.5 text-xs transition-colors",
                         active
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                          : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]"
                       )}
                     >
                       {opt.label}
@@ -385,20 +390,20 @@ export function SPRIFormSheet({
         </div>
 
         <ScrollArea className="flex-1">
-          <div className="divide-y divide-border/70">
+          <div className="divide-y divide-[var(--line)]">
             {entryMode === "form" && activeSEP && (
-              <div className="px-6 py-4 space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="px-5 py-3.5 bg-[var(--canvas)] space-y-2">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                   Info SEP Aktif
                 </div>
-                <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">No. SEP</div>
-                    <div className="mt-0.5 font-mono font-medium text-foreground">{activeSEP.no_sep}</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">No. SEP</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[var(--ink)]">{activeSEP.no_sep}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Poli Asal</div>
-                    <div className="mt-0.5 font-medium text-foreground">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Poli Asal</div>
+                    <div className="mt-0.5 font-medium text-[var(--ink)]">
                       {activeSEP.nama_poli || activeSEP.kode_poli || "-"}
                     </div>
                   </div>
@@ -407,10 +412,10 @@ export function SPRIFormSheet({
             )}
 
             {canAssignExisting && entryMode === "search" && (
-              <div className="px-6 py-4 space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">Nomor SPRI</Label>
-                  <div className="flex gap-2">
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-4">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Nomor SPRI</Label>
+                  <div className="flex items-center">
                     <Input
                       value={searchNoSPRI}
                       onChange={(e) => {
@@ -418,7 +423,7 @@ export function SPRIFormSheet({
                         if (searchSPRIError) setSearchSPRIError("");
                       }}
                       placeholder="Masukkan nomor SPRI"
-                      className="h-8 text-xs rounded-md"
+                      className="h-8 text-xs font-mono rounded-l-[5px] rounded-r-none border-r-0 bg-[var(--canvas)]"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -428,11 +433,12 @@ export function SPRIFormSheet({
                     />
                     <Button
                       type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-8 px-3 text-xs"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 rounded-l-none rounded-r-[5px] bg-[var(--canvas)]"
                       onClick={handleSearchSPRI}
                       disabled={searchingSPRI || !searchNoSPRI.trim()}
+                      title="Cari SPRI"
                     >
                       {searchingSPRI ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
                     </Button>
@@ -482,126 +488,137 @@ export function SPRIFormSheet({
             )}
 
             {entryMode === "form" && (
-              <div className="px-6 py-3 space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Informasi SPRI
+              <>
+                {/* Section 1: Jadwal & Diagnosa */}
+                <div className="px-5 py-4 bg-[var(--subtle)] space-y-3 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    01 · Jadwal &amp; Diagnosa
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label>
+                        Tgl Perintah Inap <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        type="date"
+                        value={tglRencanaKontrol}
+                        onChange={(e) => {
+                          setTglRencanaKontrol(e.target.value);
+                          setKodeDokter("");
+                          setNamaDokter("");
+                        }}
+                        min={getMinDate()}
+                        className="h-8 w-full rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label>Diagnosa Awal (ICD-10)</Label>
+                      <div className="flex items-center">
+                        <div className="relative flex-1">
+                          <Input
+                            value={
+                              kodeDiagnosa
+                                ? namaDiagnosa && namaDiagnosa !== kodeDiagnosa
+                                  ? `${kodeDiagnosa} - ${namaDiagnosa}`
+                                  : kodeDiagnosa
+                                : ""
+                            }
+                            placeholder="Cari diagnosa ICD-10 (opsional)..."
+                            readOnly
+                            onClick={() => setDiagnosaModalOpen(true)}
+                            className={cn(
+                              "h-8 pr-8 text-xs bg-[var(--canvas)] cursor-pointer",
+                              kodeDiagnosa ? "rounded-l-[5px] rounded-r-none border-r-0" : "rounded-[5px]"
+                            )}
+                          />
+                          <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        </div>
+                        {kodeDiagnosa && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 shrink-0 rounded-l-none rounded-r-[5px] bg-[var(--canvas)]"
+                            onClick={() => {
+                              setKodeDiagnosa("");
+                              setNamaDiagnosa("");
+                            }}
+                            title="Hapus diagnosa"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">
-                    Tgl Perintah Inap <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="date"
-                    value={tglRencanaKontrol}
-                    onChange={(e) => {
-                      setTglRencanaKontrol(e.target.value);
+                {/* Section 2: Poli & Dokter */}
+                <div className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    02 · Poli &amp; Dokter Rawat Inap
+                  </div>
+
+                  <PoliDokterSelector
+                    kodePoli={kodePoli}
+                    namaPoli={namaPoli}
+                    kodeDokter={kodeDokter}
+                    namaDokter={namaDokter}
+                    tglRencanaKontrol={tglRencanaKontrol}
+                    onPoliChange={(kode, nama) => {
+                      setKodePoli(kode);
+                      setNamaPoli(nama);
                       setKodeDokter("");
                       setNamaDokter("");
                     }}
-                    min={getMinDate()}
-                    className="h-8 w-full text-xs rounded-md"
+                    onDokterChange={(kode, nama) => {
+                      setKodeDokter(kode);
+                      setNamaDokter(nama);
+                    }}
+                    searchPoliBPJS={handleSearchPoli}
+                    searchDokterBPJS={handleSearchDokter}
+                    poliModalTitle="Cari Poli"
+                    dokterModalTitle="Cari Dokter"
+                    poliFieldLabel="Poli Tujuan"
+                    dokterFieldLabel="Dokter DPJP"
+                    poliInputPlaceholder="Klik untuk cari poli..."
+                    dokterInputPlaceholder="Klik untuk cari dokter..."
+                    dokterInputPlaceholderDisabled="Pilih poli terlebih dahulu"
+                    dokterHint="Pilih poli dan tanggal perintah rawat inap terlebih dahulu untuk mencari dokter"
+                    poliBPJSMinSearch={0}
+                    dokterBPJSMinSearch={0}
+                    compact={true}
                   />
-                </div>
 
-                <PoliDokterSelector
-                  kodePoli={kodePoli}
-                  namaPoli={namaPoli}
-                  kodeDokter={kodeDokter}
-                  namaDokter={namaDokter}
-                  tglRencanaKontrol={tglRencanaKontrol}
-                  onPoliChange={(kode, nama) => {
-                    setKodePoli(kode);
-                    setNamaPoli(nama);
-                    setKodeDokter("");
-                    setNamaDokter("");
-                  }}
-                  onDokterChange={(kode, nama) => {
-                    setKodeDokter(kode);
-                    setNamaDokter(nama);
-                  }}
-                  searchPoliBPJS={handleSearchPoli}
-                  searchDokterBPJS={handleSearchDokter}
-                  poliModalTitle="Cari Poli"
-                  dokterModalTitle="Cari Dokter"
-                  poliFieldLabel="Poli Rawat Inap"
-                  dokterFieldLabel="Dokter Rawat Inap"
-                  poliInputPlaceholder="Pilih poli rawat inap"
-                  dokterInputPlaceholder="Pilih dokter rawat inap"
-                  dokterInputPlaceholderDisabled="Pilih poli & tanggal perintah dulu"
-                  dokterHint="Pilih poli dan tanggal perintah rawat inap terlebih dahulu untuk mencari dokter"
-                  poliBPJSMinSearch={0}
-                  dokterBPJSMinSearch={0}
-                  compact={true}
-                />
-
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">
-                    Diagnosa Awal (ICD-10){" "}
-                    <span className="text-[11px] font-normal text-muted-foreground">
-                      (Opsional untuk BPJS, disimpan untuk SEP Rawat Inap)
-                    </span>
-                  </Label>
-                  <div className="flex gap-1.5">
-                    <div className="relative flex-1">
-                      <Input
-                        value={
-                          kodeDiagnosa
-                            ? namaDiagnosa && namaDiagnosa !== kodeDiagnosa
-                              ? `${kodeDiagnosa} - ${namaDiagnosa}`
-                              : kodeDiagnosa
-                            : ""
-                        }
-                        placeholder="Cari diagnosa ICD-10..."
-                        readOnly
-                        onClick={() => setDiagnosaModalOpen(true)}
-                        className="h-8 pr-8 text-xs bg-muted/20 cursor-pointer"
-                      />
-                      <Search className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                  {tglRencanaKontrol && kodePoli && kodeDokter && (
+                    <div className="rounded-[6px] border border-[var(--wa)]/25 bg-[var(--wa-tint)] px-3.5 py-2.5 text-xs space-y-1.5">
+                      <p className="font-semibold flex items-center gap-1.5 text-[var(--wa)]">
+                        <FileCheck className="h-3.5 w-3.5" />
+                        Ringkasan SPRI
+                      </p>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 text-[11px] text-[var(--ink-2)]">
+                        <span>Tanggal: <strong className="font-mono text-[var(--ink)]">{tglRencanaKontrol}</strong></span>
+                        <span className="truncate">Poli: <strong className="text-[var(--ink)]">{namaPoli || kodePoli}</strong></span>
+                        <span className="truncate">Dokter: <strong className="text-[var(--ink)]">{namaDokter || kodeDokter}</strong></span>
+                      </div>
                     </div>
-                    {kodeDiagnosa && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        onClick={() => {
-                          setKodeDiagnosa("");
-                          setNamaDiagnosa("");
-                        }}
-                        title="Hapus diagnosa"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </div>
-
-                {tglRencanaKontrol && kodePoli && kodeDokter && (
-                  <div className="border-l-2 border-emerald-500 bg-emerald-50/40 px-3 py-2 text-xs space-y-1">
-                    <p className="font-semibold flex items-center gap-1.5 text-foreground">
-                      <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      Ringkasan SPRI
-                    </p>
-                    <div className="grid grid-cols-1 gap-1 md:grid-cols-3 text-muted-foreground">
-                      <span>Tanggal: <span className="text-foreground font-medium">{tglRencanaKontrol}</span></span>
-                      <span>Poli: <span className="text-foreground font-medium">{namaPoli || kodePoli}</span></span>
-                      <span>Dokter: <span className="text-foreground font-medium">{namaDokter || kodeDokter}</span></span>
-                    </div>
-                  </div>
-                )}
-              </div>
+              </>
             )}
           </div>
         </ScrollArea>
 
-        <SheetFooter className="border-t bg-muted/20 px-5 py-3 sm:justify-end gap-2">
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+        <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2 shrink-0">
+          <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
           <Button
+            variant="brand"
             size="sm"
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] px-3.5 text-xs"
             onClick={handleSubmitSPRI}
             disabled={loadingSubmit || !peserta || !tglRencanaKontrol || !kodePoli || !kodeDokter || entryMode === "search"}
           >

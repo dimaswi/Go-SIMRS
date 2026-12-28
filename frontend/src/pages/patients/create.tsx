@@ -734,16 +734,21 @@ export default function PatientCreate() {
                 handleSubmit();
               }}
             >
-              <div className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_label]:tracking-[0.01em] [&_input]:h-9 [&_input]:rounded-none [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_textarea]:rounded-none">
+              <div className="divide-y divide-[var(--line)]">
                 {/* Section: Identitas */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Data Identitas
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Data Identitas
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Identitas kependudukan utama pasien sesuai KTP / KK dan integrasi pengecekan kepesertaan BPJS.
+                    </p>
                   </div>
                   <div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div className="space-y-1">
-                        <Label htmlFor="nik" className="text-xs font-medium">
+                        <Label htmlFor="nik">
                           NIK
                         </Label>
                         <div className="flex items-stretch">
@@ -758,7 +763,7 @@ export default function PatientCreate() {
                                 nik: e.target.value.replace(/\D/g, ""),
                               })
                             }
-                            className="h-8 flex-1 text-sm rounded-r-none border-destructive"
+                            className="h-8 flex-1 font-mono text-xs rounded-l-[5px] rounded-r-none border-r-0"
                             tabIndex={1}
                           />
                           <Button
@@ -768,7 +773,7 @@ export default function PatientCreate() {
                             onClick={handleLookupBpjsByNik}
                             disabled={bpjsLoading || (formData.nik?.replace(/\D/g, "").length || 0) !== 16}
                             title="Cari data peserta BPJS berdasarkan NIK"
-                            className="h-8 w-8 shrink-0 rounded-l-none border-l-0 border-destructive"
+                            className="h-8 w-8 shrink-0 rounded-l-none rounded-r-[5px] bg-[var(--canvas)]"
                           >
                             {bpjsLoading ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1109,9 +1114,14 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Alamat KTP */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Alamat KTP
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Alamat KTP
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Alamat resmi sesuai Kartu Tanda Penduduk beserta wilayah administratif (Provinsi hingga Kelurahan).
+                    </p>
                   </div>
                   <div className="space-y-4">
                     <div className="space-y-1">
@@ -1249,10 +1259,15 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Alamat Domisili */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                      Alamat Domisili
+                <section className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                        Alamat Domisili
+                      </h2>
+                      <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                        Alamat tempat tinggal saat ini untuk keperluan korespondensi dan tindak lanjut medis.
+                      </p>
                     </div>
                     <div className="flex items-center space-x-2">
                       <Checkbox
@@ -1430,9 +1445,14 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Kontak */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Data Kontak
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Data Kontak
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Nomor telepon aktif, HP / WhatsApp, dan email pasien yang dapat dihubungi.
+                    </p>
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1512,9 +1532,14 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Keluarga */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Data Penanggung Jawab
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Data Penanggung Jawab
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Identitas keluarga atau penanggung jawab pasien untuk kontak darurat dan administrasi rawat inap.
+                    </p>
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1768,9 +1793,14 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Jaminan */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Data Jaminan / Pembayaran
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Data Jaminan / Pembayaran
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Jenis penjamin utama pasien (Umum, BPJS / JKN, atau Asuransi Swasta) beserta nomor kepesertaan.
+                    </p>
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1915,9 +1945,14 @@ export default function PatientCreate() {
                 </section>
 
                 {/* Section: Medis */}
-                <section className="p-4 sm:p-5 space-y-4">
-                  <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                    Riwayat Medis
+                <section className="p-5 space-y-4">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Riwayat Medis
+                    </h2>
+                    <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                      Catatan alergi obat/makanan, penyakit kronis, atau kondisi khusus sebagai peringatan klinis awal.
+                    </p>
                   </div>
                   <div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -2083,12 +2118,12 @@ export default function PatientCreate() {
                 </section>
               </div>
 
-              <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+              <div className="px-5 py-3.5 bg-[var(--canvas)] border-t border-[var(--line)] flex items-center justify-between gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => navigate("/patients")}
-                  className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+                  className="rounded-[5px] h-8 px-3.5 text-xs shadow-none"
                   tabIndex={-1}
                 >
                   Batal (ESC)
@@ -2096,8 +2131,9 @@ export default function PatientCreate() {
 
                 <Button
                   type="submit"
+                  variant="brand"
                   disabled={loading}
-                  className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
+                  className="rounded-[5px] h-8 px-4 text-xs shadow-none"
                   tabIndex={64}
                 >
                   {loading ? (

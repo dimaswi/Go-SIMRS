@@ -159,7 +159,7 @@ function SectionCard({
   titleClassName?: string;
 }) {
   return (
-    <Card className={cn("overflow-hidden shadow-sm", className)}>
+    <Card className={cn("overflow-hidden shadow-none border-[var(--line)] bg-[var(--canvas)]", className)}>
       <CardHeader className="px-4 py-3">
         <CardTitle className={cn("flex items-center gap-2 text-sm", titleClassName)}>
           {icon}
@@ -554,7 +554,7 @@ export function CheckInKontrolDrawer({
               )}
 
               {/* Info */}
-              <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+              <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-4 py-3 text-xs text-[var(--ink-2)]">
                 <p>
                   Antrean akan didaftarkan ke BPJS Antrian Online. Setelah berhasil, form SEP akan ditampilkan untuk membuat SEP dan melakukan check-in.
                 </p>
@@ -642,7 +642,7 @@ export function CheckInKontrolDrawer({
                 <DetailRow label="No. BPJS" value={kontrolInfo.patient.no_bpjs} mono />
               </SectionCard>
 
-              <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+              <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-4 py-3 text-xs text-[var(--ink-2)]">
                 <p>Antrean berhasil terdaftar. Lanjutkan untuk membuat SEP dan check-in pasien.</p>
               </div>
             </div>

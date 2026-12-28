@@ -142,7 +142,7 @@ export default function ICDCreatePage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
             <fieldset
               disabled={submitting}
-              className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs"
+              className="divide-y divide-[var(--line)]"
             >
               {/* Basic Information */}
               <section className="p-4 sm:p-5 space-y-4">

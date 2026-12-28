@@ -636,13 +636,13 @@ export function PhysicalExamForm({
     loadPhysicalExam();
   }, [visitId, useExternalData, externalData]);
 
-  const loadVitalSigns = async () => {
+  const loadVitalSigns = async (emitSaved = false) => {
     if (useExternalData || !visitId) return;
     try {
       const res = await medicalRecordsApi.getVitalSigns(visitId);
       const list = Array.isArray(res.data) ? res.data : [];
       setVitalSigns(list);
-      if (list.length > 0) {
+      if (emitSaved && list.length > 0) {
         emitMedicalRecordTabSaved("physical-exam", true);
       }
     } catch {
@@ -651,11 +651,19 @@ export function PhysicalExamForm({
   };
 
   useEffect(() => {
-    loadVitalSigns();
+    let ignoreSelfEvent = false;
+    const initialLoad = async () => {
+      ignoreSelfEvent = true;
+      await loadVitalSigns(true);
+      ignoreSelfEvent = false;
+    };
+    void initialLoad();
+
     const handleTabSaved = (event: Event) => {
-      const customEvent = event as CustomEvent<{ tabId?: string }>;
-      if (customEvent.detail?.tabId === "physical-exam") {
-        loadVitalSigns();
+      if (ignoreSelfEvent) return;
+      const customEvent = event as CustomEvent<{ tabId?: string; saved?: boolean }>;
+      if (customEvent.detail?.tabId === "physical-exam" && customEvent.detail?.saved !== false) {
+        void loadVitalSigns(false);
       }
     };
     window.addEventListener(MEDICAL_RECORD_TAB_SAVED_EVENT, handleTabSaved);

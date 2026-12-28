@@ -228,38 +228,34 @@ export default function ListSEPPage() {
       />
 
       <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-2xl p-0">
-          <DialogHeader>
-            <div className="border-b border-border bg-muted/20 px-4 py-4">
-              <DialogTitle>Filter List SEP</DialogTitle>
-              <DialogDescription className="mt-1">
-                Atur pencarian SEP, status klaim, jenis pelayanan, dan rentang tanggal dalam satu modal.
-              </DialogDescription>
-            </div>
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Filter List SEP
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Atur pencarian SEP, status klaim, jenis pelayanan, dan rentang tanggal.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-border">
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Pencarian</p>
-              </div>
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Pencarian</p>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
                 <Input
                   placeholder="Cari no. SEP, nama pasien, no. BPJS, no. RM..."
                   value={draftSearchTerm}
                   onChange={(e) => setDraftSearchTerm(e.target.value)}
-                  className="pl-9"
+                  className="h-8 pl-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                 />
               </div>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status SEP</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status SEP</p>
               <Select value={draftStatusFilter} onValueChange={setDraftStatusFilter}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue placeholder="Semua" />
                 </SelectTrigger>
                 <SelectContent>
@@ -270,12 +266,10 @@ export default function ListSEPPage() {
               </Select>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status Klaim</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status Klaim</p>
               <Select value={draftClaimFilter} onValueChange={setDraftClaimFilter}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue placeholder="Semua" />
                 </SelectTrigger>
                 <SelectContent>
@@ -286,12 +280,10 @@ export default function ListSEPPage() {
               </Select>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Jenis Pelayanan</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Jenis Pelayanan</p>
               <Select value={draftJnsPelayananFilter} onValueChange={setDraftJnsPelayananFilter}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue placeholder="Semua" />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,28 +294,26 @@ export default function ListSEPPage() {
               </Select>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Tanggal SEP</p>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <p className="pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tanggal SEP</p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Dari</Label>
-                  <Input type="date" className="h-9" value={draftTglFrom} onChange={(e) => setDraftTglFrom(e.target.value)} />
+                  <Label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Dari</Label>
+                  <Input type="date" className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs" value={draftTglFrom} onChange={(e) => setDraftTglFrom(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Sampai</Label>
-                  <Input type="date" className="h-9" value={draftTglTo} onChange={(e) => setDraftTglTo(e.target.value)} />
+                  <Label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Sampai</Label>
+                  <Input type="date" className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs" value={draftTglTo} onChange={(e) => setDraftTglTo(e.target.value)} />
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
               onClick={() => {
                 setDraftSearchTerm('');
                 setDraftStatusFilter('all');
@@ -333,27 +323,30 @@ export default function ListSEPPage() {
                 setDraftTglTo('');
               }}
             >
-              Reset
+              Reset Filter
             </Button>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setFilterDialogOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                setSearchTerm(draftSearchTerm);
-                setStatusFilter(draftStatusFilter);
-                setClaimFilter(draftClaimFilter);
-                setJnsPelayananFilter(draftJnsPelayananFilter);
-                setTglFrom(draftTglFrom);
-                setTglTo(draftTglTo);
-                setPage(1);
-                setFilterDialogOpen(false);
-              }}
-            >
-              Terapkan
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setFilterDialogOpen(false)}>
+                Batal
+              </Button>
+              <Button
+                variant="brand"
+                size="sm"
+                className="h-8 rounded-[5px] px-3.5 text-xs"
+                onClick={() => {
+                  setSearchTerm(draftSearchTerm);
+                  setStatusFilter(draftStatusFilter);
+                  setClaimFilter(draftClaimFilter);
+                  setJnsPelayananFilter(draftJnsPelayananFilter);
+                  setTglFrom(draftTglFrom);
+                  setTglTo(draftTglTo);
+                  setPage(1);
+                  setFilterDialogOpen(false);
+                }}
+              >
+                Terapkan
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

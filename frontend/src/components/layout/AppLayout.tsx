@@ -33,9 +33,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <BreadcrumbProvider>
       <SidebarProvider open={open} onOpenChange={handleOpenChange}>
         <AppSidebar />
-        <SidebarInset className="overflow-x-hidden flex flex-col min-h-screen bg-background">
+        <SidebarInset className="flex flex-col h-svh overflow-hidden bg-[var(--subtle)] min-w-0">
           <AppHeader />
-          <div id="app-main-scroll-container" className="flex flex-col flex-1 overflow-y-auto bg-white dark:bg-neutral-950">
+          <div id="app-main-scroll-container" className="flex flex-col flex-1 min-h-0 overflow-y-auto bg-[var(--subtle)] min-w-0">
             {children}
           </div>
         </SidebarInset>

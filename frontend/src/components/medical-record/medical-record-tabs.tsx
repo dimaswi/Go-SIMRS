@@ -1161,12 +1161,12 @@ export function MedicalRecordTabs({
 
   // Horizontal layout
   return (
-    <div className="mr-tabs mr-tabs-horizontal relative rounded-xl bg-background shadow-sm ring-1 ring-border">
+    <div className="mr-tabs mr-tabs-horizontal relative rounded-[6px] bg-[var(--canvas)] border border-[var(--line)]">
       {canScrollLeft && (
         <div className="absolute left-0 top-0 z-10 flex h-full items-center bg-gradient-to-r from-background via-background/80 to-transparent pr-6">
           <button
             onClick={() => handleScrollTabs("left")}
-            className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-md transition-all hover:bg-muted hover:text-foreground"
+            className="ml-1 flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -1259,7 +1259,7 @@ export function MedicalRecordTabs({
         <div className="absolute right-0 top-0 z-10 flex h-full items-center bg-gradient-to-l from-background via-background/80 to-transparent pl-6">
           <button
             onClick={() => handleScrollTabs("right")}
-            className="mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-md transition-all hover:bg-muted hover:text-foreground"
+            className="mr-1 flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

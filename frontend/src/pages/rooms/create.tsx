@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { roomsApi, masterDataApi, employeesApi, type MasterData, type Employee, type RoomTariffRequest } from "@/lib/api";
-import { bpjsApi } from "@/lib/api/bpjs";
 import { useToast } from "@/hooks/use-toast";
 import { Building2 } from "lucide-react";
 import { setPageTitle } from "@/lib/page-title";
@@ -61,9 +60,6 @@ export default function RoomCreate() {
         }));
         setFormData(prev => ({ ...prev, tariffs: initialTariffs }));
       }
-      try {
-        await bpjsApi.aplicareGetRefKelas();
-      } catch { /* silent - not critical */ }
     } catch (error) {
       console.error("Failed to load data:", error);
     } finally {

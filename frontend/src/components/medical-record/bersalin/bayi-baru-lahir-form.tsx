@@ -44,7 +44,7 @@ export function BayiBaruLahirBersalin({ formData, onChange, isReadOnly }: BayiBa
 
   return (
     <section className="px-4 sm:px-5 py-4 space-y-4">
-      <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+      <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
         Catatan Klinis Bayi Baru Lahir
       </div>
 

@@ -1194,7 +1194,7 @@ export default function RMCasemixPage() {
       </AlertDialog>
 
       <Sheet open={printDrawerOpen} onOpenChange={handlePrintDrawerOpenChange}>
-        <SheetContent side="right" className="w-screen max-w-[100vw] p-0 sm:w-[80vw] sm:max-w-[80vw]">
+        <SheetContent side="right" className="w-full p-0 gap-0 flex flex-col sm:max-w-4xl">
           <SheetHeader className="border-b bg-muted/30 px-4 py-3">
             <SheetTitle className="flex items-center gap-2 text-base">
               <Printer className="h-4 w-4" />

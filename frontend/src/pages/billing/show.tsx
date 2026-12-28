@@ -1959,20 +1959,20 @@ export default function BillingShow() {
 
       {/* ===== KUNJUNGAN DRAWER ===== */}
       <Sheet open={visitsDialogOpen} onOpenChange={setVisitsDialogOpen}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-6 py-2.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
-              <div className="space-y-0.5 text-left">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-3xl">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
+            <SheetHeader className="flex flex-row items-center gap-3 pr-8 space-y-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Stethoscope className="size-4" />
+              </div>
+              <div className="min-w-0 space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
-                  <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
-                    <Stethoscope className="h-4 w-4 text-muted-foreground" />
-                    Riwayat Kunjungan
-                  </SheetTitle>
-                  <Badge variant="outline" className="h-5 text-[10px]">
+                  <SheetTitle>Riwayat Kunjungan</SheetTitle>
+                  <Badge variant="secondary">
                     {(allVisits.length === 0 && visit ? 1 : allVisits.length)} Kunjungan
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">
                   {patient?.nama_lengkap || '-'} • {patient?.no_rm || '-'}
                   {billing?.billing_number ? ` • ${billing.billing_number}` : ''}
                 </p>
@@ -1980,7 +1980,7 @@ export default function BillingShow() {
             </SheetHeader>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-3">
+          <div className="flex-1 overflow-y-auto p-5 bg-[var(--subtle)]">
             <DataTable
               columns={visitsColumns}
               data={allVisits.length <= 1 ? (allVisits.length === 0 && visit ? [visit] : allVisits) : allVisits}
@@ -1989,25 +1989,31 @@ export default function BillingShow() {
               hideRowCount
             />
           </div>
+
+          <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setVisitsDialogOpen(false)}>
+              Tutup
+            </Button>
+          </div>
         </SheetContent>
       </Sheet>
 
       {/* ===== RIWAYAT PEMBAYARAN DRAWER ===== */}
       <Sheet open={paymentHistoryDialogOpen} onOpenChange={setPaymentHistoryDialogOpen}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <div className="flex flex-col border-b px-6 py-2.5">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
-              <div className="space-y-0.5 text-left">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-3xl">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
+            <SheetHeader className="flex flex-row items-center gap-3 pr-8 space-y-0">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Clock className="size-4" />
+              </div>
+              <div className="min-w-0 space-y-0.5 text-left">
                 <div className="flex items-center gap-2">
-                  <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    Riwayat Pembayaran
-                  </SheetTitle>
-                  <Badge variant="outline" className="h-5 text-[10px]">
+                  <SheetTitle>Riwayat Pembayaran</SheetTitle>
+                  <Badge variant="secondary">
                     {payments.length} Transaksi
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">
                   {patient?.nama_lengkap || '-'} • {patient?.no_rm || '-'}
                   {billing?.billing_number ? ` • ${billing.billing_number}` : ''}
                 </p>
@@ -2015,12 +2021,12 @@ export default function BillingShow() {
             </SheetHeader>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-3">
+          <div className="flex-1 overflow-y-auto p-5 bg-[var(--subtle)]">
             {payments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <Banknote className="h-8 w-8 text-muted-foreground/40 mb-2" />
-                <p className="text-xs font-medium text-foreground">Belum ada transaksi</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
+              <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] flex flex-col items-center justify-center py-12 text-center">
+                <Banknote className="h-8 w-8 text-[var(--ink-3)]/50 mb-2" />
+                <p className="text-xs font-semibold text-[var(--ink)]">Belum ada transaksi</p>
+                <p className="text-[11.5px] text-[var(--ink-3)] mt-0.5">
                   Tagihan ini belum memiliki riwayat pembayaran.
                 </p>
               </div>
@@ -2033,6 +2039,12 @@ export default function BillingShow() {
                 hideRowCount
               />
             )}
+          </div>
+
+          <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setPaymentHistoryDialogOpen(false)}>
+              Tutup
+            </Button>
           </div>
         </SheetContent>
       </Sheet>

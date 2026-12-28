@@ -469,7 +469,7 @@ export default function AplicarePage() {
                   return (
                     <div
                       key={`${item.koderuang}-${item.kodekelas}`}
-                      className="relative flex flex-col bg-white dark:bg-neutral-950 text-card-foreground overflow-hidden"
+                      className="relative flex flex-col bg-[var(--canvas)] text-[var(--ink)] overflow-hidden"
                     >
                       {/* Ticket Header */}
                       <div className="flex items-start justify-between p-4 bg-neutral-50/70 dark:bg-neutral-900/40 border-b border-neutral-200 dark:border-neutral-800">

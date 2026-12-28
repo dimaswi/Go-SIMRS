@@ -172,18 +172,18 @@ export default function PatientsPage() {
 
   const inlineFilterFields = showFilters ? (
     <>
-      <span className="hidden sm:block h-5 w-px bg-neutral-200 dark:bg-neutral-800 mx-0.5 shrink-0" />
+      <span className="hidden sm:block h-5 w-px bg-[var(--line)] mx-0.5 shrink-0" />
       <Input
         id="master-filter-address"
         placeholder="Alamat (RT/RW, desa, kec, kab/kota, prov)..."
         value={filters.address}
         onChange={(e) => setFilters((prev) => ({ ...prev, address: e.target.value }))}
         onKeyDown={handleFilterKeyDown}
-        className="h-8 flex-[2] min-w-[200px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+        className="h-8 flex-[2] min-w-[200px] rounded-[5px] border-[var(--line)] bg-[var(--canvas)] text-xs shadow-none"
       />
       <div className="relative flex-1 min-w-[150px]">
         {!birthDateFocused && !filters.birthDate && (
-          <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+          <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
         )}
         <Input
           id="master-filter-birthdate"
@@ -195,7 +195,7 @@ export default function PatientsPage() {
           onBlur={() => setBirthDateFocused(false)}
           onChange={(e) => setFilters((prev) => ({ ...prev, birthDate: e.target.value }))}
           onKeyDown={handleFilterKeyDown}
-          className={`h-8 w-full rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none ${
+          className={`h-8 w-full rounded-[5px] border-[var(--line)] bg-[var(--canvas)] text-xs shadow-none ${
             !birthDateFocused && !filters.birthDate ? 'pl-8' : ''
           }`}
         />
@@ -206,7 +206,7 @@ export default function PatientsPage() {
         value={filters.parentName}
         onChange={(e) => setFilters((prev) => ({ ...prev, parentName: e.target.value }))}
         onKeyDown={handleFilterKeyDown}
-        className="h-8 flex-1 min-w-[150px] rounded-none border-neutral-200 dark:border-neutral-800 bg-background text-xs shadow-none"
+        className="h-8 flex-1 min-w-[150px] rounded-[5px] border-[var(--line)] bg-[var(--canvas)] text-xs shadow-none"
       />
     </>
   ) : undefined;
@@ -215,9 +215,10 @@ export default function PatientsPage() {
     <div className="flex items-center gap-1.5">
       <Button
         type="button"
+        variant="brand"
         size="sm"
         onClick={handleApplyFilters}
-        className="h-8 rounded-none text-xs px-3 shadow-none"
+        className="h-8 rounded-[5px] text-xs px-3 shadow-none"
       >
         Terapkan
       </Button>
@@ -226,7 +227,7 @@ export default function PatientsPage() {
         variant="outline"
         size="sm"
         onClick={handleResetFilters}
-        className="h-8 rounded-none text-xs px-2.5 bg-background shadow-none"
+        className="h-8 rounded-[5px] text-xs px-2.5 bg-[var(--canvas)] shadow-none"
       >
         Reset
       </Button>
@@ -244,15 +245,17 @@ export default function PatientsPage() {
           <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant={showFilters || hasActiveFilters ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={() => setShowFilters((prev) => !prev)}
-              className="rounded-none h-8 px-3 text-xs font-semibold shadow-none"
+              className={`rounded-[5px] h-8 px-3 text-xs font-medium shadow-none ${
+                showFilters || hasActiveFilters ? 'border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)]' : ''
+              }`}
             >
               <Filter className="h-3.5 w-3.5 mr-1.5" />
               Filter
               {hasActiveFilters && (
-                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-none bg-background px-1 text-[10px] font-bold text-foreground">
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[4px] bg-[var(--wa)] px-1 font-mono text-[10px] font-bold text-white">
                   {activeFilterCount}
                 </span>
               )}
@@ -268,7 +271,7 @@ export default function PatientsPage() {
                 variant="ghost"
                 size="sm"
                 onClick={handleResetFilters}
-                className="rounded-none h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                className="rounded-[5px] h-8 px-2 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
                 title="Reset semua filter"
               >
                 <X className="h-3.5 w-3.5 mr-1" />
@@ -277,9 +280,10 @@ export default function PatientsPage() {
             )}
             {hasPermission('patients.create') && (
               <Button
+                variant="brand"
                 onClick={() => navigate('/patients/create')}
                 size="sm"
-                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+                className="rounded-[5px] h-8 px-3 text-xs font-medium gap-1.5 shadow-none"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Registrasi Pasien

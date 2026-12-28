@@ -7,7 +7,25 @@ export default {
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+  			heading: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+  			mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', 'monospace'],
+  		},
   		colors: {
+  			canvas: 'var(--canvas)',
+  			rail: 'var(--rail)',
+  			subtle: 'var(--subtle)',
+  			line: 'var(--line)',
+  			'line-strong': 'var(--line-strong)',
+  			ink: 'var(--ink)',
+  			'ink-2': 'var(--ink-2)',
+  			'ink-3': 'var(--ink-3)',
+  			brand: {
+  				DEFAULT: 'var(--wa)',
+  				hover: 'var(--wa-hover)',
+  				tint: 'var(--wa-tint)',
+  			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
@@ -61,8 +79,8 @@ export default {
   		},
   		borderRadius: {
   			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			md: 'calc(var(--radius) - 1px)',
+  			sm: 'calc(var(--radius) - 2px)'
   		},
   		keyframes: {
   			'accordion-down': {

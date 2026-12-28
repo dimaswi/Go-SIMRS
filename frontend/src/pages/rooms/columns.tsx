@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Eye, Pencil, Trash2, BedDouble, Calendar, ArrowUpDown, ListOrdered, Monitor } from "lucide-react";
+import { Eye, Pencil, Trash2, BedDouble, ArrowUpDown, ListOrdered, Monitor } from "lucide-react";
 import type { Room } from "@/lib/api";
 
 interface ColumnOptions {
@@ -27,7 +27,6 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
     hasViewPermission,
     hasEditPermission,
     hasDeletePermission,
-    isAplicareMapped,
     getMasterDataName,
   } = options;
 
@@ -46,7 +45,7 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
         </Button>
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("code")}</span>
+        <span className="font-mono text-xs text-[var(--ink-2)]">{row.getValue("code")}</span>
       ),
     },
     {
@@ -62,14 +61,18 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
-      cell: ({ row }) => (
-        <button
-          onClick={() => onView(row.original.id)}
-          className="text-left hover:underline text-primary font-medium"
-        >
-          {row.getValue("name")}
-        </button>
-      ),
+      cell: ({ row }) => {
+        const roomTypeLabel = getMasterDataName('room_type', row.original.room_type);
+        return (
+          <button
+            onClick={() => onView(row.original.id)}
+            className="text-left hover:underline text-[var(--ink)] font-medium truncate max-w-[180px] block"
+            title={`${row.getValue("name")} · ${roomTypeLabel}`}
+          >
+            {row.getValue("name")}
+          </button>
+        );
+      },
     },
     {
       accessorKey: "service_type",
@@ -80,7 +83,7 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           className="h-8 p-0 hover:bg-transparent"
         >
-          Jenis Layanan
+          Layanan
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
@@ -94,21 +97,6 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
       },
     },
     {
-      accessorKey: "room_type",
-      sortDescFirst: false,
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          className="h-8 p-0 hover:bg-transparent"
-        >
-          Tipe Ruangan
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
-      ),
-      cell: ({ row }) => getMasterDataName('room_type', row.getValue("room_type")),
-    },
-    {
       accessorKey: "room_class",
       sortDescFirst: false,
       header: ({ column }) => (
@@ -117,63 +105,28 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           className="h-8 p-0 hover:bg-transparent"
         >
-          Kelas
+          Kelas / Bed
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
       cell: ({ row }) => {
         const roomClass = row.original.room_class;
-        if (!roomClass) return <span className="text-muted-foreground">-</span>;
-        return (
-          <Badge variant="outline">
-            {getMasterDataName('room_class', roomClass)}
-          </Badge>
-        );
-      },
-    },
-    {
-      accessorKey: "units",
-      header: "Kamar / Bed",
-      cell: ({ row }) => {
-        if (!row.original.has_bed) {
-          return <span className="text-muted-foreground">-</span>;
-        }
-        const units = row.original.units || [];
+        const hasBed = row.original.has_bed;
         const totalBeds = row.original.total_beds || 0;
         const availableBeds = row.original.available_beds || 0;
+        if (!roomClass && !hasBed) return <span className="text-[var(--ink-3)]">-</span>;
         return (
-          <div className="flex items-center gap-1.5">
-            <BedDouble className="h-4 w-4 text-muted-foreground" />
-            <span>{units.length} kamar / {availableBeds}/{totalBeds} bed</span>
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "features",
-      header: "Fitur",
-      cell: ({ row }) => {
-        const hasBed = row.original.has_bed;
-        const hasSchedule = row.original.has_schedule;
-        const isMappedAplicare = isAplicareMapped(row.original);
-        return (
-          <div className="flex items-center gap-1">
+          <div className="inline-flex items-center gap-1.5">
+            {roomClass && (
+              <Badge variant="outline">
+                {getMasterDataName('room_class', roomClass)}
+              </Badge>
+            )}
             {hasBed && (
-              <Badge variant="outline" className="text-xs">
-                <BedDouble className="h-3 w-3 mr-1" />
-                Bed
-              </Badge>
-            )}
-            {hasSchedule && (
-              <Badge variant="outline" className="text-xs">
-                <Calendar className="h-3 w-3 mr-1" />
-                Jadwal
-              </Badge>
-            )}
-            {isMappedAplicare && (
-              <Badge className="text-xs bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950/30 dark:text-sky-400">
-                Aplicare Aktif
-              </Badge>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-2)]">
+                <BedDouble className="h-3 w-3 text-[var(--ink-3)]" />
+                {availableBeds}/{totalBeds}
+              </span>
             )}
           </div>
         );
@@ -194,8 +147,12 @@ export function createRoomColumns(options: ColumnOptions): ColumnDef<Room>[] {
       ),
       cell: ({ row }) => {
         const pic = row.original.pic_employee;
-        if (!pic) return <span className="text-muted-foreground">-</span>;
-        return <span>{pic.nama_lengkap}</span>;
+        if (!pic) return <span className="text-[var(--ink-3)]">-</span>;
+        return (
+          <span className="block max-w-[170px] truncate text-xs text-[var(--ink)]" title={pic.nama_lengkap}>
+            {pic.nama_lengkap}
+          </span>
+        );
       },
     },
     {

@@ -14,7 +14,6 @@ import {
   Banknote,
   Shield,
   Heart,
-  CalendarDays,
   RefreshCw,
   Volume2,
   Monitor,
@@ -265,24 +264,23 @@ export default function BillingIndex() {
   const getBillingStatusStyle = (registration: BillableRegistration) => {
     if (!registration.has_billing) {
       if (registration.status === 'completed' || registration.status === 'discharged') {
-        return { label: 'Perlu Tagihan', variant: 'outline' as const, className: 'border-amber-500 text-amber-600 bg-amber-50' };
+        return { label: 'Perlu Tagihan', variant: 'warning' as const, className: '' };
       }
 
-      // Even if not completed, it can be billed now
-      return { label: 'Belum Selesai (Bisa Ditagih)', variant: 'outline' as const, className: 'border-amber-500 text-amber-600 bg-amber-50 opacity-80' };
+      return { label: 'Bisa Ditagih', variant: 'warning' as const, className: '' };
     }
 
     switch (registration.billing_status) {
       case 'draft':
         return { label: 'Draft', variant: 'secondary' as const, className: '' };
       case 'pending':
-        return { label: 'Menunggu Bayar', variant: 'outline' as const, className: 'border-yellow-500 text-yellow-600 bg-yellow-50' };
+        return { label: 'Menunggu Bayar', variant: 'warning' as const, className: '' };
       case 'partial':
-        return { label: 'Bayar Sebagian', variant: 'outline' as const, className: 'border-blue-500 text-blue-600 bg-blue-50' };
+        return { label: 'Sebagian', variant: 'info' as const, className: '' };
       case 'paid':
-        return { label: 'Lunas', variant: 'default' as const, className: 'bg-green-600 hover:bg-green-600' };
+        return { label: 'Lunas', variant: 'success' as const, className: '' };
       case 'cancelled':
-        return { label: 'Dibatalkan', variant: 'destructive' as const, className: '' };
+        return { label: 'Batal', variant: 'destructive' as const, className: '' };
       default:
         return { label: registration.billing_status || '', variant: 'secondary' as const, className: '' };
     }
@@ -296,10 +294,10 @@ export default function BillingIndex() {
       cell: ({ row }) => {
         const queueNum = row.original.queue_number || row.original.queue?.queue_number;
         if (!queueNum) {
-          return <span className="text-xs font-mono text-muted-foreground">-</span>;
+          return <span className="text-xs font-mono text-[var(--ink-3)]">-</span>;
         }
         return (
-          <Badge variant="outline" className="rounded-none font-mono text-sm font-bold px-2.5 py-0.5 border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900">
+          <Badge variant="outline" className="font-mono font-bold">
             {queueNum}
           </Badge>
         );
@@ -317,23 +315,14 @@ export default function BillingIndex() {
       header: 'Pasien',
       cell: ({ row }) => {
         const registration = row.original;
+        const name = registration.patient?.nama_lengkap || 'Pasien tanpa nama';
+        const rm = registration.patient?.no_rm || '-';
+        const tooltip = [name, `RM ${rm}`, registration.registration_number, registration.billing_number].filter(Boolean).join(' · ');
 
         return (
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-foreground">
-                {registration.patient?.nama_lengkap || 'Pasien tanpa nama'}
-              </span>
-              <Badge variant="outline" className="font-mono text-[11px]">
-                {registration.patient?.no_rm || '-'}
-              </Badge>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-mono">{registration.registration_number}</span>
-              {registration.billing_number && (
-                <span className="font-mono">{registration.billing_number}</span>
-              )}
-            </div>
+          <div className="inline-flex items-center gap-1.5 max-w-[230px]" title={tooltip}>
+            <span className="font-medium text-[var(--ink)] truncate">{name}</span>
+            <span className="font-mono text-[11px] text-[var(--ink-3)] shrink-0">{rm}</span>
           </div>
         );
       },
@@ -349,29 +338,25 @@ export default function BillingIndex() {
       cell: ({ row }) => {
         const registration = row.original;
         const visitLabel = visitTypeLabels[registration.main_visit_type || registration.registration_type] || registration.main_visit_type || registration.registration_type || '-';
+        const roomName = registration.main_room_name || visitLabel;
+        const dateStr = formatSmartDate(registration.registration_date || registration.created_at || registration.CreatedAt);
 
         return (
-          <div className="space-y-1 text-sm">
-            <div className="font-medium text-foreground">{visitLabel}</div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              {registration.main_room_name && <span>{registration.main_room_name}</span>}
-              <span className="inline-flex items-center gap-1">
-                <CalendarDays className="h-3.5 w-3.5" />
-                {formatSmartDate(registration.registration_date || registration.created_at || registration.CreatedAt)}
-              </span>
-            </div>
+          <div className="inline-flex items-center gap-1.5 max-w-[220px]" title={`${visitLabel} · ${roomName} · ${dateStr}`}>
+            <span className="font-medium text-[var(--ink)] truncate">{roomName}</span>
+            <span className="font-mono text-[11px] text-[var(--ink-3)] shrink-0">{dateStr}</span>
           </div>
         );
       },
     },
     {
       accessorKey: 'payment_method',
-      header: 'Pembayaran',
+      header: 'Bayar',
       cell: ({ row }) => {
         const registration = row.original;
 
         return (
-          <Badge variant="outline" className="inline-flex gap-1 text-xs">
+          <Badge variant="outline" className="inline-flex gap-1">
             <PaymentMethodIcon method={registration.payment_method} />
             {paymentMethodLabel(registration.payment_method)}
           </Badge>
@@ -383,16 +368,15 @@ export default function BillingIndex() {
       header: 'Total',
       cell: ({ row }) => {
         const registration = row.original;
+        const hasRemaining = Boolean(registration.has_billing && (registration.remaining_amount || 0) > 0);
 
         return (
-          <div className="text-sm">
-            <div className="font-medium tabular-nums text-foreground">
-              {formatCurrency(registration.total_amount)}
-            </div>
-            {!!registration.has_billing && (registration.remaining_amount || 0) > 0 && (
-              <div className="text-xs font-mono text-red-500">
-                Sisa {formatCurrency(registration.remaining_amount)}
-              </div>
+          <div className="inline-flex items-center gap-1.5 font-mono tabular-nums" title={hasRemaining ? `Sisa ${formatCurrency(registration.remaining_amount)}` : undefined}>
+            <span className="font-medium text-[var(--ink)]">{formatCurrency(registration.total_amount)}</span>
+            {hasRemaining && (
+              <span className="text-[11px] text-[var(--danger)]">
+                (-{formatCurrency(registration.remaining_amount)})
+              </span>
             )}
           </div>
         );
@@ -406,7 +390,7 @@ export default function BillingIndex() {
         const statusStyle = getBillingStatusStyle(row.original);
 
         return (
-          <Badge variant={statusStyle.variant} className={`whitespace-nowrap text-xs ${statusStyle.className}`}>
+          <Badge variant={statusStyle.variant} className={statusStyle.className}>
             {statusStyle.label}
           </Badge>
         );
@@ -427,31 +411,30 @@ export default function BillingIndex() {
         const isCalling = Boolean(regId && callingRegId === regId);
 
         return (
-          <div className="flex items-center gap-1">
+          <div className="inline-flex items-center gap-1">
             {canCall && (
               <Button
                 variant={registration.cashier_called_at ? 'outline' : 'default'}
-                size="sm"
-                className="h-8 rounded-none text-xs"
+                size="xs"
                 onClick={() => handleCallCashier(registration)}
                 disabled={isCalling}
                 title={registration.cashier_called_at ? 'Panggil ulang ke Kasir' : 'Panggil pasien ke Kasir'}
               >
                 {isCalling ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="size-3 animate-spin" />
                 ) : (
-                  <Volume2 className="mr-1 h-3.5 w-3.5" />
+                  <Volume2 className="size-3" />
                 )}
                 {registration.cashier_called_at ? 'Ulang' : 'Panggil'}
               </Button>
             )}
             {detailPath ? (
-              <Button variant="ghost" size="sm" className="h-8 rounded-none text-xs" onClick={() => navigate(detailPath)}>
+              <Button variant="outline" size="xs" onClick={() => navigate(detailPath)}>
                 Buka
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                <ArrowRight className="size-3" />
               </Button>
             ) : (
-              <span className="text-xs text-muted-foreground">Tidak tersedia</span>
+              <span className="text-xs text-[var(--ink-3)]">-</span>
             )}
           </div>
         );

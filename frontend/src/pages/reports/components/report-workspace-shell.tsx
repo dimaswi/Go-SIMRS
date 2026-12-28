@@ -179,7 +179,7 @@ export function ReportWorkspaceShell({
               ) : null}
 
               {quickOpen ? (
-                <div className="absolute right-0 top-full z-40 mt-1 w-full min-w-[290px] max-h-[360px] overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg">
+                <div className="absolute right-0 top-full z-40 mt-1 w-full min-w-[290px] max-h-[360px] overflow-y-auto rounded-[6px] border border-[var(--line-strong)] bg-[var(--canvas)] p-1 shadow-[0_8px_24px_rgba(24,23,21,0.12)]">
                   {quickMatches.length === 0 ? (
                     <div className="px-3 py-6 text-center text-xs text-muted-foreground">
                       Laporan tidak ditemukan.

@@ -722,62 +722,56 @@ export function MedicalRecordPrintSelect({
             )}
           </Button>
         </SheetTrigger>
-        <SheetContent side="right" className="w-screen max-w-[100vw] p-0 sm:w-[80vw] sm:max-w-[80vw]">
-          <SheetHeader className="border-b bg-muted/30 px-3 py-3 sm:px-5 sm:py-4">
-            <div className="pr-8">
-              <SheetTitle className="flex items-center gap-2 text-base">
-                <Printer className="h-4 w-4" />
-                Registry Cetak MR.0 - MR.50
-              </SheetTitle>
-              <SheetDescription className="mt-1 text-xs">
-                Semua nomor MR ditampilkan dalam satu daftar. Cetakan yang sudah ada tetap memakai style dokumen yang sekarang.
-              </SheetDescription>
+        <SheetContent side="right" className="w-full p-0 gap-0 flex flex-col sm:max-w-4xl">
+          <SheetHeader className="px-5 py-3.5 pr-12 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Printer className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle>Registry Cetak MR.0 - MR.50</SheetTitle>
+                <SheetDescription className="mt-0.5">
+                  Daftar dokumen rekam medis siap cetak &amp; tanda tangan digital.
+                </SheetDescription>
+              </div>
             </div>
           </SheetHeader>
 
-          <ScrollArea className="h-[calc(100vh-120px)] sm:h-[calc(100vh-90px)]">
-            <div className="p-3 sm:p-4">
-              <div className="overflow-hidden rounded-xl border bg-background">
-                <div className="border-b bg-muted/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold">Daftar Master MR</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Setiap nomor MR dipetakan ke fungsi sendiri. Baris yang siap cetak tetap memanggil endpoint dan layout lama.
-                    </p>
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="p-4 sm:p-5">
+              <div className="overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+                <div className="border-b border-[var(--line)] bg-[var(--subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-3)]" />
+                    <Input
+                      type="search"
+                      placeholder="Cari MR.x atau Nama Form..."
+                      className="h-8 pl-8 text-xs"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                   </div>
-                  <div className="relative max-w-sm w-full sm:w-64 shrink-0 flex flex-col gap-2">
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="search"
-                        placeholder="Cari MR.x atau Nama Form..."
-                        className="h-8 pl-8 text-xs bg-background"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                      />
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Checkbox 
-                        id="showAvailableOnly" 
-                        checked={showAvailableOnly} 
-                        onCheckedChange={(checked) => setShowAvailableOnly(checked as boolean)} 
-                      />
-                      <Label htmlFor="showAvailableOnly" className="text-xs font-normal cursor-pointer text-muted-foreground">
-                        Hanya tampilkan yang bisa dicetak
-                      </Label>
-                    </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showAvailableOnly"
+                      checked={showAvailableOnly}
+                      onCheckedChange={(checked) => setShowAvailableOnly(checked as boolean)}
+                    />
+                    <Label htmlFor="showAvailableOnly" className="text-xs font-normal cursor-pointer text-[var(--ink-2)]">
+                      Hanya tampilkan yang bisa dicetak
+                    </Label>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <Table className="min-w-[980px]">
+                  <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[10%] px-4 text-xs">Kode MR</TableHead>
-                        <TableHead className="w-[34%] text-xs">Dokumen</TableHead>
-                        <TableHead className="w-[12%] text-xs">Kategori</TableHead>
-                        <TableHead className="w-[14%] text-xs">Status</TableHead>
-                        <TableHead className="w-[12%] text-xs">Tanda Tangan</TableHead>
-                        <TableHead className="w-[18%] px-4 text-right text-xs">Aksi</TableHead>
+                        <TableHead className="w-[84px]">Kode MR</TableHead>
+                        <TableHead>Dokumen</TableHead>
+                        <TableHead className="w-[100px]">Kategori</TableHead>
+                        <TableHead className="w-[100px]">Status</TableHead>
+                        <TableHead className="w-[105px]">TTD</TableHead>
+                        <TableHead className="w-[155px] text-right">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -800,50 +794,51 @@ export function MedicalRecordPrintSelect({
                             : false;
 
                           return (
-                            <TableRow key={option.key} className={isSubRow ? "bg-muted/10 border-l-2 border-l-primary/30" : ""}>
-                              <TableCell className={cn("px-4 py-3 align-top", isSubRow && "pl-8 text-muted-foreground")}>
-                                {!isSubRow && <span className="font-medium">{option.mrCode}</span>}
+                            <TableRow key={option.key} className={isSubRow ? "bg-[var(--subtle)] border-l-2 border-l-[var(--wa)]" : ""}>
+                              <TableCell className={cn("font-mono font-semibold text-xs", isSubRow && "pl-7 text-[var(--ink-3)]")}>
+                                {!isSubRow && <span>{option.mrCode}</span>}
                               </TableCell>
-                              <TableCell className="py-3 align-top">
-                                <div className="min-w-0">
-                                  <p className={cn("text-sm", isSubRow ? "font-normal" : "font-medium")}>{option.title}</p>
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground">{option.description}</p>
-                                </div>
+                              <TableCell>
+                                <span
+                                  className={cn("block max-w-[260px] truncate text-xs text-[var(--ink)]", isSubRow ? "font-normal" : "font-medium")}
+                                  title={`${option.title}${option.description ? ` — ${option.description}` : ""}`}
+                                >
+                                  {option.title}
+                                </span>
                               </TableCell>
-                              <TableCell className="py-3 align-top">
+                              <TableCell>
                                 <Badge variant="outline" className={cn("text-[10px]", getCategoryBadgeClass(option.category))}>
                                   {option.category}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="py-3 align-top">
+                              <TableCell>
                                 <Badge variant="outline" className={cn("text-[10px]", getStatusBadgeClass(option.status))}>
                                   {getStatusLabel(option.status)}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="py-3 align-top">
+                              <TableCell>
                                 {option.documentType && option.documentId ? (
                                   isSigned ? (
-                                    <Badge className="gap-1 bg-green-600 hover:bg-green-600">
+                                    <Badge variant="success" className="gap-1">
                                       <ShieldCheck className="h-3 w-3" />
-                                      Signed {Math.min(signProgress.signed, signProgress.required)}/{signProgress.required}
+                                      {Math.min(signProgress.signed, signProgress.required)}/{signProgress.required}
                                     </Badge>
                                   ) : (
-                                    <Badge variant="outline" className="gap-1 text-muted-foreground">
+                                    <Badge variant="outline" className="gap-1">
                                       <ShieldX className="h-3 w-3" />
-                                      Belum {signProgress.signed}/{signProgress.required}
+                                      {signProgress.signed}/{signProgress.required}
                                     </Badge>
                                   )
                                 ) : (
-                                  <span className="text-xs text-muted-foreground">N/A</span>
+                                  <span className="text-xs font-mono text-[var(--ink-3)]">-</span>
                                 )}
                               </TableCell>
-                              <TableCell className="px-4 py-3 align-top">
-                                <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
+                              <TableCell className="text-right">
+                                <div className="inline-flex items-center justify-end gap-1">
                                   {option.documentType && option.documentId && !isSigned && canSign && (!slotLeftSigned || !slotRightSigned) && (
                                     <Button
                                       variant="outline"
-                                      size="sm"
-                                      className="h-8 px-2 text-xs"
+                                      size="xs"
                                       onClick={() =>
                                         handleSignDocument(
                                           option.documentType!,
@@ -853,7 +848,7 @@ export function MedicalRecordPrintSelect({
                                         )
                                       }
                                     >
-                                      <ShieldCheck className="h-3.5 w-3.5" />
+                                      <ShieldCheck className="h-3 w-3" />
                                       TTD
                                     </Button>
                                   )}

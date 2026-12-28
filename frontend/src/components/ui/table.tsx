@@ -10,10 +10,14 @@ const Table = React.forwardRef<
   HTMLTableElement,
   TableProps
 >(({ className, containerClassName, ...props }, ref) => (
-  <div className={cn("relative w-full border-r border-l border-border rounded-md", containerClassName)}>
+  <div
+    data-slot="table-container"
+    className={cn("relative w-full overflow-x-auto select-none", containerClassName)}
+  >
     <table
       ref={ref}
-      className={cn("w-full caption-bottom text-sm border-separate border-spacing-0", className)}
+      data-slot="table"
+      className={cn("w-full caption-bottom text-[12px] border-collapse text-left tabular-nums", className)}
       {...props}
     />
   </div>
@@ -24,7 +28,12 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("bg-muted/60 border-b border-border", className)} {...props} />
+  <thead
+    ref={ref}
+    data-slot="table-header"
+    className={cn("bg-[var(--rail)] border-b border-[var(--line)]", className)}
+    {...props}
+  />
 ))
 TableHeader.displayName = "TableHeader"
 
@@ -34,7 +43,8 @@ const TableBody = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tbody
     ref={ref}
-    className={cn("[&_tr+tr_td]:border-t [&_tr+tr_td]:border-border", className)}
+    data-slot="table-body"
+    className={cn("[&_tr:last-child_td]:border-b-0", className)}
     {...props}
   />
 ))
@@ -46,8 +56,9 @@ const TableFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tfoot
     ref={ref}
+    data-slot="table-footer"
     className={cn(
-      "border-t border-border bg-muted/50 font-medium [&>tr]:last:border-b-0",
+      "border-t border-[var(--line)] bg-[var(--subtle)] font-medium [&>tr]:last:border-b-0",
       className
     )}
     {...props}
@@ -61,8 +72,9 @@ const TableRow = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tr
     ref={ref}
+    data-slot="table-row"
     className={cn(
-      "transition-colors hover:bg-accent/40 data-[state=selected]:bg-primary/8 odd:bg-background even:bg-muted/20",
+      "transition-colors [tbody_&]:even:bg-[var(--subtle)] [tbody_&]:hover:bg-[var(--hover)] data-[state=selected]:bg-[var(--wa-tint)]",
       className
     )}
     {...props}
@@ -76,8 +88,9 @@ const TableHead = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <th
     ref={ref}
+    data-slot="table-head"
     className={cn(
-      "h-9 px-3 text-left align-middle text-xs font-semibold text-foreground/70 uppercase tracking-wider border-r border-border last:border-r-0 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "h-9 py-2 px-3.5 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] bg-[var(--rail)] border-b border-[var(--line)] border-r border-r-[var(--hover)] last:border-r-0 whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
       className
     )}
     {...props}
@@ -91,8 +104,9 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
+    data-slot="table-cell"
     className={cn(
-      "px-3 py-2 align-middle text-sm border-r border-border last:border-r-0 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "h-[38px] py-0 px-3.5 align-middle text-[12px] text-[var(--ink)] border-b border-[var(--line)] border-r border-r-[var(--hover)] last:border-r-0 whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
       className
     )}
     {...props}

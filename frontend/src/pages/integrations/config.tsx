@@ -14,6 +14,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -857,14 +865,11 @@ export default function IntegrationsConfigPage() {
       cell: ({ row }) => {
         const integration = row.original;
         return (
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+          <div className="flex items-center gap-2 min-w-0 max-w-[240px]" title={integration.description}>
+            <div className="flex size-6 shrink-0 items-center justify-center rounded-[5px] border border-[var(--line)] bg-[var(--rail)] text-[var(--wa)] [&>svg]:size-3.5">
               {integration.icon}
             </div>
-            <div>
-              <p className="font-medium">{integration.name}</p>
-              <p className="text-xs text-muted-foreground">{integration.description}</p>
-            </div>
+            <span className="text-xs font-semibold text-[var(--ink)] truncate">{integration.name}</span>
           </div>
         );
       },
@@ -925,26 +930,29 @@ export default function IntegrationsConfigPage() {
       cell: ({ row }) => {
         const integration = row.original;
         return (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-1.5">
             <Button
               variant="outline"
               size="sm"
+              className="h-7 rounded-[5px] px-2.5 text-xs"
               onClick={() => handleTestConnection(integration.id)}
               disabled={!integration.isConfigured || testing === integration.id}
             >
               {testing === integration.id ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Plug className="h-4 w-4" />
+                <Plug className="h-3.5 w-3.5" />
               )}
-              <span className="ml-2 hidden sm:inline">Test</span>
+              <span className="ml-1.5 hidden sm:inline">Test</span>
             </Button>
             <Button
+              variant="brand"
               size="sm"
+              className="h-7 rounded-[5px] px-2.5 text-xs"
               onClick={() => handleOpenConfig(integration.id)}
             >
-              <Settings className="h-4 w-4" />
-              <span className="ml-2 hidden sm:inline">Konfigurasi</span>
+              <Settings className="h-3.5 w-3.5" />
+              <span className="ml-1.5 hidden sm:inline">Konfigurasi</span>
             </Button>
           </div>
         );
@@ -1000,57 +1008,59 @@ export default function IntegrationsConfigPage() {
         />
       </PageContent>
 
-      {/* BPJS Config Dialog (each BPJS service has its own config) */}
-      <Dialog
+      {/* BPJS Config Drawer (Warm Paper Workbench) */}
+      <Sheet
         open={configDialogOpen && isBPJSType(editingIntegration || "")}
         onOpenChange={setConfigDialogOpen}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Stethoscope className="h-5 w-5" />
-              Konfigurasi BPJS{" "}
-              {editingIntegration ? getBPJSServiceName(editingIntegration) : ""}
-            </DialogTitle>
-            <DialogDescription>
-              Kredensial untuk layanan BPJS{" "}
-              {editingIntegration ? getBPJSServiceName(editingIntegration) : ""}
-              . Setiap layanan BPJS memiliki kredensial yang terpisah.
-            </DialogDescription>
-          </DialogHeader>
+        <SheetContent side="right" className="w-full sm:w-[640px] sm:max-w-[640px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0 text-left shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Stethoscope className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Konfigurasi BPJS{" "}
+                  {editingIntegration ? getBPJSServiceName(editingIntegration) : ""}
+                </SheetTitle>
+                <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                  Kredensial &amp; endpoint untuk layanan BPJS{" "}
+                  {editingIntegration ? getBPJSServiceName(editingIntegration) : ""}
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
 
-          <div className="space-y-6 py-4">
-            {/* Kredensial */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold">
-                Kredensial BPJS{" "}
+          <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)] [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs [&_[role=combobox]]:bg-[var(--canvas)]">
+            {/* 01 · Kredensial */}
+            <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                01 · Kredensial BPJS{" "}
                 {editingIntegration
                   ? getBPJSServiceName(editingIntegration)
                   : ""}
-              </h4>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="consId" className="text-xs font-medium">
-                    Consumer ID
-                  </Label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="consId">Consumer ID</Label>
                   <Input
                     id="consId"
                     value={consId}
                     onChange={(e) => setConsId(e.target.value)}
                     placeholder="Masukkan Consumer ID"
+                    className="font-mono"
                   />
                   {getCurrentBPJSConfig().cons_id?.has_value && (
-                    <p className="text-xs text-green-600 flex items-center gap-1">
+                    <p className="text-[11px] text-[var(--wa)] flex items-center gap-1">
                       <CheckCircle className="h-3 w-3" />
                       Sudah dikonfigurasi
                     </p>
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="secretKey" className="text-xs font-medium">
-                    Secret Key
-                  </Label>
+                <div className="space-y-1">
+                  <Label htmlFor="secretKey">Secret Key</Label>
                   <div className="relative">
                     <Input
                       id="secretKey"
@@ -1062,28 +1072,26 @@ export default function IntegrationsConfigPage() {
                           ? "••••••••"
                           : "Masukkan Secret Key"
                       }
-                      className="pr-10"
+                      className="pr-9 font-mono"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="absolute right-0 top-0 h-full px-3"
+                      className="absolute right-0 top-0 h-8 w-8"
                       onClick={() => setShowSecretKey(!showSecretKey)}
                     >
                       {showSecretKey ? (
-                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                        <EyeOff className="h-3.5 w-3.5 text-[var(--ink-3)]" />
                       ) : (
-                        <Eye className="h-4 w-4 text-muted-foreground" />
+                        <Eye className="h-3.5 w-3.5 text-[var(--ink-3)]" />
                       )}
                     </Button>
                   </div>
                 </div>
 
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="userKey" className="text-xs font-medium">
-                    User Key
-                  </Label>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="userKey">User Key</Label>
                   <div className="relative">
                     <Input
                       id="userKey"
@@ -1095,19 +1103,19 @@ export default function IntegrationsConfigPage() {
                           ? "••••••••"
                           : "Masukkan User Key"
                       }
-                      className="pr-10"
+                      className="pr-9 font-mono"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="absolute right-0 top-0 h-full px-3"
+                      className="absolute right-0 top-0 h-8 w-8"
                       onClick={() => setShowUserKey(!showUserKey)}
                     >
                       {showUserKey ? (
-                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                        <EyeOff className="h-3.5 w-3.5 text-[var(--ink-3)]" />
                       ) : (
-                        <Eye className="h-4 w-4 text-muted-foreground" />
+                        <Eye className="h-3.5 w-3.5 text-[var(--ink-3)]" />
                       )}
                     </Button>
                   </div>
@@ -1115,30 +1123,25 @@ export default function IntegrationsConfigPage() {
               </div>
             </div>
 
-            <hr />
-
-            {/* Info Faskes */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold">
-                Informasi Fasilitas Kesehatan
-              </h4>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="kodePPK" className="text-xs font-medium">
-                    Kode PPK
-                  </Label>
+            {/* 02 · Info Faskes */}
+            <div className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                02 · Informasi Fasilitas Kesehatan
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="kodePPK">Kode PPK</Label>
                   <Input
                     id="kodePPK"
                     value={kodePPK}
                     onChange={(e) => setKodePPK(e.target.value)}
                     placeholder="Contoh: 0301R001"
+                    className="font-mono"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="namaPPK" className="text-xs font-medium">
-                    Nama Faskes
-                  </Label>
+                <div className="space-y-1">
+                  <Label htmlFor="namaPPK">Nama Faskes</Label>
                   <Input
                     id="namaPPK"
                     value={namaPPK}
@@ -1149,18 +1152,16 @@ export default function IntegrationsConfigPage() {
               </div>
             </div>
 
-            <hr />
-
-            {/* Environment */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold">Environment</h4>
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="environment" className="text-xs font-medium">
-                    Environment
-                  </Label>
+            {/* 03 · Environment */}
+            <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                03 · Environment &amp; Endpoint
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="environment">Environment Aktif</Label>
                   <Select value={environment} onValueChange={setEnvironment}>
-                    <SelectTrigger>
+                    <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1170,14 +1171,13 @@ export default function IntegrationsConfigPage() {
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="baseUrlDev" className="text-xs font-medium">
-                    URL Development
-                  </Label>
+                <div className="space-y-1">
+                  <Label htmlFor="baseUrlDev">URL Development</Label>
                   <Input
                     id="baseUrlDev"
                     value={baseUrlDev}
                     onChange={(e) => setBaseUrlDev(e.target.value)}
+                    className="font-mono"
                     placeholder={
                       editingIntegration === "bpjs-vclaim"
                         ? "https://dvlp.bpjs-kesehatan.go.id/VClaim-Rest-2.0"
@@ -1192,30 +1192,27 @@ export default function IntegrationsConfigPage() {
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="baseUrlProd" className="text-xs font-medium">
-                    URL Production
-                  </Label>
+                <div className="space-y-1">
+                  <Label htmlFor="baseUrlProd">URL Production</Label>
                   <Input
                     id="baseUrlProd"
                     value={baseUrlProd}
                     onChange={(e) => setBaseUrlProd(e.target.value)}
+                    className="font-mono"
                     placeholder="https://apijkn.bpjs-kesehatan.go.id"
                   />
                 </div>
               </div>
             </div>
 
-            <hr />
-
-            {/* Sinkronisasi */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold">Pengaturan Sinkronisasi</h4>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="syncInterval" className="text-xs font-medium">
-                    Interval Sinkronisasi (menit)
-                  </Label>
+            {/* 04 · Sinkronisasi */}
+            <div className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                04 · Pengaturan Sinkronisasi
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="syncInterval">Interval Sinkronisasi (menit)</Label>
                   <Input
                     id="syncInterval"
                     type="number"
@@ -1241,243 +1238,204 @@ export default function IntegrationsConfigPage() {
               </div>
             </div>
 
-            {/* Webhook Config - Only for BPJS Antrian */}
+            {/* 05 · Webhook Config - Only for BPJS Antrian */}
             {editingIntegration === "bpjs-antrian" && (
-              <>
-                <hr />
-                <div className="space-y-4">
-                  <h4 className="text-sm font-semibold">
-                    Konfigurasi Webhook RS
-                  </h4>
-                  <p className="text-xs text-muted-foreground">
-                    Kredensial untuk BPJS mengakses endpoint webhook RS. Jika
-                    dikosongkan, akan menggunakan akun user SIMRS.
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+                <div>
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    05 · Konfigurasi Webhook RS
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-3)] mt-1 pl-3">
+                    Kredensial untuk BPJS mengakses endpoint webhook RS. Kosongkan untuk memakai akun user SIMRS.
                   </p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label
-                        htmlFor="webhookUsername"
-                        className="text-xs font-medium"
-                      >
-                        Webhook Username (Opsional)
-                      </Label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="webhookUsername">Webhook Username (Opsional)</Label>
+                    <Input
+                      id="webhookUsername"
+                      placeholder="Kosongkan untuk pakai user SIMRS"
+                      value={webhookUsername}
+                      onChange={(e) => setWebhookUsername(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="webhookPassword">Webhook Password (Opsional)</Label>
+                    <div className="relative">
                       <Input
-                        id="webhookUsername"
+                        id="webhookPassword"
+                        type={showWebhookPassword ? "text" : "password"}
                         placeholder="Kosongkan untuk pakai user SIMRS"
-                        value={webhookUsername}
-                        onChange={(e) => setWebhookUsername(e.target.value)}
+                        value={webhookPassword}
+                        onChange={(e) => setWebhookPassword(e.target.value)}
+                        className="pr-9"
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label
-                        htmlFor="webhookPassword"
-                        className="text-xs font-medium"
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-0 top-0 h-8 w-8"
+                        onClick={() => setShowWebhookPassword(!showWebhookPassword)}
                       >
-                        Webhook Password (Opsional)
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          id="webhookPassword"
-                          type={showWebhookPassword ? "text" : "password"}
-                          placeholder="Kosongkan untuk pakai user SIMRS"
-                          value={webhookPassword}
-                          onChange={(e) => setWebhookPassword(e.target.value)}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3"
-                          onClick={() =>
-                            setShowWebhookPassword(!showWebhookPassword)
-                          }
-                        >
-                          {showWebhookPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
+                        {showWebhookPassword ? (
+                          <EyeOff className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        )}
+                      </Button>
                     </div>
                   </div>
                 </div>
-              </>
+              </div>
             )}
 
             {editingIntegration === "bpjs-vclaim" && (
-              <>
-                <hr />
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Fingerprint className="h-4 w-4 text-primary" />
-                    <h4 className="text-sm font-semibold">
-                      Kredensial Aplikasi Sidik Jari
-                    </h4>
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+                <div>
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)] flex items-center gap-1.5">
+                    <Fingerprint className="h-3.5 w-3.5 text-[var(--wa)]" />
+                    05 · Kredensial Aplikasi Sidik Jari
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Dipakai oleh tombol sidik jari di Patient Search Show untuk
-                    membuka After.exe dan mengisi login otomatis.
+                  <p className="text-[11px] text-[var(--ink-3)] mt-1 pl-3">
+                    Dipakai oleh tombol sidik jari di Patient Search Show untuk membuka After.exe dan login otomatis.
                   </p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label
-                        htmlFor="fingerprintUsername"
-                        className="text-xs font-medium"
-                      >
-                        Username Sidik Jari
-                      </Label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="fingerprintUsername">Username Sidik Jari</Label>
+                    <Input
+                      id="fingerprintUsername"
+                      placeholder="Masukkan username aplikasi sidik jari"
+                      value={fingerprintUsername}
+                      onChange={(e) => setFingerprintUsername(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="fingerprintPassword">Password Sidik Jari</Label>
+                    <div className="relative">
                       <Input
-                        id="fingerprintUsername"
-                        placeholder="Masukkan username aplikasi sidik jari"
-                        value={fingerprintUsername}
-                        onChange={(e) => setFingerprintUsername(e.target.value)}
+                        id="fingerprintPassword"
+                        type={showFingerprintPassword ? "text" : "password"}
+                        placeholder="Masukkan password aplikasi sidik jari"
+                        value={fingerprintPassword}
+                        onChange={(e) => setFingerprintPassword(e.target.value)}
+                        className="pr-9"
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label
-                        htmlFor="fingerprintPassword"
-                        className="text-xs font-medium"
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-0 top-0 h-8 w-8"
+                        onClick={() => setShowFingerprintPassword(!showFingerprintPassword)}
                       >
-                        Password Sidik Jari
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          id="fingerprintPassword"
-                          type={showFingerprintPassword ? "text" : "password"}
-                          placeholder="Masukkan password aplikasi sidik jari"
-                          value={fingerprintPassword}
-                          onChange={(e) => setFingerprintPassword(e.target.value)}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3"
-                          onClick={() =>
-                            setShowFingerprintPassword(!showFingerprintPassword)
-                          }
-                        >
-                          {showFingerprintPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
+                        {showFingerprintPassword ? (
+                          <EyeOff className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5 text-[var(--ink-3)]" />
+                        )}
+                      </Button>
                     </div>
                   </div>
                 </div>
-              </>
+              </div>
             )}
 
             {/* Test VClaim - Only for bpjs-vclaim */}
             {editingIntegration === "bpjs-vclaim" && (
-              <>
-                <hr />
-                <div className="space-y-4">
-                  <h4 className="text-sm font-semibold">Test VClaim API</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Uji koneksi VClaim dengan mengambil data referensi propinsi
-                    dari endpoint <code>/referensi/propinsi</code>
+              <div className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+                <div>
+                  <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    06 · Test VClaim API
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-3)] mt-1 pl-3">
+                    Uji koneksi VClaim dengan mengambil data referensi propinsi dari endpoint <code className="font-mono">/referensi/propinsi</code>.
                   </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleTestVClaim}
-                    disabled={vclaimTesting}
-                  >
-                    {vclaimTesting ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : (
-                      <Plug className="h-4 w-4 mr-2" />
-                    )}
-                    Test VClaim - Referensi Propinsi
-                  </Button>
-
-                  {vclaimTestError && (
-                    <div className="rounded-md border border-red-200 bg-red-50 p-3">
-                      <div className="flex items-center gap-2 text-red-800">
-                        <AlertCircle className="h-4 w-4" />
-                        <span className="text-sm font-medium">Gagal</span>
-                      </div>
-                      <p className="text-xs text-red-700 mt-1">
-                        {vclaimTestError}
-                      </p>
-                    </div>
-                  )}
-
-                  {vclaimTestResult && (
-                    <div className="rounded-md border border-green-200 bg-green-50 p-3">
-                      <div className="flex items-center gap-2 text-green-800 mb-2">
-                        <CheckCircle className="h-4 w-4" />
-                        <span className="text-sm font-medium">
-                          Berhasil - {vclaimTestResult.length} propinsi
-                          ditemukan
-                        </span>
-                      </div>
-                      <div className="max-h-48 overflow-y-auto">
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="border-b border-green-200">
-                              <th className="text-left py-1 px-2 font-medium text-green-800">
-                                Kode
-                              </th>
-                              <th className="text-left py-1 px-2 font-medium text-green-800">
-                                Nama Propinsi
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {vclaimTestResult.map((item, idx) => (
-                              <tr
-                                key={idx}
-                                className="border-b border-green-100 last:border-0"
-                              >
-                                <td className="py-1 px-2 text-green-700">
-                                  {item.kode}
-                                </td>
-                                <td className="py-1 px-2 text-green-700">
-                                  {item.nama}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
                 </div>
-              </>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[5px] px-3 text-xs"
+                  onClick={handleTestVClaim}
+                  disabled={vclaimTesting}
+                >
+                  {vclaimTesting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  ) : (
+                    <Plug className="h-3.5 w-3.5 mr-1.5" />
+                  )}
+                  Test VClaim - Referensi Propinsi
+                </Button>
+
+                {vclaimTestError && (
+                  <div className="rounded-[6px] border border-red-200 bg-red-50 p-3">
+                    <div className="flex items-center gap-2 text-red-800">
+                      <AlertCircle className="h-4 w-4" />
+                      <span className="text-xs font-semibold">Gagal</span>
+                    </div>
+                    <p className="text-xs text-red-700 mt-1">{vclaimTestError}</p>
+                  </div>
+                )}
+
+                {vclaimTestResult && (
+                  <div className="rounded-[6px] border border-[var(--wa)]/25 bg-[var(--wa-tint)] p-3">
+                    <div className="flex items-center gap-2 text-[var(--wa)] mb-2">
+                      <CheckCircle className="h-3.5 w-3.5" />
+                      <span className="text-xs font-semibold">
+                        Berhasil - {vclaimTestResult.length} propinsi ditemukan
+                      </span>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto rounded-[5px] border border-[var(--line)] bg-[var(--canvas)]">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b border-[var(--line)]">
+                            <th className="text-left py-1 px-2">Kode</th>
+                            <th className="text-left py-1 px-2">Nama Propinsi</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {vclaimTestResult.map((item, idx) => (
+                            <tr key={idx} className="border-b border-[var(--line)] last:border-0">
+                              <td className="py-1 px-2 font-mono">{item.kode}</td>
+                              <td className="py-1 px-2">{item.nama}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
-            <hr />
-
             {/* Mapping Poli & Dokter */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold">Mapping Data</h4>
-              <p className="text-xs text-muted-foreground">
-                Petakan ruangan poliklinik dan dokter SIMRS dengan kode BPJS
-                untuk antrian online
-              </p>
+            <div className="px-5 py-4 bg-[var(--canvas)] space-y-2.5">
+              <div>
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Mapping Data
+                </div>
+                <p className="text-[11px] text-[var(--ink-3)] mt-1 pl-3">
+                  Petakan ruangan poliklinik dan dokter SIMRS dengan kode BPJS untuk antrian online.
+                </p>
+              </div>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-8 rounded-[5px] px-3 text-xs"
                   onClick={() => {
                     setConfigDialogOpen(false);
                     navigate("/bpjs/mapping");
                   }}
                 >
-                  <Building2 className="h-4 w-4 mr-2" />
+                  <Building2 className="h-3.5 w-3.5 mr-1.5" />
                   Kelola Mapping
                 </Button>
               </div>
             </div>
           </div>
 
-          <DialogFooter>
-            <div className="flex w-full justify-between">
+          <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 shrink-0">
+            <div className="flex w-full justify-between items-center gap-2">
               <Button
                 variant="destructive"
                 onClick={handleReset}
@@ -1490,46 +1448,54 @@ export default function IntegrationsConfigPage() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[5px] px-3 text-xs"
                   onClick={() => setConfigDialogOpen(false)}
                 >
                   Batal
                 </Button>
-                <Button onClick={handleSave} disabled={loading}>
+                <Button variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" onClick={handleSave} disabled={loading}>
                   {loading ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                       Menyimpan...
                     </>
                   ) : (
                     <>
-                      <Save className="h-4 w-4 mr-2" />
+                      <Save className="h-3.5 w-3.5 mr-1.5" />
                       Simpan
                     </>
                   )}
                 </Button>
               </div>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-      {/* SatuSehat Config Dialog */}
-      <Dialog
+      {/* SatuSehat Config Drawer */}
+      <Sheet
         open={configDialogOpen && editingIntegration === "satusehat"}
         onOpenChange={setConfigDialogOpen}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
-              Konfigurasi SatuSehat
-            </DialogTitle>
-            <DialogDescription>
-              Integrasi dengan platform SatuSehat Kemenkes (FHIR R4)
-            </DialogDescription>
-          </DialogHeader>
+        <SheetContent side="right" className="w-full sm:w-[620px] sm:max-w-[620px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0 text-left shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <Building2 className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Konfigurasi SatuSehat
+                </SheetTitle>
+                <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                  Integrasi dengan platform SatuSehat Kemenkes (FHIR R4)
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
 
-          <div className="space-y-6 py-4">
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)]">
             {/* Kredensial */}
             <div className="space-y-4">
               <h4 className="text-sm font-semibold">Kredensial OAuth2</h4>
@@ -1700,8 +1666,8 @@ export default function IntegrationsConfigPage() {
             </div>
           </div>
 
-          <DialogFooter>
-            <div className="flex w-full justify-between">
+          <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 shrink-0">
+            <div className="flex w-full justify-between items-center gap-2">
               <Button
                 variant="destructive"
                 onClick={handleReset}
@@ -1718,42 +1684,48 @@ export default function IntegrationsConfigPage() {
                 >
                   Batal
                 </Button>
-                <Button onClick={handleSave} disabled={loading}>
+                <Button variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" onClick={handleSave} disabled={loading}>
                   {loading ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                       Menyimpan...
                     </>
                   ) : (
                     <>
-                      <Save className="h-4 w-4 mr-2" />
+                      <Save className="h-3.5 w-3.5 mr-1.5" />
                       Simpan
                     </>
                   )}
                 </Button>
               </div>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-      {/* E-Klaim Config Dialog */}
-      <Dialog
+      {/* E-Klaim Config Drawer */}
+      <Sheet
         open={configDialogOpen && editingIntegration === "eklaim"}
         onOpenChange={setConfigDialogOpen}
       >
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Konfigurasi E-Klaim
-            </DialogTitle>
-            <DialogDescription>
-              Integrasi dengan E-Klaim Local Server (INACBGs)
-            </DialogDescription>
-          </DialogHeader>
+        <SheetContent side="right" className="w-full sm:w-[580px] sm:max-w-[580px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0 text-left shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <FileText className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Konfigurasi E-Klaim
+                </SheetTitle>
+                <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                  Integrasi dengan E-Klaim Local Server (INACBGs)
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
 
-          <div className="space-y-6 py-4">
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_input]:bg-[var(--canvas)]">
             {/* Server URL */}
             <div className="space-y-4">
               <h4 className="text-sm font-semibold">Server E-Klaim</h4>
@@ -1897,8 +1869,8 @@ export default function IntegrationsConfigPage() {
             </div>
           </div>
 
-          <DialogFooter>
-            <div className="flex w-full justify-between">
+          <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 shrink-0">
+            <div className="flex w-full justify-between items-center gap-2">
               <Button
                 variant="destructive"
                 onClick={handleReset}
@@ -1911,28 +1883,30 @@ export default function IntegrationsConfigPage() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[5px] px-3 text-xs"
                   onClick={() => setConfigDialogOpen(false)}
                 >
                   Batal
                 </Button>
-                <Button onClick={handleSave} disabled={loading}>
+                <Button variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" onClick={handleSave} disabled={loading}>
                   {loading ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                       Menyimpan...
                     </>
                   ) : (
                     <>
-                      <Save className="h-4 w-4 mr-2" />
+                      <Save className="h-3.5 w-3.5 mr-1.5" />
                       Simpan
                     </>
                   )}
                 </Button>
               </div>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       {/* Outbound IP & VPN Route Test Dialog */}
       <Dialog open={outboundDialogOpen} onOpenChange={setOutboundDialogOpen}>

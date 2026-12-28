@@ -300,18 +300,18 @@ export function EditPaymentDialog({
           }
         }}
       >
-        <DialogContent className="sm:max-w-[480px] p-0 gap-0 rounded-none overflow-hidden">
-          <DialogHeader className="px-5 py-4 border-b bg-background space-y-1 text-left">
-            <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
+        <DialogContent className="sm:max-w-[480px] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-1 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
               Ubah Penjamin / Pembayaran
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
               {regDetail ? (
                 <>
-                  <span className="font-medium text-foreground">
+                  <span className="font-semibold text-[var(--ink)]">
                     {regDetail.patient?.nama_lengkap || regDetail.patient?.name || "-"}
                   </span>{" "}
-                  • <span className="font-mono">{regDetail.registration_number}</span>
+                  • <span>{regDetail.registration_number}</span>
                   {" • "}
                   <span>{targetVisitLabel}</span>
                 </>
@@ -321,11 +321,11 @@ export function EditPaymentDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-5 space-y-4">
+          <div className="p-5 bg-[var(--subtle)] space-y-4">
             {/* Metode Pembayaran */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Metode Pembayaran</Label>
-              <div className="grid grid-cols-3 border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-0.5 gap-0.5">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Metode Pembayaran</Label>
+              <div className="grid grid-cols-3 rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 gap-0.5">
                 {(
                   [
                     { value: "cash", label: "Umum (Tunai)" },
@@ -340,10 +340,10 @@ export function EditPaymentDialog({
                       type="button"
                       onClick={() => setForm((prev) => ({ ...prev, payment_method: opt.value }))}
                       className={cn(
-                        "h-8 text-xs font-medium transition-colors",
+                        "h-8 rounded-[4px] text-xs transition-colors",
                         active
-                          ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                          : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]"
                       )}
                     >
                       {opt.label}
@@ -358,8 +358,8 @@ export function EditPaymentDialog({
                 {/* Pilih Kunjungan Target — hanya tampil jika pendaftaran punya >1 kunjungan (misal UGD → RI) */}
                 {visitOptions.length > 1 && (
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Kunjungan Target SEP</Label>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Kunjungan Target SEP</Label>
+                    <div className="grid grid-cols-2 gap-2">
                       {visitOptions.map((v) => {
                         const selected = activeVisit?.id === v.id;
                         return (
@@ -368,14 +368,14 @@ export function EditPaymentDialog({
                             type="button"
                             onClick={() => setSelectedVisitId(v.id)}
                             className={cn(
-                              "px-2.5 py-1.5 text-left text-xs border transition-colors",
+                              "px-3 py-2 rounded-[5px] text-left text-xs border transition-colors",
                               selected
-                                ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-                                : "border-neutral-200 bg-background text-foreground hover:border-neutral-400"
+                                ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--ink)]"
+                                : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--line-strong)]"
                             )}
                           >
-                            <div className="font-medium truncate">{v.roomName}</div>
-                            <div className={cn("text-[10px]", selected ? "opacity-80" : "text-muted-foreground")}>
+                            <div className="font-semibold truncate">{v.roomName}</div>
+                            <div className={cn("text-[10px] font-mono", selected ? "text-[var(--wa)]" : "text-[var(--ink-3)]")}>
                               {v.isInpatient ? "Rawat Inap (Jns 1)" : v.isEmergency ? "UGD (Jns 2)" : "Rawat Jalan (Jns 2)"}
                             </div>
                           </button>
@@ -386,8 +386,8 @@ export function EditPaymentDialog({
                 )}
 
                 {/* Nomor Kartu BPJS */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="bpjs_number" className="text-xs font-medium">
+                <div className="space-y-1">
+                  <Label htmlFor="bpjs_number" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
                     Nomor Kartu BPJS <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -395,17 +395,17 @@ export function EditPaymentDialog({
                     placeholder="Masukkan 13 digit nomor kartu BPJS"
                     value={form.bpjs_number}
                     onChange={(e) => setForm((prev) => ({ ...prev, bpjs_number: e.target.value }))}
-                    className="h-8 rounded-none text-xs font-mono"
+                    className="h-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
                   />
                 </div>
 
                 {/* Nomor SEP (Assign Eksternal) + Tombol Buat SEP VClaim */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="external_sep" className="text-xs font-medium flex items-center gap-1.5">
+                    <Label htmlFor="external_sep" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
                       <span>Nomor SEP</span>
                       {isSepAlreadyLinked && (
-                        <Badge variant="outline" className="rounded-none h-4 px-1.5 text-[10px] font-normal border-neutral-900 text-foreground gap-0.5">
+                        <Badge variant="outline" className="rounded-[4px] h-4 px-1.5 text-[10px] font-medium border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)] gap-0.5">
                           <Check className="h-2.5 w-2.5" />
                           Terhubung
                         </Badge>
@@ -413,22 +413,25 @@ export function EditPaymentDialog({
                     </Label>
                     <button
                       type="button"
-                      disabled={!sepPatient || !form.bpjs_number.trim() || loadingDetail}
+                      disabled={!sepPatient || loadingDetail}
                       onClick={() => setSepSheetOpen(true)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground underline underline-offset-2 hover:opacity-75 disabled:opacity-40 disabled:no-underline"
+                      className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--wa)] transition-colors hover:bg-[var(--wa)] hover:text-white disabled:opacity-40 cursor-pointer"
                     >
                       <FileText className="h-3 w-3" />
                       {linkedSepNumber ? "Buka Form SEP" : "+ Buat SEP Baru"}
                     </button>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center">
                     <Input
                       id="external_sep"
                       placeholder="Kosongkan atau tempel nomor SEP dari luar sistem..."
                       value={sepInput}
                       onChange={(e) => setSepInput(e.target.value)}
                       disabled={assigningSep}
-                      className="h-8 rounded-none text-xs font-mono"
+                      className={cn(
+                        "h-8 text-xs font-mono bg-[var(--canvas)]",
+                        sepInput.trim() && !isSepAlreadyLinked ? "rounded-l-[5px] rounded-r-none border-r-0" : "rounded-[5px]"
+                      )}
                     />
                     {sepInput.trim() && !isSepAlreadyLinked && (
                       <Button
@@ -437,7 +440,7 @@ export function EditPaymentDialog({
                         variant="outline"
                         disabled={assigningSep}
                         onClick={handleAssignExternalSEP}
-                        className="h-8 rounded-none text-xs px-2.5 shrink-0 gap-1"
+                        className="h-8 rounded-l-none rounded-r-[5px] text-xs px-2.5 shrink-0 gap-1"
                       >
                         {assigningSep ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -448,7 +451,7 @@ export function EditPaymentDialog({
                       </Button>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-[var(--ink-3)]">
                     Jika SEP dibuat di luar sistem, tempel nomor SEP di atas. Jika belum punya SEP, klik <strong>+ Buat SEP Baru</strong>.
                   </p>
                 </div>
@@ -457,8 +460,8 @@ export function EditPaymentDialog({
 
             {form.payment_method === "insurance" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="space-y-1.5">
-                  <Label htmlFor="insurance_name" className="text-xs font-medium">
+                <div className="space-y-1">
+                  <Label htmlFor="insurance_name" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
                     Nama Asuransi
                   </Label>
                   <Input
@@ -466,11 +469,11 @@ export function EditPaymentDialog({
                     placeholder="Masukkan nama asuransi"
                     value={form.insurance_name}
                     onChange={(e) => setForm((prev) => ({ ...prev, insurance_name: e.target.value }))}
-                    className="h-8 rounded-none text-xs"
+                    className="h-8 rounded-[5px] text-xs bg-[var(--canvas)]"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="insurance_number" className="text-xs font-medium">
+                <div className="space-y-1">
+                  <Label htmlFor="insurance_number" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
                     Nomor Polis
                   </Label>
                   <Input
@@ -478,28 +481,29 @@ export function EditPaymentDialog({
                     placeholder="Masukkan nomor polis"
                     value={form.insurance_number}
                     onChange={(e) => setForm((prev) => ({ ...prev, insurance_number: e.target.value }))}
-                    className="h-8 rounded-none text-xs font-mono"
+                    className="h-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
                   />
                 </div>
               </div>
             )}
           </div>
 
-          <div className="px-5 py-3 border-t bg-neutral-50/50 dark:bg-neutral-900/30 flex justify-end gap-2">
+          <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex justify-end gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
               disabled={saving || assigningSep}
-              className="h-8 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs px-3"
             >
               Batal
             </Button>
             <Button
+              variant="brand"
               size="sm"
               onClick={handleSave}
               disabled={saving || assigningSep}
-              className="h-8 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs px-3.5"
             >
               {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Simpan Perubahan

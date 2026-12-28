@@ -112,7 +112,7 @@ export default function VerifySignaturePage() {
   // ─── Loading ───
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--rail)] text-[var(--ink)] flex items-center justify-center">
         <div className="text-center space-y-4">
           <div className="relative mx-auto w-16 h-16">
             <Loader2 className="h-16 w-16 animate-spin text-emerald-600" />
@@ -125,7 +125,7 @@ export default function VerifySignaturePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[var(--rail)] text-[var(--ink)] flex flex-col">
       {/* ─── Top Bar ─── */}
       <header className="bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-3">
@@ -151,7 +151,7 @@ export default function VerifySignaturePage() {
 
           {/* ─── Error State ─── */}
           {error && (
-            <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-red-100">
+            <div className="bg-[var(--canvas)] rounded-[6px] overflow-hidden border border-[var(--danger)]/30">
               <div className="bg-red-50 px-6 py-8 text-center">
                 <div className="mx-auto w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mb-4">
                   <XCircle className="h-8 w-8 text-red-500" />
@@ -164,7 +164,7 @@ export default function VerifySignaturePage() {
 
           {/* ─── Result ─── */}
           {result && (
-            <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200">
+            <div className="bg-[var(--canvas)] rounded-[6px] overflow-hidden border border-[var(--line-strong)]">
               {/* Status Banner */}
               <div className={`px-6 py-6 ${isValid ? 'bg-emerald-600' : 'bg-red-600'}`}>
                 <div className="flex items-center gap-4">
@@ -215,7 +215,7 @@ export default function VerifySignaturePage() {
                       <p className="text-xs text-slate-400 font-medium mb-3 uppercase tracking-wide">Daftar Penanda Tangan</p>
                       <div className="space-y-3">
                         {result.signers.map((s, idx) => (
-                          <div key={idx} className={`flex items-start gap-3 p-3 rounded-xl border ${s.hash === result.signature_hash ? 'bg-emerald-50/50 border-emerald-200 shadow-sm' : 'bg-slate-50 border-slate-200/60'}`}>
+                          <div key={idx} className={`flex items-start gap-3 p-3 rounded-[6px] border ${s.hash === result.signature_hash ? 'bg-[var(--wa-tint)] border-[var(--wa)]/30' : 'bg-[var(--subtle)] border-[var(--line)]'}`}>
                             <div className={`h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0 ${s.hash === result.signature_hash ? 'bg-emerald-100 text-emerald-600' : 'bg-white shadow-sm border border-slate-200 text-slate-500'}`}>
                               <User className="h-5 w-5" />
                             </div>

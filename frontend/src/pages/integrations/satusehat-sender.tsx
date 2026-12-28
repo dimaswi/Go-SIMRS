@@ -1139,28 +1139,25 @@ export default function SatuSehatSenderPage() {
       <Sheet open={responseDialogOpen} onOpenChange={setResponseDialogOpen}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[560px] sm:max-w-[560px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[560px] sm:max-w-[560px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1.5 text-left shrink-0">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
             <div className="flex items-center gap-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                SATUSEHAT · {lastResponse?.type?.toUpperCase() || 'RESPONSE'}
-              </p>
+              <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                {lastResponse?.title || 'Detail Response'}
+              </SheetTitle>
               <span
-                className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 border ${
+                className={`font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[4px] border ${
                   lastResponse?.success
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+                    ? 'border-[var(--wa)]/25 bg-[var(--wa-tint)] text-[var(--wa)]'
                     : 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400'
                 }`}
               >
                 {lastResponse?.success ? 'Berhasil' : 'Gagal'}
               </span>
             </div>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
-              {lastResponse?.title || 'Detail Response'}
-            </SheetTitle>
-            <SheetDescription className="sr-only">
-              Detail response pengiriman data ke SatuSehat
+            <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
+              SATUSEHAT • {lastResponse?.type?.toUpperCase() || 'RESPONSE'}
             </SheetDescription>
           </SheetHeader>
 
@@ -1266,16 +1263,13 @@ export default function SatuSehatSenderPage() {
       <Sheet open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[720px] sm:max-w-[720px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[720px] sm:max-w-[720px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              SATUSEHAT · PREVIEW FHIR
-            </p>
-            <SheetTitle className="text-base font-bold tracking-tight text-foreground">
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
               Preview Payload FHIR
             </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
+            <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
               Struktur payload Encounter dan Condition yang akan dikirim ke SatuSehat.
             </SheetDescription>
           </SheetHeader>

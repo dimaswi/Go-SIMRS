@@ -1597,8 +1597,8 @@ export default function RegistrationIndex() {
         }
       />
 
-      <div className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5 flex items-center justify-between">
-        <div className="flex min-w-0 overflow-x-auto gap-1.5">
+      <div className="border-b border-[var(--line)] bg-[var(--canvas)] px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="inline-flex min-w-0 max-w-full overflow-x-auto items-center gap-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5">
           {REG_TABS.map((tab) => {
             const isActive = activeTab === tab.key;
             const tabCount = tabBadgeCounts[tab.key] ?? 0;
@@ -1609,63 +1609,63 @@ export default function RegistrationIndex() {
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
                 className={cn(
-                  "flex items-center gap-2 rounded-none px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors border",
+                  "h-7 flex items-center gap-1.5 rounded-[4px] px-2.5 text-xs transition-colors shrink-0",
                   isActive
-                    ? "bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white"
-                    : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white",
+                    ? "bg-[var(--canvas)] text-[var(--ink)] font-semibold shadow-[0_1px_2px_rgba(24,23,21,0.06)]"
+                    : "text-[var(--ink-2)] font-medium hover:text-[var(--ink)]",
                 )}
               >
-                {tab.label}
-                <Badge
+                <span>{tab.label}</span>
+                <span
                   className={cn(
-                    "h-4 min-w-4 flex items-center justify-center rounded-none px-1.5 font-mono text-[10px] font-bold border-none transition-colors",
+                    "h-4 min-w-4 inline-flex items-center justify-center rounded-[4px] px-1 font-mono text-[10px] font-semibold",
                     isActive
-                      ? "bg-white/20 text-white dark:bg-neutral-900/20 dark:text-neutral-900"
+                      ? "bg-[var(--wa-tint)] text-[var(--wa)]"
                       : tabCount > 0
-                        ? "bg-red-600 text-white hover:bg-red-600"
-                        : "bg-neutral-200/70 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
+                        ? "bg-[var(--canvas)] text-[var(--ink-2)] border border-[var(--line)]"
+                        : "text-[var(--ink-3)]"
                   )}
                 >
                   {tabCount}
-                </Badge>
+                </span>
               </button>
             );
           })}
         </div>
         {hasActiveFilters && (
-          <div className="text-[11px] font-mono text-muted-foreground shrink-0 ml-4">Filter aktif</div>
+          <div className="text-[11px] font-mono text-[var(--wa)] shrink-0">Filter aktif</div>
         )}
       </div>
 
       <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-2xl p-0">
-          <DialogHeader>
-            <div className="border-b border-border bg-muted/20 px-4 py-4">
-              <DialogTitle>Filter Pendaftaran</DialogTitle>
-              <DialogDescription>
-                Fokus pada parameter operasional. Jenis layanan tetap dipilih dari strip utama di halaman.
-              </DialogDescription>
-            </div>
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Filter Pendaftaran
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Fokus pada parameter operasional. Jenis layanan dipilih dari strip tab utama.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-border">
-            <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Tanggal</p>
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+              <div className="pt-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tanggal</p>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Input
                   type="date"
                   value={draftSelectedDate}
                   onChange={(e) => setDraftSelectedDate(e.target.value)}
-                  className="h-9 w-full text-sm"
+                  className="h-8 w-full rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs"
+                    className="h-7 rounded-[5px] px-2.5 text-[11px]"
                     onClick={() => setDraftSelectedDate(new Date().toISOString().split("T")[0])}
                   >
                     Hari Ini
@@ -1674,7 +1674,7 @@ export default function RegistrationIndex() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 text-xs"
+                    className="h-7 rounded-[5px] px-2.5 text-[11px] text-[var(--ink-3)]"
                     onClick={() => setDraftSelectedDate("")}
                   >
                     Kosongkan Tanggal
@@ -1684,12 +1684,11 @@ export default function RegistrationIndex() {
             </div>
 
             {isAdmissionRequestTab ? (
-              <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status Permintaan</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Opsi utama ditampilkan langsung agar lebih cepat dibaca dan dipilih.</p>
+              <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+                <div className="pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status Permintaan</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {ADMISSION_STATUS_OPTIONS.map((option) => {
                     const isActive = draftSelectedAdmissionStatus === option.value;
 
@@ -1700,10 +1699,10 @@ export default function RegistrationIndex() {
                         variant="ghost"
                         size="sm"
                         className={cn(
-                          "h-8 border px-3 text-xs",
+                          "h-7 rounded-[5px] border px-2.5 text-xs transition-colors",
                           isActive
-                            ? "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-                            : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                            ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)] font-semibold hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                            : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]",
                         )}
                         onClick={() => setDraftSelectedAdmissionStatus(option.value)}
                       >
@@ -1715,21 +1714,21 @@ export default function RegistrationIndex() {
               </div>
             ) : (
               <>
-                <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Ruangan</p>
+                <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+                  <div className="pt-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Ruangan</p>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {renderRoomFilterSlot(draftSelectedRoom, setDraftSelectedRoom)}
-                    <p className="text-[11px] text-muted-foreground">Biarkan kosong bila ingin melihat semua ruangan pada layanan ini.</p>
+                    <p className="text-[11px] text-[var(--ink-3)]">Biarkan kosong bila ingin melihat semua ruangan pada layanan ini.</p>
                   </div>
                 </div>
 
-                <div className="grid gap-3 px-4 py-2 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status</p>
+                <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start">
+                  <div className="pt-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status</p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {REGISTRATION_STATUS_OPTIONS.map((option) => {
                       const isActive = draftSelectedStatus === option.value;
 
@@ -1740,10 +1739,10 @@ export default function RegistrationIndex() {
                           variant="ghost"
                           size="sm"
                           className={cn(
-                            "h-8 border px-3 text-xs",
+                            "h-7 rounded-[5px] border px-2.5 text-xs transition-colors",
                             isActive
-                              ? "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-                              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)] font-semibold hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                              : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]",
                           )}
                           onClick={() => setDraftSelectedStatus(option.value)}
                         >
@@ -1757,27 +1756,28 @@ export default function RegistrationIndex() {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
+              onClick={() => {
+                setDraftSelectedDate("");
+                setDraftSelectedRoom("");
+                setDraftSelectedStatus("all");
+                setDraftSelectedAdmissionStatus("all");
+              }}
+            >
+              Reset Filter
+            </Button>
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-xs"
-                onClick={() => {
-                  setDraftSelectedDate("");
-                  setDraftSelectedRoom("");
-                  setDraftSelectedStatus("all");
-                  setDraftSelectedAdmissionStatus("all");
-                }}
-              >
-                Reset
-              </Button>
-              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setFilterDialogOpen(false)}>
+              <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setFilterDialogOpen(false)}>
                 Batal
               </Button>
               <Button
+                variant="brand"
                 size="sm"
-                className="h-8 text-xs"
+                className="h-8 rounded-[5px] px-3.5 text-xs"
                 onClick={() => {
                   setSelectedDate(draftSelectedDate);
                   setSelectedRoom(draftSelectedRoom);
@@ -2028,64 +2028,68 @@ export default function RegistrationIndex() {
 
             return (
               <>
-                {/* Compact Monochrome Header */}
-                <DialogHeader className="px-4 py-2.5 border-b bg-neutral-50/70 dark:bg-neutral-900/40 space-y-0 text-left">
-                  <div className="flex items-center justify-between gap-3 pr-7">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Shield className="h-4 w-4 shrink-0 text-foreground" />
-                      <DialogTitle className="text-xs font-bold uppercase tracking-wider text-foreground">
-                        Dokumen BPJS
-                      </DialogTitle>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 border border-neutral-300 dark:border-neutral-700 bg-background text-foreground font-medium">
-                        {completedCount}/{steps.length} Terbit
-                      </span>
+                {/* Warm Paper Header */}
+                <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+                  <div className="flex items-center gap-2.5 pr-7">
+                    <div className="size-7 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                      <Shield className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                          Dokumen BPJS
+                        </DialogTitle>
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] border border-[var(--wa)]/25 bg-[var(--wa-tint)] text-[var(--wa)] font-semibold">
+                          {completedCount}/{steps.length} Terbit
+                        </span>
+                      </div>
+                      <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                        {patientName} • RM {patientRM} • {reg.registration_number}
+                      </DialogDescription>
                     </div>
                   </div>
-                  <DialogDescription className="sr-only">
-                    Kelola pembuatan dan assign nomor SEP serta SPRI BPJS untuk pendaftaran {reg.registration_number}.
-                  </DialogDescription>
                 </DialogHeader>
 
                 {/* Patient & Registration Strip */}
-                <div className="grid grid-cols-3 divide-x divide-neutral-200 dark:divide-neutral-800 border-b bg-background text-[11px]">
+                <div className="grid grid-cols-3 divide-x divide-[var(--line)] border-b border-[var(--line)] bg-[var(--rail)] text-[11px]">
                   <div className="px-4 py-2 min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Pasien</div>
-                    <div className="font-semibold text-foreground truncate">{patientName}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground">RM {patientRM}</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Pasien</div>
+                    <div className="font-semibold text-[var(--ink)] truncate">{patientName}</div>
+                    <div className="font-mono text-[10px] text-[var(--ink-3)]">RM {patientRM}</div>
                   </div>
                   <div className="px-4 py-2 min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">No. Registrasi</div>
-                    <div className="font-mono font-semibold text-foreground truncate">{reg.registration_number}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground truncate">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">No. Registrasi</div>
+                    <div className="font-mono font-semibold text-[var(--ink)] truncate">{reg.registration_number}</div>
+                    <div className="font-mono text-[10px] text-[var(--ink-3)] truncate">
                       BPJS: {reg.bpjs_number || reg.patient?.no_bpjs || "-"}
                     </div>
                   </div>
                   <div className="px-4 py-2 min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Alur Layanan</div>
-                    <div className="font-medium text-foreground truncate" title={routeLabel}>{routeLabel}</div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Alur Layanan</div>
+                    <div className="font-medium text-[var(--ink)] truncate" title={routeLabel}>{routeLabel}</div>
+                    <div className="text-[10px] text-[var(--ink-3)]">
                       {hasInpatientFlow ? "Lanjut Rawat Inap" : isUGD ? "Gawat Darurat" : "Rawat Jalan"}
                     </div>
                   </div>
                 </div>
 
-                {/* Structured Monochrome Document List */}
-                <div className="p-4 bg-background">
-                  <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+                {/* Structured Warm Paper Document List */}
+                <div className="p-4 bg-[var(--subtle)]">
+                  <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] divide-y divide-[var(--line)] overflow-hidden">
                     {steps.map((step, idx) => {
                       const isDone = step.status === "done";
                       const isAssignOpen = bpjsAssignTarget === step.key;
 
                       return (
-                        <div key={step.key} className="bg-background">
+                        <div key={step.key} className="bg-[var(--canvas)]">
                           <div className="px-3.5 py-3 flex items-center justify-between gap-3">
                             <div className="flex items-start gap-3 min-w-0">
                               <div
                                 className={cn(
-                                  "h-6 w-6 shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-mono font-semibold border",
+                                  "h-6 w-6 shrink-0 mt-0.5 rounded-[5px] flex items-center justify-center text-[11px] font-mono font-semibold border",
                                   isDone
-                                    ? "bg-neutral-900 border-neutral-900 text-white dark:bg-neutral-100 dark:border-neutral-100 dark:text-neutral-900"
-                                    : "bg-neutral-50 border-neutral-300 text-muted-foreground dark:bg-neutral-900 dark:border-neutral-700"
+                                    ? "bg-[var(--wa)] border-[var(--wa)] text-white"
+                                    : "bg-[var(--rail)] border-[var(--line)] text-[var(--ink-3)]"
                                 )}
                               >
                                 {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
@@ -2093,18 +2097,18 @@ export default function RegistrationIndex() {
 
                               <div className="min-w-0 space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-semibold text-foreground">
+                                  <span className="text-xs font-semibold text-[var(--ink)]">
                                     {step.title}
                                   </span>
                                   <Badge
                                     variant="outline"
                                     className={cn(
-                                      "rounded-none h-4 px-1.5 text-[10px] font-medium uppercase tracking-wide",
+                                      "rounded-[4px] h-4 px-1.5 text-[10px] font-semibold uppercase tracking-wide",
                                       isDone
-                                        ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
+                                        ? "border-[var(--wa)]/25 bg-[var(--wa-tint)] text-[var(--wa)]"
                                         : step.status === "draft"
-                                          ? "border-neutral-400 text-foreground"
-                                          : "border-neutral-200 text-muted-foreground dark:border-neutral-800"
+                                          ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                          : "border-[var(--line)] bg-[var(--rail)] text-[var(--ink-3)]"
                                     )}
                                   >
                                     {step.statusLabel}
@@ -2112,11 +2116,11 @@ export default function RegistrationIndex() {
                                 </div>
 
                                 {step.docNumber ? (
-                                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[11px] font-mono font-semibold text-foreground">
+                                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[var(--subtle)] border border-[var(--line)] text-[11px] font-mono font-semibold text-[var(--ink)]">
                                     {step.docNumber}
                                   </div>
                                 ) : (
-                                  <p className="text-[11px] text-muted-foreground leading-snug">
+                                  <p className="text-[11px] text-[var(--ink-3)] leading-snug">
                                     {step.subtitle}
                                   </p>
                                 )}
@@ -2138,7 +2142,7 @@ export default function RegistrationIndex() {
                                       setBpjsAssignNumber("");
                                     }
                                   }}
-                                  className="h-7 rounded-none text-[11px] px-2.5 gap-1"
+                                  className="h-7 rounded-[5px] text-[11px] px-2.5 gap-1"
                                   title="Hubungkan nomor yang dibuat di VClaim / luar sistem"
                                 >
                                   <Link2 className="h-3 w-3" />
@@ -2148,10 +2152,10 @@ export default function RegistrationIndex() {
                               <Button
                                 type="button"
                                 size="sm"
-                                variant={step.actionVariant}
+                                variant={isDone ? "outline" : "brand"}
                                 disabled={step.actionDisabled}
                                 onClick={step.onAction}
-                                className="h-7 rounded-none text-[11px] px-2.5 gap-1 min-w-[92px]"
+                                className="h-7 rounded-[5px] text-[11px] px-2.5 gap-1 min-w-[92px]"
                               >
                                 {isDone ? (
                                   <Eye className="h-3 w-3" />
@@ -2165,8 +2169,8 @@ export default function RegistrationIndex() {
 
                           {/* Clean Inline Assign Panel */}
                           {!isDone && isAssignOpen && (
-                            <div className="px-3.5 py-2.5 pl-12 border-t border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 space-y-1.5">
-                              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                            <div className="px-3.5 py-2.5 pl-12 border-t border-dashed border-[var(--line)] bg-[var(--subtle)] space-y-1.5">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
                                 Assign Nomor {step.key === "spri" ? "SPRI" : "SEP"} dari Luar Sistem / VClaim
                               </div>
                               <div className="flex items-center gap-1.5">
@@ -2175,7 +2179,7 @@ export default function RegistrationIndex() {
                                   value={bpjsAssignNumber}
                                   onChange={(e) => setBpjsAssignNumber(e.target.value)}
                                   placeholder={step.assignPlaceholder}
-                                  className="h-7 rounded-none text-xs font-mono bg-background flex-1"
+                                  className="h-7 rounded-[5px] text-xs font-mono bg-[var(--canvas)] flex-1"
                                   disabled={bpjsAssignSaving}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") {
@@ -2186,10 +2190,11 @@ export default function RegistrationIndex() {
                                 />
                                 <Button
                                   type="button"
+                                  variant="brand"
                                   size="sm"
                                   disabled={bpjsAssignSaving || !bpjsAssignNumber.trim()}
                                   onClick={() => handleAssignBPJSDoc(reg, step.key)}
-                                  className="h-7 rounded-none text-[11px] px-3 shrink-0"
+                                  className="h-7 rounded-[5px] text-[11px] px-3 shrink-0"
                                 >
                                   {bpjsAssignSaving ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -2206,7 +2211,7 @@ export default function RegistrationIndex() {
                                     setBpjsAssignTarget(null);
                                     setBpjsAssignNumber("");
                                   }}
-                                  className="h-7 rounded-none text-[11px] px-2.5 shrink-0"
+                                  className="h-7 rounded-[5px] text-[11px] px-2.5 shrink-0"
                                 >
                                   Batal
                                 </Button>
@@ -2219,7 +2224,7 @@ export default function RegistrationIndex() {
                   </div>
                 </div>
 
-                <div className="px-4 py-2.5 border-t bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-end">
+                <div className="px-4 py-2.5 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end">
                   <Button
                     type="button"
                     variant="outline"
@@ -2229,7 +2234,7 @@ export default function RegistrationIndex() {
                       setBpjsAssignTarget(null);
                       setBpjsAssignNumber("");
                     }}
-                    className="h-7 rounded-none text-xs px-3"
+                    className="h-8 rounded-[5px] text-xs px-3.5"
                   >
                     Tutup
                   </Button>
@@ -2251,21 +2256,25 @@ export default function RegistrationIndex() {
 
           <ScrollArea className="max-h-[60vh] pr-3">
             {!journeyRegistration ? (
-              <div className="text-sm text-muted-foreground">Data tidak tersedia.</div>
+              <div className="text-xs text-[var(--ink-3)]">Data tidak tersedia.</div>
             ) : (
-              <div className="space-y-4">
-                <div className="rounded-md border bg-muted/30 p-3">
-                  <p className="text-xs text-muted-foreground">Registrasi</p>
-                  <p className="font-mono text-sm">{journeyRegistration.registration_number}</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {journeyRegistration.patient?.nama_lengkap || journeyRegistration.patient?.name || "Pasien"}
-                  </p>
+              <div className="space-y-3.5">
+                <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Registrasi</p>
+                    <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                      {journeyRegistration.patient?.nama_lengkap || journeyRegistration.patient?.name || "Pasien"}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] text-[var(--ink)]">
+                    {journeyRegistration.registration_number}
+                  </span>
                 </div>
 
                 <div className="space-y-0">
                   {journeyLoading && (
-                    <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                    <div className="mb-3 flex items-center gap-2 text-xs text-[var(--ink-3)]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       Memuat detail kunjungan...
                     </div>
                   )}
@@ -2286,31 +2295,33 @@ export default function RegistrationIndex() {
                       const isLast = index === arr.length - 1;
                       return (
                         <div key={nodeKey} className="flex gap-3">
-                          <div className="flex w-6 flex-col items-center">
-                            <span className="mt-1 h-2.5 w-2.5 rounded-full bg-primary" />
-                            {!isLast && <span className="mt-1 h-full w-px bg-border" />}
+                          <div className="flex w-5 flex-col items-center">
+                            <span className="mt-2.5 h-2.5 w-2.5 rounded-full bg-[var(--wa)] ring-4 ring-[var(--wa-tint)]" />
+                            {!isLast && <span className="mt-1 h-full w-px bg-[var(--line-strong)]" />}
                           </div>
-                          <div className="flex-1 pb-5">
-                            <div className="rounded-md border p-3">
+                          <div className="flex-1 pb-3">
+                            <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-sm font-semibold">{getVisitTypeLabel(detailed.visit_type)}</p>
-                                <div className="flex items-center gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[var(--ink)]">{getVisitTypeLabel(detailed.visit_type)}</p>
+                                  <p className="text-[11px] font-mono text-[var(--ink-3)] mt-0.5">
+                                    {detailed.visit_number || "-"}
+                                    {(detailed.room as any)?.name ? ` • ${(detailed.room as any).name}` : ""}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5">
                                   {getVisitStatusBadge(detailed.status)}
                                   <Button
                                     type="button"
                                     size="sm"
-                                    variant="ghost"
-                                    className="h-7 px-2 text-xs"
+                                    variant="outline"
+                                    className="h-6 rounded-[5px] px-2 text-[11px]"
                                     onClick={() => toggleJourneyNode(nodeKey)}
                                   >
-                                    {expanded ? "Sembunyikan" : "Detail"}
+                                    {expanded ? "Tutup" : "Detail"}
                                   </Button>
                                 </div>
                               </div>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {detailed.visit_number || "-"}
-                                {(detailed.room as any)?.name ? ` • ${(detailed.room as any).name}` : ""}
-                              </p>
 
                               {journeyDetailsLoaded && expanded && (
                                 <>
@@ -2388,23 +2399,28 @@ export default function RegistrationIndex() {
           }
         }}
       >
-        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[680px] sm:max-w-[680px]">
-          <div className="flex flex-col border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/30 px-5 py-3 pr-12">
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:w-[660px] sm:max-w-[660px] bg-[var(--subtle)] border-l border-[var(--line)]">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
             <SheetHeader className="flex flex-row items-center justify-between space-y-0">
-              <div className="space-y-0.5 text-left">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold uppercase tracking-wider leading-tight">Detail SPRI</h4>
-                  <Badge variant="outline" className="h-5 rounded-none text-[10px] font-mono">SPRI</Badge>
-                  {getSpriStatusBadge(spriDetailData?.status)}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <Shield className="h-4 w-4" />
                 </div>
-                <p className="font-mono text-xs text-muted-foreground">{spriDetailData?.no_spri || "-"}</p>
+                <div className="min-w-0 space-y-0.5 text-left">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">Detail SPRI</h4>
+                    <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 text-[10px] font-mono">SPRI</Badge>
+                    {getSpriStatusBadge(spriDetailData?.status)}
+                  </div>
+                  <p className="font-mono text-[11px] text-[var(--ink-3)] truncate">{spriDetailData?.no_spri || "-"}</p>
+                </div>
               </div>
             </SheetHeader>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)]">
             {spriDetailData?.status === "cancelled" && (
-              <div className="px-5 py-3">
+              <div className="px-5 py-3 bg-[var(--subtle)]">
                 <BPJSStatePanel
                   tone="danger"
                   title="SPRI ini telah dibatalkan"
@@ -2414,42 +2430,42 @@ export default function RegistrationIndex() {
             )}
 
             {/* Section 1: Informasi SPRI */}
-            <div className="px-5 py-3.5 space-y-2.5">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
-                Informasi SPRI
+            <div className="px-5 py-4 bg-[var(--subtle)] space-y-2.5">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                01 · Informasi SPRI
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. SPRI</span>
-                  <p className="mt-0.5 font-mono font-semibold text-foreground break-all">{spriDetailData?.no_spri || "-"}</p>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">No. SPRI</span>
+                  <p className="mt-0.5 font-mono font-semibold text-[var(--ink)] break-all">{spriDetailData?.no_spri || "-"}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Tgl Rencana Rawat</span>
-                  <p className="mt-0.5 font-medium text-foreground">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Tgl Rencana Rawat</span>
+                  <p className="mt-0.5 font-medium text-[var(--ink)]">
                     {spriDetailData?.tgl_rencana_kontrol
                       ? format(new Date(spriDetailData.tgl_rencana_kontrol), "dd MMM yyyy", { locale: idLocale })
                       : "-"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Sumber</span>
-                  <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.is_bpjs ? "BPJS VClaim" : "Lokal"}</p>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Sumber</span>
+                  <p className="mt-0.5 font-medium text-[var(--ink)]">{spriDetailData?.is_bpjs ? "BPJS VClaim" : "Lokal"}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">User Buat</span>
-                  <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.user_buat || "-"}</p>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">User Buat</span>
+                  <p className="mt-0.5 font-medium text-[var(--ink)]">{spriDetailData?.user_buat || "-"}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Dibuat</span>
-                  <p className="mt-0.5 font-medium text-foreground">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Dibuat</span>
+                  <p className="mt-0.5 font-mono text-[var(--ink-2)]">
                     {spriDetailData?.created_at
                       ? format(new Date(spriDetailData.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })
                       : "-"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diupdate</span>
-                  <p className="mt-0.5 font-medium text-foreground">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Diupdate</span>
+                  <p className="mt-0.5 font-mono text-[var(--ink-2)]">
                     {spriDetailData?.updated_at
                       ? format(new Date(spriDetailData.updated_at), "dd MMM yyyy HH:mm", { locale: idLocale })
                       : "-"}
@@ -2459,22 +2475,22 @@ export default function RegistrationIndex() {
             </div>
 
             {/* Section 2: Data Peserta */}
-            <div className="px-5 py-3.5 space-y-2.5">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
-                Data Peserta
+            <div className="px-5 py-4 bg-[var(--canvas)] space-y-2.5">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                02 · Data Peserta
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
                 <div className="col-span-2 sm:col-span-1">
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Nama Peserta</span>
-                  <p className="mt-0.5 font-semibold text-foreground">{spriDetailData?.nama || "-"}</p>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Nama Peserta</span>
+                  <p className="mt-0.5 font-semibold text-[var(--ink)]">{spriDetailData?.nama || "-"}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">No. Kartu BPJS</span>
-                  <p className="mt-0.5 font-mono font-medium text-foreground">{spriDetailData?.no_kartu || "-"}</p>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">No. Kartu BPJS</span>
+                  <p className="mt-0.5 font-mono font-medium text-[var(--ink)]">{spriDetailData?.no_kartu || "-"}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Jenis Kelamin / Tgl Lahir</span>
-                  <p className="mt-0.5 font-medium text-foreground">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Jenis Kelamin / Tgl Lahir</span>
+                  <p className="mt-0.5 font-medium text-[var(--ink)]">
                     {spriDetailData?.kelamin === "L" ? "Laki-laki" : spriDetailData?.kelamin === "P" ? "Perempuan" : spriDetailData?.kelamin || "-"}
                     {spriDetailData?.tgl_lahir ? ` • ${spriDetailData.tgl_lahir}` : ""}
                   </p>
@@ -2484,35 +2500,35 @@ export default function RegistrationIndex() {
 
             {/* Section 3: Pelayanan & DPJP */}
             {!spriIsEditing ? (
-              <div className="px-5 py-3.5 space-y-2.5">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
-                  Pelayanan &amp; DPJP
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-2.5">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  03 · Pelayanan &amp; DPJP
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Poli Tujuan</span>
-                    <p className="mt-0.5 font-medium text-foreground">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Poli Tujuan</span>
+                    <p className="mt-0.5 font-medium text-[var(--ink)]">
                       {spriDetailData?.nama_poli || "-"}
                       {spriDetailData?.kode_poli ? ` (${spriDetailData.kode_poli})` : ""}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Dokter DPJP</span>
-                    <p className="mt-0.5 font-medium text-foreground">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Dokter DPJP</span>
+                    <p className="mt-0.5 font-medium text-[var(--ink)]">
                       {spriDetailData?.nama_dokter || "-"}
                       {spriDetailData?.kode_dokter ? ` (${spriDetailData.kode_dokter})` : ""}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">Diagnosa</span>
-                    <p className="mt-0.5 font-medium text-foreground">{spriDetailData?.nama_diagnosa || "-"}</p>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] block">Diagnosa</span>
+                    <p className="mt-0.5 font-medium text-[var(--ink)]">{spriDetailData?.nama_diagnosa || "-"}</p>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="px-5 py-3.5 space-y-3">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
-                  Ubah Rencana Rawat Inap
+              <div className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  03 · Ubah Rencana Rawat Inap
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">

@@ -90,13 +90,12 @@ export function createRegistrationColumns(
   return [
     {
       accessorKey: "registration_number",
-      header: () => columnHeader("Registrasi", "w-[185px]"),
+      header: () => columnHeader("No. Registrasi", "whitespace-nowrap"),
       cell: ({ row }) => {
         const reg = row.original;
         const regId = getRegistrationId(reg);
         const mjknQueue = options.mjknQueueMap.get(regId);
         const queueNumber = reg.visit?.room_queue?.queue_number;
-
         const regSource =
           reg.registration_source ||
           (mjknQueue || reg.notes?.includes("Booking MJKN:")
@@ -111,43 +110,51 @@ export function createRegistrationColumns(
               ? "Kiosk"
               : registrationSourceLabels[regSource] || "Loket";
 
+        const metaTitle = [sourceShort, queueNumber].filter(Boolean).join(" • ");
+
+        return (
+          <span
+            className="font-mono text-xs font-semibold text-[var(--ink)] whitespace-nowrap"
+            title={metaTitle ? `${reg.registration_number} (${metaTitle})` : reg.registration_number}
+          >
+            {reg.registration_number}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "registration_date",
+      header: () => columnHeader("Tanggal", "whitespace-nowrap"),
+      cell: ({ row }) => {
+        const reg = row.original;
         const dateStr = format(new Date(reg.registration_date), "dd MMM yyyy", {
           locale: localeId,
         });
-
         return (
-          <div className="min-w-0 space-y-0.5">
-            <div className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
-              {reg.registration_number}
-            </div>
-            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
-              <span className="whitespace-nowrap">{dateStr}</span>
-              <span>•</span>
-              <span
-                title={regSource === "mjkn" && mjknQueue ? `Mobile JKN - ${mjknQueue.kode_booking}` : sourceShort}
-                className="whitespace-nowrap"
-              >
-                {sourceShort}
-              </span>
-              {queueNumber && (
-                <>
-                  <span>•</span>
-                  <span className="font-mono text-foreground/80 whitespace-nowrap">{queueNumber}</span>
-                </>
-              )}
-            </div>
-          </div>
+          <span className="text-xs text-[var(--ink-2)] whitespace-nowrap font-mono">
+            {dateStr}
+          </span>
+        );
+      },
+    },
+    {
+      id: "no_rm",
+      header: () => columnHeader("No. RM", "whitespace-nowrap"),
+      cell: ({ row }) => {
+        const mrn = row.original.patient?.no_rm || row.original.patient?.medical_record_number || "-";
+        return (
+          <span className="font-mono text-xs text-[var(--ink-2)] whitespace-nowrap">
+            {mrn}
+          </span>
         );
       },
     },
     {
       accessorKey: "patient",
-      header: () => columnHeader("Pasien", "w-[260px]"),
+      header: () => columnHeader("Pasien"),
       cell: ({ row }) => {
-        const reg = row.original;
-        const patient = reg.patient;
-        const regId = getRegistrationId(reg);
-        if (!patient) return "-";
+        const patient = row.original.patient;
+        if (!patient) return <span className="text-xs text-[var(--ink-3)]">-</span>;
 
         const name =
           formatPatientName(
@@ -156,76 +163,97 @@ export function createRegistrationColumns(
             undefined,
             patient.tanggal_lahir
           ) || "-";
-        const mrn = patient.no_rm || patient.medical_record_number || "";
-        const activeSepNo = options.sepRanapMap.get(regId) || reg.sep_number || "";
-        const spriData = options.spriMap.get(regId);
 
         return (
-          <div className="min-w-0 max-w-[300px] space-y-0.5">
-            <div className="font-medium text-xs leading-snug text-foreground truncate" title={name}>
-              {name}
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-muted-foreground">
-              {mrn && <span className="font-mono">{mrn}</span>}
-              <Badge
-                variant="outline"
-                className={cn(
-                  paymentColors[reg.payment_method],
-                  "rounded-none h-4 px-1.5 text-[10px] py-0 leading-none font-medium whitespace-nowrap"
-                )}
-              >
-                {paymentMethodLabels[reg.payment_method] || reg.payment_method}
-              </Badge>
-              {reg.payment_method === "bpjs" && activeSepNo && (
-                <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate max-w-[155px]" title={`SEP: ${activeSepNo}`}>
-                  SEP: {activeSepNo}
-                </span>
-              )}
-              {reg.payment_method === "bpjs" && !activeSepNo && spriData && (
-                <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400 whitespace-nowrap" title={`SPRI: ${spriData.no_spri}`}>
-                  SPRI ✓
-                </span>
-              )}
-            </div>
-          </div>
+          <span
+            className="block font-medium text-xs text-[var(--ink)] truncate max-w-[200px]"
+            title={name}
+          >
+            {name}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "payment_method",
+      header: () => columnHeader("Penjamin", "whitespace-nowrap"),
+      cell: ({ row }) => {
+        const reg = row.original;
+        const regId = getRegistrationId(reg);
+        const activeSepNo = options.sepRanapMap.get(regId) || reg.sep_number || "";
+        const spriData = options.spriMap.get(regId);
+        const title =
+          reg.payment_method === "bpjs"
+            ? activeSepNo
+              ? `BPJS • SEP: ${activeSepNo}`
+              : spriData
+                ? `BPJS • SPRI: ${spriData.no_spri}`
+                : "BPJS"
+            : paymentMethodLabels[reg.payment_method] || reg.payment_method;
+
+        return (
+          <Badge
+            variant="outline"
+            title={title}
+            className={cn(
+              paymentColors[reg.payment_method],
+              "rounded-[4px] h-5 px-1.5 text-[10px] font-medium whitespace-nowrap"
+            )}
+          >
+            {paymentMethodLabels[reg.payment_method] || reg.payment_method}
+          </Badge>
         );
       },
     },
     {
       accessorKey: "destination_room",
-      header: () => columnHeader("Ruangan & Dokter", "w-[230px]"),
+      header: () => columnHeader("Ruangan"),
       cell: ({ row }) => {
         const room = row.original.destination_room;
-        const doctor = row.original.doctor;
-        const doctorName = doctor?.nama_lengkap || doctor?.nama || doctor?.name || "";
         const inpatientVisit = row.original.visits?.find(
           (v) => v.visit_type === "inpatient" && v.status !== "cancelled"
         );
+        const roomText = inpatientVisit
+          ? `${room?.name || "-"} → ${inpatientVisit.room?.name || "Rawat Inap"}`
+          : room?.name || "-";
 
+        return inpatientVisit ? (
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium text-orange-700 dark:text-orange-400 max-w-[155px]"
+            title={roomText}
+          >
+            <BedDouble className="h-3 w-3 shrink-0" />
+            <span className="truncate">{roomText}</span>
+          </span>
+        ) : (
+          <span
+            className="block text-xs font-medium text-[var(--ink)] truncate max-w-[155px]"
+            title={roomText}
+          >
+            {roomText}
+          </span>
+        );
+      },
+    },
+    {
+      id: "doctor",
+      header: () => columnHeader("Dokter"),
+      cell: ({ row }) => {
+        const doctor = row.original.doctor;
+        const doctorName = doctor?.nama_lengkap || doctor?.nama || doctor?.name || "-";
         return (
-          <div className="min-w-0 max-w-[260px] space-y-0.5">
-            {inpatientVisit ? (
-              <div className="text-xs font-medium text-orange-700 dark:text-orange-400 flex items-center gap-1 leading-snug">
-                <BedDouble className="h-3 w-3 shrink-0" />
-                <span className="truncate">
-                  {room?.name || "-"} → {inpatientVisit.room?.name || "Rawat Inap"}
-                </span>
-              </div>
-            ) : (
-              <div className="text-xs font-medium text-foreground leading-snug truncate">
-                {room?.name || "-"}
-              </div>
-            )}
-            <div className="text-[11px] text-muted-foreground truncate" title={doctorName || undefined}>
-              {doctorName || "-"}
-            </div>
-          </div>
+          <span
+            className="block text-xs text-[var(--ink-2)] truncate max-w-[165px]"
+            title={doctorName !== "-" ? doctorName : undefined}
+          >
+            {doctorName}
+          </span>
         );
       },
     },
     {
       accessorKey: "status",
-      header: () => columnHeader("Status", "w-[125px]"),
+      header: () => columnHeader("Status", "whitespace-nowrap"),
       cell: ({ row }) => {
         const status = row.original.status;
         const statusColorClass =
@@ -238,7 +266,7 @@ export function createRegistrationColumns(
             variant="outline"
             className={cn(
               statusColorClass,
-              "rounded-none h-5 px-2 text-[10px] font-medium whitespace-nowrap"
+              "rounded-[4px] h-5 px-2 text-[10px] font-medium whitespace-nowrap"
             )}
           >
             {statusLabel}
@@ -248,7 +276,7 @@ export function createRegistrationColumns(
     },
     {
       id: "actions",
-      header: () => <div className="w-[100px] text-right">Aksi</div>,
+      header: () => <div className="text-right">Aksi</div>,
       cell: ({ row }) => {
         const reg = row.original;
         const hasRoomQueue = Boolean(reg.visit?.room_queue);
@@ -281,7 +309,7 @@ export function createRegistrationColumns(
                       size="icon"
                       onClick={() => options.onActivateMjkn(reg, mjknQueue.id)}
                       disabled={options.activatingCheckin === mjknQueue.id}
-                      className="bg-blue-600 hover:bg-blue-700 h-7 w-7 rounded-none"
+                      className="bg-blue-600 hover:bg-blue-700 h-7 w-7 rounded-[5px]"
                     >
                       {options.activatingCheckin === mjknQueue.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -298,10 +326,11 @@ export function createRegistrationColumns(
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
+                      variant="brand"
                       size="icon"
                       onClick={() => options.onCheckInScheduled(reg)}
                       disabled={options.activatingCheckin === regId}
-                      className="bg-emerald-600 hover:bg-emerald-700 h-7 w-7 rounded-none"
+                      className="h-7 w-7 rounded-[5px]"
                     >
                       {options.activatingCheckin === regId ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -321,7 +350,7 @@ export function createRegistrationColumns(
                       variant="outline"
                       size="icon"
                       onClick={() => options.onView(regId)}
-                      className="h-7 w-7 rounded-none"
+                      className="h-7 w-7 rounded-[5px]"
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
@@ -336,7 +365,7 @@ export function createRegistrationColumns(
                     variant="outline"
                     size="icon"
                     disabled={isPrinting}
-                    className="h-7 w-7 rounded-none"
+                    className="h-7 w-7 rounded-[5px]"
                   >
                     {isPrinting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -345,7 +374,7 @@ export function createRegistrationColumns(
                     )}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-none">
+                <DropdownMenuContent align="end" className="w-52 rounded-[6px]">
                   {isBPJS && (
                     <DropdownMenuItem onClick={() => options.onOpenBPJSDocs(reg)}>
                       <Shield className="h-3.5 w-3.5 mr-2 text-blue-600" />

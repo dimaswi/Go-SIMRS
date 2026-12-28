@@ -7,7 +7,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -916,13 +915,18 @@ export default function RujukanMonitoringPage() {
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg rounded-none">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
-              <Send className="h-4 w-4 text-primary" />
+        <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden bg-[var(--canvas)] border-[var(--line-strong)]">
+          <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] pr-12">
+            <DialogTitle className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)]">
               Detail Rujukan {selectedBPJSDetail ? "(BPJS VClaim)" : "(SIMRS)"}
             </DialogTitle>
-          </DialogHeader>
+            <p className="text-[11px] font-mono text-[var(--ink-3)] mt-0.5">
+              {selectedBPJSDetail
+                ? `No. Rujukan: ${selectedBPJSDetail.noRujukan || "-"} • Sumber: BPJS VClaim`
+                : "Informasi surat rujukan keluar pasien"}
+            </p>
+          </div>
+          <div className="p-5 bg-[var(--subtle)]">
           {loadingDetail ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -958,8 +962,12 @@ export default function RujukanMonitoringPage() {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground py-4 text-center">Detail tidak tersedia.</p>
+            <p className="text-xs text-[var(--ink-3)] py-4 text-center">Detail tidak tersedia.</p>
           )}
+          </div>
+          <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setDetailOpen(false)}>Tutup</Button>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -983,37 +991,44 @@ export default function RujukanMonitoringPage() {
       </AlertDialog>
       {/* Edit Rujukan Sheet */}
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
-        <SheetContent className="flex h-full w-[80vw] max-w-[80vw] flex-col gap-0 p-0 sm:w-[760px] sm:max-w-[760px]">
-          <div className="flex flex-col border-b px-6 py-3">
-            <SheetHeader className="flex flex-row items-center justify-between pr-8 space-y-0">
-              <div className="space-y-0.5 text-left">
-                <div className="flex items-center gap-2">
-                  <SheetTitle className="flex items-center gap-2 text-base font-bold leading-tight">
-                    <Pencil className="h-4 w-4 text-amber-600" />
-                    Edit Rujukan BPJS
-                  </SheetTitle>
-                  <Badge variant="outline" className="h-5 text-[10px]">
-                    {editForm.version.toUpperCase()}
-                  </Badge>
+        <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-2xl bg-[var(--subtle)] border-l border-[var(--line)]">
+          <div className="flex flex-col border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 shrink-0">
+            <SheetHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <Pencil className="h-4 w-4" />
                 </div>
-                {editMeta && (
-                  <p className="text-xs text-muted-foreground">
-                    {editMeta.nama || "-"} • {editMeta.noKartu || "-"} • No. Rujukan: <span className="font-mono font-medium">{editMeta.noRujukan}</span>
-                  </p>
-                )}
+                <div className="min-w-0 space-y-0.5 text-left">
+                  <div className="flex items-center gap-1.5">
+                    <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">
+                      Edit Rujukan BPJS
+                    </SheetTitle>
+                    <Badge variant="outline" className="h-4 rounded-[4px] px-1.5 font-mono text-[10px]">
+                      {editForm.version.toUpperCase()}
+                    </Badge>
+                  </div>
+                  {editMeta && (
+                    <p className="font-mono text-[11px] text-[var(--ink-3)] truncate">
+                      {editMeta.nama || "-"} • {editMeta.noKartu || "-"} • {editMeta.noRujukan}
+                    </p>
+                  )}
+                </div>
               </div>
             </SheetHeader>
           </div>
 
           {loadingEdit ? (
-            <div className="flex flex-1 items-center justify-center">
+            <div className="flex flex-1 items-center justify-center bg-[var(--subtle)]">
               <div className="text-center">
-                <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
-                <p className="mt-2 text-xs text-muted-foreground">Mengambil detail rujukan dari BPJS VClaim...</p>
+                <Loader2 className="mx-auto h-5 w-5 animate-spin text-[var(--wa)]" />
+                <p className="mt-2 text-xs text-[var(--ink-3)]">Mengambil detail rujukan dari BPJS VClaim...</p>
               </div>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+            <div className="flex-1 overflow-y-auto px-5 py-4 bg-[var(--subtle)] space-y-4 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                01 · Informasi Rujukan BPJS
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-medium">Endpoint Update</Label>
@@ -1207,11 +1222,11 @@ export default function RujukanMonitoringPage() {
             </div>
           )}
 
-          <SheetFooter className="border-t px-6 py-3 sm:justify-end gap-2">
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditOpen(false)} disabled={savingEdit}>
+          <SheetFooter className="border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2 shrink-0">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setEditOpen(false)} disabled={savingEdit}>
               Batal
             </Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSaveEdit} disabled={savingEdit || loadingEdit}>
+            <Button variant="brand" size="sm" className="h-8 rounded-[5px] px-3.5 text-xs" onClick={handleSaveEdit} disabled={savingEdit || loadingEdit}>
               {savingEdit ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
               Simpan ke BPJS
             </Button>

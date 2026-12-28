@@ -406,43 +406,48 @@ export function MedicineTraceabilityDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-screen max-w-[100vw] border-l border-border/70 p-0 sm:w-[96vw] sm:max-w-[96vw] xl:w-[98vw] xl:max-w-[98vw]"
+        className="w-screen max-w-[100vw] border-l border-[var(--line)] p-0 sm:w-[96vw] sm:max-w-[96vw] xl:w-[98vw] xl:max-w-[98vw] bg-[var(--subtle)]"
       >
-        <div className="flex h-full flex-col bg-background">
+        <div className="flex h-full flex-col bg-[var(--subtle)]">
           {/* Header */}
-          <SheetHeader className="border-b border-border/70 px-5 py-3 pr-14">
+          <SheetHeader className="border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 space-y-2 text-left shrink-0">
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <SheetTitle className="text-lg font-bold tracking-tight">
-                    {medicine?.name || 'Traceability Obat'}
-                  </SheetTitle>
-                  <span className="text-xs text-muted-foreground font-medium">(Kartu Stok Digital)</span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                  <Filter className="h-4 w-4" />
                 </div>
-                <SheetDescription className="text-xs text-muted-foreground">
-                  Alur lengkap obat mulai dari pembelian, permintaan stok, perpindahan distribusi, hingga pemakaian langsung ke pasien.
-                </SheetDescription>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] leading-tight">
+                      {medicine?.name || 'Traceability Obat'}
+                    </SheetTitle>
+                    <span className="text-[11px] font-mono text-[var(--ink-3)]">Kartu Stok Digital</span>
+                  </div>
+                  <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                    Alur lengkap obat mulai dari pembelian, permintaan stok, distribusi, hingga pemakaian pasien.
+                  </SheetDescription>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {medicineId && onOpenDetail ? (
-                  <Button variant="outline" size="sm" className="h-8 rounded-none text-xs" onClick={() => onOpenDetail(medicineId)}>
+                  <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => onOpenDetail(medicineId)}>
                     Buka Detail Obat
                   </Button>
                 ) : null}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
-              {medicine?.code ? <Badge variant="outline" className="rounded-none font-mono text-[11px]">{medicine.code}</Badge> : null}
-              {medicine?.category ? <Badge className="rounded-none border-border bg-background text-foreground text-[11px]">{medicineCategoryLabels[medicine.category]}</Badge> : null}
-              {medicine?.type ? <Badge className="rounded-none border-border bg-background text-foreground text-[11px]">{medicineTypeLabels[medicine.type]}</Badge> : null}
-              {medicine?.form ? <Badge className="rounded-none border-border bg-background text-foreground text-[11px]">{medicineFormLabels[medicine.form]}</Badge> : null}
-              {medicine?.strength ? <Badge className="rounded-none border-border bg-background text-foreground text-[11px]">{medicine.strength}</Badge> : null}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {medicine?.code ? <Badge variant="outline" className="h-5 rounded-[4px] font-mono text-[10px]">{medicine.code}</Badge> : null}
+              {medicine?.category ? <Badge variant="secondary" className="h-5 rounded-[4px] text-[10px]">{medicineCategoryLabels[medicine.category]}</Badge> : null}
+              {medicine?.type ? <Badge variant="secondary" className="h-5 rounded-[4px] text-[10px]">{medicineTypeLabels[medicine.type]}</Badge> : null}
+              {medicine?.form ? <Badge variant="secondary" className="h-5 rounded-[4px] text-[10px]">{medicineFormLabels[medicine.form]}</Badge> : null}
+              {medicine?.strength ? <Badge variant="secondary" className="h-5 rounded-[4px] text-[10px]">{medicine.strength}</Badge> : null}
             </div>
           </SheetHeader>
 
-          {/* Filter Bar (Rapi & Sejajar) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-muted/20 px-5 py-2">
+          {/* Filter Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--rail)] px-5 py-2 shrink-0">
             <div className="flex flex-wrap items-center gap-3">
               {/* Label & Date Inputs */}
               <div className="flex items-center gap-1.5 text-xs">

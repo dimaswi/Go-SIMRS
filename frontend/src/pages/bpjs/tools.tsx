@@ -1945,19 +1945,22 @@ export default function BPJSToolsPage() {
       <Sheet open={icareOpen} onOpenChange={(open) => { setIcareOpen(open); if (!open) setIcareUrl(null); }}>
         <SheetContent
           side="right"
-          className="w-full sm:w-[90vw] sm:max-w-[1140px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+          className="w-full sm:w-[90vw] sm:max-w-[1140px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
         >
-          <SheetHeader className="px-6 py-3.5 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-0.5 text-left shrink-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              BPJS · RIWAYAT PELAYANAN
-            </p>
-            <SheetTitle className="text-sm font-bold flex items-center gap-2">
-              <ExternalLink className="h-4 w-4" />
-              BPJS I-Care
-            </SheetTitle>
-            <SheetDescription className="sr-only">
-              Tampilan halaman BPJS I-Care
-            </SheetDescription>
+          <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+                <ExternalLink className="h-4 w-4" />
+              </div>
+              <div>
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  BPJS I-Care
+                </SheetTitle>
+                <SheetDescription className="font-mono text-[11px] text-[var(--ink-3)]">
+                  Riwayat pelayanan pasien dari portal BPJS I-Care
+                </SheetDescription>
+              </div>
+            </div>
           </SheetHeader>
           <div className="flex-1 bg-background">
             {icareUrl && (

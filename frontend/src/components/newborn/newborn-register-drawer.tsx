@@ -282,35 +282,38 @@ export function NewbornRegisterDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:w-[600px] sm:max-w-[600px] p-0 gap-0 flex flex-col rounded-none border-l border-neutral-200 dark:border-neutral-800"
+        className="w-full sm:w-[620px] sm:max-w-[620px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
       >
-        {/* Sticky Header */}
-        <SheetHeader className="px-6 py-4 pr-12 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/60 space-y-1 text-left shrink-0">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500 flex items-center gap-1.5">
-            <Baby className="h-3.5 w-3.5" />
-            RAWAT INAP · BAYI BARU LAHIR
-          </p>
-          <SheetTitle className="text-base font-bold tracking-tight text-foreground">
-            Daftarkan Bayi Baru Lahir
-          </SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">
-            Otomatis membuat No. RM baru, registrasi rawat inap, kunjungan, dan billing tersendiri.
-          </SheetDescription>
+        {/* Sticky Warm Paper Header */}
+        <SheetHeader className="px-5 py-3.5 pr-12 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0 text-left shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center shrink-0">
+              <Baby className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                Daftarkan Bayi Baru Lahir
+              </SheetTitle>
+              <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
+                Otomatis membuat No. RM baru, registrasi rawat inap, kunjungan, dan billing tersendiri.
+              </SheetDescription>
+            </div>
+          </div>
         </SheetHeader>
 
         <ScrollArea className="flex-1">
-          <div className="px-6 py-5 space-y-6">
+          <div className="divide-y divide-[var(--line)] [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-2)]">
             {/* STEP 1: DATA IBU */}
-            <section className="space-y-2.5">
+            <section className="px-5 py-4 bg-[var(--subtle)] space-y-3">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                   01 · Data Ibu (Rawat Inap)
-                </p>
+                </div>
                 {!motherContext && pickedMother && (
                   <button
                     type="button"
                     onClick={() => setPickedMother(null)}
-                    className="font-mono text-[10px] text-neutral-500 hover:text-foreground underline"
+                    className="font-mono text-[11px] font-semibold text-[var(--wa)] hover:underline"
                   >
                     Ganti Ibu
                   </button>
@@ -318,43 +321,43 @@ export function NewbornRegisterDrawer({
               </div>
 
               {activeMother ? (
-                <div className="border border-neutral-200 dark:border-neutral-800 border-l-2 border-l-neutral-900 dark:border-l-white bg-neutral-50/50 dark:bg-neutral-900/40">
-                  <div className="px-4 py-3 flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800">
+                <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-3 border-b border-[var(--line)]">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-foreground truncate">
+                      <p className="text-xs font-bold text-[var(--ink)] truncate">
                         {activeMother.patientName}
                       </p>
-                      <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
+                      <p className="font-mono text-[11px] text-[var(--ink-3)] mt-0.5">
                         RM {activeMother.noRm}
                         {activeMother.roomName ? ` · ${activeMother.roomName}` : ""}
                         {activeMother.bedLabel ? ` (${activeMother.bedLabel})` : ""}
                       </p>
                     </div>
-                    <UserCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <UserCheck className="h-4 w-4 text-[var(--wa)] shrink-0" />
                   </div>
-                  <div className="px-4 py-2 text-[11px] text-muted-foreground">
+                  <div className="px-3.5 py-2 bg-[var(--rail)] text-[11px] text-[var(--ink-2)]">
                     Alamat, data orang tua, dan penanggung jawab bayi otomatis mengikuti data Ibu.
                   </div>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-3)]" />
                     <Input
                       value={motherSearch}
                       onChange={(e) => setMotherSearch(e.target.value)}
                       placeholder="Cari nama Ibu, No. RM, atau No. Registrasi..."
-                      className="h-9 pl-9 rounded-none text-xs"
+                      className="h-8 pl-9 rounded-[5px] bg-[var(--canvas)] text-xs"
                     />
                   </div>
-                  <div className="border border-neutral-200 dark:border-neutral-800 max-h-48 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800 bg-background">
+                  <div className="rounded-[6px] border border-[var(--line)] max-h-48 overflow-y-auto divide-y divide-[var(--line)] bg-[var(--canvas)]">
                     {loadingMothers ? (
-                      <div className="py-6 flex items-center justify-center text-xs text-muted-foreground">
+                      <div className="py-6 flex items-center justify-center text-xs text-[var(--ink-3)]">
                         <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
                         Memuat pasien ibu rawat inap...
                       </div>
                     ) : mothers.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-muted-foreground">
+                      <div className="py-6 text-center text-xs text-[var(--ink-3)]">
                         Tidak ada pasien ibu rawat inap aktif yang cocok.
                       </div>
                     ) : (
@@ -363,18 +366,18 @@ export function NewbornRegisterDrawer({
                           key={visit.id}
                           type="button"
                           onClick={() => handlePickMother(visit)}
-                          className="w-full px-3.5 py-2.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors flex items-center justify-between gap-3"
+                          className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--subtle)] transition-colors flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-foreground truncate">
+                            <p className="text-xs font-semibold text-[var(--ink)] truncate">
                               {visit.registration?.patient?.nama_lengkap}
                             </p>
-                            <p className="font-mono text-[10px] text-muted-foreground mt-0.5">
+                            <p className="font-mono text-[10px] text-[var(--ink-3)] mt-0.5">
                               RM {visit.registration?.patient?.no_rm} · {visit.room?.name || "Rawat Inap"}
                               {visit.bed ? ` · Bed ${visit.bed.bed_number}` : ""}
                             </p>
                           </div>
-                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-neutral-300 dark:border-neutral-700 text-muted-foreground shrink-0">
+                          <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-[4px] border border-[var(--line)] bg-[var(--rail)] text-[var(--ink-2)] shrink-0">
                             Pilih
                           </span>
                         </button>
@@ -386,115 +389,115 @@ export function NewbornRegisterDrawer({
             </section>
 
             {/* STEP 2: IDENTITAS BAYI */}
-            <section className="space-y-3 pt-2 border-t border-neutral-200 dark:border-neutral-800">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            <section className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 02 · Identitas & Kelahiran Bayi
-              </p>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <Label className="text-xs font-semibold">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 space-y-1">
+                  <Label>
                     Nama Bayi <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     value={babyName}
                     onChange={(e) => setBabyName(e.target.value)}
                     placeholder="By. Ny. ..."
-                    className="h-9 rounded-none text-xs"
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Untuk bayi kembar, tambahkan angka di belakang (mis. By. Ny. Siti I / II).
-                  </p>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Jenis Kelamin</Label>
+                <div className="space-y-1">
+                  <Label>Jenis Kelamin</Label>
                   <Select
                     value={jenisKelamin}
                     onValueChange={(v) => setJenisKelamin(v as "L" | "P")}
                   >
-                    <SelectTrigger className="h-9 rounded-none text-xs">
+                    <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-none">
+                    <SelectContent>
                       <SelectItem value="L">Laki-laki</SelectItem>
                       <SelectItem value="P">Perempuan</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
+                <div className="space-y-1">
+                  <Label>Tgl Lahir</Label>
+                  <Input
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label>Jam Lahir</Label>
+                  <Input
+                    type="time"
+                    value={birthTime}
+                    onChange={(e) => setBirthTime(e.target.value)}
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Tgl Lahir</Label>
+                  <div className="space-y-1">
+                    <Label>Berat (gr)</Label>
                     <Input
-                      type="date"
-                      value={birthDate}
-                      onChange={(e) => setBirthDate(e.target.value)}
-                      className="h-9 rounded-none font-mono text-xs"
+                      type="number"
+                      value={birthWeight}
+                      onChange={(e) => setBirthWeight(e.target.value)}
+                      placeholder="3200"
+                      className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Jam Lahir</Label>
+                  <div className="space-y-1">
+                    <Label>Panjang (cm)</Label>
                     <Input
-                      type="time"
-                      value={birthTime}
-                      onChange={(e) => setBirthTime(e.target.value)}
-                      className="h-9 rounded-none font-mono text-xs"
+                      type="number"
+                      value={birthLength}
+                      onChange={(e) => setBirthLength(e.target.value)}
+                      placeholder="49"
+                      className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                     />
                   </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Berat Lahir (gram)</Label>
-                  <Input
-                    type="number"
-                    value={birthWeight}
-                    onChange={(e) => setBirthWeight(e.target.value)}
-                    placeholder="mis. 3200"
-                    className="h-9 rounded-none font-mono text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Panjang Badan (cm)</Label>
-                  <Input
-                    type="number"
-                    value={birthLength}
-                    onChange={(e) => setBirthLength(e.target.value)}
-                    placeholder="mis. 49"
-                    className="h-9 rounded-none font-mono text-xs"
-                  />
                 </div>
               </div>
+              <p className="text-[11px] text-[var(--ink-3)]">
+                Untuk bayi kembar, tambahkan angka di belakang nama (mis. By. Ny. Siti I / II).
+              </p>
             </section>
 
             {/* STEP 3: PENEMPATAN RAWAT INAP */}
-            <section className="space-y-3 pt-2 border-t border-neutral-200 dark:border-neutral-800">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            <section className="px-5 py-4 bg-[var(--subtle)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 03 · Penempatan Rawat Inap
-              </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setPlacementMode("rooming_in")}
                   className={cn(
-                    "p-3.5 text-left border transition-colors space-y-1",
+                    "p-3 rounded-[6px] text-left border transition-colors space-y-1",
                     placementMode === "rooming_in"
-                      ? "border-neutral-900 dark:border-white bg-neutral-50 dark:bg-neutral-900"
-                      : "border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50/50 dark:hover:bg-neutral-900/40"
+                      ? "border-[var(--wa)] bg-[var(--wa-tint)]"
+                      : "border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--line-strong)]"
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <HeartHandshake className="h-3.5 w-3.5" />
+                    <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                      <HeartHandshake className={cn("h-3.5 w-3.5", placementMode === "rooming_in" ? "text-[var(--wa)]" : "text-[var(--ink-3)]")} />
                       Rawat Gabung
                     </span>
                     {placementMode === "rooming_in" && (
-                      <Check className="h-3.5 w-3.5 text-foreground" />
+                      <Check className="h-3.5 w-3.5 text-[var(--wa)]" />
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-[var(--ink-3)]">
                     Ikut kamar Ibu ({activeMother?.roomName || "kamar Ibu"}) tanpa menempati bed baru.
                   </p>
                 </button>
@@ -503,22 +506,22 @@ export function NewbornRegisterDrawer({
                   type="button"
                   onClick={() => setPlacementMode("separate_bed")}
                   className={cn(
-                    "p-3.5 text-left border transition-colors space-y-1",
+                    "p-3 rounded-[6px] text-left border transition-colors space-y-1",
                     placementMode === "separate_bed"
-                      ? "border-neutral-900 dark:border-white bg-neutral-50 dark:bg-neutral-900"
-                      : "border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50/50 dark:hover:bg-neutral-900/40"
+                      ? "border-[var(--wa)] bg-[var(--wa-tint)]"
+                      : "border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--line-strong)]"
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <BedDouble className="h-3.5 w-3.5" />
+                    <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                      <BedDouble className={cn("h-3.5 w-3.5", placementMode === "separate_bed" ? "text-[var(--wa)]" : "text-[var(--ink-3)]")} />
                       Bed Bayi / Perinatologi
                     </span>
                     {placementMode === "separate_bed" && (
-                      <Check className="h-3.5 w-3.5 text-foreground" />
+                      <Check className="h-3.5 w-3.5 text-[var(--wa)]" />
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-[var(--ink-3)]">
                     Pilih ruangan & tempat tidur / inkubator tersendiri untuk bayi.
                   </p>
                 </button>
@@ -526,15 +529,15 @@ export function NewbornRegisterDrawer({
 
               {placementMode === "separate_bed" && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">
+                  <div className="space-y-1">
+                    <Label>
                       Ruangan Bayi <span className="text-destructive">*</span>
                     </Label>
                     <Select value={selectedRoomId} onValueChange={setSelectedRoomId}>
-                      <SelectTrigger className="h-9 rounded-none text-xs">
+                      <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                         <SelectValue placeholder="Pilih ruangan..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-none">
+                      <SelectContent>
                         {rooms.map((room) => (
                           <SelectItem key={room.id} value={String(room.id)} className="text-xs">
                             {room.name}
@@ -544,8 +547,8 @@ export function NewbornRegisterDrawer({
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">
+                  <div className="space-y-1">
+                    <Label>
                       Tempat Tidur <span className="text-destructive">*</span>
                     </Label>
                     <Select
@@ -553,7 +556,7 @@ export function NewbornRegisterDrawer({
                       onValueChange={setSelectedBedId}
                       disabled={!selectedRoomId || loadingBeds}
                     >
-                      <SelectTrigger className="h-9 rounded-none text-xs">
+                      <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                         <SelectValue
                           placeholder={
                             loadingBeds
@@ -566,7 +569,7 @@ export function NewbornRegisterDrawer({
                           }
                         />
                       </SelectTrigger>
-                      <SelectContent className="rounded-none">
+                      <SelectContent>
                         {beds.map((bed) => (
                           <SelectItem key={bed.id} value={String(bed.id)} className="text-xs">
                             {bed.room_unit?.name ? `${bed.room_unit.name} · ` : ""}Bed{" "}
@@ -581,14 +584,14 @@ export function NewbornRegisterDrawer({
             </section>
 
             {/* STEP 4: DPJP & PENJAMIN */}
-            <section className="space-y-3 pt-2 border-t border-neutral-200 dark:border-neutral-800">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            <section className="px-5 py-4 bg-[var(--canvas)] space-y-3">
+              <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 04 · DPJP & Penjaminan
-              </p>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Dokter Penanggung Jawab (DPJP)</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Dokter Penanggung Jawab (DPJP)</Label>
                   <Combobox
                     options={doctorOptions}
                     value={selectedDoctorId}
@@ -596,18 +599,17 @@ export function NewbornRegisterDrawer({
                     placeholder="Pilih DPJP..."
                     searchPlaceholder="Cari nama dokter..."
                     emptyText="Dokter tidak ditemukan."
-                    className="h-9 rounded-none text-xs"
-                    popoverClassName="rounded-none"
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Metode Pembayaran</Label>
+                <div className="space-y-1">
+                  <Label>Metode Pembayaran</Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger className="h-9 rounded-none text-xs">
+                    <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-none">
+                    <SelectContent>
                       <SelectItem value="bpjs">BPJS Kesehatan</SelectItem>
                       <SelectItem value="cash">Umum / Tunai</SelectItem>
                       <SelectItem value="insurance">Asuransi Lain</SelectItem>
@@ -616,10 +618,10 @@ export function NewbornRegisterDrawer({
                 </div>
 
                 {paymentMethod === "bpjs" && (
-                  <div className="sm:col-span-2 space-y-1.5">
-                    <Label className="text-xs font-semibold">
+                  <div className="sm:col-span-2 space-y-1">
+                    <Label>
                       No. Kartu BPJS Bayi{" "}
-                      <span className="font-normal text-muted-foreground">
+                      <span className="font-normal normal-case tracking-normal text-[var(--ink-3)]">
                         (opsional — bisa diisi nanti saat buat SEP Bayi)
                       </span>
                     </Label>
@@ -627,20 +629,20 @@ export function NewbornRegisterDrawer({
                       value={bpjsNumber}
                       onChange={(e) => setBpjsNumber(e.target.value)}
                       placeholder="13 digit nomor kartu BPJS bayi jika sudah ada"
-                      className="h-9 rounded-none font-mono text-xs"
+                      className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                     />
                   </div>
                 )}
 
-                <div className="sm:col-span-2 space-y-1.5">
-                  <Label className="text-xs font-semibold">
-                    Catatan <span className="font-normal text-muted-foreground">(opsional)</span>
+                <div className="sm:col-span-2 space-y-1">
+                  <Label>
+                    Catatan <span className="font-normal normal-case tracking-normal text-[var(--ink-3)]">(opsional)</span>
                   </Label>
                   <Input
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Catatan singkat kondisi bayi saat masuk..."
-                    className="h-9 rounded-none text-xs"
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                   />
                 </div>
               </div>
@@ -648,21 +650,22 @@ export function NewbornRegisterDrawer({
           </div>
         </ScrollArea>
 
-        {/* Sticky Footer */}
-        <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-neutral-800 bg-background flex items-center justify-end gap-2 shrink-0">
+        {/* Sticky Warm Paper Footer */}
+        <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--canvas)] flex items-center justify-end gap-2 shrink-0">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 rounded-none px-4 text-xs font-semibold"
+            className="h-8 rounded-[5px] px-3 text-xs"
             onClick={() => onOpenChange(false)}
           >
             Batal
           </Button>
           <Button
             type="button"
+            variant="brand"
             size="sm"
-            className="h-9 rounded-none px-4 text-xs font-semibold"
+            className="h-8 rounded-[5px] px-3.5 text-xs"
             onClick={handleSubmit}
             disabled={!canSubmit}
           >

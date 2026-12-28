@@ -32,17 +32,17 @@ export function SkriningRisikoBersalin({ formData, onChange, isReadOnly }: Skrin
 
   return (
     <div>
-      <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+      <div className="px-4 sm:px-5 flex flex-wrap items-center gap-1 border-b border-[var(--line)] bg-[var(--canvas)]">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveSubTab(tab.id)}
             className={cn(
-              "h-7 px-2.5 text-xs font-semibold border transition-colors",
+              "px-3 py-2 -mb-px text-xs border-b-2 transition-colors",
               activeSubTab === tab.id
-                ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                : "border-neutral-200 dark:border-neutral-800 bg-background text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                ? "border-[var(--wa)] text-[var(--ink)] font-semibold"
+                : "border-transparent text-[var(--ink-3)] font-medium hover:text-[var(--ink)]"
             )}
           >
             {tab.label}
@@ -53,7 +53,7 @@ export function SkriningRisikoBersalin({ formData, onChange, isReadOnly }: Skrin
       {/* 1. Psiko-Sosio-Kultural-Spiritual & Ekonomi */}
       {activeSubTab === "psikososial" && (
       <section className="px-4 sm:px-5 py-4 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Psiko-Sosio-Kultural-Spiritual & Ekonomi
         </div>
         <div className="space-y-6">
@@ -227,7 +227,7 @@ export function SkriningRisikoBersalin({ formData, onChange, isReadOnly }: Skrin
       {/* 2. Asesmen Nutrisional, Fungsional & Jatuh */}
       {activeSubTab === "nutrisi" && (
       <section className="px-4 sm:px-5 py-4 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Asesmen Nutrisional, Fungsional & Risiko Jatuh
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800 border-t border-neutral-200 dark:border-neutral-800">
@@ -300,7 +300,7 @@ export function SkriningRisikoBersalin({ formData, onChange, isReadOnly }: Skrin
       {/* 3. Asesmen Nyeri */}
       {activeSubTab === "nyeri" && (
       <section className="px-4 sm:px-5 py-4 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Asesmen Nyeri
         </div>
         <div className="space-y-6">
@@ -453,7 +453,7 @@ export function SkriningRisikoBersalin({ formData, onChange, isReadOnly }: Skrin
       {/* 4. Kebutuhan Edukasi */}
       {activeSubTab === "edukasi" && (
       <section className="px-4 sm:px-5 py-4 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+        <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
           Kebutuhan Edukasi
         </div>
         <div className="space-y-6">

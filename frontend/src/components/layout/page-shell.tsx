@@ -11,8 +11,8 @@ interface PageShellProps {
 
 export function PageShell({ children, className }: PageShellProps) {
   return (
-    <div className={cn("akuntansi-page-shell flex flex-1 min-h-0 min-w-0 flex-col overflow-auto bg-white dark:bg-neutral-950 p-3 sm:p-4", className)}>
-      <div className="w-full max-w-full min-w-0 border border-neutral-200 dark:border-neutral-800 rounded-none bg-white dark:bg-neutral-950 shadow-none flex flex-col">
+    <div className={cn("akuntansi-page-shell flex flex-1 min-w-0 flex-col bg-[var(--subtle)] p-4 md:p-5", className)}>
+      <div className="w-full max-w-full min-w-0 border border-[var(--line)] rounded-[6px] bg-[var(--canvas)] shadow-none flex flex-col">
         {children}
       </div>
     </div>
@@ -47,25 +47,25 @@ export function PageHeader({
   const DisplayIcon = Icon || LayoutGrid
 
   return (
-    <div className={cn("border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950", className)}>
-      <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-neutral-950">
+    <div className={cn("border-b border-[var(--line)] bg-[var(--canvas)]", className)}>
+      <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--canvas)]">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="h-8 w-8 p-0 rounded-none border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 shadow-none flex items-center justify-center shrink-0 transition-colors"
+              className="size-8 p-0 rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] shadow-none flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               title="Kembali"
             >
-              <ArrowLeft className="size-4" />
+              <ArrowLeft className="size-3.5" />
             </button>
           )}
-          <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center font-bold text-sm shrink-0">
+          <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center font-bold text-sm shrink-0">
             <DisplayIcon className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-bold uppercase tracking-tight text-neutral-900 dark:text-white break-words">
+              <h1 className="text-sm font-bold uppercase tracking-tight text-[var(--ink)] break-words">
                 {title}
               </h1>
               {badges && (
@@ -75,7 +75,7 @@ export function PageHeader({
               )}
             </div>
             {(description || count !== undefined) && (
-              <div className="text-xs text-neutral-500 font-mono flex flex-wrap items-center gap-1.5 mt-0.5">
+              <div className="text-[11px] text-[var(--ink-3)] font-mono flex flex-wrap items-center gap-1.5 mt-0.5">
                 {count !== undefined && <span>Total: {count.toLocaleString("id-ID")} Data</span>}
                 {count !== undefined && description && <span>•</span>}
                 {description && <span className="truncate">{description}</span>}
@@ -92,7 +92,7 @@ export function PageHeader({
       </div>
 
       {children && (
-        <div className="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5">
+        <div className="border-t border-[var(--line)] bg-[var(--subtle)] px-4 py-2.5">
           {children}
         </div>
       )}
@@ -111,7 +111,7 @@ export function PageToolbar({ children, className }: PageToolbarProps) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2.5",
+        "flex flex-wrap items-center gap-2.5 border-b border-[var(--line)] bg-[var(--subtle)] px-4 py-2.5",
         className
       )}
     >
@@ -149,10 +149,10 @@ export function FilterPill({ active, onClick, children, count, className }: Filt
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider rounded-none transition-colors focus-visible:outline-none",
+        "inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium rounded-[5px] transition-colors focus-visible:outline-none cursor-pointer",
         active
-          ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-          : "border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white",
+          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+          : "border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
         className
       )}
     >
@@ -160,10 +160,10 @@ export function FilterPill({ active, onClick, children, count, className }: Filt
       {count !== undefined && (
         <span
           className={cn(
-            "inline-flex h-[18px] min-w-[18px] items-center justify-center px-1 font-mono text-[10px] font-bold tabular-nums rounded-none",
+            "inline-flex h-[18px] min-w-[18px] items-center justify-center px-1 font-mono text-[10px] font-semibold tabular-nums rounded-[4px]",
             active
-              ? "bg-white/20 text-white dark:bg-neutral-900/20 dark:text-neutral-900"
-              : "border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
+              ? "bg-[var(--canvas)]/20 text-[var(--canvas)]"
+              : "border border-[var(--line)] bg-[var(--rail)] text-[var(--ink-2)]"
           )}
         >
           {count.toLocaleString("id-ID")}

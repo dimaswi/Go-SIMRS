@@ -479,10 +479,10 @@ export default function PatientPortalDashboard() {
               <button
                 key={item.id}
                 onClick={() => setActiveMenu(item.id)}
-                className={`flex flex-col items-center gap-1.5 p-2.5 sm:p-3 rounded-xl transition-all shrink-0 min-w-[70px] sm:min-w-[80px] ${
-                  isActive 
-                    ? `${item.color} text-white shadow-lg` 
-                    : 'bg-background border hover:bg-muted/50'
+                className={`flex flex-col items-center gap-1.5 p-2.5 sm:p-3 rounded-[6px] transition-colors shrink-0 min-w-[70px] sm:min-w-[80px] ${
+                  isActive
+                    ? `${item.color} text-white`
+                    : 'bg-[var(--canvas)] border border-[var(--line)] hover:bg-[var(--hover)]'
                 }`}
               >
                 <div className={`p-1.5 sm:p-2 rounded-lg ${isActive ? 'bg-white/20' : item.color + ' text-white'}`}>

@@ -100,8 +100,9 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       <input
         type={inputType}
         inputMode={inputMode}
+        data-slot="input"
         className={cn(
-          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+          "flex h-8 w-full min-w-0 rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 py-1 text-[12.5px] text-[var(--ink)] placeholder:text-[var(--ink-3)] shadow-none outline-none transition-colors file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-xs file:font-medium file:text-foreground focus-visible:border-[var(--ink)] focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-55",
           (type === "date" || type === "datetime-local" || type === "time") &&
             "block [&::-webkit-calendar-picker-indicator]:cursor-pointer",
           className

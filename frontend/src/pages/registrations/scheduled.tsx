@@ -440,10 +440,10 @@ export default function ScheduledRegistrationsPage() {
         const reg = row.original;
         const regId = reg.ID || reg.id || 0;
         const isDateToday = reg.scheduled_date ? isToday(parseISO(reg.scheduled_date)) : false;
-        
+
         // Show Check-In button if status is scheduled and not yet checked in
         const showCheckIn = reg.status === "scheduled" && !reg.checked_in_at;
-        
+
         const canReschedule = reg.status === "scheduled" || reg.status === "no_show";
         const canCancelReg = reg.status === "scheduled";
 
@@ -523,7 +523,7 @@ export default function ScheduledRegistrationsPage() {
         icon={CalendarClock}
         title="Jadwal Kontrol Pasien"
         description="Daftar jadwal kontrol dan kunjungan ulang pasien"
-        count={registrations.length}
+        // count={registrations.length}
         onBack={() => navigate("/registrations")}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">

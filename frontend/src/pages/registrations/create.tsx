@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Table,
   TableBody,
@@ -21,62 +20,20 @@ import { setPageTitle } from "@/lib/page-title";
 import { patientsApi, roomsApi, registrationApi, api } from "@/lib/api";
 import { schedulesApi } from "@/lib/api/rooms";
 import type { Patient, Room, RoomStaff, Registration } from "@/lib/api";
-import { Loader2, UserPlus, User, Search, FileText, CheckCircle2, AlertTriangle } from "lucide-react";
+import {
+  Loader2,
+  UserPlus,
+  Search,
+  FileText,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  RotateCcw,
+} from "lucide-react";
 import { SEPFormSheet } from "@/components/sep/sep-form-sheet";
 import { formatPatientName } from "@/lib/print-utils";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
-
-function FlatPanel({
-  title,
-  eyebrow,
-  actions,
-  className,
-  children,
-}: {
-  title: string;
-  eyebrow?: string;
-  actions?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`space-y-4 ${className || ""}`.trim()}>
-      <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            {eyebrow && (
-              <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
-                {eyebrow}
-              </div>
-            )}
-            <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">{title}</h2>
-          </div>
-          {actions}
-        </div>
-      </div>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
-}
-
-function SummaryItem({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: React.ReactNode;
-  mono?: boolean;
-}) {
-  return (
-    <div className="space-y-1 border-l border-border/70 pl-3 first:border-l-0 first:pl-0">
-      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
-      <div className={mono ? "font-mono text-sm font-medium text-foreground" : "text-sm font-medium text-foreground"}>
-        {value}
-      </div>
-    </div>
-  );
-}
+import { cn } from "@/lib/utils";
 
 export default function RegistrationCreate() {
   const navigate = useNavigate();
@@ -90,6 +47,7 @@ export default function RegistrationCreate() {
   const [searchBirthDate, setSearchBirthDate] = useState("");
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   // Registration data
   const [destinationRoomId, setDestinationRoomId] = useState<number | null>(null);
@@ -154,15 +112,12 @@ export default function RegistrationCreate() {
     }
 
     setSearchLoading(true);
+    setHasSearched(true);
     try {
-      const response = await patientsApi.search(
-        searchQuery,
-        50,
-        {
-          address: searchAddress || undefined,
-          birthDate: searchBirthDate || undefined
-        }
-      );
+      const response = await patientsApi.search(searchQuery, 50, {
+        address: searchAddress || undefined,
+        birthDate: searchBirthDate || undefined,
+      });
       const data = response.data?.data || response.data || [];
       setSearchResults(Array.isArray(data) ? data : []);
 
@@ -183,6 +138,15 @@ export default function RegistrationCreate() {
     } finally {
       setSearchLoading(false);
     }
+  };
+
+  const handleResetSearch = () => {
+    setSearchQuery("");
+    setSearchAddress("");
+    setSearchBirthDate("");
+    setSearchResults([]);
+    setExistingPatient(null);
+    setHasSearched(false);
   };
 
   const handleSelectPatient = (patient: Patient) => {
@@ -216,12 +180,14 @@ export default function RegistrationCreate() {
     const patient = patientToUse || existingPatient;
     if (!patient) return;
 
-    // Set the patient if passed directly (for double-click)
     if (patientToUse) {
       setExistingPatient(patientToUse);
+      setPaymentMethod("cash");
+      setBpjsNumber("");
+      setSepNumber("");
+      setSepData(null);
     }
 
-    // Check if patient has active registrations
     setLoading(true);
     try {
       const response = await registrationApi.getAll({
@@ -240,7 +206,9 @@ export default function RegistrationCreate() {
         toast({
           variant: "destructive",
           title: "Tidak Dapat Mendaftar",
-          description: `Pasien masih memiliki pendaftaran aktif yang belum diselesaikan${blocking.registration_number ? ` (${blocking.registration_number})` : ""}.`,
+          description: `Pasien masih memiliki pendaftaran aktif yang belum diselesaikan${
+            blocking.registration_number ? ` (${blocking.registration_number})` : ""
+          }.`,
         });
         setLoading(false);
         return;
@@ -249,7 +217,8 @@ export default function RegistrationCreate() {
       if (activeFollowUps.length > 0) {
         toast({
           title: "Jadwal Kontrol Tetap Aktif",
-          description: "Pasien memiliki jadwal kontrol aktif. Pendaftaran baru tetap diperbolehkan dan jadwal kontrol tidak akan dibatalkan.",
+          description:
+            "Pasien memiliki jadwal kontrol aktif. Pendaftaran baru tetap diperbolehkan dan jadwal kontrol tidak akan dibatalkan.",
         });
       }
 
@@ -275,24 +244,24 @@ export default function RegistrationCreate() {
     if (!id) return;
 
     try {
-      // Get today's date in YYYY-MM-DD
       const today = new Date();
-      // Ensure local timezone doesn't mess up the date
       const year = today.getFullYear();
-      const month = String(today.getMonth() + 1).padStart(2, '0');
-      const day = String(today.getDate()).padStart(2, '0');
+      const month = String(today.getMonth() + 1).padStart(2, "0");
+      const day = String(today.getDate()).padStart(2, "0");
       const todayDate = `${year}-${month}-${day}`;
 
       const response = await schedulesApi.getAvailableDoctorsByDate(id, todayDate);
 
-      // Map back to RoomStaff structure so the combobox can use it seamlessly
-      const doctors = (response.data.data || []).map((doc) => ({
-        employee_id: doc.employee_id,
-        employee: {
-          id: doc.employee_id,
-          nama_lengkap: doc.employee_name,
-        }
-      } as unknown as RoomStaff));
+      const doctors = (response.data.data || []).map(
+        (doc) =>
+          ({
+            employee_id: doc.employee_id,
+            employee: {
+              id: doc.employee_id,
+              nama_lengkap: doc.employee_name,
+            },
+          }) as unknown as RoomStaff
+      );
 
       setRoomStaff(doctors);
     } catch (error) {
@@ -383,25 +352,19 @@ export default function RegistrationCreate() {
       return;
     }
 
-    // Validasi SEP untuk BPJS (opsional, bisa diwajibkan dengan uncomment)
-    // if (paymentMethod === "bpjs" && !sepNumber) {
-    //   toast({
-    //     variant: "destructive",
-    //     title: "Error",
-    //     description: "SEP harus dibuat untuk pasien BPJS",
-    //   });
-    //   return;
-    // }
-
     setLoading(true);
     try {
-      // UGD dan Rawat Inap tidak perlu antrian ruangan
-      const needsRoomQueue = selectedServiceType !== "gawat_darurat" && selectedServiceType !== "rawat_inap";
+      const needsRoomQueue =
+        selectedServiceType !== "gawat_darurat" && selectedServiceType !== "rawat_inap";
 
-      // Prepare registration data
       const registrationData: any = {
         patient_id: existingPatient.id,
-        registration_type: selectedServiceType === "rawat_inap" ? "inpatient" : selectedServiceType === "gawat_darurat" ? "emergency" : "outpatient",
+        registration_type:
+          selectedServiceType === "rawat_inap"
+            ? "inpatient"
+            : selectedServiceType === "gawat_darurat"
+              ? "emergency"
+              : "outpatient",
         destination_room_id: destinationRoomId,
         doctor_id: doctorId || undefined,
         payment_method: paymentMethod,
@@ -412,7 +375,6 @@ export default function RegistrationCreate() {
         create_visit: true,
         create_room_queue: needsRoomQueue,
         queue_priority: priority,
-        // SEP data for BPJS
         sep_number: paymentMethod === "bpjs" && sepNumber ? sepNumber : undefined,
       };
 
@@ -439,13 +401,29 @@ export default function RegistrationCreate() {
         title: "Pendaftaran Berhasil!",
         description: (
           <div className="flex flex-col gap-1 text-sm mt-1">
-            <div><span className="font-medium">Pasien:</span> {formatPatientName(existingPatient.nama_lengkap, existingPatient.jenis_kelamin, existingPatient.status_perkawinan, existingPatient.tanggal_lahir)} ({existingPatient.no_rm})</div>
-            <div><span className="font-medium">Ruangan:</span> {roomName}</div>
+            <div>
+              <span className="font-medium">Pasien:</span>{" "}
+              {formatPatientName(
+                existingPatient.nama_lengkap,
+                existingPatient.jenis_kelamin,
+                existingPatient.status_perkawinan,
+                existingPatient.tanggal_lahir
+              )}{" "}
+              ({existingPatient.no_rm})
+            </div>
+            <div>
+              <span className="font-medium">Ruangan:</span> {roomName}
+            </div>
             {roomQueueNumber && (
-              <div><span className="font-medium">Antrian:</span> <span className="font-bold">{roomQueueNumber}</span></div>
+              <div>
+                <span className="font-medium">Antrian:</span>{" "}
+                <span className="font-bold">{roomQueueNumber}</span>
+              </div>
             )}
             {sepNumber && (
-              <div><span className="font-medium">SEP:</span> {sepNumber}</div>
+              <div>
+                <span className="font-medium">SEP:</span> {sepNumber}
+              </div>
             )}
           </div>
         ),
@@ -464,488 +442,652 @@ export default function RegistrationCreate() {
     }
   };
 
+  const formattedPatientName = existingPatient
+    ? formatPatientName(
+        existingPatient.nama_lengkap,
+        existingPatient.jenis_kelamin,
+        existingPatient.status_perkawinan,
+        existingPatient.tanggal_lahir
+      )
+    : "";
+
   return (
     <PageShell>
       <PageHeader
         title="Pendaftaran Pasien"
         description={
           step === "search"
-            ? "Cari pasien dengan kombinasi identitas, alamat, dan tanggal lahir agar pemilihan lebih cepat dan akurat."
-            : "Susun tujuan layanan, penjamin, dan order pendukung dalam panel yang lebih terarah."
+            ? "Cari dan pilih pasien untuk membuat pendaftaran kunjungan"
+            : `${formattedPatientName} • RM ${existingPatient?.no_rm || "-"}`
         }
-        count={step === "search" ? searchResults.length : undefined}
+        count={step === "search" && hasSearched ? searchResults.length : undefined}
         icon={UserPlus}
         onBack={() => (step === "registration" ? setStep("search") : navigate("/registrations"))}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => navigate("/patients/create")} size="sm" className="h-8 rounded-none text-xs">
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-              Pasien Baru
-            </Button>
+          <div className="flex items-center gap-2">
+            {step === "registration" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setStep("search")}
+                className="h-8 rounded-[5px] text-xs"
+              >
+                <Search className="mr-1.5 h-3.5 w-3.5" />
+                Ganti Pasien
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
+                onClick={() => navigate("/patients/create")}
+                className="h-8 rounded-[5px] text-xs"
+              >
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                Pasien Baru
+              </Button>
+            )}
           </div>
         }
-      >
-      </PageHeader>
+      />
 
-      <PageContent className="flex-none pb-8">
+      <PageContent className="flex-none !p-0">
         {step === "search" && (
-          <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-            <div className="space-y-4">
-              <FlatPanel
-                title="Pencarian Cepat"
-                eyebrow="Intake"
-                actions={<Badge variant="outline">{searchResults.length} hasil</Badge>}
-              >
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="searchQuery">Identitas Pasien</Label>
+          <div className="flex flex-col">
+            {/* Search Toolbar Band */}
+            <div className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-end">
+                <div className="space-y-1.5 md:col-span-5">
+                  <Label htmlFor="searchQuery">Identitas Pasien</Label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
                     <Input
                       id="searchQuery"
-                      placeholder="Nama, NIK, No. RM, atau BPJS"
+                      autoFocus
+                      placeholder="Nama, NIK, No. RM, atau No. BPJS..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") handleSearch();
                       }}
+                      className="h-8 rounded-[5px] pl-8 text-xs"
                     />
                   </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="searchAddress">Filter Alamat</Label>
-                      <Input
-                        id="searchAddress"
-                        placeholder="Kecamatan, desa, jalan"
-                        value={searchAddress}
-                        onChange={(e) => setSearchAddress(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSearch();
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="searchBirthDate">Tanggal Lahir</Label>
-                      <Input
-                        id="searchBirthDate"
-                        type="date"
-                        value={searchBirthDate}
-                        onChange={(e) => setSearchBirthDate(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSearch();
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={handleSearch} disabled={searchLoading} className="min-w-[140px]">
-                      {searchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                      Cari Pasien
-                    </Button>
-                    {(searchAddress || searchBirthDate || searchResults.length > 0 || existingPatient) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setSearchAddress("");
-                          setSearchBirthDate("");
-                          setSearchResults([]);
-                          setExistingPatient(null);
-                        }}
-                      >
-                        Reset Filter
-                      </Button>
-                    )}
-                  </div>
                 </div>
-              </FlatPanel>
 
-              <FlatPanel title="Pasien Terpilih" eyebrow="Review">
-                {existingPatient ? (
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <div className="text-sm font-semibold text-foreground">
-                        {formatPatientName(existingPatient.nama_lengkap, existingPatient.jenis_kelamin, existingPatient.status_perkawinan, existingPatient.tanggal_lahir)}
-                      </div>
-                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                        <span className="font-mono">RM {existingPatient.no_rm}</span>
-                        <span>{existingPatient.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</span>
-                        <span>{existingPatient.tanggal_lahir || "Tanggal lahir belum ada"}</span>
-                      </div>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <SummaryItem label="NIK" value={existingPatient.nik || "-"} mono />
-                      <SummaryItem label="BPJS" value={existingPatient.no_bpjs || "-"} mono />
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {existingPatient.alamat_domisili || existingPatient.alamat_ktp || "Alamat belum terisi"}
-                    </div>
-                    <Button onClick={() => handleUseExistingPatient()} disabled={loading} className="w-full">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-                      Lanjutkan dengan Pasien Ini
+                <div className="space-y-1.5 md:col-span-3">
+                  <Label htmlFor="searchAddress">Filter Alamat</Label>
+                  <Input
+                    id="searchAddress"
+                    placeholder="Kecamatan, desa, jalan"
+                    value={searchAddress}
+                    onChange={(e) => setSearchAddress(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSearch();
+                    }}
+                    className="h-8 rounded-[5px] text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5 md:col-span-2">
+                  <Label htmlFor="searchBirthDate">Tanggal Lahir</Label>
+                  <Input
+                    id="searchBirthDate"
+                    type="date"
+                    value={searchBirthDate}
+                    onChange={(e) => setSearchBirthDate(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSearch();
+                    }}
+                    className="h-8 rounded-[5px] text-xs"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 md:col-span-2">
+                  <Button
+                    type="button"
+                    variant="brand"
+                    size="sm"
+                    onClick={handleSearch}
+                    disabled={searchLoading}
+                    className="h-8 flex-1 rounded-[5px] text-xs"
+                  >
+                    {searchLoading ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="mr-1.5 h-3.5 w-3.5" />
+                    )}
+                    Cari
+                  </Button>
+                  {(searchQuery || searchAddress || searchBirthDate || searchResults.length > 0) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={handleResetSearch}
+                      title="Reset pencarian"
+                      className="h-8 w-8 shrink-0 rounded-[5px]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
                     </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-2 text-sm text-muted-foreground">
-                    <p>Pilih satu pasien dari tabel hasil pencarian.</p>
-                    <p>Double click pada baris juga bisa langsung masuk ke tahap pendaftaran.</p>
-                  </div>
-                )}
-              </FlatPanel>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <FlatPanel
-              title="Hasil Pencarian"
-              eyebrow="Registry"
-              actions={
-                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                  <span>Click untuk pilih</span>
-                  <span>Double click untuk lanjut</span>
+            {/* Selected Patient Quick Action Bar */}
+            {existingPatient && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--wa)]/20 bg-[var(--wa-tint)]/55 px-5 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 text-xs">
+                  <span className="font-semibold text-[var(--ink)]">{formattedPatientName}</span>
+                  <span className="font-mono text-[11px] text-[var(--wa)] font-semibold">
+                    RM {existingPatient.no_rm}
+                  </span>
+                  <span className="text-[var(--ink-3)]">•</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-2)]">
+                    NIK {existingPatient.nik || "-"}
+                  </span>
+                  {existingPatient.no_bpjs && (
+                    <>
+                      <span className="text-[var(--ink-3)]">•</span>
+                      <span className="font-mono text-[11px] text-[var(--ink-2)]">
+                        BPJS {existingPatient.no_bpjs}
+                      </span>
+                    </>
+                  )}
+                  <span className="text-[var(--ink-3)]">•</span>
+                  <span className="truncate max-w-[320px] text-[var(--ink-2)]">
+                    {existingPatient.alamat_domisili || existingPatient.alamat_ktp || "-"}
+                  </span>
                 </div>
-              }
-            >
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="sm"
+                  onClick={() => handleUseExistingPatient()}
+                  disabled={loading}
+                  className="h-7 rounded-[5px] px-3 text-xs shrink-0"
+                >
+                  {loading ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ArrowRight className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Lanjut Pendaftaran
+                </Button>
+              </div>
+            )}
+
+            {/* Results Table Band */}
+            <div className="bg-[var(--canvas)]">
               {searchLoading ? (
-                <div className="flex h-72 items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <div className="flex h-52 items-center justify-center gap-2 text-xs text-[var(--ink-3)]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--wa)]" />
+                  Mencari data pasien...
                 </div>
               ) : searchResults.length > 0 ? (
-                <div className="overflow-auto rounded-md border border-border shadow-sm">
-                  <Table
-                    containerClassName="border-none rounded-none shadow-none"
-                    className="border-collapse [&_th]:border-r-0 [&_td]:border-r-0 [&_tr+tr_td]:border-t-0 [&_tr]:border-b [&_tr:last-child]:border-b-0"
-                  >
-                    <TableHeader className="bg-muted/50">
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[52px] text-center">Pilih</TableHead>
-                        <TableHead className="whitespace-nowrap">No. RM</TableHead>
-                        <TableHead className="whitespace-nowrap">Nama Lengkap</TableHead>
-                        <TableHead className="whitespace-nowrap">NIK</TableHead>
-                        <TableHead className="whitespace-nowrap">No. BPJS</TableHead>
-                        <TableHead className="whitespace-nowrap">Jenis Kelamin</TableHead>
-                        <TableHead className="whitespace-nowrap">Tanggal Lahir</TableHead>
-                        <TableHead className="whitespace-nowrap">Alamat</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {searchResults.map((patient) => (
+                <Table
+                  containerClassName="border-none rounded-none shadow-none"
+                  className="border-collapse"
+                >
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-[100px] whitespace-nowrap">No. RM</TableHead>
+                      <TableHead className="whitespace-nowrap">Nama Lengkap</TableHead>
+                      <TableHead className="w-[56px] whitespace-nowrap">JK</TableHead>
+                      <TableHead className="w-[110px] whitespace-nowrap">Tgl Lahir</TableHead>
+                      <TableHead className="w-[155px] whitespace-nowrap">NIK</TableHead>
+                      <TableHead className="w-[130px] whitespace-nowrap">No. BPJS</TableHead>
+                      <TableHead className="whitespace-nowrap">Alamat</TableHead>
+                      <TableHead className="w-[96px] text-right whitespace-nowrap">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {searchResults.map((patient) => {
+                      const isSelected = existingPatient?.id === patient.id;
+                      return (
                         <TableRow
                           key={patient.id}
-                          className={existingPatient?.id === patient.id ? "bg-muted/50" : "cursor-pointer hover:bg-muted/40"}
+                          className={cn(
+                            "cursor-pointer transition-colors",
+                            isSelected ? "bg-[var(--wa-tint)]/45 hover:bg-[var(--wa-tint)]/60" : ""
+                          )}
                           onClick={() => handleSelectPatient(patient)}
                           onDoubleClick={() => handleUseExistingPatient(patient)}
                         >
-                          <TableCell className="text-center">
-                            <input
-                              type="radio"
-                              name="patient-select"
-                              checked={existingPatient?.id === patient.id}
-                              onChange={() => handleSelectPatient(patient)}
-                              className="cursor-pointer"
-                            />
+                          <TableCell className="font-mono text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
+                            {patient.no_rm}
                           </TableCell>
-                          <TableCell className="font-mono text-xs font-semibold">{patient.no_rm}</TableCell>
-                          <TableCell>
-                            <div className="space-y-1">
-                              <div className="font-medium text-foreground">
-                                {formatPatientName(patient.nama_lengkap, patient.jenis_kelamin, patient.status_perkawinan, patient.tanggal_lahir)}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {patient.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}
-                              </div>
-                            </div>
+                          <TableCell className="font-medium text-xs text-[var(--ink)] max-w-[240px] truncate">
+                            {formatPatientName(
+                              patient.nama_lengkap,
+                              patient.jenis_kelamin,
+                              patient.status_perkawinan,
+                              patient.tanggal_lahir
+                            )}
                           </TableCell>
-                          <TableCell>{patient.nik || "-"}</TableCell>
-                          <TableCell>{patient.no_bpjs || "-"}</TableCell>
-                          <TableCell>{patient.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</TableCell>
-                          <TableCell>{patient.tanggal_lahir || "-"}</TableCell>
-                          <TableCell className="max-w-[280px] truncate">
+                          <TableCell className="text-xs text-[var(--ink-2)] whitespace-nowrap">
+                            {patient.jenis_kelamin === "L" ? "L" : "P"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-[var(--ink-2)] whitespace-nowrap">
+                            {patient.tanggal_lahir || "-"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-[var(--ink-2)] whitespace-nowrap">
+                            {patient.nik || "-"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-[var(--ink-2)] whitespace-nowrap">
+                            {patient.no_bpjs || "-"}
+                          </TableCell>
+                          <TableCell className="text-xs text-[var(--ink-2)] max-w-[260px] truncate">
                             {patient.alamat_domisili || patient.alamat_ktp || "-"}
                           </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant={isSelected ? "brand" : "outline"}
+                              size="sm"
+                              disabled={loading}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUseExistingPatient(patient);
+                              }}
+                              className="h-7 rounded-[5px] px-2.5 text-[11px]"
+                            >
+                              Pilih
+                              <ArrowRight className="ml-1 h-3 w-3" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               ) : (
-                <div className="flex min-h-[360px] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
-                  <User className="h-12 w-12" />
-                  <p className="text-sm font-medium text-foreground">Belum ada hasil pasien</p>
-                  <p className="max-w-md text-sm">
-                    Jalankan pencarian untuk menampilkan daftar pasien yang relevan, lalu pilih satu untuk lanjut ke pendaftaran.
+                <div className="flex min-h-[260px] flex-col items-center justify-center gap-1.5 px-6 py-10 text-center">
+                  <p className="text-xs font-medium text-[var(--ink-2)]">
+                    {hasSearched
+                      ? "Pasien tidak ditemukan"
+                      : "Cari pasien berdasarkan nama, No. RM, NIK, atau No. BPJS"}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-3)]">
+                    {hasSearched
+                      ? "Coba kata kunci lain atau daftarkan melalui tombol Pasien Baru di pojok kanan atas."
+                      : "Tekan Enter untuk menjalankan pencarian, lalu klik Pilih atau double-click baris pasien."}
                   </p>
                 </div>
               )}
-            </FlatPanel>
+            </div>
           </div>
         )}
 
         {step === "registration" && existingPatient && (
-          <form onSubmit={handleRegistration} className="space-y-4">
+          <form onSubmit={handleRegistration} className="flex flex-col">
+            {/* Active Follow-Up Notice */}
             {scheduledFollowUps.length > 0 && (
-              <Alert className="border-amber-200 bg-amber-50 text-amber-900">
-                <AlertTriangle className="h-4 w-4 text-amber-700" />
-                <AlertTitle className="text-amber-800">Pasien Memiliki Jadwal Kontrol Aktif</AlertTitle>
-                <AlertDescription className="space-y-2 text-amber-800">
-                  <p>Pendaftaran baru tetap diperbolehkan. Jadwal kontrol tidak dibatalkan dan masih bisa di-reschedule dari monitoring.</p>
-                  <div className="space-y-1">
-                    {scheduledFollowUps.slice(0, 3).map((registration) => (
-                      <div key={registration.id || registration.ID} className="text-xs">
-                        Jadwal {formatScheduledDate(registration.scheduled_date)}
-                        {registration.destination_room?.name ? ` di ${registration.destination_room.name}` : ""}
-                        {registration.doctor?.nama_lengkap ? `, DPJP ${registration.doctor.nama_lengkap}` : ""}
-                      </div>
-                    ))}
-                    {scheduledFollowUps.length > 3 && (
-                      <div className="text-xs">+{scheduledFollowUps.length - 3} jadwal kontrol aktif lainnya</div>
-                    )}
-                  </div>
-                  {selectedServiceType === "gawat_darurat" && (
-                    <p className="text-xs font-medium">Mode UGD diizinkan walaupun pasien masih punya jadwal kontrol mendatang.</p>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <FlatPanel title="Ringkasan Pasien" eyebrow="Patient Snapshot">
-              <div className="grid gap-3 lg:grid-cols-4">
-                <SummaryItem
-                  label="Nama"
-                  value={formatPatientName(existingPatient.nama_lengkap, existingPatient.jenis_kelamin, existingPatient.status_perkawinan, existingPatient.tanggal_lahir)}
-                />
-                <SummaryItem label="No. RM" value={existingPatient.no_rm} mono />
-                <SummaryItem label="NIK" value={existingPatient.nik || "-"} mono />
-                <SummaryItem label="Tanggal Lahir" value={existingPatient.tanggal_lahir || "-"} />
-              </div>
-            </FlatPanel>
-
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]">
-              <div className="space-y-4">
-                <FlatPanel title="Tujuan Kunjungan" eyebrow="Core Setup">
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="service_type" className="text-sm">Tipe Layanan *</Label>
-                      <Combobox
-                        options={[
-                          { value: "rawat_jalan", label: "Rawat Jalan" },
-                          { value: "gawat_darurat", label: "UGD" },
-                          { value: "rawat_inap", label: "Rawat Inap" },
-                          { value: "penunjang_medis", label: "Penunjang Medis" },
-                          { value: "farmasi", label: "Farmasi" },
-                        ]}
-                        value={selectedServiceType}
-                        onValueChange={(value) => {
-                          setSelectedServiceType(value || "");
-                          setDestinationRoomId(null);
-                          setDoctorId(null);
-                          setRoomStaff([]);
-                        }}
-                        placeholder="Pilih tipe layanan"
-                      />
+              <div className="border-b border-amber-200 bg-amber-50/75 px-5 py-3 text-amber-900">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <div className="space-y-1 text-xs">
+                    <div className="font-semibold text-amber-900">
+                      Pasien memiliki {scheduledFollowUps.length} jadwal kontrol aktif
                     </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="destination_room" className="text-sm">Ruangan Tujuan *</Label>
-                      <Combobox
-                        options={!selectedServiceType ? [] : (rooms || [])
-                          .filter((room) => room.service_type === selectedServiceType)
-                          .map((room) => ({
-                            value: room.id.toString(),
-                            label: room.name,
-                          }))}
-                        value={destinationRoomId?.toString() || ""}
-                        onValueChange={handleRoomChange}
-                        placeholder={!selectedServiceType ? "Pilih tipe layanan dulu" : "Pilih ruangan"}
-                        disabled={!selectedServiceType}
-                      />
+                    <div className="text-amber-800">
+                      Pendaftaran baru tetap diperbolehkan dan jadwal kontrol tidak akan dibatalkan.
                     </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="payment_method" className="text-sm">Metode Pembayaran *</Label>
-                      <Combobox
-                        options={[
-                          { value: "cash", label: "Tunai" },
-                          { value: "bpjs", label: "BPJS" },
-                          { value: "insurance", label: "Asuransi" },
-                        ]}
-                        value={paymentMethod}
-                        onValueChange={(value) => setPaymentMethod(value as "cash" | "bpjs" | "insurance")}
-                        placeholder="Pilih metode"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="priority" className="text-sm">Prioritas</Label>
-                      <Combobox
-                        options={[
-                          { value: "normal", label: "Normal" },
-                          { value: "urgent", label: "Mendesak" },
-                          { value: "emergency", label: "Darurat" },
-                        ]}
-                        value={priority}
-                        onValueChange={(value) => setPriority(value as "normal" | "urgent" | "emergency")}
-                        placeholder="Pilih prioritas"
-                      />
-                    </div>
-
-                    <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="doctor" className="text-sm">Dokter {doctorRequired ? "*" : "(Opsional)"}</Label>
-                      {destinationRoomId && roomStaff.length > 0 ? (
-                        <Combobox
-                          options={roomStaff.map((staff) => ({
-                            value: staff.employee_id.toString(),
-                            label: staff.employee?.nama_lengkap || "Unknown",
-                          }))}
-                          value={doctorId?.toString() || ""}
-                          onValueChange={(value) => setDoctorId(value ? Number(value) : null)}
-                          placeholder="Pilih dokter"
-                        />
-                      ) : (
-                        <Input
-                          disabled
-                          placeholder={
-                            !destinationRoomId
-                              ? "Pilih ruangan tujuan dulu"
-                              : doctorRequired
-                                ? "Tidak ada dokter tersedia"
-                                : "Dokter tidak wajib untuk layanan ini"
-                          }
-                          className="bg-muted text-sm"
-                        />
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 pt-0.5 font-mono text-[11px] text-amber-900">
+                      {scheduledFollowUps.slice(0, 3).map((reg) => (
+                        <span key={reg.id || reg.ID}>
+                          • {formatScheduledDate(reg.scheduled_date)}
+                          {reg.destination_room?.name ? ` (${reg.destination_room.name})` : ""}
+                        </span>
+                      ))}
+                      {scheduledFollowUps.length > 3 && (
+                        <span>+{scheduledFollowUps.length - 3} lainnya</span>
                       )}
                     </div>
                   </div>
-                </FlatPanel>
-
-                <FlatPanel title="Catatan Klinis" eyebrow="Narrative">
-                  <div className="space-y-2">
-                    <Label htmlFor="complaint" className="text-sm">Keluhan Utama</Label>
-                    <Textarea
-                      id="complaint"
-                      value={complaint}
-                      onChange={(e) => setComplaint(e.target.value)}
-                      placeholder="Tuliskan keluhan utama, alasan datang, atau informasi penting untuk petugas."
-                      rows={4}
-                      className="text-sm"
-                    />
-                  </div>
-                </FlatPanel>
+                </div>
               </div>
+            )}
 
-              <div className="space-y-4">
-                <FlatPanel title="Penjamin dan Akses Layanan" eyebrow="Billing">
-                  <div className="space-y-4">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <SummaryItem label="Metode" value={paymentMethod === "cash" ? "Tunai" : paymentMethod === "bpjs" ? "BPJS" : "Asuransi"} />
-                      <SummaryItem label="Prioritas" value={priority} />
-                    </div>
-
-                    {paymentMethod === "bpjs" && (
-                      <div className="space-y-3 border border-blue-200 bg-blue-50/50 p-3">
-                        <div className="space-y-2">
-                          <Label htmlFor="bpjs_number" className="text-sm">Nomor BPJS *</Label>
-                          <Input
-                            id="bpjs_number"
-                            value={bpjsNumber}
-                            onChange={(e) => setBpjsNumber(e.target.value)}
-                            placeholder={existingPatient?.no_bpjs || "Nomor BPJS"}
-                            className="text-sm"
-                          />
-                        </div>
-
-                        {existingPatient?.kelas_bpjs && (
-                          <div className="space-y-1 text-sm">
-                            <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Kelas Peserta</div>
-                            <div className="font-medium text-foreground">{existingPatient.kelas_bpjs}</div>
-                          </div>
-                        )}
-
-                        <div className="border border-blue-200 bg-background p-3">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2 text-sm font-medium text-blue-900">
-                                <FileText className="h-4 w-4" />
-                                SEP
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                Buat atau review SEP sebelum pendaftaran disimpan untuk pasien BPJS.
-                              </div>
-                            </div>
-                            {sepNumber ? (
-                              <Badge variant="secondary" className="bg-green-100 text-green-800">
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
-                                {sepNumber}
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="border-orange-300 text-orange-600">
-                                Belum Ada
-                              </Badge>
-                            )}
-                          </div>
-
-                          {sepNumber && sepData && (
-                            <div className="mt-3 grid gap-2 text-xs text-muted-foreground">
-                              <div>Poli: <span className="font-medium text-foreground">{sepData.poli?.nama || "-"}</span></div>
-                              <div>Dokter: <span className="font-medium text-foreground">{sepData.dokter?.nama || "-"}</span></div>
-                              <div>Diagnosa: <span className="font-medium text-foreground">{sepData.diagnosa?.nama || "-"}</span></div>
-                            </div>
-                          )}
-
-                          <Button
-                            type="button"
-                            variant={sepNumber ? "outline" : "default"}
-                            size="sm"
-                            className="mt-3 w-full"
-                            onClick={() => setSepSheetOpen(true)}
-                            disabled={!bpjsNumber}
-                          >
-                            <FileText className="mr-2 h-4 w-4" />
-                            {sepNumber ? "Lihat atau Edit SEP" : "Buat SEP"}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                    {paymentMethod === "insurance" && (
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="insurance_name" className="text-sm">Nama Asuransi *</Label>
-                          <Input
-                            id="insurance_name"
-                            value={insuranceName}
-                            onChange={(e) => setInsuranceName(e.target.value)}
-                            placeholder="Nama asuransi"
-                            className="text-sm"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="insurance_number" className="text-sm">Nomor Polis *</Label>
-                          <Input
-                            id="insurance_number"
-                            value={insuranceNumber}
-                            onChange={(e) => setInsuranceNumber(e.target.value)}
-                            placeholder="Nomor polis"
-                            className="text-sm"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {paymentMethod === "cash" && (
-                      <div className="border border-border/70 bg-muted/30 p-3 text-sm text-muted-foreground">
-                        Pasien akan diproses sebagai penjamin umum. Anda masih bisa mengubah metode pembayaran setelah pendaftaran selesai.
-                      </div>
-                    )}
+            {/* Band 1: Ringkasan Identitas Pasien */}
+            <div className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-3.5">
+              <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="min-w-0 lg:col-span-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    Nama Pasien
                   </div>
-                </FlatPanel>
+                  <div className="mt-0.5 truncate text-xs font-semibold text-[var(--ink)]">
+                    {formattedPatientName}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    No. RM
+                  </div>
+                  <div className="mt-0.5 font-mono text-xs font-semibold text-[var(--wa)]">
+                    {existingPatient.no_rm}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    NIK
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-xs text-[var(--ink)]">
+                    {existingPatient.nik || "-"}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    Tgl Lahir / JK
+                  </div>
+                  <div className="mt-0.5 font-mono text-xs text-[var(--ink)]">
+                    {existingPatient.tanggal_lahir || "-"} ({existingPatient.jenis_kelamin === "L" ? "L" : "P"})
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    No. BPJS
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-xs text-[var(--ink)]">
+                    {existingPatient.no_bpjs || "-"}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
-              <Button type="button" variant="outline" onClick={() => setStep("search")} size="sm">
+            {/* Band 2: Tujuan Layanan */}
+            <div className="border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-5">
+              <div className="mb-3.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Tujuan Layanan
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Pilih unit layanan, ruangan tujuan, dokter pemeriksa, dan prioritas kunjungan.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="service_type">Tipe Layanan *</Label>
+                  <Combobox
+                    options={[
+                      { value: "rawat_jalan", label: "Rawat Jalan" },
+                      { value: "gawat_darurat", label: "UGD" },
+                      { value: "rawat_inap", label: "Rawat Inap" },
+                      { value: "penunjang_medis", label: "Penunjang Medis" },
+                      { value: "farmasi", label: "Farmasi" },
+                    ]}
+                    value={selectedServiceType}
+                    onValueChange={(value) => {
+                      setSelectedServiceType(value || "");
+                      setDestinationRoomId(null);
+                      setDoctorId(null);
+                      setRoomStaff([]);
+                    }}
+                    placeholder="Pilih tipe layanan"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="destination_room">Ruangan Tujuan *</Label>
+                  <Combobox
+                    options={
+                      !selectedServiceType
+                        ? []
+                        : (rooms || [])
+                            .filter((room) => room.service_type === selectedServiceType)
+                            .map((room) => ({
+                              value: room.id.toString(),
+                              label: room.name,
+                            }))
+                    }
+                    value={destinationRoomId?.toString() || ""}
+                    onValueChange={handleRoomChange}
+                    placeholder={!selectedServiceType ? "Pilih tipe layanan dulu" : "Pilih ruangan"}
+                    disabled={!selectedServiceType}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="doctor">Dokter {doctorRequired ? "*" : "(Opsional)"}</Label>
+                  {destinationRoomId && roomStaff.length > 0 ? (
+                    <Combobox
+                      options={roomStaff.map((staff) => ({
+                        value: staff.employee_id.toString(),
+                        label: staff.employee?.nama_lengkap || "Unknown",
+                      }))}
+                      value={doctorId?.toString() || ""}
+                      onValueChange={(value) => setDoctorId(value ? Number(value) : null)}
+                      placeholder="Pilih dokter"
+                    />
+                  ) : (
+                    <Input
+                      disabled
+                      placeholder={
+                        !destinationRoomId
+                          ? "Pilih ruangan tujuan dulu"
+                          : doctorRequired
+                            ? "Tidak ada dokter tersedia"
+                            : "Tidak wajib untuk layanan ini"
+                      }
+                      className="h-8 rounded-[5px] bg-[var(--subtle)] text-xs"
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="priority">Prioritas</Label>
+                  <Combobox
+                    options={[
+                      { value: "normal", label: "Normal" },
+                      { value: "urgent", label: "Mendesak" },
+                      { value: "emergency", label: "Darurat" },
+                    ]}
+                    value={priority}
+                    onValueChange={(value) =>
+                      setPriority(value as "normal" | "urgent" | "emergency")
+                    }
+                    placeholder="Pilih prioritas"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Band 3: Penjamin & Pembayaran */}
+            <div className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-5">
+              <div className="mb-3.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Penjamin &amp; Pembayaran
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Pilih metode pembayaran dan lengkapi nomor kepesertaan bila menggunakan BPJS atau asuransi.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {/* Segmented Payment Method Selector */}
+                <div className="inline-flex rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5">
+                  {(
+                    [
+                      { value: "cash", label: "Umum (Tunai)" },
+                      { value: "bpjs", label: "BPJS" },
+                      { value: "insurance", label: "Asuransi" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = paymentMethod === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setPaymentMethod(opt.value)}
+                        className={cn(
+                          "rounded-[5px] px-3.5 py-1.5 text-xs font-medium transition-colors",
+                          active
+                            ? "bg-[var(--canvas)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(24,23,21,0.08)]"
+                            : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {paymentMethod === "bpjs" && (
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12 items-end">
+                    <div className="space-y-1.5 md:col-span-4">
+                      <Label htmlFor="bpjs_number">Nomor Kartu BPJS *</Label>
+                      <Input
+                        id="bpjs_number"
+                        value={bpjsNumber}
+                        onChange={(e) => setBpjsNumber(e.target.value)}
+                        placeholder={existingPatient?.no_bpjs || "13 digit nomor kartu BPJS"}
+                        className="h-8 rounded-[5px] font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5 md:col-span-2">
+                      <Label>Kelas Hak</Label>
+                      <Input
+                        disabled
+                        value={existingPatient?.kelas_bpjs || "-"}
+                        className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5 md:col-span-6">
+                      <div className="flex items-center justify-between">
+                        <Label>SEP BPJS</Label>
+                        {sepNumber ? (
+                          <Badge
+                            variant="outline"
+                            className="h-5 rounded-[4px] border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 font-mono text-[10px] text-[var(--wa)]"
+                          >
+                            <CheckCircle2 className="mr-1 h-3 w-3" />
+                            Terbit
+                          </Badge>
+                        ) : (
+                          <span className="text-[10px] font-mono text-[var(--ink-3)]">
+                            Belum ada SEP
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          readOnly
+                          value={sepNumber || ""}
+                          placeholder="SEP belum dibuat (opsional sebelum simpan)"
+                          className="h-8 flex-1 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          variant={sepNumber ? "outline" : "brand"}
+                          size="sm"
+                          onClick={() => setSepSheetOpen(true)}
+                          className="h-8 shrink-0 rounded-[5px] px-3 text-xs"
+                        >
+                          <FileText className="mr-1.5 h-3.5 w-3.5" />
+                          {sepNumber ? "Lihat / Edit SEP" : "+ Buat SEP"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {sepNumber && sepData && (
+                      <div className="md:col-span-12 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[5px] border border-[var(--wa)]/25 bg-[var(--wa-tint)]/45 px-3 py-2 text-xs text-[var(--ink-2)]">
+                        <span>
+                          Poli: <strong className="text-[var(--ink)]">{sepData.poli?.nama || "-"}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Dokter: <strong className="text-[var(--ink)]">{sepData.dokter?.nama || "-"}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Diagnosa: <strong className="text-[var(--ink)]">{sepData.diagnosa?.nama || "-"}</strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {paymentMethod === "insurance" && (
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1.5 lg:col-span-2">
+                      <Label htmlFor="insurance_name">Nama Asuransi *</Label>
+                      <Input
+                        id="insurance_name"
+                        value={insuranceName}
+                        onChange={(e) => setInsuranceName(e.target.value)}
+                        placeholder="Masukkan nama asuransi"
+                        className="h-8 rounded-[5px] text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5 lg:col-span-2">
+                      <Label htmlFor="insurance_number">Nomor Polis *</Label>
+                      <Input
+                        id="insurance_number"
+                        value={insuranceNumber}
+                        onChange={(e) => setInsuranceNumber(e.target.value)}
+                        placeholder="Masukkan nomor polis"
+                        className="h-8 rounded-[5px] font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === "cash" && (
+                  <p className="text-xs text-[var(--ink-3)]">
+                    Pasien terdaftar dengan penjamin umum (tunai). Metode pembayaran tetap dapat diubah setelah pendaftaran dibuat.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Band 4: Keluhan Utama */}
+            <div className="border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-5">
+              <div className="mb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Keluhan Utama
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Opsional — catatan awal keluhan atau alasan datang untuk petugas ruangan.
+                </p>
+              </div>
+              <Textarea
+                id="complaint"
+                value={complaint}
+                onChange={(e) => setComplaint(e.target.value)}
+                placeholder="Tuliskan keluhan utama atau catatan singkat..."
+                rows={3}
+                className="rounded-[5px] text-xs"
+              />
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex items-center justify-between gap-2 bg-[var(--subtle)] px-5 py-3.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setStep("search")}
+                className="h-8 rounded-[5px] px-3.5 text-xs"
+              >
                 Kembali
               </Button>
-              <Button type="submit" disabled={loading || loadingRooms} size="sm">
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
+              <Button
+                type="submit"
+                variant="brand"
+                size="sm"
+                disabled={loading || loadingRooms}
+                className="h-8 rounded-[5px] px-4 text-xs"
+              >
+                {loading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                )}
                 Simpan Pendaftaran
               </Button>
             </div>
@@ -969,7 +1111,7 @@ export default function RegistrationCreate() {
             no_telepon: existingPatient.no_telepon,
             kelas_bpjs: existingPatient.kelas_bpjs,
           }}
-          registrationId={undefined} // Will be set after registration is created
+          registrationId={undefined}
           initialValues={{
             jenisPelayanan: selectedServiceType === "rawat_inap" ? "1" : "2",
           }}

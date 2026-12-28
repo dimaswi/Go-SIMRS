@@ -284,38 +284,34 @@ export default function AllEklaimLogsPage() {
       />
 
       <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-2xl p-0">
-          <DialogHeader>
-            <div className="border-b border-border bg-muted/20 px-4 py-4">
-              <DialogTitle>Filter Log E-Klaim</DialogTitle>
-              <DialogDescription className="mt-1">
-                Saring log berdasarkan kata kunci, method request, dan status hasil integrasi.
-              </DialogDescription>
-            </div>
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Filter Log E-Klaim
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Saring log berdasarkan kata kunci, method request, dan status hasil integrasi.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-border">
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Pencarian</p>
-              </div>
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Pencarian</p>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
                 <Input
                   placeholder="Cari no. SEP, pasien, atau error..."
                   value={draftSearch}
                   onChange={(e) => setDraftSearch(e.target.value)}
-                  className="pl-9"
+                  className="h-8 pl-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                 />
               </div>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Method</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Method</p>
               <Select value={draftMethod || '_all'} onValueChange={(v) => setDraftMethod(v === '_all' ? '' : v)}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -328,12 +324,10 @@ export default function AllEklaimLogsPage() {
               </Select>
             </div>
 
-            <div className="grid gap-3 px-4 py-3 md:grid-cols-[170px_minmax(0,1fr)] md:items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Status</p>
-              </div>
+            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status</p>
               <Select value={draftStatus || '_all'} onValueChange={(v) => setDraftStatus(v === '_all' ? '' : v)}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -347,35 +341,38 @@ export default function AllEklaimLogsPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
               onClick={() => {
                 setDraftSearch('');
                 setDraftMethod('');
                 setDraftStatus('');
               }}
             >
-              Reset
+              Reset Filter
             </Button>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setFilterDialogOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                setSearch(draftSearch);
-                setMethod(draftMethod);
-                setStatus(draftStatus);
-                setPage(1);
-                setFilterDialogOpen(false);
-              }}
-            >
-              Terapkan
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setFilterDialogOpen(false)}>
+                Batal
+              </Button>
+              <Button
+                variant="brand"
+                size="sm"
+                className="h-8 rounded-[5px] px-3.5 text-xs"
+                onClick={() => {
+                  setSearch(draftSearch);
+                  setMethod(draftMethod);
+                  setStatus(draftStatus);
+                  setPage(1);
+                  setFilterDialogOpen(false);
+                }}
+              >
+                Terapkan
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
