@@ -111,18 +111,18 @@ export default function RoomCreate() {
     return (
       <PageShell>
         <PageHeader title="Tambah Ruangan" description="Memuat data master..." icon={Building2} onBack={() => navigate("/rooms")} />
-        <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          <div className="p-4 sm:p-5 space-y-3">
-            <Skeleton className="h-4 w-40 rounded-none" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Skeleton className="h-9 w-full rounded-none" />
-              <Skeleton className="h-9 w-full rounded-none" />
-              <Skeleton className="h-9 w-full rounded-none" />
+        <PageContent noPadding className="divide-y divide-[var(--line)]">
+          <div className="p-5 space-y-3">
+            <Skeleton className="h-4 w-40 rounded-[5px]" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <Skeleton className="h-8 w-full rounded-[5px]" />
+              <Skeleton className="h-8 w-full rounded-[5px]" />
+              <Skeleton className="h-8 w-full rounded-[5px]" />
             </div>
           </div>
-          <div className="p-4 sm:p-5 space-y-3">
-            <Skeleton className="h-4 w-44 rounded-none" />
-            <Skeleton className="h-40 w-full rounded-none" />
+          <div className="p-5 space-y-3">
+            <Skeleton className="h-4 w-44 rounded-[5px]" />
+            <Skeleton className="h-40 w-full rounded-[5px]" />
           </div>
         </PageContent>
       </PageShell>

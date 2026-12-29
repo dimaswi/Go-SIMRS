@@ -107,26 +107,31 @@ export function RoomForm({
     <form onSubmit={onSubmit} className="flex flex-col min-w-0">
       <fieldset
         disabled={saving}
-        className="min-w-0 divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+        className="min-w-0 divide-y divide-[var(--line)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_textarea]:rounded-[5px] [&_textarea]:text-xs [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs"
       >
         {/* Section 1: Informasi Dasar */}
-        <section className="p-4 sm:p-5 space-y-4">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Informasi Dasar Ruangan
+        <section className="bg-[var(--canvas)] p-5 space-y-4">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Informasi Dasar Ruangan
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              Atur identitas ruangan, kode antrean, jenis layanan, tipe ruangan, dan penanggung jawab.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">Kode Ruangan</Label>
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">Kode Ruangan</Label>
               <Input
                 value={mode === "create" ? "Otomatis dibuat sistem saat simpan" : formData.code || ""}
                 disabled
-                className="bg-muted font-mono"
+                className="bg-[var(--subtle)] font-mono text-[var(--ink-2)]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Nama Ruangan <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -139,8 +144,8 @@ export function RoomForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="queue_code" className="text-[11px] font-medium text-muted-foreground">
-                Kode Antrean <span className="text-muted-foreground">(opsional)</span>
+              <Label htmlFor="queue_code" className="text-[11px] font-medium text-[var(--ink-2)]">
+                Kode Antrean <span className="text-[var(--ink-3)]">(opsional)</span>
               </Label>
               <Input
                 id="queue_code"
@@ -155,9 +160,9 @@ export function RoomForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">
                 Jenis Layanan <span className="text-destructive">*</span>
               </Label>
               <Combobox
@@ -170,7 +175,7 @@ export function RoomForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">
                 Tipe Ruangan <span className="text-destructive">*</span>
               </Label>
               <Combobox
@@ -183,7 +188,7 @@ export function RoomForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">Penanggung Jawab</Label>
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">Penanggung Jawab</Label>
               <Combobox
                 options={employeeOptions}
                 value={formData.pic_employee_id?.toString() || ""}
@@ -201,14 +206,19 @@ export function RoomForm({
         </section>
 
         {/* Section 2: Kapasitas, Fitur & Fasilitas */}
-        <section className="p-4 sm:p-5 space-y-4">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Fitur, Kapasitas &amp; Fasilitas
+        <section className="bg-[var(--subtle)] p-5 space-y-4">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Fitur, Kapasitas &amp; Fasilitas
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              Tentukan ketersediaan tempat tidur, jadwal praktik, status aktif, dan fasilitas ruangan.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="has_bed" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="has_bed" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Punya Tempat Tidur
               </Label>
               <Switch
@@ -218,8 +228,8 @@ export function RoomForm({
               />
             </div>
 
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="has_schedule" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="has_schedule" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Butuh Jadwal
               </Label>
               <Switch
@@ -231,8 +241,8 @@ export function RoomForm({
               />
             </div>
 
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="is_active" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Ruangan Aktif
               </Label>
               <Switch
@@ -244,7 +254,7 @@ export function RoomForm({
 
             {formData.service_type === "rawat_inap" && (
               <div className="space-y-1.5">
-                <Label htmlFor="total_floors" className="text-[11px] font-medium text-muted-foreground">
+                <Label htmlFor="total_floors" className="text-[11px] font-medium text-[var(--ink-2)]">
                   Jumlah Lantai
                 </Label>
                 <Input
@@ -255,15 +265,15 @@ export function RoomForm({
                   onChange={(e) =>
                     onChange((prev) => ({ ...prev, total_floors: parseInt(e.target.value) || 1 }))
                   }
-                  className="font-mono"
+                  className="bg-[var(--canvas)] font-mono"
                 />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
-              <Label htmlFor="facilities" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="facilities" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Fasilitas
               </Label>
               <Textarea
@@ -272,11 +282,12 @@ export function RoomForm({
                 onChange={(e) => onChange((prev) => ({ ...prev, facilities: e.target.value }))}
                 placeholder="Contoh: AC, TV, Kamar Mandi Dalam, dll."
                 rows={2}
+                className="bg-[var(--canvas)]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="description" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Deskripsi
               </Label>
               <Textarea
@@ -285,34 +296,40 @@ export function RoomForm({
                 onChange={(e) => onChange((prev) => ({ ...prev, description: e.target.value }))}
                 placeholder="Keterangan tambahan tentang ruangan"
                 rows={2}
+                className="bg-[var(--canvas)]"
               />
             </div>
           </div>
         </section>
 
         {/* Section 3: Tarif Per Kelas Pasien */}
-        <section className="p-4 sm:p-5 space-y-3 min-w-0">
+        <section className="bg-[var(--canvas)] p-5 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Tarif Per Kelas Pasien
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Tarif Per Kelas Pasien
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Isi rincian komponen tarif per kelas pasien. Total dihitung otomatis.
+              </p>
             </div>
             {patientClasses.length > 0 && (
-              <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+              <span className="rounded-[5px] border border-[var(--line)] bg-[var(--subtle)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--ink-2)]">
                 {patientClasses.length} kelas pasien
               </span>
             )}
           </div>
 
           {patientClasses.length === 0 ? (
-            <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-8 text-center text-xs text-muted-foreground">
+            <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] py-8 text-center text-xs text-[var(--ink-3)]">
               Tidak ada data kelas pasien
             </div>
           ) : (
-            <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+            <div className="overflow-x-auto rounded-[6px] border border-[var(--line)] w-full max-w-full">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
-                    <th className="px-2.5 py-2 text-left w-[140px] border-r border-neutral-200 dark:border-neutral-800">
+                  <tr className="bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] border-b border-[var(--line)]">
+                    <th className="px-2.5 py-2 text-left w-[140px] border-r border-[var(--line)]">
                       Kelas Pasien
                     </th>
                     {ROOM_TARIFF_COMPONENTS.map((comp: any) => (
@@ -320,15 +337,15 @@ export function RoomForm({
                         {comp.label}
                       </th>
                     ))}
-                    <th className="px-2.5 py-2 text-right w-[120px] bg-neutral-100/80 dark:bg-neutral-800/80 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                    <th className="px-2.5 py-2 text-right w-[120px] bg-[var(--rail)] border-l border-[var(--line)] whitespace-nowrap text-[var(--ink-2)]">
                       Total
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody className="divide-y divide-[var(--line)]">
                   {patientClasses.map((pc: { code: string; name: string }) => (
-                    <tr key={pc.code} className="hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
-                      <td className="px-2.5 py-1.5 font-medium text-foreground border-r border-neutral-200 dark:border-neutral-800 leading-tight">
+                    <tr key={pc.code} className="hover:bg-[var(--subtle)]/60">
+                      <td className="px-2.5 py-1.5 font-medium text-[var(--ink)] border-r border-[var(--line)] leading-tight">
                         {pc.name}
                       </td>
                       {ROOM_TARIFF_COMPONENTS.map((comp: any) => (
@@ -345,7 +362,7 @@ export function RoomForm({
                           />
                         </td>
                       ))}
-                      <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-xs tabular-nums bg-neutral-50/70 dark:bg-neutral-900/40 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-xs tabular-nums text-[var(--ink)] bg-[var(--subtle)]/70 border-l border-[var(--line)] whitespace-nowrap">
                         {formatCurrency(calculateRowTotal(pc.code))}
                       </td>
                     </tr>
@@ -358,22 +375,23 @@ export function RoomForm({
       </fieldset>
 
       {/* Footer Bar */}
-      <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
         <Button
           type="button"
           variant="outline"
           onClick={() => navigate("/rooms")}
-          className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+          className="h-8 rounded-[5px] px-4 text-xs font-medium"
         >
           Batal
         </Button>
         <Button
           type="submit"
+          variant="brand"
           disabled={saving}
-          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+          className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
         >
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          {mode === "edit" ? "Simpan Perubahan" : "Simpan"}
+          {mode === "edit" ? "Simpan Perubahan" : "Simpan Ruangan"}
         </Button>
       </div>
     </form>

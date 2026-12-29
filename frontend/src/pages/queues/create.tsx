@@ -124,120 +124,131 @@ export default function QueueCreate() {
         description="Pilih jenis layanan dan loket pendaftaran"
         onBack={() => navigate("/queues")}
       />
-      <PageContent>
-        <div className="rounded-[6px] border border-[var(--line)] p-6 max-w-2xl mx-auto w-full bg-[var(--canvas)]">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="queue_type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Jenis Layanan</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="text-lg h-12 rounded-none">
-                          <SelectValue placeholder="Pilih jenis layanan" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent className="rounded-none">
-                        <SelectItem value="general" className="text-lg py-3">
-                          {queueTypeLabels.general} (A)
-                        </SelectItem>
-                        <SelectItem value="bpjs" className="text-lg py-3">
-                          {queueTypeLabels.bpjs} (B)
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+      <PageContent noPadding className="flex-none min-w-0">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="divide-y divide-[var(--line)]">
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Pengaturan Antrean
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Pilih jenis layanan, loket pendaftaran, dan poli tujuan bila memerlukan prefix khusus.
+                </p>
+              </div>
 
-              <FormField
-                control={form.control}
-                name="counter_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Loket Pendaftaran</FormLabel>
-                    {loading ? (
-                      <div className="flex items-center justify-center h-12 border border-neutral-200 dark:border-neutral-800 rounded-none">
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                        <span className="text-sm text-muted-foreground">Memuat loket...</span>
-                      </div>
-                    ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                <FormField
+                  control={form.control}
+                  name="queue_type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Jenis Layanan</FormLabel>
                       <Select
-                        onValueChange={(val) => field.onChange(parseInt(val))}
-                        value={field.value.toString()}
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
                       >
                         <FormControl>
-                          <SelectTrigger className="text-lg h-12 rounded-none">
-                            <SelectValue placeholder="Pilih loket" />
+                          <SelectTrigger className="h-8 rounded-[5px] text-xs">
+                            <SelectValue placeholder="Pilih jenis layanan" />
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent className="rounded-none">
-                          {counters.map((counter) => (
-                            <SelectItem
-                              key={counter.id}
-                              value={counter.id.toString()}
-                              className="text-lg py-3"
-                            >
-                              {counter.name}
+                        <SelectContent>
+                          <SelectItem value="general" className="text-xs">
+                            {queueTypeLabels.general} (A)
+                          </SelectItem>
+                          <SelectItem value="bpjs" className="text-xs">
+                            {queueTypeLabels.bpjs} (B)
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="counter_id"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Loket Pendaftaran</FormLabel>
+                      {loading ? (
+                        <div className="flex items-center justify-center h-8 rounded-[5px] border border-[var(--line)] bg-[var(--subtle)]">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 text-[var(--ink-3)]" />
+                          <span className="text-xs text-[var(--ink-3)]">Memuat loket...</span>
+                        </div>
+                      ) : (
+                        <Select
+                          onValueChange={(val) => field.onChange(parseInt(val))}
+                          value={field.value.toString()}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-8 rounded-[5px] text-xs">
+                              <SelectValue placeholder="Pilih loket" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {counters.map((counter) => (
+                              <SelectItem
+                                key={counter.id}
+                                value={counter.id.toString()}
+                                className="text-xs"
+                              >
+                                {counter.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="room_id"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Poli / Ruangan Tujuan (Prefix)</FormLabel>
+                      <Select
+                        onValueChange={(val) => field.onChange(val === "none" ? undefined : parseInt(val))}
+                        value={field.value ? field.value.toString() : "none"}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="h-8 rounded-[5px] text-xs">
+                            <SelectValue placeholder="Pilih ruangan (opsional)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none" className="text-xs">
+                            Default Prefix Layanan (A / B)
+                          </SelectItem>
+                          {rooms.map((room) => (
+                            <SelectItem key={room.id} value={room.id.toString()} className="text-xs">
+                              {room.name} ({room.queue_code || "Q"})
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="room_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Poli / Ruangan Tujuan (Prefix Antrean)</FormLabel>
-                    <Select
-                      onValueChange={(val) => field.onChange(val === "none" ? undefined : parseInt(val))}
-                      value={field.value ? field.value.toString() : "none"}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="text-lg h-12 rounded-none">
-                          <SelectValue placeholder="Pilih ruangan (opsional)" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent className="rounded-none">
-                        <SelectItem value="none" className="py-2.5">
-                          Default Prefix Layanan (A / B)
-                        </SelectItem>
-                        {rooms.map((room) => (
-                          <SelectItem key={room.id} value={room.id.toString()} className="py-2.5">
-                            {room.name} ({room.queue_code || "Q"})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}
                 name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Catatan (Opsional)</FormLabel>
+                    <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Catatan (Opsional)</FormLabel>
                     <FormControl>
                       <Textarea
                         placeholder="Catatan tambahan..."
-                        className="resize-none rounded-none"
-                        rows={3}
+                        className="resize-none rounded-[5px] text-xs"
+                        rows={2}
                         {...field}
                       />
                     </FormControl>
@@ -245,28 +256,29 @@ export default function QueueCreate() {
                   </FormItem>
                 )}
               />
+            </section>
 
-              <div className="flex justify-end gap-2 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-none"
-                  onClick={() => navigate("/queues")}
-                  disabled={submitting}
-                >
-                  Batal
-                </Button>
-                <Button type="submit" disabled={submitting} size="lg" className="rounded-none">
-                  {submitting && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  <Ticket className="mr-2 h-4 w-4" />
-                  Ambil Nomor Antrean
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </div>
+            <div className="flex items-center justify-between gap-2 bg-[var(--canvas)] px-5 py-3.5">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 rounded-[5px] px-4 text-xs font-medium"
+                onClick={() => navigate("/queues")}
+                disabled={submitting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="brand" disabled={submitting} className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5">
+                {submitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Ticket className="h-3.5 w-3.5" />
+                )}
+                Ambil Nomor Antrean
+              </Button>
+            </div>
+          </form>
+        </Form>
       </PageContent>
     </PageShell>
   );

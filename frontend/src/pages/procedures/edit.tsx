@@ -195,18 +195,18 @@ export default function ProcedureEdit() {
           icon={Activity}
           onBack={() => navigate("/procedures")}
         />
-        <PageContent noPadding className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          <div className="p-4 sm:p-5 space-y-3">
-            <Skeleton className="h-4 w-36 rounded-none" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Skeleton className="h-9 w-full rounded-none" />
-              <Skeleton className="h-9 w-full rounded-none" />
+        <PageContent noPadding className="divide-y divide-[var(--line)]">
+          <div className="p-5 space-y-3">
+            <Skeleton className="h-4 w-36 rounded-[5px]" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <Skeleton className="h-8 w-full rounded-[5px]" />
+              <Skeleton className="h-8 w-full rounded-[5px]" />
             </div>
-            <Skeleton className="h-16 w-full rounded-none" />
+            <Skeleton className="h-16 w-full rounded-[5px]" />
           </div>
-          <div className="p-4 sm:p-5 space-y-3">
-            <Skeleton className="h-4 w-44 rounded-none" />
-            <Skeleton className="h-48 w-full rounded-none" />
+          <div className="p-5 space-y-3">
+            <Skeleton className="h-4 w-44 rounded-[5px]" />
+            <Skeleton className="h-48 w-full rounded-[5px]" />
           </div>
         </PageContent>
       </PageShell>

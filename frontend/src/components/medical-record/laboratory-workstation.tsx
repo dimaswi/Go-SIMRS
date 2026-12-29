@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { usePermission } from "@/hooks/usePermission";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -680,19 +681,23 @@ export function LaboratoryWorkstation({
 
     if (numValue < param.normal_min) {
       return (
-        <span className="text-blue-600 flex items-center gap-1">
+        <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-700">
           <ArrowDown className="h-3 w-3" /> Rendah
         </span>
       );
     }
     if (numValue > param.normal_max) {
       return (
-        <span className="text-orange-600 flex items-center gap-1">
+        <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700">
           <ArrowUp className="h-3 w-3" /> Tinggi
         </span>
       );
     }
-    return <span className="text-green-600 text-xs">Normal</span>;
+    return (
+      <span className="inline-flex items-center rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--wa)]">
+        Normal
+      </span>
+    );
   };
 
   const renderInlineInput = (
@@ -710,11 +715,17 @@ export function LaboratoryWorkstation({
         (parseFloat(value) < param.normal_min ||
           parseFloat(value) > param.normal_max);
       return (
-        <span
-          className={`font-mono text-xs ${isAbnormal ? "font-bold text-orange-600" : ""}`}
-        >
-          {value || "-"}
-        </span>
+        <div className="flex h-8 w-full items-center rounded-[5px] border border-transparent px-2.5">
+          <span
+            className={cn(
+              "truncate font-mono text-xs",
+              isAbnormal ? "font-bold text-orange-600" : "text-[var(--ink)]",
+            )}
+            title={value || undefined}
+          >
+            {value || <span className="font-sans text-[var(--ink-3)]">-</span>}
+          </span>
+        </div>
       );
     }
 
@@ -730,10 +741,10 @@ export function LaboratoryWorkstation({
           value={value}
           onValueChange={(v) => updateInlineResult(item.id!, param.id, v)}
         >
-          <SelectTrigger className="min-w-[110px] h-8 rounded-none text-xs">
-            <SelectValue placeholder="Silahkan Pilih" />
+          <SelectTrigger className="h-8 w-full rounded-[5px] bg-[var(--canvas)] text-xs">
+            <SelectValue placeholder="Pilih hasil..." />
           </SelectTrigger>
-          <SelectContent className="rounded-none">
+          <SelectContent>
             {options.map((opt) => (
               <SelectItem key={opt} value={opt} className="text-xs">
                 {opt}
@@ -749,7 +760,7 @@ export function LaboratoryWorkstation({
         value={value}
         onChange={(e) => updateInlineResult(item.id!, param.id, e.target.value)}
         placeholder="..."
-        className="min-w-[90px] h-8 rounded-none font-mono text-xs"
+        className="h-8 w-full rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
         step={param.input_type === "number" ? "any" : undefined}
       />
     );
@@ -760,7 +771,7 @@ export function LaboratoryWorkstation({
       case "completed":
         return "bg-emerald-500";
       case "in_progress":
-        return "bg-blue-500";
+        return "bg-sky-500";
       case "pending":
         return "bg-amber-500";
       case "cancelled":
@@ -776,10 +787,21 @@ export function LaboratoryWorkstation({
       status as keyof typeof PROCEDURE_ORDER_STATUS
       ] || { label: status, variant: "secondary" as const }
       : { label: "Unknown", variant: "secondary" as const };
+    const toneClass =
+      status === "completed"
+        ? "border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]"
+        : status === "in_progress"
+          ? "border-sky-200 bg-sky-50 text-sky-700"
+          : status === "cancelled"
+            ? "border-red-200 bg-red-50 text-red-700"
+            : "border-amber-200 bg-amber-50 text-amber-700";
     return (
       <Badge
-        variant={config.variant}
-        className="h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none"
+        variant="outline"
+        className={cn(
+          "h-6 rounded-[4px] px-2 text-[10px] font-semibold uppercase tracking-wider",
+          toneClass,
+        )}
       >
         {config.label}
       </Badge>
@@ -789,18 +811,27 @@ export function LaboratoryWorkstation({
   const getItemStatusBadge = (status: string) => {
     if (status === "completed")
       return (
-        <Badge className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none bg-emerald-600 hover:bg-emerald-600 text-white">
+        <Badge
+          variant="outline"
+          className="h-5 rounded-[4px] border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--wa)]"
+        >
           Selesai
         </Badge>
       );
     if (status === "in_progress")
       return (
-        <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+        <Badge
+          variant="outline"
+          className="h-5 rounded-[4px] border-sky-200 bg-sky-50 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-700"
+        >
           Dikerjakan
         </Badge>
       );
     return (
-      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
+      <Badge
+        variant="outline"
+        className="h-5 rounded-[4px] border-amber-200 bg-amber-50 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700"
+      >
         Menunggu
       </Badge>
     );
@@ -808,18 +839,19 @@ export function LaboratoryWorkstation({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12 gap-2 text-xs text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        <span>Memuat data...</span>
+      <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--ink-3)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--wa)]" />
+        <span>Memuat data laboratorium...</span>
       </div>
     );
   }
 
   if (!rmDuplicateMode && orders.length === 0 && directProcedures.length === 0) {
     return (
-      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-10 flex flex-col items-center justify-center text-muted-foreground">
-        <TestTube className="h-9 w-9 mb-2 opacity-40" />
-        <p className="text-xs">Tidak ada order laboratorium untuk dikerjakan</p>
+      <div className="py-12 text-center">
+        <p className="text-xs font-medium text-[var(--ink-2)]">
+          Tidak ada order laboratorium untuk dikerjakan
+        </p>
       </div>
     );
   }
@@ -827,36 +859,30 @@ export function LaboratoryWorkstation({
   if (!rmDuplicateMode && orders.length === 0 && directProcedures.length > 0) {
     return (
       <div className="space-y-4 min-w-0">
-        <div className="border border-neutral-200 dark:border-neutral-800 border-l-4 border-l-neutral-900 dark:border-l-neutral-100 bg-neutral-50/60 dark:bg-neutral-900/40 px-3 py-2.5 text-xs">
-          <p className="font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">Tindakan Laboratorium Langsung</p>
-          <p className="text-muted-foreground text-[11px] mt-0.5">
+        <div className="rounded-[6px] border border-[var(--line)] border-l-2 border-l-[var(--wa)] bg-[var(--subtle)] px-3.5 py-2.5 text-xs">
+          <p className="font-bold uppercase tracking-wider text-[var(--ink)]">
+            Tindakan Laboratorium Langsung
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
             Pasien terdaftar langsung ke laboratorium, berikut tindakan yang tercatat pada kunjungan ini.
           </p>
         </div>
         <section className="space-y-2.5">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
             Daftar Tindakan ({directProcedures.length})
           </div>
-          <div className="border border-neutral-200 dark:border-neutral-800 bg-background divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
             {directProcedures.map((procedure) => (
-              <div key={procedure.id} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
-                <div>
-                  <div className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
+              <div
+                key={procedure.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-[var(--subtle)]/60"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-medium text-[var(--ink)]">
                     {procedure.procedure?.name || "Tindakan"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Status: {procedure.status || "pending"}
-                  </div>
                 </div>
-                <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-semibold uppercase tracking-wider rounded-none">
-                  {procedure.status === "pending"
-                    ? "Menunggu"
-                    : procedure.status === "in_progress"
-                      ? "Dikerjakan"
-                      : procedure.status === "completed"
-                        ? "Selesai"
-                        : procedure.status}
-                </Badge>
+                {getItemStatusBadge(procedure.status || "pending")}
               </div>
             ))}
           </div>
@@ -866,46 +892,54 @@ export function LaboratoryWorkstation({
   }
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-4 min-w-0">
       {rmDuplicateMode && viewMode === "list" && (
         <section className="space-y-3 min-w-0">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
+          <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
             Daftar Order Laboratorium Duplikat ({orders.length})
           </div>
-          <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
+          <div className="overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+            <table className="w-full table-fixed border-collapse text-xs">
+              <colgroup>
+                <col className="w-[160px]" />
+                <col className="w-[170px]" />
+                <col />
+                <col className="w-[90px]" />
+                <col className="w-[110px]" />
+                <col className="w-[96px]" />
+              </colgroup>
               <thead>
-                <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-                  <th className="px-3 py-2 text-left">No. Order</th>
-                  <th className="px-3 py-2 text-left">Tanggal</th>
-                  <th className="px-3 py-2 text-left">Dokter</th>
-                  <th className="px-3 py-2 text-left">Jumlah Item</th>
-                  <th className="px-3 py-2 text-left">Status</th>
-                  <th className="px-3 py-2 text-right">Aksi</th>
+                <tr className="border-b border-[var(--line)] bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                  <th className="px-3 py-2.5 text-left">No. Order</th>
+                  <th className="px-3 py-2.5 text-left">Tanggal</th>
+                  <th className="px-3 py-2.5 text-left">Dokter</th>
+                  <th className="px-3 py-2.5 text-left">Item</th>
+                  <th className="px-3 py-2.5 text-left">Status</th>
+                  <th className="px-3 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-[var(--line)]">
                 {orders.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-xs text-muted-foreground">
+                    <td colSpan={6} className="px-3 py-8 text-center text-xs text-[var(--ink-3)]">
                       Belum ada order laboratorium duplikat.
                     </td>
                   </tr>
                 )}
                 {orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
-                    <td className="px-3 py-2.5 font-mono font-medium">{order.order_number}</td>
-                    <td className="px-3 py-2.5 font-mono">
+                  <tr key={order.id} className="transition-colors hover:bg-[var(--subtle)]/60">
+                    <td className="truncate px-3 py-2.5 font-mono font-medium text-[var(--ink)]">{order.order_number}</td>
+                    <td className="truncate px-3 py-2.5 font-mono text-[var(--ink-2)]">
                       {order.created_at ? new Date(order.created_at).toLocaleString("id-ID") : "-"}
                     </td>
-                    <td className="px-3 py-2.5">{order.ordered_by?.nama_lengkap || "-"}</td>
-                    <td className="px-3 py-2.5 font-mono">{order.items?.length || 0}</td>
+                    <td className="truncate px-3 py-2.5 text-[var(--ink)]">{order.ordered_by?.nama_lengkap || "-"}</td>
+                    <td className="px-3 py-2.5 font-mono text-[var(--ink-2)]">{order.items?.length || 0}</td>
                     <td className="px-3 py-2.5">{getStatusBadge(order.status)}</td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2 text-right">
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 rounded-none text-xs"
+                        className="h-7 rounded-[5px] text-xs"
                         onClick={() => {
                           setSelectedOrder(cloneOrder(order));
                           setViewMode("editor");
@@ -930,7 +964,7 @@ export function LaboratoryWorkstation({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none text-xs"
+                className="h-8 rounded-[5px] text-xs"
                 onClick={() => setViewMode("list")}
               >
                 Kembali ke List Order
@@ -938,7 +972,7 @@ export function LaboratoryWorkstation({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none text-xs gap-1.5"
+                className="h-8 rounded-[5px] text-xs gap-1.5"
                 disabled={!canEditDuplicate || addingItem}
                 onClick={handleOpenAddItem}
               >
@@ -947,21 +981,37 @@ export function LaboratoryWorkstation({
               </Button>
             </div>
           )}
-          <section className="space-y-3 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 flex items-center gap-2">
-                <TestTube className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Hasil Laboratorium
-                </h3>
-                <span className="text-[11px] font-mono text-muted-foreground">
-                  ({selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
-                  {selectedOrder.items?.length || 0})
-                </span>
+          <div className="min-w-0">
+            {/* Flat Header Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-[5px] bg-[var(--wa-tint)] text-[var(--wa)]">
+                  <TestTube className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Hasil Laboratorium
+                    </h3>
+                    <span className="rounded-[4px] bg-[var(--subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-3)]">
+                      {selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
+                      {selectedOrder.items?.length || 0}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-[var(--ink-3)]">
+                    {selectedOrder.order_number}
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canPerformOrDuplicate && selectedOrder.status === "pending" && (
-                  <Button onClick={handleStartOrder} disabled={submitting} size="sm" className="h-8 px-2.5 text-xs rounded-none gap-1.5">
+                  <Button
+                    onClick={handleStartOrder}
+                    disabled={submitting}
+                    variant="brand"
+                    size="sm"
+                    className="h-8 rounded-[5px] px-3 text-xs gap-1.5"
+                  >
                     {submitting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -974,13 +1024,13 @@ export function LaboratoryWorkstation({
                 <OrderDetailInfoButton
                   title="Detail Order Laboratorium"
                   tooltip="Lihat detail order laboratorium"
-                  className="h-8 w-8 rounded-none border-neutral-200 dark:border-neutral-800"
+                  className="h-8 w-8 rounded-[5px] border-[var(--line)]"
                 >
                   <table className="w-full table-fixed text-xs">
                     <tbody>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground w-28 align-top">Nama Pasien</td>
-                        <td className="py-1.5 font-medium break-words">
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="w-28 py-1.5 align-top text-[var(--ink-3)]">Nama Pasien</td>
+                        <td className="py-1.5 font-medium break-words text-[var(--ink)]">
                           {formatPatientName(
                             selectedOrder.source_visit?.registration?.patient
                               ?.nama_lengkap ||
@@ -995,17 +1045,17 @@ export function LaboratoryWorkstation({
                           ) || "-"}
                         </td>
                       </tr>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground w-28 align-top">No. RM</td>
-                        <td className="py-1.5 font-medium font-mono break-words">
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="w-28 py-1.5 align-top text-[var(--ink-3)]">No. RM</td>
+                        <td className="py-1.5 font-mono font-medium break-words text-[var(--ink)]">
                           {selectedOrder.source_visit?.registration?.patient?.no_rm ||
                             selectedOrder.registration?.patient?.no_rm ||
                             "-"}
                         </td>
                       </tr>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground w-28 align-top">Dokter</td>
-                        <td className="py-1.5 font-medium break-words">
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="w-28 py-1.5 align-top text-[var(--ink-3)]">Dokter</td>
+                        <td className="py-1.5 font-medium break-words text-[var(--ink)]">
                           {rmDuplicateMode ? (
                             <span className="inline-flex items-center gap-1">
                               <span className="font-medium">
@@ -1015,7 +1065,7 @@ export function LaboratoryWorkstation({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="h-5 w-5 rounded-none"
+                                className="h-5 w-5 rounded-[4px]"
                                 title="Pilih dokter"
                                 onClick={() => {
                                   setPendingDoctorName(
@@ -1033,9 +1083,9 @@ export function LaboratoryWorkstation({
                           )}
                         </td>
                       </tr>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground w-28 align-top">Tanggal Order</td>
-                        <td className="py-1.5 font-medium font-mono break-words">
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="w-28 py-1.5 align-top text-[var(--ink-3)]">Tanggal Order</td>
+                        <td className="py-1.5 font-mono font-medium break-words text-[var(--ink)]">
                           {rmDuplicateMode ? (
                             <span className="inline-flex items-center gap-1">
                               <span className="font-medium">
@@ -1047,7 +1097,7 @@ export function LaboratoryWorkstation({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="h-5 w-5 rounded-none"
+                                className="h-5 w-5 rounded-[4px]"
                                 title="Set tanggal order"
                                 onClick={() => {
                                   setPendingOrderDate(
@@ -1067,33 +1117,33 @@ export function LaboratoryWorkstation({
                             </span>
                           )}
                           {selectedOrder.priority !== "normal" && (
-                            <Badge variant="destructive" className="text-[10px] rounded-none ml-1">
+                            <Badge variant="destructive" className="ml-1 rounded-[4px] text-[10px]">
                               {selectedOrder.priority.toUpperCase()}
                             </Badge>
                           )}
                         </td>
                       </tr>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground w-28 align-top">No. Order</td>
-                        <td className="py-1.5 font-medium font-mono break-words">{selectedOrder.order_number}</td>
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="w-28 py-1.5 align-top text-[var(--ink-3)]">No. Order</td>
+                        <td className="py-1.5 font-mono font-medium break-words text-[var(--ink)]">{selectedOrder.order_number}</td>
                       </tr>
-                      <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                        <td className="py-1.5 text-muted-foreground align-top">Jumlah Item</td>
-                        <td className="py-1.5 font-medium font-mono break-words">
+                      <tr className="border-b border-[var(--line)]">
+                        <td className="py-1.5 align-top text-[var(--ink-3)]">Jumlah Item</td>
+                        <td className="py-1.5 font-mono font-medium break-words text-[var(--ink)]">
                           {selectedOrder.items?.filter((item) => item.status === "completed").length || 0}/
                           {selectedOrder.items?.length || 0} selesai
                         </td>
                       </tr>
                       {selectedOrder.diagnosis && (
-                        <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                          <td className="py-1.5 text-muted-foreground align-top">Diagnosis</td>
-                          <td className="py-1.5 font-medium break-words">{selectedOrder.diagnosis}</td>
+                        <tr className="border-b border-[var(--line)]">
+                          <td className="py-1.5 align-top text-[var(--ink-3)]">Diagnosis</td>
+                          <td className="py-1.5 font-medium break-words text-[var(--ink)]">{selectedOrder.diagnosis}</td>
                         </tr>
                       )}
                       {selectedOrder.clinical_notes && (
                         <tr>
-                          <td className="py-1.5 text-muted-foreground align-top">Catatan Klinis</td>
-                          <td className="py-1.5 font-medium break-words">{selectedOrder.clinical_notes}</td>
+                          <td className="py-1.5 align-top text-[var(--ink-3)]">Catatan Klinis</td>
+                          <td className="py-1.5 font-medium break-words text-[var(--ink)]">{selectedOrder.clinical_notes}</td>
                         </tr>
                       )}
                     </tbody>
@@ -1102,135 +1152,129 @@ export function LaboratoryWorkstation({
               </div>
             </div>
 
-            {/* Lab Results Table - Inline Edit */}
-            <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
-              <table className="w-full border-collapse text-xs text-left">
-                <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-                    <th className="py-2 px-3">Pemeriksaan</th>
-                    <th className="py-2 px-3">Parameter</th>
-                    <th className="py-2 px-3">Hasil</th>
-                    <th className="py-2 px-3">Nilai Normal</th>
-                    <th className="py-2 px-3">Satuan</th>
-                    <th className="py-2 px-3">Status</th>
-                    <th className="py-2 px-3 w-16 text-center">Cetak</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                  {selectedOrder.items?.map((item) => {
-                    const parameters = item.procedure?.parameters || [];
-                    const rowSpan = Math.max(parameters.length, 1);
+            {/* Grouped Per-Procedure Fixed-Width Lab Table (Flat, Zero Card-in-Card, Zero Layout Shift) */}
+            <div className="mt-3 overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+              <table className="w-full table-fixed border-collapse text-left text-xs">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[26%]" />
+                <col className="w-[18%]" />
+                <col className="w-[12%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-[var(--line)] bg-[var(--subtle)]/70 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                  <th className="px-3 py-2">Parameter</th>
+                  <th className="px-3 py-2">Hasil</th>
+                  <th className="px-3 py-2">Nilai Normal</th>
+                  <th className="px-3 py-2">Satuan</th>
+                  <th className="px-3 py-2 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--line)]">
+                {selectedOrder.items?.map((item, itemIdx) => {
+                  const parameters = item.procedure?.parameters || [];
+                  const indexLabel = String(itemIdx + 1).padStart(2, "0");
 
-                    return parameters.length > 0 ? (
-                      parameters.map((param, paramIdx) => {
-                        const value = inlineResults[item.id!]?.[param.id] || "";
-                        return (
-                          <tr key={`${item.id}-${param.id}`} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
-                            {paramIdx === 0 && (
-                              <td
-                                rowSpan={rowSpan}
-                                className="align-top border-r border-neutral-200 dark:border-neutral-800 py-2.5 px-3 font-medium text-neutral-900 dark:text-neutral-100"
-                              >
+                  return (
+                    <Fragment key={item.id}>
+                      {/* Procedure Group Header Row */}
+                      <tr className="bg-[var(--subtle)]">
+                        <td colSpan={5} className="px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-3)]">
+                                {indexLabel}
+                              </span>
+                              <span className="truncate text-xs font-bold uppercase tracking-wide text-[var(--ink)]">
                                 {item.procedure?.name}
-                              </td>
-                            )}
-                            <td className="py-2 px-3">
-                              {param.name}
-                            </td>
-                            <td className="py-2 px-3">
-                              {renderInlineInput(item, param)}
-                            </td>
-                            <td className="font-mono text-[11px] text-muted-foreground py-2 px-3">
-                              {param.normal_min !== undefined &&
-                                param.normal_max !== undefined
-                                ? `${param.normal_min} - ${param.normal_max}`
-                                : param.normal_min !== undefined
-                                  ? `≥ ${param.normal_min}`
-                                  : param.normal_max !== undefined
-                                    ? `≤ ${param.normal_max}`
-                                    : "-"}
-                            </td>
-                            <td className="text-muted-foreground py-2 px-3">
-                              {param.unit || "-"}
-                            </td>
-                            <td className="text-center py-2 px-3">
-                              {value
-                                ? getValueIndicator(value, param)
-                                : paramIdx === 0
-                                  ? getItemStatusBadge(item.status)
-                                  : null}
-                            </td>
-                            {paramIdx === 0 && (
-                              <td
-                                rowSpan={rowSpan}
-                                className="align-middle text-center border-l border-neutral-200 dark:border-neutral-800 py-2 px-3"
-                              >
-                                {item.status === "completed" && item.id && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 rounded-none text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                                    onClick={() => printApi.laboratoryResultItem(item.id!)}
-                                    title="Cetak hasil"
-                                  >
-                                    <Printer className="h-3.5 w-3.5" />
-                                  </Button>
-                                )}
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })
-                    ) : (
-                      <tr key={item.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/40 transition-colors">
-                        <td className="py-2.5 px-3 font-medium text-neutral-900 dark:text-neutral-100 border-r border-neutral-200 dark:border-neutral-800">
-                          {item.procedure?.name}
-                        </td>
-                        <td
-                          colSpan={4}
-                          className="py-2.5 px-3 text-muted-foreground italic"
-                        >
-                          Tidak ada parameter
-                        </td>
-                        <td className="text-center py-2.5 px-3 border-l border-neutral-200 dark:border-neutral-800">{getItemStatusBadge(item.status)}</td>
-                        <td className="align-middle text-center py-2.5 px-3 border-l border-neutral-200 dark:border-neutral-800">
-                          {item.status === "completed" && item.id && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 rounded-none text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                              onClick={() =>
-                                printApi.laboratoryResultItem(item.id!)
-                              }
-                              title="Cetak hasil"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
+                              </span>
+                              {item.procedure?.code && (
+                                <span className="shrink-0 font-mono text-[11px] text-[var(--ink-3)]">
+                                  {item.procedure.code}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {getItemStatusBadge(item.status)}
+                              {item.status === "completed" && item.id && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 rounded-[5px] bg-[var(--canvas)] px-2 text-[11px] text-[var(--wa)] hover:bg-[var(--wa-tint)]"
+                                  onClick={() => printApi.laboratoryResultItem(item.id!)}
+                                  title="Cetak hasil"
+                                >
+                                  <Printer className="mr-1 h-3 w-3" />
+                                  Cetak
+                                </Button>
+                              )}
+                            </div>
+                          </div>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
+
+                      {parameters.length > 0 ? (
+                        parameters.map((param) => {
+                          const value = inlineResults[item.id!]?.[param.id] || "";
+                          return (
+                            <tr
+                              key={`${item.id}-${param.id}`}
+                              className="transition-colors hover:bg-[var(--subtle)]/40"
+                            >
+                              <td className="px-3 py-1.5 align-middle font-medium text-[var(--ink)] break-words">
+                                {param.name}
+                              </td>
+                              <td className="px-3 py-1.5 align-middle">
+                                {renderInlineInput(item, param)}
+                              </td>
+                              <td className="truncate px-3 py-1.5 align-middle font-mono text-[11px] text-[var(--ink-3)]">
+                                {param.normal_min !== undefined &&
+                                  param.normal_max !== undefined
+                                  ? `${param.normal_min} - ${param.normal_max}`
+                                  : param.normal_min !== undefined
+                                    ? `≥ ${param.normal_min}`
+                                    : param.normal_max !== undefined
+                                      ? `≤ ${param.normal_max}`
+                                      : "-"}
+                              </td>
+                              <td className="truncate px-3 py-1.5 align-middle text-[var(--ink-3)]">
+                                {param.unit || "-"}
+                              </td>
+                              <td className="px-3 py-1.5 align-middle text-center">
+                                {value ? getValueIndicator(value, param) : <span className="text-[var(--ink-3)]">-</span>}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-3 text-xs italic text-[var(--ink-3)]">
+                            Tidak ada parameter untuk pemeriksaan ini.
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
               </table>
             </div>
 
-            {/* Signature Status is shown whenever the document is already signed.
-              Sign action remains available only when order is completed. */}
+            {/* Signature Footer Strip */}
             {(selectedOrder.status === "completed" || signatureStatus?.is_signed) && (
-              <div className="space-y-2">
+              <div className="pt-3 space-y-2">
                 {signatureStatus?.is_signed ? (
-                  <div className="border border-emerald-200 dark:border-emerald-900/60 border-l-4 border-l-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2.5 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <div className="flex items-center gap-2 rounded-[5px] border border-[var(--wa)]/30 bg-[var(--wa-tint)]/55 px-3 py-2 text-xs text-[var(--ink)]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--wa)]" />
                     <div>
-                      <span className="font-medium">
+                      <span className="font-semibold">
                         Ditandatangani oleh {signatureStatus.signer_name}
                       </span>
                       {signatureStatus.signed_at && (
-                        <span className="text-[11px] font-mono text-muted-foreground ml-2">
-                          {new Date(signatureStatus.signed_at).toLocaleString(
-                            "id-ID",
-                          )}
+                        <span className="ml-2 font-mono text-[11px] text-[var(--ink-3)]">
+                          {new Date(signatureStatus.signed_at).toLocaleString("id-ID")}
                         </span>
                       )}
                     </div>
@@ -1239,38 +1283,41 @@ export function LaboratoryWorkstation({
                   <Button
                     onClick={() => setShowSignatureDialog(true)}
                     variant="outline"
-                    className="w-full h-9 rounded-none text-xs border-neutral-200 dark:border-neutral-800"
+                    className="h-8 w-full rounded-[5px] border-[var(--line)] bg-[var(--canvas)] text-xs"
                     size="sm"
                   >
-                    <ShieldCheck className="h-4 w-4 mr-1.5" />
+                    <ShieldCheck className="mr-1.5 h-4 w-4 text-[var(--wa)]" />
                     Tanda Tangani Hasil Lab
                   </Button>
                 ) : null}
                 {signatureStatus?.is_signed && selectedOrder.status !== "completed" && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-[var(--ink-3)]">
                     Dokumen sudah ditandatangani. Status order saat ini: {selectedOrder.status}.
                   </p>
                 )}
               </div>
             )}
-          </section>
+          </div>
         </div>
       )}
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={orderPickerOpen} onOpenChange={setOrderPickerOpen}>
-          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="text-sm font-bold tracking-tight">Pilih Order Laboratorium</DialogTitle>
-                </div>
+          <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+            <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <FileText className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Pilih Order Laboratorium
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  {orders.length} order tersedia
+                </DialogDescription>
               </div>
             </DialogHeader>
-            <div className="max-h-64 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+            <div className="max-h-64 overflow-y-auto divide-y divide-[var(--line)] bg-[var(--canvas)]">
               {orders.map((order) => {
                 const isSelected = selectedOrder?.id === order.id;
                 return (
@@ -1283,14 +1330,12 @@ export function LaboratoryWorkstation({
                       setOrderPickerOpen(false);
                     }}
                     className={cn(
-                      "w-full px-4 py-2.5 text-left text-xs transition-colors",
-                      isSelected
-                        ? "bg-neutral-100 dark:bg-neutral-900"
-                        : "hover:bg-neutral-50 dark:hover:bg-neutral-900/50",
+                      "w-full px-5 py-2.5 text-left text-xs transition-colors",
+                      isSelected ? "bg-[var(--wa-tint)]/45" : "hover:bg-[var(--subtle)]",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono font-medium">
+                      <span className="inline-flex items-center gap-2 font-mono font-medium text-[var(--ink)]">
                         <span className={cn("h-1.5 w-1.5 rounded-full", getStatusDotClass(order.status))} />
                         {order.order_number}
                       </span>
@@ -1306,25 +1351,28 @@ export function LaboratoryWorkstation({
 
       {rmDuplicateMode && (
         <Dialog open={createOrderOpen} onOpenChange={setCreateOrderOpen}>
-          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
-                  <Plus className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="text-sm font-bold tracking-tight">Buat Order Laboratorium</DialogTitle>
-                </div>
+          <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+            <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <Plus className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Buat Order Laboratorium
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  Tentukan dokter pengirim dan waktu order
+                </DialogDescription>
               </div>
             </DialogHeader>
-            <div className="p-4 space-y-3">
+            <div className="space-y-3 bg-[var(--subtle)] px-5 py-4">
               <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Dokter Pengirim</div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Dokter Pengirim</div>
                 <Select value={newOrderDoctorId} onValueChange={setNewOrderDoctorId}>
-                  <SelectTrigger className="h-9 rounded-none text-xs">
+                  <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
                     <SelectValue placeholder="Pilih dokter (opsional)" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-none">
+                  <SelectContent>
                     {duplicateDoctorOptions.map((doc) => (
                       <SelectItem key={doc.id} value={String(doc.id)} className="text-xs">
                         {doc.name}
@@ -1334,26 +1382,27 @@ export function LaboratoryWorkstation({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Tanggal Order</div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Tanggal Order</div>
                 <Input
                   type="datetime-local"
                   value={newOrderDate}
                   onChange={(e) => setNewOrderDate(e.target.value)}
-                  className="h-9 rounded-none font-mono text-xs"
+                  className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                 />
               </div>
             </div>
-            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
-              <Button type="button" variant="outline" className="h-8 rounded-none text-xs" onClick={() => setCreateOrderOpen(false)}>
+            <DialogFooter className="!m-0 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2">
+              <Button type="button" variant="outline" className="h-8 rounded-[5px] text-xs" onClick={() => setCreateOrderOpen(false)}>
                 Batal
               </Button>
               <Button
                 type="button"
-                className="h-8 rounded-none text-xs"
+                variant="brand"
+                className="h-8 rounded-[5px] text-xs"
                 disabled={submitting || !onCreateDuplicateOrder}
                 onClick={handleCreateDuplicateOrder}
               >
-                {submitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 Buat Order
               </Button>
             </DialogFooter>
@@ -1363,28 +1412,31 @@ export function LaboratoryWorkstation({
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
-          <DialogContent className="sm:max-w-lg rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
-                  <TestTube className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="text-sm font-bold tracking-tight">Tambah Pemeriksaan Laboratorium</DialogTitle>
-                </div>
+          <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
+            <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <TestTube className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Tambah Pemeriksaan Laboratorium
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  Pilih tindakan untuk ditambahkan ke order
+                </DialogDescription>
               </div>
             </DialogHeader>
-            <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0">
+            <div className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
               <Input
-                className="h-9 rounded-none bg-background text-xs"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                 value={itemSearch}
                 onChange={(e) => setItemSearch(e.target.value)}
-                placeholder="Cari pemeriksaan..."
+                placeholder="Cari nama atau kode pemeriksaan..."
               />
             </div>
-            <div className="max-h-72 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+            <div className="max-h-72 overflow-y-auto divide-y divide-[var(--line)] bg-[var(--canvas)]">
               {availableProcedures.length === 0 && (
-                <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                <div className="px-5 py-8 text-center text-xs text-[var(--ink-3)]">
                   Belum ada tindakan laboratorium aktif.
                 </div>
               )}
@@ -1401,14 +1453,12 @@ export function LaboratoryWorkstation({
                   <button
                     key={proc.id}
                     type="button"
-                    className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
+                    className="flex w-full items-center justify-between gap-2 px-5 py-2.5 text-left text-xs transition-colors hover:bg-[var(--subtle)]"
                     onClick={() => handleAddOrderItem(proc.id)}
                     disabled={addingItem}
                   >
-                    <div>
-                      <div className="font-medium text-neutral-900 dark:text-neutral-100">{proc.name}</div>
-                      <div className="text-[11px] font-mono text-muted-foreground">{proc.code || "-"}</div>
-                    </div>
+                    <span className="truncate font-medium text-[var(--ink)]">{proc.name}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-[var(--ink-3)]">{proc.code || "-"}</span>
                   </button>
                 ))}
             </div>
@@ -1418,34 +1468,37 @@ export function LaboratoryWorkstation({
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={doctorModalOpen} onOpenChange={setDoctorModalOpen}>
-          <DialogContent className="sm:max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
-                  <User className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="text-sm font-bold tracking-tight">Pilih Dokter Order</DialogTitle>
-                </div>
+          <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+            <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <User className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Pilih Dokter Order
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  Perbarui dokter pengirim order duplikat
+                </DialogDescription>
               </div>
             </DialogHeader>
-            <div className="p-4 space-y-3">
+            <div className="space-y-3 bg-[var(--subtle)] px-5 py-4">
               <Input
-                className="h-9 rounded-none text-xs"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                 value={pendingDoctorName}
                 onChange={(e) => setPendingDoctorName(e.target.value)}
                 placeholder="Nama dokter"
               />
               <Input
-                className="h-9 rounded-none text-xs"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
                 value={doctorSearch}
                 onChange={(e) => setDoctorSearch(e.target.value)}
                 placeholder="Cari dari daftar dokter..."
               />
-              <div className="max-h-52 overflow-y-auto border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+              <div className="max-h-52 overflow-y-auto rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] divide-y divide-[var(--line)]">
                 <button
                   type="button"
-                  className="w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
+                  className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--subtle)]"
                   onClick={() => setPendingDoctorName("")}
                 >
                   -
@@ -1460,7 +1513,7 @@ export function LaboratoryWorkstation({
                     <button
                       key={doc.id}
                       type="button"
-                      className="w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--subtle)]"
                       onClick={() => setPendingDoctorName(doc.name)}
                     >
                       {doc.name}
@@ -1468,18 +1521,19 @@ export function LaboratoryWorkstation({
                   ))}
               </div>
             </div>
-            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <DialogFooter className="!m-0 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-8 rounded-none text-xs"
+                className="h-8 rounded-[5px] text-xs"
                 onClick={() => setDoctorModalOpen(false)}
               >
                 Batal
               </Button>
               <Button
                 type="button"
-                className="h-8 rounded-none text-xs"
+                variant="brand"
+                className="h-8 rounded-[5px] text-xs"
                 onClick={() => applyDuplicateDoctor(pendingDoctorName)}
               >
                 Simpan
@@ -1491,35 +1545,38 @@ export function LaboratoryWorkstation({
 
       {rmDuplicateMode && selectedOrder && (
         <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
-          <DialogContent className="sm:max-w-sm rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-            <DialogHeader className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="text-sm font-bold tracking-tight">Set Tanggal Order</DialogTitle>
-                </div>
+          <DialogContent className="sm:max-w-sm p-0 gap-0 overflow-hidden">
+            <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <Clock className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  Set Tanggal Order
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  Atur waktu order duplikat
+                </DialogDescription>
               </div>
             </DialogHeader>
-            <div className="p-4">
+            <div className="bg-[var(--subtle)] px-5 py-4">
               <Input
                 type="datetime-local"
-                className="h-9 rounded-none font-mono text-xs"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
                 value={pendingOrderDate}
                 onChange={(e) => setPendingOrderDate(e.target.value)}
               />
             </div>
-            <DialogFooter className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0 sm:justify-end gap-2">
+            <DialogFooter className="!m-0 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-8 rounded-none text-xs"
+                className="h-8 rounded-[5px] text-xs"
                 onClick={() => setDateModalOpen(false)}
               >
                 Batal
               </Button>
-              <Button type="button" className="h-8 rounded-none text-xs" onClick={applyDuplicateDate}>
+              <Button type="button" variant="brand" className="h-8 rounded-[5px] text-xs" onClick={applyDuplicateDate}>
                 Simpan
               </Button>
             </DialogFooter>

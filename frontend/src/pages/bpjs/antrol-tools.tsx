@@ -165,6 +165,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
       <ToolWorkspace
         form={
           <Button
+            variant="brand"
             size="sm"
             onClick={() => runAntrolAction("antrol-ref-poli", () => bpjsApi.getReferensiPoli(), "Data referensi poli berhasil dimuat")}
             className="h-8 text-xs"
@@ -185,6 +186,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
       <ToolWorkspace
         form={
           <Button
+            variant="brand"
             size="sm"
             onClick={() => runAntrolAction("antrol-ref-dokter", () => bpjsApi.getReferensiDokter(), "Data referensi dokter berhasil dimuat")}
             className="h-8 text-xs"
@@ -214,6 +216,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               <Input type="date" value={jadwalTanggal} onChange={(e) => setJadwalTanggal(e.target.value)} />
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => {
                 if (!jadwalKodePoli.trim()) {
@@ -266,6 +269,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
                   Jadwal
                 </Button>
                 <Button
+                  variant="brand"
                   size="sm"
                   onClick={() => {
                     const kodeDok = parseInt(updKodeDokter, 10);
@@ -295,7 +299,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {updJadwalItems.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 rounded-md border bg-background p-1.5">
+                <div key={idx} className="flex items-center gap-1.5 rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] p-1.5">
                   <Select
                     value={item.hari}
                     onValueChange={(v) => setUpdJadwalItems((prev) => prev.map((it, i) => (i === idx ? { ...it, hari: v } : it)))}
@@ -466,6 +470,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
             </div>
             <div className="flex justify-end">
               <Button
+                variant="brand"
                 size="sm"
                 onClick={() => {
                   if (!addForm.kodebooking.trim() || !addForm.kodepoli.trim() || !addForm.tanggalperiksa) {
@@ -516,6 +521,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               <Input value={farmasiKeterangan} onChange={(e) => setFarmasiKeterangan(e.target.value)} placeholder="Opsional" />
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => {
                 if (!farmasiKodeBooking.trim()) {
@@ -586,6 +592,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               </Select>
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => {
                 const parsedTime = Number(taskWaktuMs);
@@ -625,6 +632,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               <Input value={listTaskKodeBooking} onChange={(e) => setListTaskKodeBooking(e.target.value)} placeholder="Y03-20#1617068533" />
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => {
                 if (!listTaskKodeBooking.trim()) {
@@ -703,6 +711,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               </Select>
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => runAntrolAction("antrol-dashboard-tanggal", () => bpjsApi.getDashboardTanggal(dashTgl, dashTglWaktu))}
               className="h-8 text-xs"
@@ -751,6 +760,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               </Select>
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => runAntrolAction("antrol-dashboard-bulan", () => bpjsApi.getDashboardBulan(dashBulan, dashTahun, dashBulanWaktu))}
               className="h-8 text-xs"
@@ -777,6 +787,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
               <Input value={lookupKodeBooking} onChange={(e) => setLookupKodeBooking(e.target.value)} placeholder="ABC0000001" />
             </div>
             <Button
+              variant="brand"
               size="sm"
               onClick={() => {
                 if (!lookupKodeBooking.trim()) {
@@ -804,6 +815,7 @@ export function AntrolToolsPanels({ activeTab }: { activeTab: string }) {
       <ToolWorkspace
         form={
           <Button
+            variant="brand"
             size="sm"
             onClick={() => runAntrolAction("antrol-belum-dilayani", () => bpjsApi.getPendaftaranAktif(), "Antrean aktif berhasil dimuat")}
             className="h-8 text-xs"

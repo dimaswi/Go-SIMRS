@@ -411,7 +411,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 onKeyDown={(e) => e.key === "Enter" && handleSearchPoli()}
               />
             </div>
-            <Button onClick={handleSearchPoli} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-poli"}>
+            <Button onClick={handleSearchPoli} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-poli"}>
               {loadingKey === "vclaim-ref-poli" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cari Poli
             </Button>
@@ -460,7 +460,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 onKeyDown={(e) => e.key === "Enter" && handleSearchDiagnosa()}
               />
             </div>
-            <Button onClick={handleSearchDiagnosa} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-diagnosa"}>
+            <Button onClick={handleSearchDiagnosa} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-diagnosa"}>
               {loadingKey === "vclaim-ref-diagnosa" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cari Diagnosa
             </Button>
@@ -519,7 +519,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 onKeyDown={(e) => e.key === "Enter" && handleSearchFaskes()}
               />
             </div>
-            <Button onClick={handleSearchFaskes} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-faskes"}>
+            <Button onClick={handleSearchFaskes} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-faskes"}>
               {loadingKey === "vclaim-ref-faskes" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cari Faskes
             </Button>
@@ -586,7 +586,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 onKeyDown={(e) => e.key === "Enter" && handleSearchDokterDPJP()}
               />
             </div>
-            <Button onClick={handleSearchDokterDPJP} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-dokter"}>
+            <Button onClick={handleSearchDokterDPJP} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-dokter"}>
               {loadingKey === "vclaim-ref-dokter" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cari Dokter DPJP
             </Button>
@@ -652,7 +652,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 onKeyDown={(e) => e.key === "Enter" && handleSearchSpesialistik()}
               />
             </div>
-            <Button onClick={handleSearchSpesialistik} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-spesialistik"}>
+            <Button onClick={handleSearchSpesialistik} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-spesialistik"}>
               {loadingKey === "vclaim-ref-spesialistik" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Cek Spesialistik
             </Button>
@@ -720,16 +720,17 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
     });
 
     return (
-      <div className="w-full max-w-full min-w-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="w-full max-w-full min-w-0 bg-[var(--canvas)] p-5 grid grid-cols-1 lg:grid-cols-3 gap-3.5">
         {/* Kolom 1: Propinsi */}
-        <div className="border border-neutral-200 dark:border-neutral-800 rounded-md flex flex-col bg-white dark:bg-neutral-950 min-w-0">
-          <div className="p-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/30 space-y-1.5">
+        <div className="border border-[var(--line)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--canvas)] min-w-0">
+          <div className="p-2.5 border-b border-[var(--line)] bg-[var(--subtle)] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Button
                 type="button"
+                variant="brand"
                 size="sm"
                 onClick={handleLoadPropinsi}
-                className="h-8 text-xs flex-1"
+                className="h-8 rounded-[5px] text-xs flex-1"
                 disabled={loadingKey === "vclaim-ref-propinsi"}
               >
                 {loadingKey === "vclaim-ref-propinsi" ? (
@@ -740,7 +741,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 Muat Propinsi
               </Button>
               {propinsiSearched && (
-                <Badge variant="secondary" className="text-[11px] shrink-0">
+                <Badge variant="secondary" className="font-mono text-[11px] shrink-0">
                   {propinsiData.length}
                 </Badge>
               )}
@@ -749,10 +750,10 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
               value={propinsiFilter}
               onChange={(e) => setPropinsiFilter(e.target.value)}
               placeholder="Filter propinsi..."
-              className="h-7 text-xs"
+              className="h-7 rounded-[5px] bg-[var(--canvas)] text-xs"
             />
           </div>
-          <div className="h-[360px] overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-900">
+          <div className="h-[380px] overflow-y-auto divide-y divide-[var(--line)]">
             {propinsiSearched ? (
               filteredPropinsi.length > 0 ? (
                 filteredPropinsi.map((item) => {
@@ -762,38 +763,38 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                       key={item.kode}
                       onClick={() => handleLoadKabupaten(item.kode, item)}
                       className={cn(
-                        "flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs cursor-pointer transition-colors",
+                        "flex items-center justify-between gap-2 px-3 py-1.5 text-xs cursor-pointer transition-colors",
                         isActive
-                          ? "bg-neutral-900/5 dark:bg-white/10 font-semibold"
-                          : "hover:bg-neutral-50 dark:hover:bg-neutral-900/50",
+                          ? "bg-[var(--wa-tint)]/55 text-[var(--ink)] font-semibold"
+                          : "hover:bg-[var(--subtle)]",
                       )}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <CopyCodeCell code={item.kode} />
                         <span className="truncate">{item.nama}</span>
                       </div>
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <ChevronRight className={cn("h-3.5 w-3.5 shrink-0", isActive ? "text-[var(--wa)]" : "text-[var(--ink-3)]")} />
                     </div>
                   );
                 })
               ) : (
-                <div className="p-4 text-center text-xs text-muted-foreground">Propinsi tidak ditemukan.</div>
+                <div className="p-4 text-center text-xs text-[var(--ink-3)]">Propinsi tidak ditemukan.</div>
               )
             ) : (
-              <div className="p-4 text-center text-xs text-muted-foreground">Klik Muat Propinsi untuk menampilkan daftar.</div>
+              <div className="p-4 text-center text-xs text-[var(--ink-3)]">Klik Muat Propinsi untuk menampilkan daftar.</div>
             )}
           </div>
         </div>
 
         {/* Kolom 2: Kabupaten / Kota */}
-        <div className="border border-neutral-200 dark:border-neutral-800 rounded-md flex flex-col bg-white dark:bg-neutral-950 min-w-0">
-          <div className="p-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/30 space-y-1.5">
+        <div className="border border-[var(--line)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--canvas)] min-w-0">
+          <div className="p-2.5 border-b border-[var(--line)] bg-[var(--subtle)] space-y-2">
             <div className="flex items-center gap-1.5">
               <Input
                 value={kdPropinsiInput}
                 onChange={(e) => setKdPropinsiInput(e.target.value)}
                 placeholder="Kd Propinsi (mis: 13)"
-                className="h-8 text-xs flex-1"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs flex-1"
                 onKeyDown={(e) => e.key === "Enter" && handleLoadKabupaten()}
               />
               <Button
@@ -801,7 +802,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 size="sm"
                 variant="outline"
                 onClick={() => handleLoadKabupaten()}
-                className="h-8 px-2.5 text-xs shrink-0"
+                className="h-8 rounded-[5px] px-2.5 text-xs shrink-0"
                 disabled={loadingKey === "vclaim-ref-kabupaten"}
               >
                 {loadingKey === "vclaim-ref-kabupaten" ? (
@@ -811,7 +812,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 )}
               </Button>
               {kabupatenSearched && (
-                <Badge variant="secondary" className="text-[11px] shrink-0">
+                <Badge variant="secondary" className="font-mono text-[11px] shrink-0">
                   {kabupatenData.length}
                 </Badge>
               )}
@@ -820,10 +821,10 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
               value={kabupatenFilter}
               onChange={(e) => setKabupatenFilter(e.target.value)}
               placeholder={selectedPropinsi ? `Filter kab. (${selectedPropinsi.nama})...` : "Filter kabupaten..."}
-              className="h-7 text-xs"
+              className="h-7 rounded-[5px] bg-[var(--canvas)] text-xs"
             />
           </div>
-          <div className="h-[360px] overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-900">
+          <div className="h-[380px] overflow-y-auto divide-y divide-[var(--line)]">
             {kabupatenSearched ? (
               filteredKabupaten.length > 0 ? (
                 filteredKabupaten.map((item) => {
@@ -833,38 +834,38 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                       key={item.kode}
                       onClick={() => handleLoadKecamatan(item.kode, item)}
                       className={cn(
-                        "flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs cursor-pointer transition-colors",
+                        "flex items-center justify-between gap-2 px-3 py-1.5 text-xs cursor-pointer transition-colors",
                         isActive
-                          ? "bg-neutral-900/5 dark:bg-white/10 font-semibold"
-                          : "hover:bg-neutral-50 dark:hover:bg-neutral-900/50",
+                          ? "bg-[var(--wa-tint)]/55 text-[var(--ink)] font-semibold"
+                          : "hover:bg-[var(--subtle)]",
                       )}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <CopyCodeCell code={item.kode} />
                         <span className="truncate">{item.nama}</span>
                       </div>
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <ChevronRight className={cn("h-3.5 w-3.5 shrink-0", isActive ? "text-[var(--wa)]" : "text-[var(--ink-3)]")} />
                     </div>
                   );
                 })
               ) : (
-                <div className="p-4 text-center text-xs text-muted-foreground">Kabupaten tidak ditemukan.</div>
+                <div className="p-4 text-center text-xs text-[var(--ink-3)]">Kabupaten tidak ditemukan.</div>
               )
             ) : (
-              <div className="p-4 text-center text-xs text-muted-foreground">Pilih propinsi atau masukkan kode propinsi.</div>
+              <div className="p-4 text-center text-xs text-[var(--ink-3)]">Pilih propinsi atau masukkan kode propinsi.</div>
             )}
           </div>
         </div>
 
         {/* Kolom 3: Kecamatan */}
-        <div className="border border-neutral-200 dark:border-neutral-800 rounded-md flex flex-col bg-white dark:bg-neutral-950 min-w-0">
-          <div className="p-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/30 space-y-1.5">
+        <div className="border border-[var(--line)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--canvas)] min-w-0">
+          <div className="p-2.5 border-b border-[var(--line)] bg-[var(--subtle)] space-y-2">
             <div className="flex items-center gap-1.5">
               <Input
                 value={kdKabupatenInput}
                 onChange={(e) => setKdKabupatenInput(e.target.value)}
                 placeholder="Kd Kabupaten (mis: 0215)"
-                className="h-8 text-xs flex-1"
+                className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs flex-1"
                 onKeyDown={(e) => e.key === "Enter" && handleLoadKecamatan()}
               />
               <Button
@@ -872,7 +873,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 size="sm"
                 variant="outline"
                 onClick={() => handleLoadKecamatan()}
-                className="h-8 px-2.5 text-xs shrink-0"
+                className="h-8 rounded-[5px] px-2.5 text-xs shrink-0"
                 disabled={loadingKey === "vclaim-ref-kecamatan"}
               >
                 {loadingKey === "vclaim-ref-kecamatan" ? (
@@ -882,7 +883,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 )}
               </Button>
               {kecamatanSearched && (
-                <Badge variant="secondary" className="text-[11px] shrink-0">
+                <Badge variant="secondary" className="font-mono text-[11px] shrink-0">
                   {kecamatanData.length}
                 </Badge>
               )}
@@ -891,16 +892,16 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
               value={kecamatanFilter}
               onChange={(e) => setKecamatanFilter(e.target.value)}
               placeholder={selectedKabupaten ? `Filter kec. (${selectedKabupaten.nama})...` : "Filter kecamatan..."}
-              className="h-7 text-xs"
+              className="h-7 rounded-[5px] bg-[var(--canvas)] text-xs"
             />
           </div>
-          <div className="h-[360px] overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-900">
+          <div className="h-[380px] overflow-y-auto divide-y divide-[var(--line)]">
             {kecamatanSearched ? (
               filteredKecamatan.length > 0 ? (
                 filteredKecamatan.map((item) => (
                   <div
                     key={item.kode}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs hover:bg-neutral-50 dark:hover:bg-neutral-900/50"
+                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-[var(--subtle)]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <CopyCodeCell code={item.kode} />
@@ -909,10 +910,10 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                   </div>
                 ))
               ) : (
-                <div className="p-4 text-center text-xs text-muted-foreground">Kecamatan tidak ditemukan.</div>
+                <div className="p-4 text-center text-xs text-[var(--ink-3)]">Kecamatan tidak ditemukan.</div>
               )
             ) : (
-              <div className="p-4 text-center text-xs text-muted-foreground">Pilih kabupaten atau masukkan kode kabupaten.</div>
+              <div className="p-4 text-center text-xs text-[var(--ink-3)]">Pilih kabupaten atau masukkan kode kabupaten.</div>
             )}
           </div>
         </div>
@@ -955,7 +956,7 @@ export function VClaimReferensiToolsPanels({ activeTab }: { activeTab: string })
                 />
               </div>
             )}
-            <Button onClick={() => handleLoadExtraRef()} size="sm" className="h-8 text-xs" disabled={loadingKey === "vclaim-ref-tambahan"}>
+            <Button onClick={() => handleLoadExtraRef()} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "vclaim-ref-tambahan"}>
               {loadingKey === "vclaim-ref-tambahan" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
               Muat Referensi
             </Button>

@@ -121,9 +121,9 @@ export function RoleForm({
   return (
     <form id={formId} onSubmit={onSubmit} className="flex flex-col">
       {/* Identitas + ringkasan */}
-      <div className="grid gap-4 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:items-end">
-        <div className="space-y-1">
-          <Label htmlFor="role-name" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="grid gap-3.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:items-end">
+        <div className="space-y-1.5">
+          <Label htmlFor="role-name" className="text-[11px] font-medium text-[var(--ink-2)]">
             Nama Role <span className="text-destructive">*</span>
           </Label>
           <Input
@@ -132,11 +132,11 @@ export function RoleForm({
             placeholder="Contoh: Admin Rawat Jalan"
             value={values.name}
             onChange={(e) => onChange({ ...values, name: e.target.value })}
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs"
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="role-desc" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="space-y-1.5">
+          <Label htmlFor="role-desc" className="text-[11px] font-medium text-[var(--ink-2)]">
             Deskripsi
           </Label>
           <Textarea
@@ -145,42 +145,42 @@ export function RoleForm({
             placeholder="Jelaskan ruang lingkup dan tujuan role ini..."
             value={values.description}
             onChange={(e) => onChange({ ...values, description: e.target.value })}
-            className="min-h-8 resize-none py-1.5 text-xs"
+            className="min-h-8 resize-none rounded-[5px] py-1.5 text-xs"
           />
         </div>
-        <div className="flex items-stretch divide-x divide-border border border-border bg-muted/30 font-mono">
-          <div className="px-3 py-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Permission</div>
-            <div className="text-sm font-bold tabular-nums">
+        <div className="flex items-stretch divide-x divide-[var(--line)] rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] font-mono">
+          <div className="px-3 py-1.5">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Permission</div>
+            <div className="text-xs font-bold tabular-nums text-[var(--ink)]">
               {values.permission_ids.length}
-              <span className="text-xs font-normal text-muted-foreground">/{allIds.length}</span>
+              <span className="font-normal text-[var(--ink-3)]">/{allIds.length}</span>
             </div>
           </div>
-          <div className="px-3 py-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Modul Aktif</div>
-            <div className="text-sm font-bold tabular-nums">
+          <div className="px-3 py-1.5">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Modul Aktif</div>
+            <div className="text-xs font-bold tabular-nums text-[var(--ink)]">
               {activeModuleCount}
-              <span className="text-xs font-normal text-muted-foreground">/{Object.keys(groupedPermissions).length}</span>
+              <span className="font-normal text-[var(--ink-3)]">/{Object.keys(groupedPermissions).length}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Toolbar permission */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50/70 px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900/40">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-2.5">
         <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari modul atau permission..."
-            className="h-8 bg-background pl-8 pr-7 text-xs"
+            className="h-8 rounded-[5px] bg-[var(--canvas)] pl-8 pr-7 text-xs"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink)]"
               aria-label="Hapus pencarian"
             >
               <X className="h-3.5 w-3.5" />
@@ -190,8 +190,8 @@ export function RoleForm({
         <Button
           type="button"
           size="sm"
-          variant={selectedOnly ? 'default' : 'outline'}
-          className="h-8 text-xs"
+          variant={selectedOnly ? 'brand' : 'outline'}
+          className="h-8 rounded-[5px] text-xs"
           onClick={() => setSelectedOnly((v) => !v)}
         >
           Hanya Terpilih
@@ -201,7 +201,7 @@ export function RoleForm({
             type="button"
             size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs"
             onClick={() => setIds(allIds)}
             disabled={values.permission_ids.length === allIds.length}
           >
@@ -211,7 +211,7 @@ export function RoleForm({
             type="button"
             size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs"
             onClick={() => setIds([...new Set([...values.permission_ids, ...visibleIds])])}
             disabled={visibleIds.length === 0}
           >
@@ -221,7 +221,7 @@ export function RoleForm({
             type="button"
             size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="h-8 rounded-[5px] text-xs"
             onClick={() => setIds([])}
             disabled={values.permission_ids.length === 0}
           >
@@ -231,9 +231,9 @@ export function RoleForm({
       </div>
 
       {/* Matriks modul x aksi */}
-      <div className="flex-1 divide-y divide-border/70">
+      <div className="flex-1 divide-y divide-[var(--line)] bg-[var(--canvas)]">
         {rows.length === 0 ? (
-          <div className="px-4 py-12 text-center text-xs text-muted-foreground">
+          <div className="px-5 py-12 text-center text-xs text-[var(--ink-3)]">
             Tidak ada modul atau permission yang cocok dengan pencarian.
           </div>
         ) : (
@@ -248,8 +248,8 @@ export function RoleForm({
               <div
                 key={module}
                 className={cn(
-                  'grid gap-x-4 gap-y-2 px-4 py-2.5 md:grid-cols-[240px_minmax(0,1fr)]',
-                  count > 0 && 'bg-muted/20'
+                  'grid gap-x-4 gap-y-2 px-5 py-3 md:grid-cols-[240px_minmax(0,1fr)]',
+                  count > 0 && 'bg-[var(--subtle)]/60'
                 )}
               >
                 <label className="flex cursor-pointer items-center gap-2.5 self-start pt-0.5">
@@ -257,13 +257,13 @@ export function RoleForm({
                     checked={allOn ? true : partial ? 'indeterminate' : false}
                     onCheckedChange={() => toggleGroup(ids)}
                   />
-                  <span className="min-w-0 flex-1 truncate text-xs font-semibold">{module}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--ink)]">{module}</span>
                   <span
                     className={cn(
-                      'inline-flex h-[18px] min-w-[34px] items-center justify-center border px-1 font-mono text-[10px] font-bold tabular-nums',
+                      'inline-flex h-[18px] min-w-[34px] items-center justify-center rounded-[4px] border px-1.5 font-mono text-[10px] font-bold tabular-nums',
                       count > 0
-                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900'
-                        : 'border-border bg-background text-muted-foreground'
+                        ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)]'
+                        : 'border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-3)]'
                     )}
                   >
                     {count}/{ids.length}
@@ -277,10 +277,10 @@ export function RoleForm({
                       <div
                         key={permission.id}
                         className={cn(
-                          'inline-flex h-7 items-stretch border text-xs transition-colors',
+                          'inline-flex h-7 items-stretch overflow-hidden rounded-[5px] border text-xs transition-colors',
                           on
-                            ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900'
-                            : 'border-border bg-background text-foreground/80 hover:bg-muted/60'
+                            ? 'border-[var(--wa)] bg-[var(--wa)] text-white'
+                            : 'border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)]'
                         )}
                       >
                         <button
@@ -298,7 +298,7 @@ export function RoleForm({
                             aria-label={`Detail ${permission.name}`}
                             className={cn(
                               'flex w-6 items-center justify-center border-l',
-                              on ? 'border-white/20 hover:bg-white/10 dark:border-neutral-900/20' : 'border-border hover:bg-muted'
+                              on ? 'border-white/20 hover:bg-white/10' : 'border-[var(--line)] hover:bg-[var(--subtle)]'
                             )}
                           >
                             <Info className="h-3 w-3" />
@@ -315,15 +315,15 @@ export function RoleForm({
       </div>
 
       {/* Footer aksi */}
-      <div className="flex items-center justify-between gap-2 border-t border-neutral-200 bg-neutral-50/70 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/40">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
+        <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-3)]">
           {values.permission_ids.length} permission • {activeModuleCount} modul
         </span>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onCancel}>
+          <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={onCancel}>
             Batal
           </Button>
-          <Button type="submit" size="sm" className="h-8 text-xs" disabled={loading}>
+          <Button type="submit" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-semibold" disabled={loading}>
             {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
             {submitLabel}
           </Button>

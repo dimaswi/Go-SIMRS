@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -32,15 +32,10 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  User,
   AlertTriangle,
   Bed,
-  Building,
-  UserRound,
   Check,
   ExternalLink,
-  Calendar,
-  FileText,
   ChevronLeft,
   Pencil,
   Search,
@@ -785,6 +780,22 @@ export default function AdmissionRequestShowPage() {
   // Gunakan metode pembayaran dari registrasi (default Umum/cash, tidak otomatis ikut master pasien BPJS)
   const registrationPaymentMethod = request.registration?.payment_method || "cash";
   const isBPJS = registrationPaymentMethod === "bpjs";
+  const patientFullName =
+    formatPatientName(
+      patient?.name || patient?.nama_lengkap,
+      patientDetail?.jenis_kelamin,
+      undefined,
+      patientDetail?.tanggal_lahir,
+    ) || "N/A";
+  const doctorOptions = doctors.map((doctor) => ({
+    value: String(doctor.id),
+    label: `${doctor.nama_lengkap}${doctor.spesialisasi ? ` — ${doctor.spesialisasi}` : doctor.nip ? ` (${doctor.nip})` : ""}`,
+  }));
+  const selectedRoomObj = inpatientRooms.find((r) => r.id === selectedRoomId);
+  const selectedBedObj =
+    bedsInUnit.find((b) => b.id === selectedBedId) ||
+    availableBeds.find((b) => b.id === selectedBedId);
+  const selectedDoctorObj = doctors.find((d) => d.id === selectedDoctorId);
 
   return (
     <PageShell>
@@ -804,7 +815,7 @@ export default function AdmissionRequestShowPage() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-8 rounded-none px-3 text-xs font-semibold shadow-none gap-1.5"
+            className="h-8 rounded-[5px] px-3 text-xs font-medium gap-1.5"
             onClick={handleLaunchFingerprint}
             disabled={launchingFingerprint}
             title="Buka aplikasi sidik jari BPJS"
@@ -820,167 +831,260 @@ export default function AdmissionRequestShowPage() {
         }
       />
 
-      <PageContent>
-        <div className="grid gap-6 lg:grid-cols-3 lg:divide-x lg:divide-neutral-200 dark:lg:divide-neutral-800">
-          {/* Left Column - Detail Permintaan */}
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2 pb-2.5 border-b border-neutral-200 dark:border-neutral-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-neutral-800 dark:text-neutral-200">
-                <FileText className="h-4 w-4 text-neutral-500" />
-                Detail Permintaan
-              </h3>
-            </div>
-            <div className="pt-4 space-y-6">
-            {/* Patient Info */}
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
-                <User className="h-7 w-7 text-primary" />
+      <PageContent noPadding className="flex-none min-w-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)]">
+          {/* Left Column: Detail Permintaan & Dokumen BPJS */}
+          <aside className="bg-[var(--subtle)] divide-y divide-[var(--line)] min-w-0">
+            {/* Detail Permintaan */}
+            <section className="p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Detail Permintaan
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Identitas pasien, unit asal, dan metode penjaminan.
+                </p>
               </div>
-              <div className="flex-1">
+
+              {/* Patient Summary */}
+              <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-3 space-y-1">
                 <Link
                   to={`/patient-search/${patient?.id}`}
-                  className="font-semibold text-lg hover:underline hover:text-primary"
+                  className="block text-sm font-bold text-[var(--ink)] hover:text-[var(--wa)] hover:underline transition-colors truncate"
+                  title={patientFullName}
                 >
-                  {formatPatientName(patient?.name || patient?.nama_lengkap, patientDetail?.jenis_kelamin, undefined, patientDetail?.tanggal_lahir) || "N/A"}
+                  {patientFullName}
                 </Link>
-                <p className="text-sm text-muted-foreground">
-                  RM: {patient?.medical_record_number || patient?.no_rm || "N/A"}
-                </p>
-                {patient?.birth_date && (
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                    <Calendar className="h-3 w-3" />
-                    {format(new Date(patient.birth_date), "dd MMMM yyyy", {
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-3)]">
+                  <span className="font-mono font-medium text-[var(--ink-2)]">
+                    RM {patient?.medical_record_number || patient?.no_rm || "N/A"}
+                  </span>
+                  {patient?.birth_date && (
+                    <>
+                      <span>·</span>
+                      <span className="font-mono">
+                        {format(new Date(patient.birth_date), "dd MMM yyyy", {
+                          locale: idLocale,
+                        })}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Compact Key-Value Metadata */}
+              <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-xs">
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--ink-3)] shrink-0">Tipe Admisi</dt>
+                  <dd className="font-medium capitalize text-[var(--ink)] text-right truncate">
+                    {request.admission_type}
+                  </dd>
+                </div>
+                {request.preferred_class && (
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <dt className="text-[var(--ink-3)] shrink-0">Kelas Pilihan</dt>
+                    <dd className="font-medium capitalize text-[var(--ink)] text-right truncate">
+                      {request.preferred_class.replace(/_/g, " ")}
+                    </dd>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--ink-3)] shrink-0">Asal Unit</dt>
+                  <dd className="text-right min-w-0">
+                    {request.source_visit?.id || request.source_visit_id ? (
+                      <Link
+                        to={`/visits/${request.source_visit?.id || request.source_visit_id}`}
+                        className="inline-flex items-center gap-1 font-medium text-[var(--ink)] hover:text-[var(--wa)] hover:underline max-w-full"
+                      >
+                        <span className="truncate">
+                          {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
+                        </span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-[var(--ink)]">
+                        {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--ink-3)] shrink-0">Tanggal Request</dt>
+                  <dd className="font-mono text-[var(--ink)] text-right whitespace-nowrap">
+                    {format(new Date(request.requested_at), "dd MMM yyyy, HH:mm", {
                       locale: idLocale,
                     })}
+                  </dd>
+                </div>
+                {request.requested_by && (
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <dt className="text-[var(--ink-3)] shrink-0">Diminta Oleh</dt>
+                    <dd className="font-medium text-[var(--ink)] text-right truncate">
+                      {request.requested_by.name || request.requested_by.username}
+                    </dd>
                   </div>
                 )}
-              </div>
-            </div>
-
-            {/* Request Details */}
-            <div className="space-y-3 text-sm border-t pt-4">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Tipe Admisi</span>
-                <span className="font-medium capitalize">
-                  {request.admission_type}
-                </span>
-              </div>
-              {request.preferred_class && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Kelas Pilihan</span>
-                  <span className="font-medium capitalize">
-                    {request.preferred_class.replace(/_/g, " ")}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Asal Unit</span>
-                {request.source_visit?.id || request.source_visit_id ? (
-                  <Link
-                    to={`/visits/${request.source_visit?.id || request.source_visit_id}`}
-                    className="font-medium hover:underline hover:text-primary flex items-center gap-1"
-                  >
-                    {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                ) : (
-                  <span className="font-medium">
-                    {request.source_visit?.room?.name || request.registration?.destination_room?.name || "N/A"}
-                  </span>
+                {request.suggested_bed && (
+                  <div className="flex items-start justify-between gap-3 py-2">
+                    <dt className="text-[var(--ink-3)] shrink-0">Saran Bed</dt>
+                    <dd className="font-medium text-[var(--ink)] text-right">
+                      {request.suggested_bed.room_unit?.room?.name} · {request.suggested_bed.room_unit?.name} (Bed {request.suggested_bed.bed_number})
+                    </dd>
+                  </div>
                 )}
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Tanggal Request</span>
-                <span className="font-medium">
-                  {format(new Date(request.requested_at), "dd MMM yyyy HH:mm", {
-                    locale: idLocale,
-                  })}
-                </span>
-              </div>
-              {request.requested_by && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Diminta oleh</span>
-                  <span className="font-medium">
-                    {request.requested_by.name || request.requested_by.username}
-                  </span>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--ink-3)] shrink-0">Pembayaran</dt>
+                  <dd className="flex items-center gap-1.5">
+                    {isBPJS ? (
+                      <Badge className="rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)] hover:bg-[var(--wa-tint)] text-[10px] h-5 px-2">
+                        BPJS
+                      </Badge>
+                    ) : request.registration?.payment_method === "insurance" ? (
+                      <Badge variant="outline" className="rounded-[4px] bg-[var(--canvas)] text-[10px] h-5 px-2">
+                        Asuransi
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="rounded-[4px] bg-[var(--canvas)] text-[10px] h-5 px-2">
+                        Umum / Cash
+                      </Badge>
+                    )}
+                    {isPending && request.registration_id && (
+                      <button
+                        type="button"
+                        onClick={() => setEditPaymentOpen(true)}
+                        className="flex size-6 items-center justify-center rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-3)] hover:text-[var(--ink)] transition-colors"
+                        title="Ubah metode pembayaran"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    )}
+                  </dd>
                 </div>
-              )}
-              {request.suggested_bed && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Saran Tempat Tidur</span>
-                  <span className="font-medium text-right">
-                    {request.suggested_bed.room_unit?.room?.name} - {request.suggested_bed.room_unit?.name} (Bed {request.suggested_bed.bed_number})
-                  </span>
+              </dl>
+
+              {/* Clinical Reason & Notes */}
+              {(request.admission_reason || request.diagnosis || request.special_notes) && (
+                <div className="space-y-2.5 text-xs">
+                  {request.admission_reason && (
+                    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3 py-2.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                        Alasan Rawat Inap
+                      </div>
+                      <p className="mt-1 text-[var(--ink)] leading-relaxed">{request.admission_reason}</p>
+                    </div>
+                  )}
+                  {request.diagnosis && (
+                    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3 py-2.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                        Diagnosis
+                      </div>
+                      <p className="mt-1 text-[var(--ink)] leading-relaxed">{request.diagnosis}</p>
+                    </div>
+                  )}
+                  {request.special_notes && (
+                    <div className="rounded-[6px] border border-amber-200 bg-amber-50/70 px-3 py-2.5 dark:border-amber-900 dark:bg-amber-950/30">
+                      <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="h-3 w-3" />
+                        Catatan Khusus
+                      </div>
+                      <p className="mt-1 text-amber-900 dark:text-amber-200 leading-relaxed">{request.special_notes}</p>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Payment Method Row */}
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Pembayaran</span>
-                <div className="flex items-center gap-1.5">
-                  {isBPJS ? (
-                    <Badge className="bg-green-100 text-green-700 border-green-300">BPJS</Badge>
-                  ) : request.registration?.payment_method === "insurance" ? (
-                    <Badge variant="outline">Asuransi</Badge>
-                  ) : (
-                    <Badge variant="outline">Umum / Cash</Badge>
-                  )}
-                  {isPending && request.registration_id && (
-                    <button
-                      type="button"
-                      onClick={() => setEditPaymentOpen(true)}
-                      className="text-muted-foreground hover:text-primary transition-colors"
-                      title="Ubah metode pembayaran"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
+              {/* Rejection Info */}
+              {request.status === "rejected" && request.rejection_reason && (
+                <div className="flex items-start gap-2 rounded-[6px] border border-rose-200 bg-rose-50/70 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                  <XCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+                  <div>
+                    <div className="font-semibold">Alasan Penolakan</div>
+                    <p className="mt-0.5">{request.rejection_reason}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Processed Info */}
+              {request.status === "approved" && (
+                <div className="space-y-3 rounded-[6px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] p-3.5 text-xs">
+                  <div className="flex items-center gap-1.5 font-semibold text-[var(--wa-ink)]">
+                    <CheckCircle className="h-3.5 w-3.5" />
+                    Hasil Proses Admisi
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {request.approved_room && (
+                      <div className="rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Ruangan</div>
+                        <div className="mt-0.5 font-semibold text-[var(--ink)]">{request.approved_room.name}</div>
+                      </div>
+                    )}
+                    {request.approved_bed && (
+                      <div className="rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Bed</div>
+                        <div className="mt-0.5 font-mono font-semibold text-[var(--ink)]">{request.approved_bed.bed_number}</div>
+                      </div>
+                    )}
+                    {request.doctor && (
+                      <div className="col-span-2 rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">DPJP</div>
+                        <div className="mt-0.5 font-semibold text-[var(--ink)]">{request.doctor.nama_lengkap}</div>
+                      </div>
+                    )}
+                  </div>
+                  {request.inpatient_visit_id && (
+                    <Button asChild variant="brand" size="sm" className="w-full h-8 rounded-[5px] text-xs font-semibold gap-1.5">
+                      <Link to={`/visits/${request.inpatient_visit_id}`}>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Lihat Kunjungan Rawat Inap
+                      </Link>
+                    </Button>
                   )}
                 </div>
-              </div>
-            </div>
+              )}
+            </section>
 
-            {/* Structured BPJS Document Sections (Section 1: Kunjungan Pertama -> Section 2: Rawat Inap) */}
+            {/* Dokumen BPJS */}
             {isBPJS && (
-              <div className="border-t pt-4 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Dokumen BPJS
+              <section className="p-5 space-y-3">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Dokumen BPJS
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Kunjungan awal ({request.source_visit?.room?.name || request.registration?.destination_room?.name || "UGD / Rajal"}) &amp; rawat inap.
+                  </p>
                 </div>
 
-                {/* Section 1: Kunjungan Pertama (UGD / Rawat Jalan) */}
-                <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
-                  <div className="px-3 py-2 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                      1. Kunjungan Pertama ({request.source_visit?.room?.name || request.registration?.destination_room?.name || "UGD / Rajal"})
-                    </span>
-                  </div>
-
-                  {/* 1A: SEP Kunjungan Pertama (UGD / Rawat Jalan) */}
+                <div className="divide-y divide-[var(--line)] rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
+                  {/* Step 1: SEP UGD / Rawat Jalan */}
                   <div className="p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-foreground">SEP UGD / Rawat Jalan</span>
+                      <span className="text-xs font-semibold text-[var(--ink)]">
+                        1. SEP UGD / Rajal
+                      </span>
                       {existingOutpatientSEP?.no_sep ? (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)] text-[10px] h-5 px-1.5">
                           Terbit
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--line)] bg-[var(--subtle)] text-[var(--ink-3)] text-[10px] h-5 px-1.5">
                           Belum Ada
                         </Badge>
                       )}
                     </div>
                     {existingOutpatientSEP?.no_sep ? (
-                      <div className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                      <div className="font-mono text-xs font-medium text-[var(--wa-ink)]">
                         {existingOutpatientSEP.no_sep}
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           onClick={() => setOutpatientSepSheetOpen(true)}
                           disabled={!patientDetail}
-                          className="h-7 text-xs px-2.5"
+                          className="h-7 rounded-[5px] px-2.5 text-xs"
                         >
                           Buat SEP UGD/Rajal
                         </Button>
@@ -992,81 +1096,77 @@ export default function AdmissionRequestShowPage() {
                             setAssignSepTarget("outpatient");
                             setAssignSepOpen(true);
                           }}
-                          className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                          className="h-7 rounded-[5px] px-2 text-xs text-[var(--ink-3)] hover:text-[var(--ink)] gap-1"
                         >
-                          <Search className="h-3 w-3 mr-1" />
-                          Assign No. SEP
+                          <Search className="h-3 w-3" />
+                          Assign SEP
                         </Button>
                       </div>
                     )}
                   </div>
 
-                  {/* 1B: SPRI (Surat Perintah Rawat Inap) */}
+                  {/* Step 2: SPRI */}
                   <div className="p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-foreground">SPRI (Surat Perintah Rawat Inap)</span>
+                      <span className="text-xs font-semibold text-[var(--ink)]">
+                        2. SPRI (Perintah Ranap)
+                      </span>
                       {spriNumber ? (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)] text-[10px] h-5 px-1.5">
                           Terbit
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--line)] bg-[var(--subtle)] text-[var(--ink-3)] text-[10px] h-5 px-1.5">
                           Belum Ada
                         </Badge>
                       )}
                     </div>
                     {spriNumber ? (
-                      <div className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                      <div className="font-mono text-xs font-medium text-[var(--wa-ink)]">
                         {spriNumber}
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           onClick={() => setSpriSheetOpen(true)}
                           disabled={!patientDetail}
-                          className="h-7 text-xs px-2.5"
+                          className="h-7 rounded-[5px] px-2.5 text-xs"
                         >
                           Buat SPRI
                         </Button>
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* Section 2: Rawat Inap */}
-                <div className="border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
-                  <div className="px-3 py-2 bg-neutral-50/80 dark:bg-neutral-900/50 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                      2. Rawat Inap
-                    </span>
-                  </div>
-
+                  {/* Step 3: SEP Rawat Inap */}
                   <div className="p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-foreground">SEP Rawat Inap</span>
+                      <span className="text-xs font-semibold text-[var(--ink)]">
+                        3. SEP Rawat Inap
+                      </span>
                       {sepNumber ? (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 bg-green-50 text-green-700 border-green-200">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)] text-[10px] h-5 px-1.5">
                           Terbit
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-muted-foreground">
+                        <Badge variant="outline" className="rounded-[4px] border-[var(--line)] bg-[var(--subtle)] text-[var(--ink-3)] text-[10px] h-5 px-1.5">
                           Belum Ada
                         </Badge>
                       )}
                     </div>
                     {sepNumber ? (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-medium text-green-700 dark:text-green-400">
+                        <span className="font-mono text-xs font-medium text-[var(--wa-ink)] truncate">
                           {sepNumber}
                         </span>
                         {isPending && (
                           <button
                             type="button"
                             onClick={() => setDeleteSEPOpen(true)}
-                            className="text-muted-foreground hover:text-destructive transition-colors"
+                            className="text-[var(--ink-3)] hover:text-destructive transition-colors shrink-0"
                             title="Hapus SEP Rawat Inap"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1074,15 +1174,15 @@ export default function AdmissionRequestShowPage() {
                         )}
                       </div>
                     ) : (
-                      <div className="space-y-1.5 pt-0.5">
+                      <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             type="button"
                             size="sm"
-                            variant="default"
+                            variant="brand"
                             onClick={() => setSepSheetOpen(true)}
                             disabled={!patientDetail || !spriNumber}
-                            className="h-7 text-xs px-2.5"
+                            className="h-7 rounded-[5px] px-2.5 text-xs"
                           >
                             Buat SEP Ranap
                           </Button>
@@ -1094,141 +1194,64 @@ export default function AdmissionRequestShowPage() {
                               setAssignSepTarget("inpatient");
                               setAssignSepOpen(true);
                             }}
-                            className="h-7 text-xs px-2.5"
+                            className="h-7 rounded-[5px] px-2.5 text-xs gap-1"
                           >
-                            <Search className="h-3 w-3 mr-1" />
-                            Assign No. SEP
+                            <Search className="h-3 w-3" />
+                            Assign SEP
                           </Button>
                         </div>
                         {!spriNumber && (
-                          <p className="text-[11px] text-muted-foreground">
-                            Buat SPRI pada section 1 untuk mengaktifkan tombol Buat SEP Ranap, atau gunakan Assign No. SEP jika sudah terbit dari luar.
+                          <p className="text-[11px] text-[var(--ink-3)] leading-snug">
+                            Buat SPRI dulu untuk aktifkan SEP Ranap, atau gunakan Assign SEP.
                           </p>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
-              </div>
+              </section>
             )}
+          </aside>
 
-            {/* Reason & Notes */}
-            {(request.admission_reason ||
-              request.diagnosis ||
-              request.special_notes) && (
-                <div className="space-y-3 text-sm border-t pt-4">
-                  {request.admission_reason && (
-                    <div>
-                      <p className="text-muted-foreground mb-1">
-                        Alasan Rawat Inap:
-                      </p>
-                      <p className="bg-muted/50 p-2 rounded">
-                        {request.admission_reason}
-                      </p>
-                    </div>
-                  )}
-                  {request.diagnosis && (
-                    <div>
-                      <p className="text-muted-foreground mb-1">Diagnosis:</p>
-                      <p className="bg-muted/50 p-2 rounded">{request.diagnosis}</p>
-                    </div>
-                  )}
-                  {request.special_notes && (
-                    <div className="p-2 bg-yellow-50 border border-yellow-200 rounded">
-                      <p className="text-yellow-700 flex items-center gap-1 mb-1">
-                        <AlertTriangle className="h-3 w-3" /> Catatan Khusus:
-                      </p>
-                      <p className="text-yellow-800">{request.special_notes}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-            {/* Rejection Info */}
-            {request.status === "rejected" && request.rejection_reason && (
-              <Alert variant="destructive">
-                <XCircle className="h-4 w-4" />
-                <AlertDescription>
-                  <p className="font-medium mb-1">Alasan Penolakan:</p>
-                  <p>{request.rejection_reason}</p>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {/* Processed Info */}
-            {request.status === "approved" && (
-              <div className="space-y-3 text-sm border-t pt-4">
-                <p className="font-medium text-green-700">Hasil Proses:</p>
-                <div className="grid grid-cols-2 gap-3">
-                  {request.approved_room && (
-                    <div className="p-2 bg-muted/50 rounded">
-                      <p className="text-xs text-muted-foreground">Ruangan</p>
-                      <p className="font-medium">{request.approved_room.name}</p>
-                    </div>
-                  )}
-                  {request.approved_bed && (
-                    <div className="p-2 bg-muted/50 rounded">
-                      <p className="text-xs text-muted-foreground">Bed</p>
-                      <p className="font-medium">
-                        {request.approved_bed.bed_number}
-                      </p>
-                    </div>
-                  )}
-                  {request.doctor && (
-                    <div className="p-2 bg-muted/50 rounded col-span-2">
-                      <p className="text-xs text-muted-foreground">DPJP</p>
-                      <p className="font-medium">{request.doctor.nama_lengkap}</p>
-                    </div>
-                  )}
-                </div>
-                {request.inpatient_visit_id && (
-                  <Button asChild className="w-full mt-2">
-                    <Link to={`/visits/${request.inpatient_visit_id}`}>
-                      <ExternalLink className="h-4 w-4 mr-2" />
-                      Lihat Kunjungan Rawat Inap
-                    </Link>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column - Proses Pemilihan */}
-        <div className="lg:col-span-2 flex flex-col lg:pl-6">
-          <div className="flex items-center gap-2 pb-2.5 border-b border-neutral-200 dark:border-neutral-800">
-            <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-neutral-800 dark:text-neutral-200">
-              {isPending ? (
-                <>
-                  <Building className="h-4 w-4 text-neutral-500" />
-                  Proses Admisi
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="h-4 w-4 text-neutral-500" />
-                  Status Permintaan
-                </>
-              )}
-            </h3>
-          </div>
-          <div className="pt-4">
+          {/* Right Column: Proses Admisi */}
+          <div className="bg-[var(--canvas)] flex flex-col divide-y divide-[var(--line)] min-w-0">
             {isPending ? (
-              <div className="space-y-6">
-                {/* Room Selection */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-semibold flex items-center gap-2">
-                    <Building className="h-4 w-4" />
-                    Pilih Ruangan <span className="text-destructive">*</span>
-                  </Label>
-                  {loadingRooms ? (
-                    <div className="flex items-center justify-center py-8 border rounded-lg">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        Memuat ruangan...
+              <>
+                {/* Penempatan Ruangan & Tempat Tidur */}
+                <section className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                        Proses Admisi — Ruangan &amp; Tempat Tidur <span className="text-destructive">*</span>
+                      </h2>
+                      <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                        Pilih ruangan rawat inap, kamar/unit, lalu tempat tidur yang tersedia.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] text-[var(--ink-2)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] border border-[var(--wa)]/40 bg-[var(--wa-tint)]" />
+                        Tersedia
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] border border-rose-300 bg-rose-100" />
+                        Terisi
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] bg-[var(--wa)]" />
+                        Dipilih
                       </span>
                     </div>
+                  </div>
+
+                  {/* Ruangan */}
+                  {loadingRooms ? (
+                    <div className="flex items-center justify-center py-6 gap-2 text-xs text-[var(--ink-3)]">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Memuat daftar ruangan...
+                    </div>
                   ) : (
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
                       {inpatientRooms.map((room) => {
                         const isSelected = selectedRoomId === room.id;
                         const availableBedCount = room.available_beds || 0;
@@ -1245,362 +1268,296 @@ export default function AdmissionRequestShowPage() {
                             }}
                             disabled={availableBedCount === 0}
                             className={cn(
-                              "p-3 rounded-lg border-2 text-left transition-all relative",
+                              "relative rounded-[6px] border px-3 py-2.5 text-left transition-colors",
                               isSelected
-                                ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                                ? "border-[var(--wa)] bg-[var(--wa-tint)]"
                                 : availableBedCount === 0
-                                  ? "border-muted bg-muted/30 opacity-50 cursor-not-allowed"
-                                  : "border-muted hover:border-primary/50 hover:bg-muted/30"
+                                  ? "border-[var(--line)] bg-[var(--rail)] opacity-50 cursor-not-allowed"
+                                  : "border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--wa)]/50",
                             )}
                           >
                             {isSelected && (
-                              <div className="absolute top-2 right-2">
-                                <Check className="h-4 w-4 text-primary" />
-                              </div>
+                              <Check className="absolute top-2.5 right-2.5 h-3.5 w-3.5 text-[var(--wa)]" />
                             )}
-                            <div className="font-semibold text-sm mb-1">
+                            <div className="pr-5 text-xs font-semibold text-[var(--ink)] truncate">
                               {room.name}
                             </div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="mt-0.5 font-mono text-[10px] text-[var(--ink-3)] truncate">
                               {room.code}
                             </div>
                             <div
                               className={cn(
-                                "text-xs font-medium mt-2 flex items-center gap-1",
-                                availableBedCount > 0
-                                  ? "text-green-600"
-                                  : "text-red-600"
+                                "mt-1.5 inline-flex items-center gap-1 font-mono text-[11px] font-medium",
+                                availableBedCount > 0 ? "text-[var(--wa-ink)]" : "text-rose-600",
                               )}
                             >
                               <Bed className="h-3 w-3" />
-                              {availableBedCount} / {totalBedCount} tersedia
+                              {availableBedCount}/{totalBedCount} tersedia
                             </div>
                           </button>
                         );
                       })}
                     </div>
                   )}
-                </div>
 
-                {/* Bed Selection */}
-                {selectedRoomId && (
-                  <div className="space-y-3 border rounded-lg p-4 bg-muted/30">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm font-semibold flex items-center gap-2">
-                        <Bed className="h-4 w-4" />
-                        Pilih Tempat Tidur{" "}
-                        <span className="text-destructive">*</span>
+                  {/* Unit & Bed (Flat, no card-inside-card) */}
+                  {selectedRoomId && (
+                    <div className="space-y-3 border-t border-[var(--line)] pt-4">
+                      {loadingBeds ? (
+                        <div className="flex items-center gap-2 py-3 text-xs text-[var(--ink-3)]">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Memuat kamar &amp; tempat tidur...
+                        </div>
+                      ) : roomUnits.length > 0 ? (
+                        <>
+                          <div className="space-y-1.5">
+                            <Label className="text-[11px] font-medium text-[var(--ink-2)]">
+                              Kamar / Unit
+                            </Label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {roomUnits.map((unit) => {
+                                const availableCount =
+                                  unit.beds?.filter((b: RoomBed) => b.status === "available").length || 0;
+                                const totalCount = unit.beds?.length || 0;
+                                const isSelected = selectedUnitId === unit.id;
+
+                                return (
+                                  <button
+                                    key={unit.id}
+                                    type="button"
+                                    onClick={() => setSelectedUnitId(unit.id)}
+                                    disabled={availableCount === 0}
+                                    className={cn(
+                                      "inline-flex h-8 items-center gap-2 rounded-[5px] border px-2.5 text-xs transition-colors",
+                                      isSelected
+                                        ? "border-[var(--wa)] bg-[var(--wa-tint)] font-semibold text-[var(--wa-ink)]"
+                                        : availableCount === 0
+                                          ? "border-[var(--line)] bg-[var(--rail)] text-[var(--ink-3)] opacity-50 cursor-not-allowed"
+                                          : "border-[var(--line)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--wa)]/50",
+                                    )}
+                                  >
+                                    <span>{unit.name}</span>
+                                    <span
+                                      className={cn(
+                                        "font-mono text-[10px]",
+                                        availableCount > 0 ? "text-[var(--wa-ink)]" : "text-rose-600",
+                                      )}
+                                    >
+                                      {availableCount}/{totalCount}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {selectedUnit && (
+                            <div className="space-y-1.5">
+                              <Label className="text-[11px] font-medium text-[var(--ink-2)]">
+                                Tempat Tidur — {selectedUnit.name}
+                              </Label>
+                              <TooltipProvider delayDuration={150}>
+                                <div className="flex flex-wrap gap-2">
+                                  {bedsInUnit.map((bed: RoomBed) => {
+                                    const isAvailable = bed.status === "available";
+                                    const isSelected = selectedBedId === bed.id;
+
+                                    return (
+                                      <Tooltip key={bed.id}>
+                                        <TooltipTrigger asChild>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (isAvailable) {
+                                                setSelectedBedId(isSelected ? undefined : bed.id);
+                                              }
+                                            }}
+                                            disabled={!isAvailable}
+                                            className={cn(
+                                              "inline-flex h-9 min-w-[68px] items-center justify-center gap-1.5 rounded-[5px] border px-2.5 text-xs font-medium transition-colors",
+                                              isSelected
+                                                ? "border-[var(--wa)] bg-[var(--wa)] text-white"
+                                                : isAvailable
+                                                  ? "border-[var(--wa)]/35 bg-[var(--wa-tint)] text-[var(--wa-ink)] hover:border-[var(--wa)]"
+                                                  : "border-rose-200 bg-rose-50 text-rose-500 cursor-not-allowed opacity-75 dark:border-rose-900 dark:bg-rose-950/30",
+                                            )}
+                                          >
+                                            <Bed className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="font-mono">{bed.bed_number}</span>
+                                          </button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top" className="text-xs">
+                                          <p className="font-semibold">Bed {bed.bed_number}</p>
+                                          <p className={isAvailable ? "text-emerald-600" : "text-rose-600"}>
+                                            {isAvailable ? "Tersedia" : "Terisi"}
+                                          </p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    );
+                                  })}
+                                </div>
+                              </TooltipProvider>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="rounded-[6px] border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-700">
+                          Tidak ada unit/kamar tersedia di ruangan ini.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* DPJP & Catatan Admisi */}
+                <section className="bg-[var(--subtle)]/50 p-5 space-y-4 flex-1">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      DPJP &amp; Catatan Admisi
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                      Pilih dokter penanggung jawab rawat inap dan catatan proses admisi.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] font-medium text-[var(--ink-2)]">
+                        Dokter Penanggung Jawab (DPJP) <span className="text-destructive">*</span>
                       </Label>
-                      <div className="flex items-center gap-4 text-xs">
-                        <div className="flex items-center gap-1">
-                          <div className="w-3 h-3 rounded bg-green-500"></div>
-                          <span>Tersedia</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <div className="w-3 h-3 rounded bg-red-400"></div>
-                          <span>Terisi</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <div className="w-3 h-3 rounded bg-primary ring-2 ring-primary ring-offset-1"></div>
-                          <span>Dipilih</span>
-                        </div>
-                      </div>
+                      <Combobox
+                        options={doctorOptions}
+                        value={selectedDoctorId ? String(selectedDoctorId) : ""}
+                        onValueChange={(value) => setSelectedDoctorId(value ? Number(value) : undefined)}
+                        placeholder="Cari dan pilih DPJP..."
+                        searchPlaceholder="Cari nama dokter atau NIP..."
+                        emptyText="Dokter tidak ditemukan"
+                        loading={loadingDoctors}
+                        className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
+                      />
                     </div>
 
-                    {loadingBeds ? (
-                      <div className="flex items-center justify-center py-6">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                        <span className="ml-2 text-sm text-muted-foreground">
-                          Memuat data bed...
-                        </span>
-                      </div>
-                    ) : roomUnits.length > 0 ? (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                          {roomUnits.map((unit) => {
-                            const availableCount =
-                              unit.beds?.filter(
-                                (b: RoomBed) => b.status === "available"
-                              ).length || 0;
-                            const totalCount = unit.beds?.length || 0;
-                            const isSelected = selectedUnitId === unit.id;
+                    <div className="space-y-1.5">
+                      <Label htmlFor="process_notes" className="text-[11px] font-medium text-[var(--ink-2)]">
+                        Catatan Tambahan
+                      </Label>
+                      <Textarea
+                        id="process_notes"
+                        placeholder="Catatan tambahan untuk proses admisi (opsional)..."
+                        value={processNotes}
+                        onChange={(e) => setProcessNotes(e.target.value)}
+                        rows={3}
+                        className="min-h-[72px] rounded-[5px] bg-[var(--canvas)] resize-none text-xs"
+                      />
+                    </div>
+                  </div>
+                </section>
 
-                            return (
-                              <button
-                                key={unit.id}
-                                type="button"
-                                onClick={() => setSelectedUnitId(unit.id)}
-                                disabled={availableCount === 0}
-                                className={cn(
-                                  "p-2 rounded-lg border-2 text-left transition-all",
-                                  isSelected
-                                    ? "border-primary bg-primary/10"
-                                    : availableCount === 0
-                                      ? "border-muted bg-muted/30 opacity-50 cursor-not-allowed"
-                                      : "border-muted hover:border-primary/50"
-                                )}
-                              >
-                                <div className="font-medium text-xs">
-                                  {unit.name}
-                                </div>
-                                <div
-                                  className={cn(
-                                    "text-xs",
-                                    availableCount > 0
-                                      ? "text-green-600"
-                                      : "text-red-600"
-                                  )}
-                                >
-                                  {availableCount}/{totalCount}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {selectedUnit && (
-                          <div className="bg-background rounded-lg p-3 border">
-                            <TooltipProvider delayDuration={200}>
-                              <div className="flex flex-wrap gap-2">
-                                {bedsInUnit.map((bed: RoomBed) => {
-                                  const isAvailable = bed.status === "available";
-                                  const isSelected = selectedBedId === bed.id;
-
-                                  return (
-                                    <Tooltip key={bed.id}>
-                                      <TooltipTrigger asChild>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            if (isAvailable) {
-                                              setSelectedBedId(
-                                                isSelected ? undefined : bed.id
-                                              );
-                                            }
-                                          }}
-                                          className={cn(
-                                            "w-10 h-10 rounded-md flex flex-col items-center justify-center text-xs font-medium transition-all",
-                                            isSelected
-                                              ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1"
-                                              : isAvailable
-                                                ? "bg-green-500 text-white hover:bg-green-600"
-                                                : "bg-red-400 text-white cursor-not-allowed"
-                                          )}
-                                        >
-                                          <Bed className="h-3 w-3" />
-                                          <span className="text-[10px]">
-                                            {bed.bed_number}
-                                          </span>
-                                        </button>
-                                      </TooltipTrigger>
-                                      <TooltipContent side="top">
-                                        <p className="font-semibold">
-                                          Bed {bed.bed_number}
-                                        </p>
-                                        {isAvailable ? (
-                                          <p className="text-green-600">
-                                            ✓ Tersedia
-                                          </p>
-                                        ) : (
-                                          <p className="text-red-600">
-                                            ✗ Terisi
-                                          </p>
-                                        )}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  );
-                                })}
-                              </div>
-                            </TooltipProvider>
-                          </div>
-                        )}
-                      </div>
+                {/* Footer Action Bar */}
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-3 bg-[var(--canvas)] px-5 py-3.5">
+                  <div className="text-xs text-[var(--ink-3)] min-w-0 truncate">
+                    {selectedRoomObj && selectedBedObj && selectedDoctorObj ? (
+                      <span className="font-medium text-[var(--wa-ink)]">
+                        {selectedRoomObj.name} · Bed {selectedBedObj.bed_number} · {selectedDoctorObj.nama_lengkap}
+                      </span>
                     ) : (
-                      <Alert variant="destructive" className="py-2">
-                        <AlertDescription>
-                          Tidak ada unit/kamar di ruangan ini
-                        </AlertDescription>
-                      </Alert>
+                      <span>Pilih ruangan, tempat tidur, dan DPJP untuk melanjutkan.</span>
                     )}
                   </div>
-                )}
-
-                {/* Doctor Selection */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-semibold flex items-center gap-2">
-                    <UserRound className="h-4 w-4" />
-                    DPJP <span className="text-destructive">*</span>
-                  </Label>
-                  {loadingDoctors ? (
-                    <div className="flex items-center justify-center py-8 border rounded-lg">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        Memuat daftar dokter...
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                      {doctors.map((doctor) => {
-                        const isSelected = selectedDoctorId === doctor.id;
-
-                        return (
-                          <button
-                            key={doctor.id}
-                            type="button"
-                            onClick={() => setSelectedDoctorId(doctor.id)}
-                            className={cn(
-                              "p-3 rounded-lg border-2 text-left transition-all relative",
-                              isSelected
-                                ? "border-primary bg-primary/10 ring-2 ring-primary/20"
-                                : "border-muted hover:border-primary/50 hover:bg-muted/30"
-                            )}
-                          >
-                            {isSelected && (
-                              <div className="absolute top-2 right-2">
-                                <Check className="h-4 w-4 text-primary" />
-                              </div>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                                <UserRound className="h-4 w-4 text-primary" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="font-medium text-sm truncate">
-                                  {doctor.nama_lengkap}
-                                </div>
-                                <div className="text-xs text-muted-foreground truncate">
-                                  {doctor.spesialisasi || doctor.nip || "Dokter"}
-                                </div>
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRejectDialogOpen(true)}
+                      className="h-8 rounded-[5px] px-3.5 text-xs font-medium text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 gap-1.5"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Tolak
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="brand"
+                      onClick={handleProcessClick}
+                      className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
+                      disabled={processing || !selectedRoomId || !selectedBedId || !selectedDoctorId}
+                    >
+                      {processing ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Memproses...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle className="h-3.5 w-3.5" />
+                          Proses Admisi
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
-
-                {/* Process Notes */}
-                <div className="space-y-2">
-                  <Label htmlFor="process_notes" className="text-sm">
-                    Catatan Tambahan
-                  </Label>
-                  <Textarea
-                    id="process_notes"
-                    placeholder="Catatan tambahan untuk proses admisi..."
-                    value={processNotes}
-                    onChange={(e) => setProcessNotes(e.target.value)}
-                    className="min-h-[60px] resize-none"
-                  />
-                </div>
-
-
-
-              </div>
+              </>
             ) : (
-              <div className="text-center py-8 flex-1">
+              <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
                 <div
                   className={cn(
-                    "w-16 h-16 rounded-full mx-auto flex items-center justify-center mb-4",
+                    "mb-3 flex size-12 items-center justify-center rounded-[8px]",
                     request.status === "approved"
-                      ? "bg-green-100"
+                      ? "bg-[var(--wa-tint)] text-[var(--wa)]"
                       : request.status === "rejected"
-                        ? "bg-red-100"
-                        : "bg-gray-100"
+                        ? "bg-rose-50 text-rose-600 dark:bg-rose-950/50"
+                        : "bg-[var(--subtle)] text-[var(--ink-3)]",
                   )}
                 >
                   {request.status === "approved" ? (
-                    <CheckCircle className="h-8 w-8 text-green-600" />
+                    <CheckCircle className="h-6 w-6" />
                   ) : request.status === "rejected" ? (
-                    <XCircle className="h-8 w-8 text-red-600" />
+                    <XCircle className="h-6 w-6" />
                   ) : (
-                    <Clock className="h-8 w-8 text-gray-600" />
+                    <Clock className="h-6 w-6" />
                   )}
                 </div>
-                <h3 className="text-lg font-semibold mb-2">
+                <h3 className="text-sm font-semibold text-[var(--ink)]">
                   {request.status === "approved"
                     ? "Permintaan Disetujui"
                     : request.status === "rejected"
                       ? "Permintaan Ditolak"
                       : "Permintaan Dibatalkan"}
                 </h3>
-                <p className="text-sm text-muted-foreground">
+                <p className="mt-1 text-xs text-[var(--ink-3)]">
                   {request.status === "approved"
-                    ? "Kunjungan rawat inap telah dibuat"
+                    ? "Kunjungan rawat inap telah dibuat dan dapat diakses melalui tombol di panel kiri."
                     : request.status === "rejected"
-                      ? "Permintaan telah ditolak oleh admin"
-                      : "Permintaan telah dibatalkan"}
+                      ? "Permintaan rawat inap telah ditolak."
+                      : "Permintaan rawat inap telah dibatalkan."}
                 </p>
               </div>
             )}
           </div>
-          {/* Sticky Action Footer */}
-          {isPending && (
-            <div className="shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-background px-4 py-3 flex items-center justify-between gap-3">
-              <div className="text-sm text-muted-foreground">
-                {selectedRoomId && selectedBedId && selectedDoctorId ? (
-                  <span className="text-green-700 font-medium">
-                    {inpatientRooms.find((r) => r.id === selectedRoomId)?.name} · Bed {availableBeds.find((b) => b.id === selectedBedId)?.bed_number} · {doctors.find((d) => d.id === selectedDoctorId)?.nama_lengkap}
-                  </span>
-                ) : (
-                  <span>Pilih ruangan, bed, dan DPJP untuk melanjutkan</span>
-                )}
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <Button
-                  variant="outline"
-                  onClick={() => setRejectDialogOpen(true)}
-                  className="rounded-none text-red-600 hover:text-red-700 hover:bg-red-50"
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  Tolak
-                </Button>
-                <Button
-                  onClick={handleProcessClick}
-                  className="rounded-none"
-                  disabled={processing || !selectedRoomId || !selectedBedId || !selectedDoctorId}
-                >
-                  {processing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Memproses...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="h-4 w-4 mr-2" />
-                      Proses Admisi
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
-      </div>
       </PageContent>
 
       {/* Reject Dialog */}
       <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Tolak Permintaan Rawat Inap</DialogTitle>
-            <DialogDescription>
-              Berikan alasan penolakan permintaan rawat inap ini
-            </DialogDescription>
+        <DialogContent className="sm:max-w-md rounded-[8px] border-[var(--line)] bg-[var(--canvas)] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)]">
+            <div className="flex items-center gap-3 pr-6">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-rose-50 text-rose-600 shrink-0 dark:bg-rose-950/50">
+                <XCircle className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-semibold text-[var(--ink)]">
+                  Tolak Permintaan Rawat Inap
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)] truncate">
+                  {patientFullName} · RM {patient?.medical_record_number || patient?.no_rm}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="p-4 bg-muted/30 rounded-lg">
-              <p className="font-medium">
-                {formatPatientName(patient?.name || patient?.nama_lengkap, patientDetail?.jenis_kelamin, undefined, patientDetail?.tanggal_lahir)}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                RM: {patient?.medical_record_number || patient?.no_rm}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="reject_reason">
+          <div className="p-5 space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="reject_reason" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Alasan Penolakan <span className="text-destructive">*</span>
               </Label>
               <Textarea
@@ -1608,34 +1565,31 @@ export default function AdmissionRequestShowPage() {
                 placeholder="Masukkan alasan penolakan..."
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                className="min-h-[100px] resize-none"
+                className="min-h-[96px] rounded-[5px] resize-none text-xs"
               />
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--subtle)] flex items-center justify-between sm:justify-between gap-2">
             <Button
+              type="button"
               variant="outline"
+              size="sm"
+              className="h-8 rounded-[5px] px-4 text-xs"
               onClick={() => setRejectDialogOpen(false)}
             >
               Batal
             </Button>
             <Button
+              type="button"
               variant="destructive"
+              size="sm"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
               onClick={handleReject}
               disabled={rejecting || !rejectReason.trim()}
             >
-              {rejecting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Menolak...
-                </>
-              ) : (
-                <>
-                  <XCircle className="h-4 w-4 mr-2" />
-                  Tolak Permintaan
-                </>
-              )}
+              {rejecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+              Tolak Permintaan
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1643,41 +1597,48 @@ export default function AdmissionRequestShowPage() {
 
       {/* BPJS Warning Dialog - Pasien BPJS tanpa SPRI/SEP lengkap */}
       <Dialog open={bpjsWarningOpen} onOpenChange={setBpjsWarningOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-600">
-              <AlertTriangle className="h-5 w-5" />
-              SPRI/SEP Belum Lengkap
-            </DialogTitle>
-            <DialogDescription>
-              Pasien ini terdaftar sebagai pasien <strong>BPJS</strong>, namun {!spriNumber ? "SPRI dan SEP" : "SEP"} Rawat Inap belum dibuat.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-md rounded-[8px] border-[var(--line)] bg-[var(--canvas)] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)]">
+            <div className="flex items-center gap-3 pr-6">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-amber-50 text-amber-600 shrink-0 dark:bg-amber-950/50">
+                <AlertTriangle className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-semibold text-[var(--ink)]">
+                  SPRI / SEP Belum Lengkap
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)]">
+                  Pasien BPJS ini belum memiliki {!spriNumber ? "SPRI dan SEP" : "SEP"} Rawat Inap.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-3 py-2">
-            <Alert className="border-amber-200 bg-amber-50">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-amber-800 text-sm">
-                Pasien akan tetap didaftarkan sebagai <strong>BPJS</strong>. SPRI dan SEP bisa dibuat nanti melalui halaman pendaftaran saat kartu BPJS sudah aktif.
-              </AlertDescription>
-            </Alert>
+          <div className="p-5">
+            <div className="rounded-[6px] border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900 leading-relaxed dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              Pasien akan tetap didaftarkan sebagai <strong>BPJS</strong>. SPRI dan SEP dapat dilengkapi kemudian melalui halaman pendaftaran.
+            </div>
           </div>
 
-          <DialogFooter className="flex-col sm:flex-row gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--subtle)] flex items-center justify-between sm:justify-between gap-2">
             <Button
+              type="button"
               variant="outline"
+              size="sm"
+              className="h-8 rounded-[5px] px-3.5 text-xs"
               onClick={() => setBpjsWarningOpen(false)}
-              className="flex-1"
             >
               Batal, Lengkapi Dulu
             </Button>
             <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              className="h-8 rounded-[5px] px-3.5 text-xs font-semibold"
               onClick={() => {
                 setBpjsWarningOpen(false);
                 handleProcess();
               }}
-              variant="secondary"
-              className="flex-1"
             >
               Lanjut Tanpa SPRI/SEP
             </Button>
@@ -1768,97 +1729,110 @@ export default function AdmissionRequestShowPage() {
           setSepSearchError("");
         }
       }}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>
-              Assign SEP ({assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama UGD / Rajal"})
-            </DialogTitle>
-            <DialogDescription>
-              Cari nomor SEP dari BPJS VClaim lalu tautkan ke{" "}
-              {assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama"} ini.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-[480px] rounded-[8px] border-[var(--line)] bg-[var(--canvas)] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)]">
+            <div className="flex items-center gap-3 pr-6">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] shrink-0">
+                <Search className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-semibold text-[var(--ink)]">
+                  Assign SEP ({assignSepTarget === "inpatient" ? "Rawat Inap" : "UGD / Rajal"})
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)]">
+                  Cari nomor SEP dari BPJS VClaim lalu tautkan ke {assignSepTarget === "inpatient" ? "Rawat Inap" : "Kunjungan Pertama"}.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Masukkan nomor SEP"
-                value={sepInputNumber}
-                onChange={(e) => {
-                  setSepInputNumber(e.target.value);
-                  if (foundSEP) {
-                    setFoundSEP(null);
-                    setSepSearchError("");
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleSearchSEP();
-                  }
-                }}
-              />
-              <Button
-                variant="outline"
-                onClick={handleSearchSEP}
-                disabled={searchingSEP || !sepInputNumber.trim()}
-              >
-                {searchingSEP ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Search className="h-4 w-4" />
-                )}
-              </Button>
+          <div className="p-5 space-y-3.5">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nomor SEP</Label>
+              <div className="flex items-stretch">
+                <Input
+                  placeholder="Masukkan nomor SEP..."
+                  value={sepInputNumber}
+                  onChange={(e) => {
+                    setSepInputNumber(e.target.value);
+                    if (foundSEP) {
+                      setFoundSEP(null);
+                      setSepSearchError("");
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchSEP();
+                    }
+                  }}
+                  className="h-8 flex-1 rounded-l-[5px] rounded-r-none font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={handleSearchSEP}
+                  disabled={searchingSEP || !sepInputNumber.trim()}
+                  title="Cari SEP di BPJS VClaim"
+                  className="h-8 w-8 rounded-l-none rounded-r-[5px] border-l-0 shrink-0"
+                >
+                  {searchingSEP ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Search className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </div>
             </div>
 
             {sepSearchError && (
-              <p className="text-sm text-destructive">{sepSearchError}</p>
+              <p className="text-xs text-destructive">{sepSearchError}</p>
             )}
 
             {foundSEP && (
-              <div className="rounded-lg border p-3 space-y-2 bg-green-50 border-green-200">
-                <div className="flex items-center gap-2 text-green-700 font-medium text-sm">
-                  <CheckCircle className="h-4 w-4" />
+              <div className="rounded-[6px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--wa-ink)]">
+                  <CheckCircle className="h-3.5 w-3.5" />
                   SEP Ditemukan
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <span className="text-muted-foreground">No. SEP</span>
-                    <p className="font-mono font-medium">{foundSEP.noSep}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">No. SEP</span>
+                    <p className="font-mono font-medium text-[var(--ink)]">{foundSEP.noSep}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Tgl SEP</span>
-                    <p className="font-medium">{foundSEP.tglSep}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Tgl SEP</span>
+                    <p className="font-mono text-[var(--ink)]">{foundSEP.tglSep}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Peserta</span>
-                    <p className="font-medium">{foundSEP.peserta?.nama}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Peserta</span>
+                    <p className="font-medium text-[var(--ink)]">{foundSEP.peserta?.nama}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">No. Kartu</span>
-                    <p className="font-mono">{foundSEP.peserta?.noKartu}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">No. Kartu</span>
+                    <p className="font-mono text-[var(--ink)]">{foundSEP.peserta?.noKartu}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Jns Pelayanan</span>
-                    <p className="font-medium">{foundSEP.jnsPelayanan === "1" ? "Rawat Inap" : "Rawat Jalan"}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Pelayanan</span>
+                    <p className="text-[var(--ink)]">{foundSEP.jnsPelayanan === "1" ? "Rawat Inap" : "Rawat Jalan"}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Diagnosis</span>
-                    <p className="font-medium">{foundSEP.diagnosa}</p>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--ink-3)]">Diagnosis</span>
+                    <p className="text-[var(--ink)] truncate" title={foundSEP.diagnosa}>{foundSEP.diagnosa}</p>
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignSepOpen(false)}>Batal</Button>
-            <Button onClick={handleAssignSEP} disabled={!foundSEP || savingSEP}>
-              {savingSEP ? (
-                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Menyimpan...</>
-              ) : (
-                <><CheckCircle className="h-4 w-4 mr-2" /> Tambahkan SEP</>
-              )}
+          <DialogFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--subtle)] flex items-center justify-between sm:justify-between gap-2">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-4 text-xs" onClick={() => setAssignSepOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" variant="brand" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5" onClick={handleAssignSEP} disabled={!foundSEP || savingSEP}>
+              {savingSEP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+              Tambahkan SEP
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1898,21 +1872,39 @@ export default function AdmissionRequestShowPage() {
           navigate("/registrations?tab=admission_requests");
         }
       }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Pendaftaran Rawat Inap Berhasil</DialogTitle>
-            <DialogDescription>
-              Kunjungan rawat inap telah dibuat. Apakah Anda ingin wali dan pasien menandatangani Persetujuan Rawat Inap sekarang?
-            </DialogDescription>
+        <DialogContent className="sm:max-w-md rounded-[8px] border-[var(--line)] bg-[var(--canvas)] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)]">
+            <div className="flex items-center gap-3 pr-6">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] shrink-0">
+                <CheckCircle className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-semibold text-[var(--ink)]">
+                  Pendaftaran Rawat Inap Berhasil
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)]">
+                  Kunjungan rawat inap telah dibuat untuk pasien ini.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <DialogFooter className="mt-4 gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setSuccessDialogOpen(false)}>
-              Nanti Saja (Skip)
+          <div className="p-5 text-xs text-[var(--ink-2)] leading-relaxed">
+            Apakah Anda ingin wali dan pasien menandatangani <strong>Persetujuan Umum Rawat Inap</strong> sekarang?
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--subtle)] flex items-center justify-between sm:justify-between gap-2">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-4 text-xs" onClick={() => setSuccessDialogOpen(false)}>
+              Nanti Saja
             </Button>
-            <Button onClick={() => {
-              setSuccessDialogOpen(false);
-              setSignatureDialogOpen(true);
-            }}>
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold"
+              onClick={() => {
+                setSuccessDialogOpen(false);
+                setSignatureDialogOpen(true);
+              }}
+            >
               Tandatangani Sekarang
             </Button>
           </DialogFooter>

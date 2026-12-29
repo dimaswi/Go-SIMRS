@@ -44,7 +44,7 @@ const BedMonitoringIndex = lazy(() => import('./pages/bed-monitoring/index'));
 const BedMonitoringShow = lazy(() => import('./pages/rooms/monitoring'));
 
 // Floor Plan
-const FloorPlanPage = lazy(() => import('./pages/floor-plan/index'));
+const VisitePage = lazy(() => import('./pages/visite/index'));
 
 // Buildings
 const BuildingsPage = lazy(() => import('./pages/buildings/index'));
@@ -204,14 +204,17 @@ function App() {
               </ProtectedRoute>
             } />
 
-            {/* Floor Plan */}
-            <Route path="/floor-plan" element={
-              <ProtectedRoute>
-                <PermissionGuard permission="floor_plan.view">
-                  <FloorPlanPage />
+            {/* Visite IRNA (Fullscreen map-based ward rounds — no sidebar/header) */}
+            <Route path="/visite" element={
+              <FullscreenProtectedRoute>
+                <PermissionGuard permission="visits.view">
+                  <VisitePage />
                 </PermissionGuard>
-              </ProtectedRoute>
+              </FullscreenProtectedRoute>
             } />
+
+            {/* Legacy Floor Plan route redirects to Visite */}
+            <Route path="/floor-plan" element={<Navigate to="/visite" replace />} />
 
             {/* Buildings */}
             <Route path="/buildings" element={

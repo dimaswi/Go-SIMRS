@@ -88,20 +88,25 @@ export function ProcedureForm({
     <form onSubmit={onSubmit} className="flex flex-col min-w-0">
       <fieldset
         disabled={saving}
-        className="min-w-0 divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+        className="min-w-0 divide-y divide-[var(--line)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_textarea]:rounded-[5px] [&_textarea]:text-xs [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs"
       >
         {/* Section 1: Informasi Dasar */}
-        <section className="p-4 sm:p-5 space-y-4">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Informasi Dasar
+        <section className="bg-[var(--canvas)] p-5 space-y-4">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Informasi Dasar
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              Lengkapi kode, nama tindakan, deskripsi, jenis layanan, kelompok, dan spesialisasi.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
-              <Label htmlFor="code" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="code" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Kode Tindakan <span className="text-destructive">*</span>
               </Label>
-              <div className="flex items-stretch">
+              <div className="flex items-stretch gap-1.5">
                 <Input
                   id="code"
                   value={formData.code}
@@ -116,7 +121,7 @@ export function ProcedureForm({
                   size="icon"
                   onClick={onGenerateCode}
                   title="Generate Kode Otomatis"
-                  className="h-9 w-9 rounded-none border-l-0 shrink-0 shadow-none"
+                  className="h-8 w-8 rounded-[5px] shrink-0"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </Button>
@@ -124,7 +129,7 @@ export function ProcedureForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Nama Tindakan <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -138,7 +143,7 @@ export function ProcedureForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">
+            <Label htmlFor="description" className="text-[11px] font-medium text-[var(--ink-2)]">
               Deskripsi
             </Label>
             <Textarea
@@ -150,9 +155,9 @@ export function ProcedureForm({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="space-y-1.5">
-              <Label htmlFor="procedure_type" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="procedure_type" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Jenis Tindakan <span className="text-destructive">*</span>
               </Label>
               <Combobox
@@ -164,7 +169,7 @@ export function ProcedureForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="service_type" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="service_type" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Jenis Layanan
               </Label>
               <Combobox
@@ -177,7 +182,7 @@ export function ProcedureForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="procedure_group" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="procedure_group" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Kelompok Tindakan
               </Label>
               <Combobox
@@ -190,7 +195,7 @@ export function ProcedureForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="specialty" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="specialty" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Spesialisasi
               </Label>
               <Combobox
@@ -206,14 +211,19 @@ export function ProcedureForm({
         </section>
 
         {/* Section 2: Klasifikasi INA-CBG */}
-        <section className="p-4 sm:p-5 space-y-4">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Klasifikasi INA-CBG &amp; Pengkodean
+        <section className="bg-[var(--subtle)] p-5 space-y-4">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Klasifikasi INA-CBG &amp; Pengkodean
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              Pemetaan kode klaim INA-CBG, ICD-9-CM, dan ICD-10-PCS untuk integrasi BPJS &amp; SatuSehat.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="space-y-1.5">
-              <Label htmlFor="inacbg_code" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="inacbg_code" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Kode INA-CBG
               </Label>
               <Input
@@ -221,11 +231,11 @@ export function ProcedureForm({
                 value={formData.inacbg_code}
                 onChange={(e) => onUpdateField("inacbg_code", e.target.value)}
                 placeholder="Contoh: I-1-10-I"
-                className="font-mono"
+                className="bg-[var(--canvas)] font-mono"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inacbg_name" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="inacbg_name" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Nama INA-CBG
               </Label>
               <Input
@@ -233,10 +243,11 @@ export function ProcedureForm({
                 value={formData.inacbg_name}
                 onChange={(e) => onUpdateField("inacbg_name", e.target.value)}
                 placeholder="Nama grup INA-CBG"
+                className="bg-[var(--canvas)]"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="icd9cm_code" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="icd9cm_code" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Kode ICD-9-CM
               </Label>
               <Input
@@ -244,11 +255,11 @@ export function ProcedureForm({
                 value={formData.icd9cm_code}
                 onChange={(e) => onUpdateField("icd9cm_code", e.target.value)}
                 placeholder="Contoh: 89.03"
-                className="font-mono"
+                className="bg-[var(--canvas)] font-mono"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="icd10pcs_code" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="icd10pcs_code" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Kode ICD-10-PCS
               </Label>
               <Input
@@ -256,40 +267,45 @@ export function ProcedureForm({
                 value={formData.icd10pcs_code}
                 onChange={(e) => onUpdateField("icd10pcs_code", e.target.value)}
                 placeholder="Kode ICD-10-PCS"
-                className="font-mono"
+                className="bg-[var(--canvas)] font-mono"
               />
             </div>
           </div>
         </section>
 
         {/* Section 3: Tarif Per Kelas Pasien */}
-        <section className="p-4 sm:p-5 space-y-3 min-w-0">
+        <section className="bg-[var(--canvas)] p-5 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Tarif Per Kelas Pasien
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Tarif Per Kelas Pasien
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Isi rincian komponen tarif per kelas pasien. Total dihitung otomatis.
+              </p>
             </div>
             {!masterDataLoading && masterData.patient_class.length > 0 && (
-              <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+              <span className="rounded-[5px] border border-[var(--line)] bg-[var(--subtle)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--ink-2)]">
                 {masterData.patient_class.length} kelas pasien
               </span>
             )}
           </div>
 
           {masterDataLoading ? (
-            <div className="border border-neutral-200 dark:border-neutral-800 py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] py-8 flex items-center justify-center gap-2 text-xs text-[var(--ink-3)]">
               <Loader2 className="h-4 w-4 animate-spin" />
               Memuat data kelas pasien...
             </div>
           ) : masterData.patient_class.length === 0 ? (
-            <div className="border border-dashed border-neutral-300 dark:border-neutral-700 py-8 text-center text-xs text-muted-foreground">
+            <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] py-8 text-center text-xs text-[var(--ink-3)]">
               Tidak ada data kelas pasien
             </div>
           ) : (
-            <div className="border border-neutral-200 dark:border-neutral-800 w-full max-w-full overflow-x-auto">
+            <div className="overflow-x-auto rounded-[6px] border border-[var(--line)] w-full max-w-full">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-neutral-200 dark:border-neutral-800">
-                    <th className="px-2.5 py-2 text-left w-[125px] border-r border-neutral-200 dark:border-neutral-800">
+                  <tr className="bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)] border-b border-[var(--line)]">
+                    <th className="px-2.5 py-2 text-left w-[125px] border-r border-[var(--line)]">
                       Kelas Pasien
                     </th>
                     {TARIFF_COMPONENTS.map((comp) => (
@@ -297,15 +313,15 @@ export function ProcedureForm({
                         {comp.label}
                       </th>
                     ))}
-                    <th className="px-2.5 py-2 text-right w-[95px] bg-neutral-100/80 dark:bg-neutral-800/80 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                    <th className="px-2.5 py-2 text-right w-[95px] bg-[var(--rail)] border-l border-[var(--line)] whitespace-nowrap text-[var(--ink-2)]">
                       Total (Rp)
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody className="divide-y divide-[var(--line)]">
                   {masterData.patient_class.map((pc) => (
-                    <tr key={pc.code} className="hover:bg-neutral-50/40 dark:hover:bg-neutral-900/20">
-                      <td className="px-2.5 py-1.5 font-medium text-foreground border-r border-neutral-200 dark:border-neutral-800 leading-tight">
+                    <tr key={pc.code} className="hover:bg-[var(--subtle)]/60">
+                      <td className="px-2.5 py-1.5 font-medium text-[var(--ink)] border-r border-[var(--line)] leading-tight">
                         {pc.name}
                       </td>
                       {TARIFF_COMPONENTS.map((comp) => (
@@ -322,7 +338,7 @@ export function ProcedureForm({
                           />
                         </td>
                       ))}
-                      <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-[11px] tabular-nums bg-neutral-50/70 dark:bg-neutral-900/40 border-l border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 text-right font-mono font-semibold text-[11px] tabular-nums text-[var(--ink)] bg-[var(--subtle)]/70 border-l border-[var(--line)] whitespace-nowrap">
                         Rp {formatNumber(calculateRowTotal(pc.code as PatientClass))}
                       </td>
                     </tr>
@@ -334,14 +350,19 @@ export function ProcedureForm({
         </section>
 
         {/* Section 4: Detail & Status Tindakan */}
-        <section className="p-4 sm:p-5 space-y-4">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Pengaturan Klinis &amp; Status
+        <section className="bg-[var(--subtle)] p-5 space-y-4">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+              Pengaturan Klinis &amp; Status
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              Atur estimasi durasi, kategori bedah/darurat, kebutuhan anestesi, dan status aktif.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div className="space-y-1.5">
-              <Label htmlFor="duration" className="text-[11px] font-medium text-muted-foreground">
+              <Label htmlFor="duration" className="text-[11px] font-medium text-[var(--ink-2)]">
                 Estimasi Durasi (menit)
               </Label>
               <Input
@@ -351,12 +372,12 @@ export function ProcedureForm({
                 value={formData.duration}
                 onChange={(e) => onUpdateField("duration", Number(e.target.value) || 0)}
                 placeholder="0"
-                className="font-mono"
+                className="bg-[var(--canvas)] font-mono"
               />
             </div>
 
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="is_surgical" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="is_surgical" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Tindakan Bedah
               </Label>
               <Switch
@@ -366,8 +387,8 @@ export function ProcedureForm({
               />
             </div>
 
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="is_emergency" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="is_emergency" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Tindakan Darurat
               </Label>
               <Switch
@@ -377,8 +398,8 @@ export function ProcedureForm({
               />
             </div>
 
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="is_active" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Status Aktif
               </Label>
               <Switch
@@ -389,9 +410,9 @@ export function ProcedureForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-            <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2 bg-background">
-              <Label htmlFor="requires_anesthesia" className="text-xs font-medium cursor-pointer">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-end">
+            <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+              <Label htmlFor="requires_anesthesia" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Memerlukan Anestesi
               </Label>
               <Switch
@@ -403,7 +424,7 @@ export function ProcedureForm({
 
             {formData.requires_anesthesia && (
               <div className="space-y-1.5">
-                <Label htmlFor="anesthesia_type" className="text-[11px] font-medium text-muted-foreground">
+                <Label htmlFor="anesthesia_type" className="text-[11px] font-medium text-[var(--ink-2)]">
                   Jenis Anestesi
                 </Label>
                 <Combobox
@@ -421,23 +442,24 @@ export function ProcedureForm({
       </fieldset>
 
       {/* Footer Bar */}
-      <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
-        <Button variant="outline" type="button" asChild className="rounded-none h-8 px-4 text-xs font-medium shadow-none">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
+        <Button variant="outline" type="button" asChild className="h-8 rounded-[5px] px-4 text-xs font-medium">
           <Link to="/procedures">Batal</Link>
         </Button>
         <Button
           type="submit"
+          variant="brand"
           disabled={saving}
-          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
+          className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
         >
           {saving ? (
             <>
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Menyimpan...
             </>
           ) : (
             <>
-              <Save className="mr-1.5 h-3.5 w-3.5" />
+              <Save className="h-3.5 w-3.5" />
               {submitLabel}
             </>
           )}

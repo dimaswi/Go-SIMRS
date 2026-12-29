@@ -105,6 +105,13 @@ export type {
   BedsideProcedureOrderItem, BedsideProcedureResult, BedsideVisit,
 } from './buildings';
 
+// Visite IRNA (Map-based ward rounds)
+export { visiteApi } from './visite';
+export type {
+  VisiteSlotMapping, VisiteFloorConfig, VisiteBedPatient, VisiteBedData,
+  VisiteUnitData, VisiteRoomData, VisiteBoardResponse,
+} from './visite';
+
 // Procedures
 export {
   proceduresApi,

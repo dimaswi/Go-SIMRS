@@ -393,11 +393,11 @@ export default function StockRequestCreate() {
         onBack={() => navigate("/stock-requests")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => navigate("/stock-requests")}>
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => navigate("/stock-requests")}>
               Batal
             </Button>
-            <Button size="sm" onClick={handleSubmit} disabled={submitting}>
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            <Button variant="brand" size="sm" className="h-8 rounded-[5px] text-xs font-semibold gap-1.5" onClick={handleSubmit} disabled={submitting}>
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               Kirim Permintaan
             </Button>
           </div>
@@ -591,7 +591,7 @@ export default function StockRequestCreate() {
                 title="Ringkasan Permintaan"
                 description="Pantau arah permintaan dan jumlah item."
               >
-                <div className="grid grid-cols-2 border border-neutral-200 dark:border-neutral-800 divide-x divide-y divide-neutral-200 dark:divide-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/30">
+                <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--subtle)]">
                   <div className="px-3 py-2.5">
                     <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Sumber</div>
                     <div className="mt-1 text-xs font-medium text-foreground truncate">{rooms.find((room) => room.value === String(formData.from_room_id))?.label || "Pilih ruangan"}</div>
@@ -626,7 +626,7 @@ export default function StockRequestCreate() {
                   disabled={(formData.request_mode === "depo" && formData.to_room_id === 0) || loadingItems}
                   variant="outline"
                   size="sm"
-                  className="h-7 px-2.5 text-xs rounded-none"
+                  className="h-7 rounded-[5px] px-2.5 text-xs"
                 >
                   {loadingItems ? (
                     <Loader2 className="mr-1 h-3 w-3 animate-spin" />
@@ -638,15 +638,15 @@ export default function StockRequestCreate() {
               }
             >
               {formData.request_mode === "depo" && formData.to_room_id === 0 ? (
-                <div className="flex min-h-[280px] items-center justify-center border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 text-sm text-muted-foreground">
+                <div className="flex min-h-[280px] items-center justify-center rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] text-xs text-[var(--ink-3)]">
                   Pilih depo/gudang tujuan terlebih dahulu
                 </div>
               ) : loadingItems ? (
-                <div className="flex min-h-[280px] items-center justify-center border border-neutral-200 dark:border-neutral-800 bg-background">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <div className="flex min-h-[280px] items-center justify-center rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+                  <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-3)]" />
                 </div>
               ) : availableItems.length === 0 ? (
-                <div className="flex min-h-[280px] items-center justify-center border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50/40 dark:bg-neutral-900/20 text-sm text-muted-foreground">
+                <div className="flex min-h-[280px] items-center justify-center rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] text-xs text-[var(--ink-3)]">
                   {formData.request_mode === "depo"
                     ? `Tidak ada ${formData.request_type === "inventory" ? "inventaris" : "obat"} di depo/gudang ini`
                     : `Tidak ada item master ${formData.request_type === "inventory" ? "BHP" : "obat"} yang aktif`}

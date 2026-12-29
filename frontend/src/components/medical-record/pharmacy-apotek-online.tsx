@@ -13,6 +13,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -29,11 +36,13 @@ import {
   History,
   Trash2,
   XCircle,
+  CloudUpload,
 } from "lucide-react";
 import { medicineOrdersApi, visitsApi } from "@/lib/api";
 import { bpjsApi } from "@/lib/api/bpjs";
 import type { MedicineOrder } from "@/lib/api";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { cn } from "@/lib/utils";
 
 interface PharmacyApotekOnlineProps {
   visitId: number;
@@ -640,170 +649,182 @@ export function PharmacyApotekOnline({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12 gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-xs text-muted-foreground">Memuat data...</span>
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--ink-3)]" />
+        <span className="text-xs text-[var(--ink-3)]">Memuat data Apotek Online...</span>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="border border-dashed border-neutral-300 dark:border-neutral-700 bg-background px-4 py-12 text-center text-muted-foreground">
-        <Package className="h-9 w-9 mx-auto mb-3 opacity-40" />
-        <p className="text-xs">Tidak ada order obat untuk visit ini</p>
+      <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] px-4 py-12 text-center text-[var(--ink-3)]">
+        <Package className="h-7 w-7 mx-auto mb-2.5 opacity-40" />
+        <p className="text-xs font-medium text-[var(--ink-2)]">Belum ada order obat untuk kunjungan ini</p>
       </div>
     );
   }
 
-  const allSent = dispenseItems.length > 0 && dispenseItems.every((item) => item.bpjs_status === "sent");
+  const sentCount = dispenseItems.filter((item) => item.bpjs_status === "sent").length;
+  const allSent = dispenseItems.length > 0 && sentCount === dispenseItems.length;
 
   return (
     <div className="space-y-6 min-w-0">
       {/* Form Simpan Resep (Generate SJP) */}
       <section className="space-y-3 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Formulir Pembuatan SJP Resep Apotek Online
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex size-7 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] shrink-0">
+              <CloudUpload className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Pembuatan SJP Resep Apotek Online
+              </h3>
+              <p className="text-[11px] text-[var(--ink-3)]">
+                Validasi SEP, atur jenis resep &amp; iterasi, lalu buat SJP sebelum mengirim item obat ke BPJS.
+              </p>
+            </div>
           </div>
-          {sjpNo && (
-            <Badge className="rounded-none bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 border-0 font-mono text-[11px] px-2.5 py-0.5">
-              SJP: {sjpNo}
-            </Badge>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {sjpNo && (
+              <Badge className="rounded-[5px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa-ink)] font-mono text-[11px] px-2.5 py-0.5 hover:bg-[var(--wa-tint)]">
+                SJP: {sjpNo}
+              </Badge>
+            )}
+            <Button
+              onClick={() => setRiwayatOpen(true)}
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-[5px] px-3 text-xs font-medium gap-1.5"
+            >
+              <History className="h-3.5 w-3.5" />
+              Riwayat Obat
+            </Button>
+            {!sjpNo ? (
+              <Button
+                onClick={handleGenerateSJP}
+                disabled={generatingSJP || !sepNo || readOnly}
+                variant="brand"
+                size="sm"
+                className="h-8 rounded-[5px] px-3.5 text-xs font-semibold gap-1.5"
+              >
+                {generatingSJP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FilePlus className="h-3.5 w-3.5" />}
+                Generate SJP
+              </Button>
+            ) : (
+              <Button
+                onClick={handleHapusResep}
+                disabled={deletingResep || readOnly}
+                variant="destructive"
+                size="sm"
+                className="h-8 rounded-[5px] px-3.5 text-xs font-semibold gap-1.5"
+              >
+                {deletingResep ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                Hapus Resep
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="border border-neutral-200 dark:border-neutral-800 bg-background divide-y divide-neutral-200 dark:divide-neutral-800">
-          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Nomor SEP</Label>
-              <div className="flex items-stretch">
-                <Input
-                  value={sepNo}
-                  onChange={(e) => setSepNo(e.target.value)}
-                  placeholder="Masukkan No SEP"
-                  className="h-9 rounded-none flex-1 text-xs font-mono"
-                  readOnly
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-9 rounded-none border-l-0 px-3 text-xs shrink-0"
-                  onClick={handleCheckSEP}
-                  disabled={submitting || !sepNo || readOnly || !!sjpNo}
-                >
-                  Cek SEP
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Nomor Resep</Label>
+        <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nomor SEP</Label>
+            <div className="flex items-stretch">
               <Input
-                value={noResep}
+                value={sepNo}
+                onChange={(e) => setSepNo(e.target.value)}
+                placeholder="Masukkan No SEP"
+                className="h-8 flex-1 rounded-l-[5px] rounded-r-none bg-[var(--canvas)] text-xs font-mono"
                 readOnly
-                className="h-9 rounded-none text-xs font-mono bg-muted"
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Poli / Unit</Label>
-              <Input
-                value={poliInfo}
-                readOnly
-                className="h-9 rounded-none text-xs bg-muted"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Dokter BPJS</Label>
-              <Input
-                value={kdDokter}
-                readOnly
-                className="h-9 rounded-none text-xs bg-muted"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Tanggal Resep & Pelayanan</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  type="date"
-                  value={tglResep}
-                  readOnly
-                  className="h-9 rounded-none text-xs font-mono bg-muted"
-                />
-                <Input
-                  type="date"
-                  value={tglPelayanan}
-                  readOnly
-                  className="h-9 rounded-none text-xs font-mono bg-muted"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Jenis Resep</Label>
-                <Select value={jenisObat} onValueChange={setJenisObat} disabled={readOnly || !!sjpNo}>
-                  <SelectTrigger className="h-9 rounded-none text-xs">
-                    <SelectValue placeholder="Pilih Jenis" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">PRB</SelectItem>
-                    <SelectItem value="2">Kronis Belum PRB</SelectItem>
-                    <SelectItem value="3">Kemoterapi</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Iterasi</Label>
-                <Select value={iterasi} onValueChange={setIterasi} disabled={readOnly || !!sjpNo}>
-                  <SelectTrigger className="h-9 rounded-none text-xs">
-                    <SelectValue placeholder="Status Iterasi" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">Non-Iterasi</SelectItem>
-                    <SelectItem value="1">Iterasi 1x (Total 2x)</SelectItem>
-                    <SelectItem value="2">Iterasi 2x (Total 3x)</SelectItem>
-                    <SelectItem value="3">Iterasi 3x (Total 4x)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                title="Cek SEP ke BPJS Apotek"
+                className="h-8 w-8 rounded-l-none rounded-r-[5px] border-l-0 bg-[var(--canvas)] shrink-0"
+                onClick={handleCheckSEP}
+                disabled={submitting || !sepNo || readOnly || !!sjpNo}
+              >
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              </Button>
             </div>
           </div>
 
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {!sjpNo ? (
-                <Button
-                  onClick={handleGenerateSJP}
-                  disabled={generatingSJP || !sepNo || readOnly}
-                  className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
-                >
-                  {generatingSJP ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FilePlus className="h-3.5 w-3.5" />}
-                  Generate SJP
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleHapusResep}
-                  disabled={deletingResep || readOnly}
-                  variant="destructive"
-                  className="rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
-                >
-                  {deletingResep ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                  Hapus Resep
-                </Button>
-              )}
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nomor Resep</Label>
+            <Input
+              value={noResep}
+              readOnly
+              className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]"
+            />
+          </div>
 
-              <Button
-                onClick={() => setRiwayatOpen(true)}
-                variant="outline"
-                className="rounded-none h-8 px-4 text-xs font-medium gap-1.5"
-              >
-                <History className="h-3.5 w-3.5" />
-                Riwayat Obat
-              </Button>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Poli / Unit</Label>
+            <Input
+              value={poliInfo}
+              readOnly
+              className="h-8 rounded-[5px] text-xs bg-[var(--rail)] text-[var(--ink-2)]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Dokter BPJS</Label>
+            <Input
+              value={kdDokter}
+              readOnly
+              className="h-8 rounded-[5px] text-xs bg-[var(--rail)] text-[var(--ink-2)]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Tanggal Resep &amp; Pelayanan</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="date"
+                value={tglResep}
+                readOnly
+                className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]"
+              />
+              <Input
+                type="date"
+                value={tglPelayanan}
+                readOnly
+                className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">Jenis Resep</Label>
+              <Select value={jenisObat} onValueChange={setJenisObat} disabled={readOnly || !!sjpNo}>
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
+                  <SelectValue placeholder="Pilih Jenis" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1" className="text-xs">PRB</SelectItem>
+                  <SelectItem value="2" className="text-xs">Kronis Belum PRB</SelectItem>
+                  <SelectItem value="3" className="text-xs">Kemoterapi</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium text-[var(--ink-2)]">Iterasi</Label>
+              <Select value={iterasi} onValueChange={setIterasi} disabled={readOnly || !!sjpNo}>
+                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
+                  <SelectValue placeholder="Status Iterasi" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0" className="text-xs">Non-Iterasi</SelectItem>
+                  <SelectItem value="1" className="text-xs">Iterasi 1x (Total 2x)</SelectItem>
+                  <SelectItem value="2" className="text-xs">Iterasi 2x (Total 3x)</SelectItem>
+                  <SelectItem value="3" className="text-xs">Iterasi 3x (Total 4x)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
@@ -812,63 +833,103 @@ export function PharmacyApotekOnline({
       {/* Daftar Obat dan Status Pengiriman */}
       {selectedOrder && (
         <section className="space-y-3 min-w-0">
-          <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-            Daftar Obat dan Status Pengiriman
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Daftar Obat &amp; Pengiriman BPJS
+                </h3>
+                <span className="rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-2)]">
+                  {sentCount}/{dispenseItems.length}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Pastikan obat telah di-mapping ke kode DPHO dan SJP sudah dibuat sebelum dikirim.
+              </p>
+            </div>
+
+            {allSent && (
+              <div className="inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-2.5 py-1 text-[11px] font-medium text-[var(--wa-ink)]">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                Semua obat terkirim ke BPJS
+              </div>
+            )}
           </div>
 
-          {allSent && (
-            <div className="border border-emerald-300 dark:border-emerald-800 border-l-4 border-l-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>Semua obat telah dikirim ke BPJS</span>
-            </div>
-          )}
-
-          <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
+          <div className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+            <table className="w-full table-fixed border-collapse text-xs">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[15%]" />
+                <col className="w-[27%]" />
+                <col className="w-[12%]" />
+                <col className="w-[16%]" />
+              </colgroup>
               <thead>
-                <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-                  <th className="py-2 px-3 text-left w-[35%]">Obat (SIMRS)</th>
-                  <th className="py-2 px-3 text-left w-[30%]">Mapping DPHO</th>
-                  <th className="py-2 px-3 text-center w-[15%]">Jumlah</th>
-                  <th className="py-2 px-3 text-center w-[20%]">Aksi / Status</th>
+                <tr className="border-b border-[var(--line)] bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                  <th className="py-2 px-3 text-left">Obat (SIMRS)</th>
+                  <th className="py-2 px-3 text-left">Aturan</th>
+                  <th className="py-2 px-3 text-left">Mapping DPHO</th>
+                  <th className="py-2 px-3 text-right">Jumlah</th>
+                  <th className="py-2 px-3 text-right">Aksi / Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-[var(--line)]">
                 {dispenseItems.map((item) => {
                   const isSent = item.bpjs_status === "sent";
                   const isFailed = item.bpjs_status === "failed";
                   const medicineDPHOCode = item.medicine?.dpho_kode_obat || item.medicine?.bpjs_kode_obat || "";
                   const isMapped = !!medicineDPHOCode;
+                  const signaText = [item.dosage, item.frequency].filter(Boolean).join(" ").trim() || "-";
 
                   return (
                     <React.Fragment key={item.id}>
-                      <tr className={isSent ? "bg-emerald-50/40 dark:bg-emerald-950/20" : isFailed ? "bg-rose-50/40 dark:bg-rose-950/20" : "hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30"}>
-                        <td className="py-2.5 px-3 align-top">
-                          <p className="font-semibold break-words text-foreground">{item.medicine?.name || "-"}</p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{item.dosage || "-"} {item.frequency || "-"}</p>
+                      <tr
+                        className={cn(
+                          "transition-colors",
+                          isSent
+                            ? "bg-[var(--wa-tint)]/40"
+                            : isFailed
+                              ? "bg-rose-50/40 dark:bg-rose-950/20"
+                              : "hover:bg-[var(--subtle)]/60",
+                        )}
+                      >
+                        <td className="py-2.5 px-3 align-middle">
+                          <div className="truncate font-medium text-[var(--ink)]" title={item.medicine?.name || "-"}>
+                            {item.medicine?.name || "-"}
+                          </div>
                         </td>
-                        <td className="py-2.5 px-3 align-top">
+                        <td className="py-2.5 px-3 align-middle">
+                          <div className="truncate text-[var(--ink-2)]" title={signaText}>
+                            {signaText}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 align-middle">
                           {isMapped ? (
-                            <div className="space-y-1">
-                              <Badge variant="outline" className="rounded-none font-mono text-[10px]">{medicineDPHOCode}</Badge>
-                              <p className="text-[11px] text-muted-foreground">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink)] shrink-0">
+                                {medicineDPHOCode}
+                              </span>
+                              <span className="truncate text-[11px] text-[var(--ink-3)]" title={item.medicine?.dpho_nama_obat || item.medicine?.name || "-"}>
                                 {item.medicine?.dpho_nama_obat || item.medicine?.name || "-"}
-                              </p>
+                              </span>
                             </div>
                           ) : (
-                            <Badge variant="destructive" className="rounded-none text-[10px]">Belum Di-mapping</Badge>
+                            <Badge variant="destructive" className="rounded-[4px] text-[10px]">
+                              Belum Di-mapping
+                            </Badge>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 align-top text-center font-mono font-medium">
+                        <td className="py-2.5 px-3 align-middle text-right font-mono tabular-nums text-[var(--ink)] whitespace-nowrap">
                           {item.quantity} {item.unit}
                         </td>
-                        <td className="py-2.5 px-3 align-top text-center">
+                        <td className="py-2.5 px-3 align-middle text-right">
                           {isSent ? (
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => openStatusModal(item)}
-                              className="h-7 rounded-none px-2.5 text-[11px] gap-1 text-emerald-700 border-emerald-300 bg-emerald-50 hover:bg-emerald-100"
+                              className="h-7 rounded-[5px] px-2.5 text-[11px] gap-1 text-[var(--wa-ink)] border-[var(--wa)]/30 bg-[var(--wa-tint)] hover:bg-[var(--wa-tint)]/80"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Terkirim
@@ -878,46 +939,41 @@ export function PharmacyApotekOnline({
                               variant="outline"
                               size="sm"
                               onClick={() => openStatusModal(item)}
-                              className="h-7 rounded-none px-2.5 text-[11px] gap-1 text-rose-700 border-rose-300 bg-rose-50 hover:bg-rose-100"
+                              className="h-7 rounded-[5px] px-2.5 text-[11px] gap-1 text-rose-700 border-rose-300 bg-rose-50 hover:bg-rose-100"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               Gagal
                             </Button>
                           ) : (
-                            <div className="space-y-1">
-                              <Button
-                                size="sm"
-                                onClick={() => openKirimModal(item)}
-                                disabled={!sjpNo || !isMapped || readOnly}
-                                className="h-7 rounded-none text-[11px] w-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 gap-1"
-                              >
-                                <Send className="h-3 w-3" /> Kirim
-                              </Button>
-                              {!sjpNo && (
-                                <p className="text-[10px] text-muted-foreground">Generate SJP dulu</p>
-                              )}
-                              {sjpNo && !isMapped && (
-                                <p className="text-[10px] text-destructive">Obat belum di-mapping DPHO</p>
-                              )}
-                            </div>
+                            <Button
+                              variant="brand"
+                              size="sm"
+                              onClick={() => openKirimModal(item)}
+                              disabled={!sjpNo || !isMapped || readOnly}
+                              title={!sjpNo ? "Generate SJP terlebih dahulu" : !isMapped ? "Obat belum di-mapping DPHO" : "Kirim obat ke BPJS"}
+                              className="h-7 rounded-[5px] px-2.5 text-[11px] gap-1"
+                            >
+                              <Send className="h-3 w-3" />
+                              Kirim
+                            </Button>
                           )}
                         </td>
                       </tr>
                       {item.portions && item.portions.length > 1 && (
-                        <tr className="bg-neutral-50/40 dark:bg-neutral-900/20">
-                          <td colSpan={4} className="p-0">
+                        <tr className="bg-[var(--subtle)]/70">
+                          <td colSpan={5} className="p-0">
                             <table className="w-full text-xs border-collapse">
                               <thead>
-                                <tr className="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-100/60 dark:bg-neutral-900/60 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                  <th className="py-1.5 px-4 text-left w-[20%]">Iterasi</th>
-                                  <th className="py-1.5 px-3 text-left w-[40%]">Tanggal</th>
+                                <tr className="border-b border-[var(--line)] bg-[var(--rail)]/70 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                                  <th className="py-1.5 px-4 text-left w-[25%]">Iterasi</th>
+                                  <th className="py-1.5 px-3 text-left w-[35%]">Tanggal</th>
                                   <th className="py-1.5 px-3 text-left w-[40%]">Jumlah</th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                              <tbody className="divide-y divide-[var(--line)]">
                                 {item.portions.map((p: any, idx: number) => (
                                   <tr key={p.id}>
-                                    <td className="py-1.5 px-4 font-medium text-muted-foreground">
+                                    <td className="py-1.5 px-4 font-medium text-[var(--ink-2)]">
                                       Pengambilan {p.id}
                                     </td>
                                     <td className="py-1.5 px-3">
@@ -925,7 +981,7 @@ export function PharmacyApotekOnline({
                                         type="date"
                                         value={p.date}
                                         onChange={(e) => handleUpdatePortionDate(item.id, p.id, e.target.value)}
-                                        className="h-7 w-36 text-xs font-mono rounded-none"
+                                        className="h-7 w-36 rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
                                         disabled={readOnly || !!sjpNo}
                                       />
                                     </td>
@@ -935,12 +991,12 @@ export function PharmacyApotekOnline({
                                           type="number"
                                           value={p.qty}
                                           onChange={(e) => handleUpdatePortionQty(item.id, p.id, e.target.value)}
-                                          className="h-7 w-16 text-xs font-mono text-center rounded-none"
+                                          className="h-7 w-16 rounded-[5px] bg-[var(--canvas)] text-xs font-mono text-center"
                                           disabled={readOnly || !!sjpNo}
                                         />
-                                        <span className="text-muted-foreground">{item.unit}</span>
+                                        <span className="text-[var(--ink-3)]">{item.unit}</span>
                                         {idx === 0 && (
-                                          <Badge variant="outline" className="ml-auto text-[10px] rounded-none">
+                                          <Badge variant="outline" className="ml-auto rounded-[4px] border-[var(--line)] bg-[var(--canvas)] text-[10px]">
                                             Hari Ini
                                           </Badge>
                                         )}
@@ -958,8 +1014,8 @@ export function PharmacyApotekOnline({
                 })}
                 {dispenseItems.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
-                      Tidak ada item obat
+                    <td colSpan={5} className="py-8 text-center text-xs text-[var(--ink-3)]">
+                      Tidak ada item obat pada order ini.
                     </td>
                   </tr>
                 )}
@@ -969,74 +1025,78 @@ export function PharmacyApotekOnline({
         </section>
       )}
 
-      {/* Riwayat Modal */}
-      <Dialog open={riwayatOpen} onOpenChange={setRiwayatOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-          <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-            <div className="flex items-center gap-2.5 pr-6">
-              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+      {/* Riwayat Sheet Drawer */}
+      <Sheet open={riwayatOpen} onOpenChange={setRiwayatOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-[780px] p-0 gap-0 flex flex-col bg-[var(--canvas)] border-l border-[var(--line)]"
+        >
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0">
+            <div className="flex items-center gap-3 pr-8">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] shrink-0">
                 <History className="h-4 w-4" />
               </div>
               <div className="text-left min-w-0">
-                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                <SheetTitle className="text-sm font-semibold text-[var(--ink)]">
                   Riwayat Pelayanan Obat BPJS
-                </DialogTitle>
-                <DialogDescription className="text-xs font-mono text-muted-foreground mt-0.5">
+                </SheetTitle>
+                <SheetDescription className="text-xs font-mono text-[var(--ink-3)] mt-0.5">
                   No. Kartu: {noKartu || "-"}
-                </DialogDescription>
+                </SheetDescription>
               </div>
             </div>
-          </DialogHeader>
+          </SheetHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                value={riwayatTglAwal}
-                onChange={(e) => setRiwayatTglAwal(e.target.value)}
-                className="w-40 text-xs font-mono h-8 rounded-none"
-              />
-              <span className="text-muted-foreground text-xs">s/d</span>
-              <Input
-                type="date"
-                value={riwayatTglAkhir}
-                onChange={(e) => setRiwayatTglAkhir(e.target.value)}
-                className="w-40 text-xs font-mono h-8 rounded-none"
-              />
-              <Button
-                size="sm"
-                onClick={handleLoadRiwayat}
-                disabled={riwayatLoading}
-                className="h-8 rounded-none text-xs px-3 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 gap-1.5"
-              >
-                {riwayatLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-                Cari Riwayat
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-3 shrink-0">
+            <Input
+              type="date"
+              value={riwayatTglAwal}
+              onChange={(e) => setRiwayatTglAwal(e.target.value)}
+              className="h-8 w-36 rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
+            />
+            <span className="text-[var(--ink-3)] text-xs">s/d</span>
+            <Input
+              type="date"
+              value={riwayatTglAkhir}
+              onChange={(e) => setRiwayatTglAkhir(e.target.value)}
+              className="h-8 w-36 rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
+            />
+            <Button
+              size="sm"
+              variant="brand"
+              onClick={handleLoadRiwayat}
+              disabled={riwayatLoading}
+              className="h-8 rounded-[5px] px-3 text-xs font-semibold gap-1.5"
+            >
+              {riwayatLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              Cari Riwayat
+            </Button>
+          </div>
 
-            <div className="border border-neutral-200 dark:border-neutral-800 bg-background overflow-x-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto p-5">
+            <div className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
                     <th className="py-2 px-3 text-left">No. SJP</th>
                     <th className="py-2 px-3 text-left">No. Resep</th>
-                    <th className="py-2 px-3 text-left">Tgl Pelayanan</th>
+                    <th className="py-2 px-3 text-left">Tanggal</th>
                     <th className="py-2 px-3 text-left">Obat</th>
-                    <th className="py-2 px-3 text-center">Jml</th>
+                    <th className="py-2 px-3 text-right">Jml</th>
                     <th className="py-2 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody className="divide-y divide-[var(--line)]">
                   {riwayatLoading ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" />
+                      <td colSpan={6} className="text-center py-8 text-[var(--ink-3)]">
+                        <Loader2 className="h-4 w-4 animate-spin mx-auto mb-1.5" />
                         Memuat riwayat...
                       </td>
                     </tr>
                   ) : riwayatData.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-muted-foreground">
+                      <td colSpan={6} className="text-center py-8 text-[var(--ink-3)]">
                         Tidak ada riwayat pelayanan obat pada periode tersebut.
                       </td>
                     </tr>
@@ -1045,20 +1105,19 @@ export function PharmacyApotekOnline({
                       const rowKey = `${item.nosjp}-${item.noresep}-${item.kodeobat}-${i}`;
                       const isDeleting = deletingRiwayat === item.nosjp + item.noresep + item.kodeobat;
                       return (
-                        <tr key={rowKey} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/30">
-                          <td className="py-2 px-3 font-mono">{item.nosjp}</td>
-                          <td className="py-2 px-3 font-mono">{item.noresep}</td>
-                          <td className="py-2 px-3 font-mono">{item.tglpelayanan}</td>
-                          <td className="py-2 px-3">
-                            <span className="font-medium block">{item.namaobat}</span>
-                            <span className="text-[10px] font-mono text-muted-foreground block">{item.kodeobat}</span>
+                        <tr key={rowKey} className="hover:bg-[var(--subtle)]/60">
+                          <td className="py-2 px-3 font-mono text-[var(--ink)] whitespace-nowrap">{item.nosjp}</td>
+                          <td className="py-2 px-3 font-mono text-[var(--ink-2)] whitespace-nowrap">{item.noresep}</td>
+                          <td className="py-2 px-3 font-mono text-[var(--ink-2)] whitespace-nowrap">{item.tglpelayanan}</td>
+                          <td className="py-2 px-3 text-[var(--ink)]">
+                            <span className="font-medium">{item.namaobat}</span>
                           </td>
-                          <td className="py-2 px-3 text-center font-mono">{item.jumlah}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--ink)]">{item.jumlah}</td>
                           <td className="py-2 px-3 text-right">
                             <Button
                               variant="destructive"
                               size="sm"
-                              className="h-7 rounded-none px-2.5 text-[11px] gap-1"
+                              className="h-7 rounded-[5px] px-2.5 text-[11px] gap-1"
                               disabled={isDeleting}
                               onClick={() => handleDeleteRiwayat(item.nosjp, item.noresep, item)}
                             >
@@ -1075,138 +1134,196 @@ export function PharmacyApotekOnline({
             </div>
           </div>
 
-          <DialogFooter className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 shrink-0">
-            <Button variant="outline" onClick={() => setRiwayatOpen(false)} className="rounded-none h-8 px-4 text-xs">
+          <div className="flex items-center justify-end border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 shrink-0">
+            <Button variant="outline" onClick={() => setRiwayatOpen(false)} className="h-8 rounded-[5px] px-4 text-xs font-medium">
               Tutup
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </SheetContent>
+      </Sheet>
 
-      {/* Kirim Obat Form Modal */}
-      <Dialog open={kirimModalOpen} onOpenChange={setKirimModalOpen}>
-        <DialogContent className="max-w-md rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-          <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-            <div className="flex items-center gap-2.5 pr-6">
-              <div className="size-8 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+      {/* Kirim Obat Sheet Drawer */}
+      <Sheet open={kirimModalOpen} onOpenChange={setKirimModalOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-[520px] p-0 gap-0 flex flex-col bg-[var(--canvas)] border-l border-[var(--line)]"
+        >
+          <SheetHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0">
+            <div className="flex items-center gap-3 pr-8">
+              <div className="flex size-8 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] shrink-0">
                 <Send className="h-4 w-4" />
               </div>
               <div className="text-left min-w-0">
-                <DialogTitle className="text-sm font-bold uppercase tracking-tight">
+                <SheetTitle className="text-sm font-semibold text-[var(--ink)]">
                   Kirim Obat ke BPJS
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5 truncate">
+                </SheetTitle>
+                <SheetDescription className="text-xs text-[var(--ink-3)] mt-0.5 truncate">
                   {kirimForm.NMOBAT || "Kirim detail obat & perbarui stok DPHO"}
-                </DialogDescription>
+                </SheetDescription>
               </div>
             </div>
-          </DialogHeader>
+          </SheetHeader>
 
-          <div className="p-4 sm:p-5 space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Nomor SJP</Label>
-                <Input value={kirimForm.NOSJP || ""} disabled className="h-9 rounded-none text-xs font-mono bg-muted" />
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--line)] text-xs">
+            {/* Identitas Resep & Obat */}
+            <section className="bg-[var(--subtle)] p-5 space-y-3.5">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Identitas Resep &amp; DPHO
+                </h4>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Referensi SJP, nomor resep, dan kode DPHO obat yang akan dikirim.
+                </p>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Nomor Resep</Label>
-                <Input value={kirimForm.NORESEP || ""} disabled className="h-9 rounded-none text-xs font-mono bg-muted" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-1 space-y-1">
-                <Label className="text-xs font-medium">Kode Obat</Label>
-                <Input value={kirimForm.KDOBT || ""} disabled className="h-9 rounded-none text-xs font-mono bg-muted" />
-              </div>
-              <div className="col-span-2 space-y-1">
-                <Label className="text-xs font-medium">Nama Obat</Label>
-                <Input value={kirimForm.NMOBAT || ""} disabled className="h-9 rounded-none text-xs bg-muted" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Signa 1</Label>
-                <Input type="number" value={kirimForm.SIGNA1OBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, SIGNA1OBT: e.target.value })} className="h-9 rounded-none text-xs font-mono" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Signa 2</Label>
-                <Input type="number" value={kirimForm.SIGNA2OBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, SIGNA2OBT: e.target.value })} className="h-9 rounded-none text-xs font-mono" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Jumlah</Label>
-                <Input type="number" value={kirimForm.JMLOBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, JMLOBT: e.target.value })} className="h-9 rounded-none text-xs font-mono" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Hari</Label>
-                <Input type="number" value={kirimForm.JHO ?? ""} onChange={e => setKirimForm({ ...kirimForm, JHO: e.target.value })} className="h-9 rounded-none text-xs font-mono" />
-              </div>
-            </div>
-
-            {(kirimItem?.item_type === "racikan" || kirimItem?.is_racikan) && (
-              <div className="grid grid-cols-2 gap-3 p-3 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Jenis Racikan</Label>
-                  <Input value={kirimForm.JNSROBT || ""} onChange={e => setKirimForm({ ...kirimForm, JNSROBT: e.target.value })} className="h-9 rounded-none text-xs" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nomor SJP</Label>
+                  <Input value={kirimForm.NOSJP || ""} disabled className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]" />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Permintaan</Label>
-                  <Input type="number" value={kirimForm.PERMINTAAN ?? ""} onChange={e => setKirimForm({ ...kirimForm, PERMINTAAN: e.target.value })} className="h-9 rounded-none text-xs font-mono" />
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nomor Resep</Label>
+                  <Input value={kirimForm.NORESEP || ""} disabled className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]" />
                 </div>
               </div>
-            )}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-1 space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Kode DPHO</Label>
+                  <Input value={kirimForm.KDOBT || ""} disabled className="h-8 rounded-[5px] text-xs font-mono bg-[var(--rail)] text-[var(--ink-2)]" />
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nama Obat</Label>
+                  <Input value={kirimForm.NMOBAT || ""} disabled className="h-8 rounded-[5px] text-xs bg-[var(--rail)] text-[var(--ink-2)]" />
+                </div>
+              </div>
+            </section>
 
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Catatan Khusus</Label>
-              <Input value={kirimForm.CatKhsObt || ""} onChange={e => setKirimForm({ ...kirimForm, CatKhsObt: e.target.value })} className="h-9 rounded-none text-xs" placeholder="Misal: Diminum sesudah makan" />
-            </div>
+            {/* Signa & Kuantitas */}
+            <section className="bg-[var(--canvas)] p-5 space-y-3.5">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Aturan Pakai &amp; Jumlah
+                </h4>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Sesuaikan signa, jumlah obat, lama hari pemakaian, serta catatan khusus.
+                </p>
+              </div>
 
-            <div className="p-3 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 border-l-4 border-l-amber-600 space-y-1.5">
-              <Label className="text-xs font-semibold text-amber-800 dark:text-amber-400">Update Stok BPJS</Label>
-              <p className="text-[11px] text-amber-700/80 dark:text-amber-500">Setelah kirim obat, stok di DPHO akan diperbarui. Masukkan SISA STOK obat saat ini.</p>
-              <Input type="number" value={kirimForm.SISA_STOK ?? ""} onChange={e => setKirimForm({ ...kirimForm, SISA_STOK: e.target.value })} className="h-9 rounded-none text-xs font-mono bg-background" placeholder="Jumlah Sisa Stok" />
-            </div>
+              <div className="grid grid-cols-4 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Signa 1</Label>
+                  <Input type="number" value={kirimForm.SIGNA1OBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, SIGNA1OBT: e.target.value })} className="h-8 rounded-[5px] text-xs font-mono" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Signa 2</Label>
+                  <Input type="number" value={kirimForm.SIGNA2OBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, SIGNA2OBT: e.target.value })} className="h-8 rounded-[5px] text-xs font-mono" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Jumlah</Label>
+                  <Input type="number" value={kirimForm.JMLOBT ?? ""} onChange={e => setKirimForm({ ...kirimForm, JMLOBT: e.target.value })} className="h-8 rounded-[5px] text-xs font-mono" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-[var(--ink-2)]">Hari</Label>
+                  <Input type="number" value={kirimForm.JHO ?? ""} onChange={e => setKirimForm({ ...kirimForm, JHO: e.target.value })} className="h-8 rounded-[5px] text-xs font-mono" />
+                </div>
+              </div>
+
+              {(kirimItem?.item_type === "racikan" || kirimItem?.is_racikan) && (
+                <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-medium text-[var(--ink-2)]">Jenis Racikan</Label>
+                    <Input value={kirimForm.JNSROBT || ""} onChange={e => setKirimForm({ ...kirimForm, JNSROBT: e.target.value })} className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs font-mono" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-medium text-[var(--ink-2)]">Permintaan</Label>
+                    <Input type="number" value={kirimForm.PERMINTAAN ?? ""} onChange={e => setKirimForm({ ...kirimForm, PERMINTAAN: e.target.value })} className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs font-mono" />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Catatan Khusus</Label>
+                <Input value={kirimForm.CatKhsObt || ""} onChange={e => setKirimForm({ ...kirimForm, CatKhsObt: e.target.value })} className="h-8 rounded-[5px] text-xs" placeholder="Misal: Diminum sesudah makan" />
+              </div>
+            </section>
+
+            {/* Update Stok BPJS */}
+            <section className="bg-[var(--subtle)] p-5 space-y-3">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Update Stok DPHO BPJS
+                </h4>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Setelah pengiriman obat berhasil, sisa stok di BPJS Apotek akan diperbarui ke angka ini.
+                </p>
+              </div>
+              <div className="space-y-1.5 max-w-[200px]">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Sisa Stok Saat Ini</Label>
+                <Input
+                  type="number"
+                  value={kirimForm.SISA_STOK ?? ""}
+                  onChange={e => setKirimForm({ ...kirimForm, SISA_STOK: e.target.value })}
+                  className="h-8 rounded-[5px] text-xs font-mono bg-[var(--canvas)]"
+                  placeholder="Jumlah sisa stok"
+                />
+              </div>
+            </section>
           </div>
 
-          <DialogFooter className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 sm:justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-8 rounded-none px-4 text-xs" onClick={() => setKirimModalOpen(false)}>Batal</Button>
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 shrink-0">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={() => setKirimModalOpen(false)}>
+              Batal
+            </Button>
             <Button
               type="button"
+              variant="brand"
               size="sm"
-              className="h-8 rounded-none px-4 text-xs font-semibold bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 gap-1.5"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
               disabled={sendingObat}
               onClick={handleKirimSubmit}
             >
               {sendingObat ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-              Simpan & Update Stok
+              Simpan &amp; Update Stok
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Status Modal */}
       <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-        <DialogContent className="max-w-sm rounded-none p-0 gap-0 border-neutral-200 dark:border-neutral-800 overflow-hidden flex flex-col">
-          <DialogHeader className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shrink-0">
-            <div className="flex items-center gap-2.5 pr-6">
-              <div className={`size-8 flex items-center justify-center shrink-0 text-white ${statusItem?.bpjs_status === "sent" ? "bg-emerald-600" : "bg-rose-600"}`}>
+        <DialogContent className="max-w-sm rounded-[8px] p-0 gap-0 border-[var(--line)] bg-[var(--canvas)] overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--canvas)] shrink-0">
+            <div className="flex items-center gap-3 pr-6">
+              <div
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-[6px] shrink-0",
+                  statusItem?.bpjs_status === "sent"
+                    ? "bg-[var(--wa-tint)] text-[var(--wa)]"
+                    : "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400",
+                )}
+              >
                 {statusItem?.bpjs_status === "sent" ? (
                   <CheckCircle2 className="h-4 w-4" />
                 ) : (
                   <XCircle className="h-4 w-4" />
                 )}
               </div>
-              <DialogTitle className="text-sm font-bold uppercase tracking-tight">
-                {statusItem?.bpjs_status === "sent" ? "Informasi Pengiriman" : "Kesalahan Pengiriman"}
-              </DialogTitle>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="text-sm font-semibold text-[var(--ink)]">
+                  {statusItem?.bpjs_status === "sent" ? "Informasi Pengiriman" : "Kesalahan Pengiriman"}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)] truncate">
+                  {statusItem?.medicine?.name || "Status pengiriman BPJS Apotek"}
+                </DialogDescription>
+              </div>
             </div>
           </DialogHeader>
-          <div className="p-4 sm:p-5 text-xs leading-relaxed text-muted-foreground">
+          <div className="p-5 text-xs leading-relaxed text-[var(--ink-2)]">
             {statusItem?.bpjs_msg || "Tidak ada detail yang tersedia."}
           </div>
-          <DialogFooter className="px-4 sm:px-5 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
-            <Button type="button" size="sm" className="h-8 rounded-none px-4 text-xs" onClick={() => setStatusModalOpen(false)}>Tutup</Button>
+          <DialogFooter className="px-5 py-3 border-t border-[var(--line)] bg-[var(--subtle)]">
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] px-4 text-xs font-medium" onClick={() => setStatusModalOpen(false)}>
+              Tutup
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

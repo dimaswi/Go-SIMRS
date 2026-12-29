@@ -8,13 +8,22 @@ import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   AlertTriangle,
   ArrowLeft,
+  Clock,
   Loader2,
   ShieldCheck,
   ExternalLink,
@@ -441,19 +450,34 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
     setEditDoctorOpen(true);
   };
 
-  const renderCompactRow = (label: string, value: React.ReactNode, isMono = false) => (
-    <div className="flex items-start justify-between gap-3 border-b border-neutral-100 dark:border-neutral-800/80 py-1 text-[11px] last:border-b-0">
-      <span className="shrink-0 text-neutral-500">{label}</span>
-      <span
-        className={cn(
-          "min-w-0 text-right font-medium text-neutral-900 dark:text-neutral-100 break-words",
-          isMono && "font-mono"
-        )}
-      >
-        {value ? value : <span className="text-neutral-400">-</span>}
-      </span>
-    </div>
-  );
+  const renderField = (
+    label: string,
+    value: React.ReactNode,
+    options?: { mono?: boolean; span2?: boolean }
+  ) => {
+    const isEmpty =
+      value === null ||
+      value === undefined ||
+      value === "" ||
+      value === "-" ||
+      value === "- / -";
+    return (
+      <div className={cn("min-w-0", options?.span2 && "sm:col-span-2")}>
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+          {label}
+        </div>
+        <div
+          className={cn(
+            "mt-0.5 text-xs font-medium break-words",
+            isEmpty ? "text-[var(--ink-3)]" : "text-[var(--ink)]",
+            options?.mono && "font-mono"
+          )}
+        >
+          {value || "-"}
+        </div>
+      </div>
+    );
+  };
 
   const formattedModalName =
     formatPatientName(
@@ -494,271 +518,248 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
   );
 
   const patientDetailContent = (
-    <div className="flex flex-1 min-h-0 flex-col bg-white dark:bg-neutral-950 overflow-hidden">
+    <div className="flex flex-1 min-h-0 flex-col overflow-hidden bg-[var(--subtle)]">
       {loadingPatientDetail && (
-        <div className="shrink-0 flex items-center justify-center gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-4 py-1.5 text-[11px] text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
+        <div className="shrink-0 flex items-center justify-center gap-2 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-2 text-[11px] text-[var(--ink-3)]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--wa)]" />
           Memuat data lengkap pasien...
         </div>
       )}
 
-      {/* Top Compact Metadata Strip */}
-      <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-4 py-2">
-        <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-2.5 first:border-l-0 first:pl-0">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">No. Kunjungan</p>
-          <p className="font-mono text-xs font-bold text-foreground">{visit.visit_number || "-"}</p>
-        </div>
-        <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">No. Pendaftaran</p>
-          <p className="font-mono text-xs font-bold text-foreground">{visit.registration?.registration_number || "-"}</p>
-        </div>
-        <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Kategori / Pembayaran</p>
-          <p className="text-xs font-semibold text-foreground">
-            {getVisitCategoryLabel(visit)} • {paymentLabel}
-            {visit.room_queue?.queue_number ? ` • ${visit.room_queue.queue_number}` : ""}
-          </p>
-        </div>
-        <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Status Kunjungan</p>
-          <div>{getStatusBadge(visit.status, true)}</div>
-        </div>
-      </div>
-
-      {/* Zero-Scroll Dense 3-Column Body on Desktop */}
-      <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-full">
-          {/* Column 1: Identitas & Kontak */}
-          <div className="flex flex-col gap-3.5 border border-neutral-200 dark:border-neutral-800 p-3 bg-neutral-50/20 dark:bg-neutral-900/10">
-            <section className="space-y-1">
-              <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Identitas Pasien
-                </h3>
-                {!isCasemixMode && patientId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-6 rounded-none px-2 text-[10px]"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/patients/${patientId}/edit`);
-                    }}
-                  >
-                    <SquarePen className="h-3 w-3 mr-1" />
-                    Edit
-                  </Button>
-                )}
-              </div>
-              {renderCompactRow("NIK", formatFieldValue(modalPatient?.nik), true)}
-              {renderCompactRow(
-                "TTL / Usia",
-                modalPatient?.tanggal_lahir
-                  ? `${formatFieldValue(modalPatient?.tempat_lahir)}, ${formatDateValue(modalPatient.tanggal_lahir)} (${calculateAge(modalPatient.tanggal_lahir)} thn)`
-                  : "-"
-              )}
-              {renderCompactRow(
-                "Gol. Darah",
-                modalPatient?.golongan_darah
-                  ? `${modalPatient.golongan_darah}${modalPatient?.rhesus ? ` (${modalPatient.rhesus})` : ""}`
-                  : "-"
-              )}
-              {renderCompactRow("Agama", formatFieldValue(modalPatient?.agama))}
-              {renderCompactRow("Pendidikan", formatFieldValue(modalPatient?.pendidikan_terakhir))}
-              {renderCompactRow("Pekerjaan", formatFieldValue(modalPatient?.pekerjaan))}
-              {renderCompactRow("Kewarganegaraan", formatFieldValue(modalPatient?.kewarganegaraan))}
-              {renderCompactRow(
-                "Suku / Bahasa",
-                `${formatFieldValue(modalPatient?.suku)} / ${formatFieldValue(modalPatient?.bahasa)}`
-              )}
-            </section>
-
-            <section className="space-y-1">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Kontak
-                </h3>
-              </div>
-              {renderCompactRow("No. HP", formatFieldValue(modalPatient?.no_hp), true)}
-              {renderCompactRow("Telepon Rumah", formatFieldValue(modalPatient?.no_telepon), true)}
-              {renderCompactRow("HP Alternatif", formatFieldValue(modalPatient?.no_hp_alternatif), true)}
-              {renderCompactRow("Email", formatFieldValue(modalPatient?.email))}
-            </section>
-          </div>
-
-          {/* Column 2: Alamat, Penanggung Jawab & Jaminan */}
-          <div className="flex flex-col gap-3.5 border border-neutral-200 dark:border-neutral-800 p-3 bg-neutral-50/20 dark:bg-neutral-900/10">
-            <section className="space-y-1.5">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-1.5">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Alamat
-                </h3>
-              </div>
-              <div className="space-y-1.5 text-[11px]">
-                <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5">
-                  <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-500">Alamat KTP</div>
-                  <div className="mt-0.5 font-medium text-neutral-900 dark:text-neutral-100 leading-snug">
-                    {alamatKtpText.replace(/\n+/g, ", ")}
-                  </div>
-                </div>
-                <div className="bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5">
-                  <div className="text-[9px] font-bold uppercase tracking-wider text-neutral-500">Alamat Domisili</div>
-                  <div className="mt-0.5 font-medium text-neutral-900 dark:text-neutral-100 leading-snug">
-                    {alamatDomisiliText.replace(/\n+/g, ", ")}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className="space-y-1">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Penanggung Jawab
-                </h3>
-              </div>
-              {renderCompactRow("Nama PJ", formatFieldValue(modalPatient?.nama_penanggung_jawab))}
-              {renderCompactRow("Hubungan", formatFieldValue(modalPatient?.hubungan_penanggung_jawab))}
-              {renderCompactRow("NIK PJ", formatFieldValue(modalPatient?.nik_penanggung_jawab), true)}
-              {renderCompactRow("Telepon PJ", formatFieldValue(modalPatient?.telepon_penanggung_jawab), true)}
-            </section>
-
-            <section className="space-y-1">
-              <div className="border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Jaminan
-                </h3>
-              </div>
-              {renderCompactRow("Jenis Jaminan", formatFieldValue(modalPatient?.jenis_jaminan))}
-              {renderCompactRow("No. BPJS", formatFieldValue(modalPatient?.no_bpjs || visit.registration?.bpjs_number), true)}
-              {renderCompactRow(
-                "Kelas / Faskes 1",
-                `${formatFieldValue(modalPatient?.kelas_bpjs)} / ${formatFieldValue(modalPatient?.faskes_tingkat_1)}`
-              )}
-              {renderCompactRow(
-                "Asuransi / Polis",
-                `${formatFieldValue(modalPatient?.nama_asuransi || visit.registration?.insurance_name)} / ${formatFieldValue(modalPatient?.no_polis_asuransi)}`
-              )}
-            </section>
-          </div>
-
-          {/* Column 3: Kunjungan, Layanan & Riwayat Medis Penting */}
-          <div className="flex flex-col gap-3.5 border border-neutral-200 dark:border-neutral-800 p-3 bg-neutral-50/20 dark:bg-neutral-900/10">
-            <section className="space-y-1">
-              <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Kunjungan &amp; Layanan
-                </h3>
-                {(currentRoomId > 0 || isCasemixMode) && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-6 rounded-none px-2 text-[10px]"
-                    onClick={handleOpenDpjpEditor}
-                  >
-                    <SquarePen className="h-3 w-3 mr-1" />
-                    Ubah DPJP
-                  </Button>
-                )}
-              </div>
-              {renderCompactRow("Ruangan", formatVisitRoomBed(visit, sepInfo?.nama_poli).full)}
-              {renderCompactRow(
-                "Dokter DPJP",
-                <button
+      {/* Scrollable Alternating Bands (Zero Nested Cards) */}
+      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--line)]">
+        {/* 01 · Kunjungan & Layanan */}
+        <section className="bg-[var(--subtle)] px-5 py-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+              01 · Kunjungan &amp; Layanan
+            </h3>
+            <div className="flex items-center gap-2">
+              {getStatusBadge(visit.status, true)}
+              {(currentRoomId > 0 || isCasemixMode) && (
+                <Button
                   type="button"
-                  className="font-semibold text-primary hover:underline underline-offset-2 text-right"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-[5px] bg-[var(--canvas)] px-2.5 text-[11px]"
                   onClick={handleOpenDpjpEditor}
                 >
-                  {visit.doctor?.nama_lengkap || sepInfo?.nama_dpjp || "Pilih DPJP"}
-                </button>
+                  <SquarePen className="mr-1 h-3 w-3" />
+                  Ubah DPJP
+                </Button>
               )}
-              {renderCompactRow("Waktu Check-in", formatDateTimeValue(visit.check_in_time), true)}
-              {renderCompactRow(
-                "Waktu Masuk",
-                <span className="inline-flex items-center justify-end gap-1.5">
-                  <span>{formatDateTimeValue(visit.admission_time)}</span>
-                  {(visit.visit_type === "inpatient" || Boolean(visit.admission_time)) && (
-                    <button
-                      type="button"
-                      className="inline-flex items-center text-primary hover:underline text-[10px] font-sans font-semibold"
-                      onClick={handleOpenAdmissionEditor}
-                      title="Ubah waktu masuk pasien"
-                    >
-                      <SquarePen className="h-3 w-3 mr-0.5" />
-                      Ubah
-                    </button>
-                  )}
-                </span>,
-                true,
-              )}
-              {visit.discharge_time && renderCompactRow("Waktu Pulang", formatDateTimeValue(visit.discharge_time), true)}
-              {sepInfo && (
-                <>
-                  {renderCompactRow("No. SEP", sepInfo.no_sep, true)}
-                  {renderCompactRow("Poli / DPJP SEP", `${sepInfo.nama_poli || "-"} • ${sepInfo.nama_dpjp || "-"}`)}
-                </>
-              )}
-              {visit.registration?.complaint && (
-                <div className="mt-1.5 border-l-2 border-neutral-900 dark:border-white bg-white dark:bg-neutral-950 px-2.5 py-1.5 text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-muted-foreground mr-1.5">Keluhan:</span>
-                  <span className="text-foreground">{visit.registration.complaint}</span>
-                </div>
-              )}
-            </section>
-
-            <section className="space-y-1">
-              <div className="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-1.5 mb-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
-                  Riwayat Medis Penting
-                </h3>
-                {loadingAllergies && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-              </div>
-
-              {hasAllergies && (
-                <div className="flex flex-wrap gap-1 pb-1">
-                  {hasAllergyRecords &&
-                    patientAllergies.map((allergy) => (
-                      <Badge
-                        key={allergy.id}
-                        variant="outline"
-                        className={cn(
-                          "rounded-none h-5 px-1.5 text-[10px] font-medium border",
-                          allergy.criticality === "high"
-                            ? "border-red-300 bg-red-50 text-red-700"
-                            : "border-amber-300 bg-amber-50 text-amber-700"
-                        )}
-                      >
-                        {ALLERGY_CATEGORY_LABELS[allergy.category]}: {allergy.snomed_display}
-                      </Badge>
-                    ))}
-                  {!hasAllergyRecords && hasLegacyAllergies && (
-                    <Badge variant="outline" className="rounded-none h-5 px-1.5 text-[10px] border-amber-300 bg-amber-50 text-amber-800">
-                      {[modalPatient?.alergi_obat, modalPatient?.alergi_makanan, modalPatient?.alergi_lainnya].filter(Boolean).join(", ")}
-                    </Badge>
-                  )}
-                </div>
-              )}
-
-              {renderCompactRow("Penyakit Kronis", formatFieldValue(modalPatient?.penyakit_kronis))}
-              {renderCompactRow("Riwayat Operasi", formatFieldValue(modalPatient?.riwayat_operasi))}
-              {renderCompactRow("Obat Rutin", formatFieldValue(modalPatient?.obat_rutin))}
-              {renderCompactRow("Disabilitas", formatFieldValue(modalPatient?.disabilitas))}
-              {renderCompactRow("Catatan Khusus", formatFieldValue(modalPatient?.catatan_khusus))}
-            </section>
+            </div>
           </div>
-        </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+            {renderField("No. Kunjungan", visit.visit_number || "-", { mono: true })}
+            {renderField("No. Pendaftaran", visit.registration?.registration_number || "-", { mono: true })}
+            {renderField(
+              "Kategori & Penjamin",
+              `${getVisitCategoryLabel(visit)} • ${paymentLabel}${visit.room_queue?.queue_number ? ` • ${visit.room_queue.queue_number}` : ""}`
+            )}
+            {renderField("Ruangan", formatVisitRoomBed(visit, sepInfo?.nama_poli).full)}
+            {renderField(
+              "Dokter DPJP",
+              <button
+                type="button"
+                className="text-left font-semibold text-[var(--wa)] hover:underline underline-offset-2"
+                onClick={handleOpenDpjpEditor}
+              >
+                {visit.doctor?.nama_lengkap || sepInfo?.nama_dpjp || "Pilih DPJP"}
+              </button>
+            )}
+            {renderField("Waktu Check-in", formatDateTimeValue(visit.check_in_time), { mono: true })}
+            {renderField(
+              "Waktu Masuk",
+              <span className="inline-flex items-center gap-1.5">
+                <span>{formatDateTimeValue(visit.admission_time)}</span>
+                {(visit.visit_type === "inpatient" || Boolean(visit.admission_time)) && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center font-sans text-[11px] font-semibold text-[var(--wa)] hover:underline"
+                    onClick={handleOpenAdmissionEditor}
+                    title="Ubah waktu masuk pasien"
+                  >
+                    <SquarePen className="mr-0.5 h-3 w-3" />
+                    Ubah
+                  </button>
+                )}
+              </span>,
+              { mono: true }
+            )}
+            {visit.discharge_time &&
+              renderField("Waktu Pulang", formatDateTimeValue(visit.discharge_time), { mono: true })}
+            {sepInfo && renderField("No. SEP", sepInfo.no_sep, { mono: true })}
+            {sepInfo &&
+              renderField(
+                "Poli / DPJP SEP",
+                `${sepInfo.nama_poli || "-"} • ${sepInfo.nama_dpjp || "-"}`,
+                { span2: true }
+              )}
+          </div>
+
+          {visit.registration?.complaint && (
+            <div className="rounded-[5px] border border-[var(--line)] border-l-2 border-l-[var(--wa)] bg-[var(--canvas)] px-3 py-2 text-xs">
+              <span className="mr-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                Keluhan:
+              </span>
+              <span className="text-[var(--ink)]">{visit.registration.complaint}</span>
+            </div>
+          )}
+        </section>
+
+        {/* 02 · Identitas & Kontak Pasien */}
+        <section className="bg-[var(--canvas)] px-5 py-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+              02 · Identitas &amp; Kontak Pasien
+            </h3>
+            {!isCasemixMode && patientId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-[5px] px-2.5 text-[11px]"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/patients/${patientId}/edit`);
+                }}
+              >
+                <SquarePen className="mr-1 h-3 w-3" />
+                Edit Pasien
+              </Button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+            {renderField("NIK", formatFieldValue(modalPatient?.nik), { mono: true })}
+            {renderField(
+              "TTL / Usia",
+              modalPatient?.tanggal_lahir
+                ? `${formatFieldValue(modalPatient?.tempat_lahir)}, ${formatDateValue(modalPatient.tanggal_lahir)} (${calculateAge(modalPatient.tanggal_lahir)} thn)`
+                : "-",
+              { span2: true }
+            )}
+            {renderField(
+              "Gol. Darah",
+              modalPatient?.golongan_darah
+                ? `${modalPatient.golongan_darah}${modalPatient?.rhesus ? ` (${modalPatient.rhesus})` : ""}`
+                : "-"
+            )}
+            {renderField("Agama", formatFieldValue(modalPatient?.agama))}
+            {renderField("Kewarganegaraan", formatFieldValue(modalPatient?.kewarganegaraan))}
+            {renderField("Pendidikan", formatFieldValue(modalPatient?.pendidikan_terakhir))}
+            {renderField("Pekerjaan", formatFieldValue(modalPatient?.pekerjaan))}
+            {renderField(
+              "Suku / Bahasa",
+              `${formatFieldValue(modalPatient?.suku)} / ${formatFieldValue(modalPatient?.bahasa)}`
+            )}
+            {renderField("No. HP", formatFieldValue(modalPatient?.no_hp), { mono: true })}
+            {renderField("Telepon Rumah", formatFieldValue(modalPatient?.no_telepon), { mono: true })}
+            {renderField("Email", formatFieldValue(modalPatient?.email))}
+            {modalPatient?.no_hp_alternatif &&
+              renderField("HP Alternatif", formatFieldValue(modalPatient?.no_hp_alternatif), { mono: true })}
+          </div>
+        </section>
+
+        {/* 03 · Alamat */}
+        <section className="bg-[var(--subtle)] px-5 py-4 space-y-3">
+          <h3 className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+            03 · Alamat
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {renderField("Alamat KTP", alamatKtpText.replace(/\n+/g, ", "))}
+            {renderField("Alamat Domisili", alamatDomisiliText.replace(/\n+/g, ", "))}
+          </div>
+        </section>
+
+        {/* 04 · Penanggung Jawab & Jaminan */}
+        <section className="bg-[var(--canvas)] px-5 py-4 space-y-3">
+          <h3 className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+            04 · Penanggung Jawab &amp; Jaminan
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+            {renderField("Nama PJ", formatFieldValue(modalPatient?.nama_penanggung_jawab))}
+            {renderField("Hubungan", formatFieldValue(modalPatient?.hubungan_penanggung_jawab))}
+            {renderField("NIK PJ", formatFieldValue(modalPatient?.nik_penanggung_jawab), { mono: true })}
+            {renderField("Telepon PJ", formatFieldValue(modalPatient?.telepon_penanggung_jawab), { mono: true })}
+            {renderField("Jenis Jaminan", formatFieldValue(modalPatient?.jenis_jaminan))}
+            {renderField(
+              "No. BPJS",
+              formatFieldValue(modalPatient?.no_bpjs || visit.registration?.bpjs_number),
+              { mono: true }
+            )}
+            {renderField(
+              "Kelas / Faskes 1",
+              `${formatFieldValue(modalPatient?.kelas_bpjs)} / ${formatFieldValue(modalPatient?.faskes_tingkat_1)}`
+            )}
+            {renderField(
+              "Asuransi / Polis",
+              `${formatFieldValue(modalPatient?.nama_asuransi || visit.registration?.insurance_name)} / ${formatFieldValue(modalPatient?.no_polis_asuransi)}`
+            )}
+          </div>
+        </section>
+
+        {/* 05 · Riwayat Medis Penting */}
+        <section className="bg-[var(--subtle)] px-5 py-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <h3 className="border-l-2 border-[var(--wa)] pl-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+              05 · Riwayat Medis Penting
+            </h3>
+            {loadingAllergies && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--wa)]" />}
+          </div>
+
+          {hasAllergies && (
+            <div className="flex flex-wrap gap-1.5">
+              {hasAllergyRecords &&
+                patientAllergies.map((allergy) => (
+                  <Badge
+                    key={allergy.id}
+                    variant="outline"
+                    className={cn(
+                      "h-5 rounded-[4px] border px-2 text-[10px] font-semibold",
+                      allergy.criticality === "high"
+                        ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-amber-200 bg-amber-50 text-amber-700"
+                    )}
+                  >
+                    {ALLERGY_CATEGORY_LABELS[allergy.category]}: {allergy.snomed_display}
+                  </Badge>
+                ))}
+              {!hasAllergyRecords && hasLegacyAllergies && (
+                <Badge
+                  variant="outline"
+                  className="h-5 rounded-[4px] border-amber-200 bg-amber-50 px-2 text-[10px] font-semibold text-amber-800"
+                >
+                  {[modalPatient?.alergi_obat, modalPatient?.alergi_makanan, modalPatient?.alergi_lainnya]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Badge>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+            {renderField("Penyakit Kronis", formatFieldValue(modalPatient?.penyakit_kronis))}
+            {renderField("Riwayat Operasi", formatFieldValue(modalPatient?.riwayat_operasi))}
+            {renderField("Obat Rutin", formatFieldValue(modalPatient?.obat_rutin))}
+            {renderField("Disabilitas", formatFieldValue(modalPatient?.disabilitas))}
+            {renderField("Catatan Khusus", formatFieldValue(modalPatient?.catatan_khusus), { span2: true })}
+          </div>
+        </section>
       </div>
 
-      {/* Pinned Footer */}
-      <div className="shrink-0 flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
-        <div className="text-[11.5px] font-mono text-[var(--ink-3)]">
+      {/* Sticky Footer */}
+      <div className="shrink-0 flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+        <div className="font-mono text-[11px] text-[var(--ink-3)]">
           No. RM: {modalPatient?.no_rm || "-"}
         </div>
         <Button
           type="button"
+          variant="outline"
           size="sm"
-          className="px-4"
+          className="h-8 rounded-[5px] px-4 text-xs"
           onClick={() => setPatientDetailOpen(false)}
         >
           Tutup
@@ -769,27 +770,30 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
 
   const modalsBlock = (
     <>
-      <Dialog open={patientDetailOpen} onOpenChange={setPatientDetailOpen}>
-        <DialogContent className="w-[95vw] max-w-6xl max-h-[90vh] overflow-hidden p-0 flex flex-col gap-0">
-          <DialogHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pb-3.5">
-            <div className="flex items-center gap-3 pr-8">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 text-xs font-bold">
+      <Sheet open={patientDetailOpen} onOpenChange={setPatientDetailOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-[700px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
+        >
+          <SheetHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-xs font-bold text-[var(--wa)]">
                 {getInitials(modalPatient?.nama_lengkap)}
               </div>
-              <div className="min-w-0 text-left">
-                <DialogTitle className="text-[14px] font-bold tracking-[-0.015em] text-[var(--ink)] truncate">
+              <div className="min-w-0">
+                <SheetTitle className="truncate text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
                   {formattedModalName}
-                </DialogTitle>
-                <p className="text-[11.5px] font-mono text-[var(--ink-3)]">
-                  No. RM: {modalPatient?.no_rm || "-"} • {modalGenderLabel}
+                </SheetTitle>
+                <SheetDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                  No. RM {modalPatient?.no_rm || "-"} • {modalGenderLabel}
                   {modalAgeLabel ? ` • ${modalAgeLabel}` : ""}
-                </p>
+                </SheetDescription>
               </div>
             </div>
-          </DialogHeader>
+          </SheetHeader>
           {patientDetailContent}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       <EditDoctorDialog
         open={editDoctorOpen}
@@ -804,74 +808,93 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
 
       {/* Edit Waktu Masuk Modal */}
       <Dialog open={editAdmissionOpen} onOpenChange={setEditAdmissionOpen}>
-        <DialogContent className="max-w-sm rounded-none">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold">Ubah Waktu Masuk Pasien</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
-              <Input
-                type="datetime-local"
-                value={admissionInput}
-                onChange={(e) => setAdmissionInput(e.target.value)}
-                className="h-9 rounded-none text-xs"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Digunakan sebagai acuan tanggal masuk rawat inap pada kunjungan ini.
-              </p>
+        <DialogContent className="sm:max-w-[420px] p-0 gap-0 overflow-hidden">
+          <DialogHeader className="!m-0 flex-row items-center gap-2.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+              <Clock className="h-4 w-4" />
             </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                Ubah Waktu Masuk
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
+                Acuan tanggal masuk rawat inap kunjungan ini
+              </DialogDescription>
+            </div>
+          </DialogHeader>
+          <div className="space-y-2 bg-[var(--subtle)] px-5 py-4">
+            <Label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+              Tanggal &amp; Jam Masuk
+            </Label>
+            <Input
+              type="datetime-local"
+              value={admissionInput}
+              onChange={(e) => setAdmissionInput(e.target.value)}
+              className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+            />
           </div>
-          <DialogFooter className="gap-2">
+          <DialogFooter className="!m-0 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setEditAdmissionOpen(false)}
-              className="h-8 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             >
               Batal
             </Button>
             <Button
               type="button"
+              variant="brand"
               size="sm"
               onClick={handleSaveAdmissionTime}
               disabled={savingAdmission}
-              className="h-8 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             >
-              {savingAdmission ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+              {savingAdmission ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               Simpan
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={icareOpen} onOpenChange={setIcareOpen}>
-        <DialogContent className="max-w-[90vw] w-[90vw] h-[85vh] p-0 gap-0 rounded-none">
-          <DialogHeader className="px-4 py-3 border-b flex-shrink-0">
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4 w-4" />
-              BPJS I-Care — {modalPatient?.nama_lengkap || "-"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-hidden">
+      <Sheet open={icareOpen} onOpenChange={setIcareOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:w-[90vw] sm:max-w-[1140px] p-0 gap-0 flex flex-col border-l border-[var(--line)] bg-[var(--subtle)]"
+        >
+          <SheetHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5 pr-12 text-left space-y-0">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--wa)]/15 bg-[var(--wa-tint)] text-[var(--wa)]">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+                  BPJS I-Care
+                </SheetTitle>
+                <SheetDescription className="mt-0.5 truncate font-mono text-[11px] text-[var(--ink-3)]">
+                  {modalPatient?.nama_lengkap || "-"} • No. RM {modalPatient?.no_rm || "-"}
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
+          <div className="flex-1 overflow-hidden bg-[var(--canvas)]">
             {icareUrl ? (
               <iframe
                 src={icareUrl}
-                className="w-full h-full border-0"
-                style={{ minHeight: "calc(85vh - 60px)" }}
+                className="h-full w-full border-0"
                 title="BPJS I-Care"
                 sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin mr-2" />
+              <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--ink-3)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--wa)]" />
                 Memuat I-Care...
               </div>
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </>
   );
 
@@ -882,7 +905,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
           {hasAllergies && (
             <Badge
               variant="destructive"
-              className="h-8 w-8 justify-center rounded-none p-0 animate-allergy-blink"
+              className="h-8 w-8 justify-center rounded-[5px] p-0 animate-allergy-blink"
               title="Pasien memiliki riwayat alergi"
               aria-label="Pasien memiliki riwayat alergi"
             >
@@ -894,7 +917,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
               type="button"
               variant="outline"
               size="icon"
-              className="h-8 w-8 rounded-none"
+              className="h-8 w-8 rounded-[5px]"
               onClick={handleICareOpen}
               disabled={icareLoading}
               title="BPJS I-Care"
@@ -907,7 +930,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
             type="button"
             variant="outline"
             size="icon"
-            className="h-8 w-8 rounded-none"
+            className="h-8 w-8 rounded-[5px]"
             onClick={() => setPatientDetailOpen(true)}
             title="Detail Pasien"
             aria-label="Detail Pasien"
@@ -1076,102 +1099,7 @@ export function PatientInfo({ visit, onVisitRefresh, variant = "default" }: Pati
           </div>
         </div>
       </div>
-      <Dialog open={patientDetailOpen} onOpenChange={setPatientDetailOpen}>
-        <DialogContent className="h-[88vh] max-h-[88vh] max-w-6xl overflow-hidden rounded-none p-0">
-          <DialogHeader className="border-b px-5 py-4">
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                {getInitials(modalPatient?.nama_lengkap)}
-              </div>
-              Detail Pasien dan Kunjungan
-            </DialogTitle>
-          </DialogHeader>
-          {patientDetailContent}
-        </DialogContent>
-      </Dialog>
-
-      <EditDoctorDialog
-        open={editDoctorOpen}
-        onOpenChange={setEditDoctorOpen}
-        visitId={visit.id}
-        roomId={currentRoomId}
-        currentDoctorId={currentDoctorId}
-        onSuccess={() => {
-          onVisitRefresh?.();
-        }}
-      />
-
-      {/* Edit Waktu Masuk Modal */}
-      <Dialog open={editAdmissionOpen} onOpenChange={setEditAdmissionOpen}>
-        <DialogContent className="max-w-sm rounded-none">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold">Ubah Waktu Masuk Pasien</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Tanggal &amp; Jam Masuk</Label>
-              <Input
-                type="datetime-local"
-                value={admissionInput}
-                onChange={(e) => setAdmissionInput(e.target.value)}
-                className="h-9 rounded-none text-xs"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Digunakan sebagai acuan tanggal masuk rawat inap pada kunjungan ini.
-              </p>
-            </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setEditAdmissionOpen(false)}
-              className="h-8 rounded-none text-xs"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSaveAdmissionTime}
-              disabled={savingAdmission}
-              className="h-8 rounded-none text-xs"
-            >
-              {savingAdmission ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
-              Simpan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* I-Care Modal */}
-      <Dialog open={icareOpen} onOpenChange={setIcareOpen}>
-        <DialogContent className="max-w-[90vw] w-[90vw] h-[85vh] p-0 gap-0">
-          <DialogHeader className="px-4 py-3 border-b flex-shrink-0">
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4 w-4" />
-              BPJS I-Care — {modalPatient?.nama_lengkap || "-"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-hidden">
-            {icareUrl ? (
-              <iframe
-                src={icareUrl}
-                className="w-full h-full border-0"
-                style={{ minHeight: "calc(85vh - 60px)" }}
-                title="BPJS I-Care"
-                sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-              />
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin mr-2" />
-                Memuat I-Care...
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      {modalsBlock}
     </div>
   );
 }

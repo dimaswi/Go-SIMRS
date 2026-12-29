@@ -155,7 +155,7 @@ export default function CounterEdit() {
               size="sm"
               onClick={handleDelete}
               disabled={deleting}
-              className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              className="h-8 rounded-[5px] px-3 text-xs font-semibold gap-1.5"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Hapus
@@ -163,29 +163,34 @@ export default function CounterEdit() {
           ) : undefined
         }
       />
-      <PageContent noPadding className="flex-none">
+      <PageContent noPadding className="flex-none min-w-0">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
             <fieldset
               disabled={submitting}
               className="divide-y divide-[var(--line)]"
             >
-              <section className="p-4 sm:p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Data Loket
+              <section className="bg-[var(--canvas)] p-5 space-y-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Informasi Loket
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Perbarui nama, lokasi, urutan tampilan, dan deskripsi loket antrean.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                   <FormField
                     control={form.control}
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">
                           Nama Loket <span className="text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="Loket Pendaftaran" {...field} />
+                          <Input placeholder="Loket Pendaftaran" className="h-8 rounded-[5px] text-xs" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -197,9 +202,9 @@ export default function CounterEdit() {
                     name="location"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Lokasi</FormLabel>
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Lokasi</FormLabel>
                         <FormControl>
-                          <Input placeholder="Lantai 1" {...field} />
+                          <Input placeholder="Lantai 1" className="h-8 rounded-[5px] text-xs" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -211,12 +216,12 @@ export default function CounterEdit() {
                     name="display_order"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Urutan Tampilan</FormLabel>
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Urutan Tampilan</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             placeholder="1"
-                            className="font-mono"
+                            className="h-8 rounded-[5px] font-mono text-xs"
                             {...field}
                             onChange={(e) =>
                               field.onChange(e.target.value === "" ? 0 : parseInt(e.target.value) || 0)
@@ -234,23 +239,34 @@ export default function CounterEdit() {
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-[11px] font-medium text-muted-foreground">Deskripsi</FormLabel>
+                      <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Deskripsi</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Deskripsi loket (opsional)" rows={2} {...field} />
+                        <Textarea placeholder="Deskripsi loket (opsional)" rows={2} className="rounded-[5px] text-xs" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+              </section>
+
+              <section className="bg-[var(--subtle)] p-5 space-y-3">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Status Operasional
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Aktif atau nonaktifkan loket pada layar pemanggilan antrean.
+                  </p>
+                </div>
 
                 <FormField
                   control={form.control}
                   name="is_active"
                   render={({ field }) => (
-                    <FormItem className="border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 flex items-center justify-between space-y-0">
+                    <FormItem className="flex items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-xs font-medium cursor-pointer">Status Aktif</FormLabel>
-                        <p className="text-[11px] text-muted-foreground">
+                        <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Status Aktif</FormLabel>
+                        <p className="text-[11px] text-[var(--ink-3)]">
                           Aktifkan jika loket dapat digunakan pada antrean
                         </p>
                       </div>
@@ -263,20 +279,21 @@ export default function CounterEdit() {
               </section>
             </fieldset>
 
-            <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => navigate("/counters")}
                 disabled={submitting}
-                className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+                className="h-8 rounded-[5px] px-4 text-xs font-medium"
               >
                 Batal
               </Button>
               <Button
                 type="submit"
+                variant="brand"
                 disabled={submitting}
-                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+                className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
               >
                 {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 {submitting ? "Menyimpan..." : "Simpan Perubahan"}

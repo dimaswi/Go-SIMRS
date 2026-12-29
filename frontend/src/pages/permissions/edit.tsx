@@ -1,8 +1,7 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { PageContent, PageHeader, PageShell } from "@/components/layout/page-shell";
-import { SectionPanel } from "@/components/layout/section-panel";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -31,7 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { permissionsApi } from "@/lib/api";
 import { setPageTitle } from "@/lib/page-title";
 import { cn } from "@/lib/utils";
-import { Check, ChevronsUpDown, FileText, Loader2, Lock, Package, Tag } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Lock, Save } from "lucide-react";
 
 const moduleOptions = [
   "User Management",
@@ -52,11 +51,11 @@ const categoryOptions = [
 ];
 
 const actionOptions = [
-  { id: 'view', label: 'View', description: 'Melihat atau membaca data.' },
-  { id: 'create', label: 'Create', description: 'Membuat data baru.' },
-  { id: 'update', label: 'Update', description: 'Mengubah data yang ada.' },
-  { id: 'delete', label: 'Delete', description: 'Menghapus data.' },
-  { id: 'assign', label: 'Assign', description: 'Memberikan atau mengaitkan akses.' },
+  { id: "view", label: "View", description: "Melihat atau membaca data." },
+  { id: "create", label: "Create", description: "Membuat data baru." },
+  { id: "update", label: "Update", description: "Mengubah data yang ada." },
+  { id: "delete", label: "Delete", description: "Menghapus data." },
+  { id: "assign", label: "Assign", description: "Memberikan atau mengaitkan akses." },
 ];
 
 function generatePermissionName(module: string, action: string) {
@@ -98,7 +97,10 @@ export default function PermissionEdit() {
 
   useEffect(() => {
     if (formData.module && formData.action) {
-      setFormData((current) => ({ ...current, name: generatePermissionName(current.module, current.action) }));
+      setFormData((current) => ({
+        ...current,
+        name: generatePermissionName(current.module, current.action),
+      }));
     }
   }, [formData.module, formData.action]);
 
@@ -107,8 +109,8 @@ export default function PermissionEdit() {
       setFetching(true);
       const response = await permissionsApi.getById(Number(id));
       const permission = response.data.data;
-      const actions = JSON.parse(permission.actions || '[]');
-      const firstAction = actions.length > 0 ? actions[0] : '';
+      const actions = JSON.parse(permission.actions || "[]");
+      const firstAction = actions.length > 0 ? actions[0] : "";
 
       setFormData({
         name: permission.name || "",
@@ -121,7 +123,7 @@ export default function PermissionEdit() {
       toast({
         variant: "destructive",
         title: "Error!",
-        description: error.response?.data?.error || "Failed to load permission.",
+        description: error.response?.data?.error || "Gagal memuat data permission.",
       });
       navigate("/permissions");
     } finally {
@@ -143,31 +145,26 @@ export default function PermissionEdit() {
       await permissionsApi.update(Number(id), submitData);
       toast({
         variant: "success",
-        title: "Success!",
-        description: "Permission updated successfully.",
+        title: "Berhasil!",
+        description: "Permission berhasil diperbarui.",
       });
       setTimeout(() => navigate("/permissions"), 500);
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error!",
-        description: error.response?.data?.error || "Failed to update permission.",
+        description: error.response?.data?.error || "Gagal memperbarui permission.",
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const selectedAction = useMemo(
-    () => actionOptions.find((action) => action.id === formData.action),
-    [formData.action]
-  );
-  const previewName = generatePermissionName(formData.module, formData.action);
-
   if (fetching) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex h-full items-center justify-center gap-2 py-16 text-xs text-[var(--ink-3)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--wa)]" />
+        Memuat data permission...
       </div>
     );
   }
@@ -176,37 +173,51 @@ export default function PermissionEdit() {
     <PageShell>
       <PageHeader
         title="Edit Permission"
-        description="Perbarui konteks, aksi, dan nama permission tanpa memutus pola penamaan yang sudah dipakai modul akses."
+        description={formData.name ? `Perbarui pengaturan permission ${formData.name}.` : "Perbarui modul, kategori, dan aksi permission."}
         icon={Lock}
         onBack={() => navigate("/permissions")}
       />
 
-      <PageContent noPadding>
+      <PageContent noPadding className="flex-none min-w-0">
         <form onSubmit={handleSubmit}>
-          <div className="p-4 sm:p-5 space-y-6">
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
-            <SectionPanel
-              icon={Package}
-              title="Konteks Permission"
-              description="Pastikan modul, kategori, dan aksi masih sesuai dengan perilaku akses yang diwakili permission ini."
-              contentClassName="space-y-5"
-            >
-              <div className="grid gap-5 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Module</Label>
+          <div className="divide-y divide-[var(--line)]">
+            {/* Band 1: Konteks Permission */}
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Konteks Permission
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Pastikan modul, kategori, dan aksi sesuai dengan cakupan akses permission ini.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label>Module *</Label>
                   <Popover open={openModule} onOpenChange={setOpenModule}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" role="combobox" aria-expanded={openModule} className="w-full justify-between">
-                        {formData.module || "Pilih atau ketik module..."}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openModule}
+                        className="h-8 w-full justify-between rounded-[5px] bg-[var(--canvas)] text-xs font-normal"
+                      >
+                        <span className="truncate">
+                          {formData.module || "Pilih atau ketik module..."}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[320px] p-0">
+                    <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[260px] p-0">
                       <Command>
                         <CommandInput
                           placeholder="Cari atau ketik module baru..."
                           value={formData.module}
-                          onValueChange={(value) => setFormData((current) => ({ ...current, module: value }))}
+                          onValueChange={(value) =>
+                            setFormData((current) => ({ ...current, module: value }))
+                          }
                         />
                         <CommandList>
                           <CommandEmpty>Tidak ada module ditemukan.</CommandEmpty>
@@ -220,7 +231,12 @@ export default function PermissionEdit() {
                                   setOpenModule(false);
                                 }}
                               >
-                                <Check className={cn("mr-2 h-4 w-4", formData.module === module ? "opacity-100" : "opacity-0")} />
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-3.5 w-3.5",
+                                    formData.module === module ? "opacity-100" : "opacity-0",
+                                  )}
+                                />
                                 {module}
                               </CommandItem>
                             ))}
@@ -231,21 +247,31 @@ export default function PermissionEdit() {
                   </Popover>
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Category</Label>
+                <div className="space-y-1.5">
+                  <Label>Category</Label>
                   <Popover open={openCategory} onOpenChange={setOpenCategory}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" role="combobox" aria-expanded={openCategory} className="w-full justify-between">
-                        {formData.category || "Pilih atau ketik category..."}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openCategory}
+                        className="h-8 w-full justify-between rounded-[5px] bg-[var(--canvas)] text-xs font-normal"
+                      >
+                        <span className="truncate">
+                          {formData.category || "Pilih atau ketik category..."}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[320px] p-0">
+                    <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[260px] p-0">
                       <Command>
                         <CommandInput
                           placeholder="Cari atau ketik category baru..."
                           value={formData.category}
-                          onValueChange={(value) => setFormData((current) => ({ ...current, category: value }))}
+                          onValueChange={(value) =>
+                            setFormData((current) => ({ ...current, category: value }))
+                          }
                         />
                         <CommandList>
                           <CommandEmpty>Tidak ada category ditemukan.</CommandEmpty>
@@ -255,11 +281,19 @@ export default function PermissionEdit() {
                                 key={category}
                                 value={category}
                                 onSelect={(currentValue) => {
-                                  setFormData((current) => ({ ...current, category: currentValue }));
+                                  setFormData((current) => ({
+                                    ...current,
+                                    category: currentValue,
+                                  }));
                                   setOpenCategory(false);
                                 }}
                               >
-                                <Check className={cn("mr-2 h-4 w-4", formData.category === category ? "opacity-100" : "opacity-0")} />
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-3.5 w-3.5",
+                                    formData.category === category ? "opacity-100" : "opacity-0",
+                                  )}
+                                />
                                 {category}
                               </CommandItem>
                             ))}
@@ -269,99 +303,94 @@ export default function PermissionEdit() {
                     </PopoverContent>
                   </Popover>
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Action</Label>
-                <Select value={formData.action} onValueChange={(value) => setFormData((current) => ({ ...current, action: value }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih action" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {actionOptions.map((action) => (
-                      <SelectItem key={action.id} value={action.id}>
-                        <div className="flex flex-col">
-                          <div className="font-medium text-left">{action.label}</div>
-                          <div className="text-xs text-muted-foreground">{action.description}</div>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </SectionPanel>
-
-            <SectionPanel
-              icon={FileText}
-              title="Identitas Dan Preview"
-              description="Preview membantu memastikan nama permission tetap selaras dengan kombinasi modul dan aksi yang sedang dipilih."
-              contentClassName="space-y-5"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="name" className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                  Nama Permission
-                </Label>
-                <Input
-                  id="name"
-                  required
-                  placeholder="Contoh: users.view"
-                  value={formData.name}
-                  onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description" className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                  Deskripsi
-                </Label>
-                <Textarea
-                  id="description"
-                  placeholder="Deskripsikan apa yang diizinkan oleh permission ini..."
-                  value={formData.description}
-                  onChange={(event) => setFormData((current) => ({ ...current, description: event.target.value }))}
-                  className="min-h-[140px]"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="border border-border/70 bg-muted/20 px-4 py-3 sm:col-span-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Preview Nama Otomatis</div>
-                  <p className="mt-2 font-mono text-sm font-medium text-foreground">{previewName || "Menunggu module dan action dipilih"}</p>
-                </div>
-                <div className="border border-border/70 bg-background px-4 py-3">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    <Tag className="h-3.5 w-3.5" /> Category
-                  </div>
-                  <p className="mt-2 text-sm font-medium text-foreground">{formData.category || "Belum dipilih"}</p>
-                </div>
-                <div className="border border-border/70 bg-background px-4 py-3">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    <Lock className="h-3.5 w-3.5" /> Action
-                  </div>
-                  <p className="mt-2 text-sm font-medium text-foreground">{selectedAction?.label || "Belum dipilih"}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{selectedAction?.description || 'Pilih aksi utama yang diizinkan oleh permission ini.'}</p>
+                <div className="space-y-1.5">
+                  <Label>Action *</Label>
+                  <Select
+                    value={formData.action}
+                    onValueChange={(value) =>
+                      setFormData((current) => ({ ...current, action: value }))
+                    }
+                  >
+                    <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
+                      <SelectValue placeholder="Pilih action..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {actionOptions.map((action) => (
+                        <SelectItem key={action.id} value={action.id} className="text-xs">
+                          {action.label} — {action.description}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            </SectionPanel>
-          </div>
+            </section>
+
+            {/* Band 2: Identitas & Deskripsi */}
+            <section className="bg-[var(--subtle)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Identitas &amp; Deskripsi
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Nama permission terisi otomatis namun tetap dapat disesuaikan bila diperlukan.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
+                <div className="space-y-1.5 md:col-span-4">
+                  <Label htmlFor="name">Nama Permission *</Label>
+                  <Input
+                    id="name"
+                    required
+                    placeholder="Contoh: users.view"
+                    value={formData.name}
+                    onChange={(event) =>
+                      setFormData((current) => ({ ...current, name: event.target.value }))
+                    }
+                    className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5 md:col-span-8">
+                  <Label htmlFor="description">Deskripsi</Label>
+                  <Textarea
+                    id="description"
+                    rows={3}
+                    placeholder="Jelaskan hak akses yang diberikan oleh permission ini..."
+                    value={formData.description}
+                    onChange={(event) =>
+                      setFormData((current) => ({ ...current, description: event.target.value }))
+                    }
+                    className="rounded-[5px] bg-[var(--canvas)] text-xs"
+                  />
+                </div>
+              </div>
+            </section>
           </div>
 
-          <div className="px-4 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
             <Button
               type="button"
               variant="outline"
               onClick={() => navigate("/permissions")}
-              className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+              className="h-8 rounded-[5px] px-3.5 text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
+              variant="brand"
               disabled={loading}
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
+              className="h-8 rounded-[5px] px-4 text-xs gap-1.5"
             >
-              {loading ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-              Update Permission
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Simpan Perubahan
             </Button>
           </div>
         </form>

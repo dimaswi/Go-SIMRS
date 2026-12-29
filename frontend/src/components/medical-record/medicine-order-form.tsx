@@ -1463,7 +1463,7 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
               <div>
                 <fieldset
                   disabled={readOnly}
-                  className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800 [&_input]:h-9 [&_[role=combobox]]:h-9 [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none [&_input]:text-xs [&_[role=combobox]]:text-xs"
+                  className="min-w-0 w-full divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800 [&_input]:h-9 [&_[role=combobox]]:h-9 [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none [&_input]:text-xs [&_[role=combobox]]:text-xs"
                 >
                   {/* Detail Resep — 1 Baris di Atas */}
                   <section className="px-4 py-3 bg-neutral-50/40 dark:bg-neutral-900/20">
@@ -2240,10 +2240,10 @@ export function MedicineOrderForm({ visitId, sourceServiceType, readOnly = false
                     </div>
 
                     <div className="border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
-                      <table className="w-full text-xs min-w-[1080px]">
+                      <table className="w-full text-xs min-w-[920px]">
                         <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
                           <tr>
-                            <th className="h-9 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground w-[420px] min-w-[380px]">Obat</th>
+                            <th className="h-9 px-2.5 text-left font-bold uppercase tracking-wider text-muted-foreground w-[320px] min-w-[260px]">Obat</th>
                             <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground w-[80px]">Jumlah</th>
                             <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[140px]">Signa 1</th>
                             <th className="h-9 px-2 text-left font-bold uppercase tracking-wider text-muted-foreground min-w-[145px]">Signa 2</th>

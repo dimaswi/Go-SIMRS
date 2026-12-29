@@ -569,25 +569,23 @@ export default function RujukanMonitoringPage() {
         id: "peserta",
         header: "Peserta",
         cell: ({ row }) => (
-          <div className="text-xs">
-            <div className="font-medium">{row.original.nama_peserta || "-"}</div>
-            <div className="font-mono text-muted-foreground">{row.original.no_kartu || "-"}</div>
-          </div>
+          <span className="text-xs font-medium truncate block max-w-[200px]" title={row.original.nama_peserta || "-"}>
+            {row.original.nama_peserta || "-"}
+          </span>
         ),
       },
       {
         accessorKey: "tgl_rujukan",
         header: "Tgl Rujukan",
-        cell: ({ row }) => <span className="text-xs">{row.original.tgl_rujukan || "-"}</span>,
+        cell: ({ row }) => <span className="font-mono text-xs whitespace-nowrap">{row.original.tgl_rujukan || "-"}</span>,
       },
       {
         id: "ppk",
         header: "Faskes Tujuan",
         cell: ({ row }) => (
-          <div className="text-xs max-w-[200px]">
-            <div className="font-medium truncate">{row.original.nama_ppk_dirujuk || "-"}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{row.original.ppk_dirujuk || "-"}</div>
-          </div>
+          <span className="text-xs font-medium truncate block max-w-[220px]" title={row.original.nama_ppk_dirujuk || "-"}>
+            {row.original.nama_ppk_dirujuk || "-"}
+          </span>
         ),
       },
       {
@@ -719,25 +717,23 @@ export default function RujukanMonitoringPage() {
         id: "peserta",
         header: "Peserta",
         cell: ({ row }) => (
-          <div className="text-xs">
-            <div className="font-medium">{row.original.nama || "-"}</div>
-            <div className="font-mono text-muted-foreground">{row.original.noKartu || "-"}</div>
-          </div>
+          <span className="text-xs font-medium truncate block max-w-[200px]" title={row.original.nama || "-"}>
+            {row.original.nama || "-"}
+          </span>
         ),
       },
       {
         accessorKey: "tglRujukan",
         header: "Tgl Rujukan",
-        cell: ({ row }) => <span className="text-xs">{row.original.tglRujukan || "-"}</span>,
+        cell: ({ row }) => <span className="font-mono text-xs whitespace-nowrap">{row.original.tglRujukan || "-"}</span>,
       },
       {
         id: "ppk",
-        header: "PPK Dirujuk",
+        header: "Faskes Tujuan",
         cell: ({ row }) => (
-          <div className="text-xs">
-            <div className="font-medium">{row.original.namaPpkDirujuk || "-"}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{row.original.ppkDirujuk || "-"}</div>
-          </div>
+          <span className="text-xs font-medium truncate block max-w-[220px]" title={row.original.namaPpkDirujuk || "-"}>
+            {row.original.namaPpkDirujuk || "-"}
+          </span>
         ),
       },
       {

@@ -235,9 +235,10 @@ export default function NutritionInvoiceEdit() {
             <Button
               type="submit"
               form="nutrition-invoice-edit-form"
+              variant="brand"
               size="sm"
               disabled={loading}
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-3 text-xs font-semibold gap-1.5 shadow-none"
+              className="h-8 rounded-[5px] px-3.5 text-xs font-semibold gap-1.5"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Simpan Perubahan

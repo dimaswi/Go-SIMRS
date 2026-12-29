@@ -97,7 +97,16 @@ const EDIT_TAB_IDS = new Set([
   "surgery-edit",
 ]);
 
-const NO_BUTTON_TAB_IDS = new Set(["procedure", "bhp-usage", "cppt", "nursing-care", "unit-transfer", "patient-discharge"]);
+const NO_BUTTON_TAB_IDS = new Set([
+  "procedure",
+  "bhp-usage",
+  "cppt",
+  "nursing-care",
+  "unit-transfer",
+  "patient-discharge",
+  "medicine-return",
+  "apotek-online",
+]);
 const ADMIN_TAB_IDS = new Set(["surat", "followup-letters", "disposition", "medicine-timesheet", "discharge-planning"]);
 const INLINE_PRIMARY_ACTION_REGEX = /(simpan|save|perbarui|update|kirim|send|selesaikan|submit)/i;
 const FOOTER_ACTION_EVENT = "medical-record-footer-action";
@@ -1232,30 +1241,29 @@ export default function VisitShow() {
       </Card>
     );
     const renderPharmacyLockMessage = () => (
-      <Card className="mx-auto max-w-2xl border-dashed p-8">
-        <div className="space-y-3 text-center">
-          <p className="text-base font-semibold">Telaah Awal Harus Diselesaikan</p>
-          <p className="text-sm text-muted-foreground">
-            Tab farmasi lain masih dikunci. Silakan selesaikan Telaah Awal terlebih dahulu.
-          </p>
-          <div className="pt-2">
-            <Button
-              type="button"
-              size="sm"
-              className="rounded-none"
-              onClick={() => {
-                window.dispatchEvent(
-                  new CustomEvent(PHARMACY_REVIEW_REQUEST_EVENT, {
-                    detail: { mode: "initial" },
-                  }),
-                );
-              }}
-            >
-              Buka Telaah Awal
-            </Button>
-          </div>
+      <div className="mx-auto max-w-lg py-12 text-center space-y-3">
+        <p className="text-sm font-bold text-[var(--ink)]">Telaah Awal Belum Diselesaikan</p>
+        <p className="text-xs text-[var(--ink-3)]">
+          Tab farmasi lain masih dikunci sampai checklist Telaah Awal resep selesai disimpan.
+        </p>
+        <div className="pt-1">
+          <Button
+            type="button"
+            variant="brand"
+            size="sm"
+            className="h-8 rounded-[5px] px-4 text-xs"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent(PHARMACY_REVIEW_REQUEST_EVENT, {
+                  detail: { mode: "initial" },
+                }),
+              );
+            }}
+          >
+            Buka Telaah Awal
+          </Button>
         </div>
-      </Card>
+      </div>
     );
 
     if (visitIsPharmacy && tab !== "prescription-review" && lockedPharmacyTabIds.includes(tab)) {
@@ -2345,7 +2353,7 @@ export default function VisitShow() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-none text-xs"
+                      className="h-8 rounded-[5px] px-3.5 text-xs font-medium"
                       onClick={handleCancelActiveTabFromFooter}
                     >
                       <X className="mr-1.5 h-3.5 w-3.5" />
@@ -2354,8 +2362,9 @@ export default function VisitShow() {
                   )}
                   {!isNoButtonTab && !isFooterActionHiddenTab && !isAdministrativeTab && (
                     <Button
+                      variant="brand"
                       size="sm"
-                      className="h-8 rounded-none px-4 text-xs font-semibold"
+                      className="h-8 rounded-[5px] px-4 text-xs font-semibold"
                       onClick={handleSaveActiveTabFromFooter}
                     >
                       <Save className="mr-1.5 h-3.5 w-3.5" />
@@ -2366,7 +2375,7 @@ export default function VisitShow() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-none text-xs"
+                      className="h-8 rounded-[5px] px-3.5 text-xs font-medium"
                       onClick={() => {
                         const footerActionEvent = new CustomEvent<{
                           tabId: string;

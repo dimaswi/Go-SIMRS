@@ -101,9 +101,10 @@ export default function NutritionIngredientEdit() {
           <Button
             type="submit"
             form="nutrition-ingredient-edit-form"
+            variant="brand"
             size="sm"
             disabled={loading}
-            className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200"
+            className="h-8 rounded-[5px] px-3.5 text-xs font-semibold gap-1.5"
           >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Simpan Perubahan
@@ -112,59 +113,64 @@ export default function NutritionIngredientEdit() {
       />
 
       <PageContent noPadding className="flex-none min-w-0">
-        <form id="nutrition-ingredient-edit-form" onSubmit={handleSubmit} className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Informasi Bahan Baku
+        <form id="nutrition-ingredient-edit-form" onSubmit={handleSubmit} className="divide-y divide-[var(--line)]">
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Informasi Bahan Baku
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Perbarui nama bahan, kategori, satuan default, dan takaran per porsi.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               <div className="space-y-1.5">
-                <Label htmlFor="code" className="text-xs font-medium">Kode Bahan</Label>
+                <Label htmlFor="code" className="text-[11px] font-medium text-[var(--ink-2)]">Kode Bahan</Label>
                 <Input
                   id="code"
                   value={formData.code}
                   disabled
-                  className="h-9 rounded-none text-xs bg-muted font-mono"
+                  className="h-8 rounded-[5px] text-xs bg-[var(--subtle)] text-[var(--ink-2)] font-mono"
                 />
               </div>
 
               <div className="space-y-1.5 lg:col-span-2">
-                <Label htmlFor="name" className="text-xs font-medium">
+                <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">
                   Nama Bahan <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="name"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="h-9 rounded-none text-xs"
+                  className="h-8 rounded-[5px] text-xs"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="category" className="text-xs font-medium">Kategori Bahan</Label>
+                <Label htmlFor="category" className="text-[11px] font-medium text-[var(--ink-2)]">Kategori Bahan</Label>
                 <Input
                   id="category"
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="h-9 rounded-none text-xs"
+                  className="h-8 rounded-[5px] text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Satuan Default</Label>
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Satuan Default</Label>
                 <Combobox
                   options={unitOptions}
                   value={formData.default_unit}
                   onValueChange={(value) => setFormData({ ...formData, default_unit: value })}
                   placeholder="Pilih satuan..."
-                  className="h-9 rounded-none text-xs"
+                  className="h-8 rounded-[5px] text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="default_weight" className="text-xs font-medium">Berat / Isi Default</Label>
+                <Label htmlFor="default_weight" className="text-[11px] font-medium text-[var(--ink-2)]">Berat / Isi Default</Label>
                 <Input
                   id="default_weight"
                   type="number"
@@ -172,16 +178,27 @@ export default function NutritionIngredientEdit() {
                   step="0.01"
                   value={formData.default_weight || ""}
                   onChange={(e) => setFormData({ ...formData, default_weight: parseFloat(e.target.value) || 0 })}
-                  className="h-9 rounded-none text-xs font-mono"
+                  className="h-8 rounded-[5px] text-xs font-mono"
                 />
               </div>
             </div>
+          </section>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <section className="bg-[var(--subtle)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Status &amp; Catatan
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Atur ketersediaan bahan dan keterangan tambahan untuk dapur gizi.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Status Operasional</Label>
-                <div className="h-9 flex items-center justify-between px-3 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
-                  <span className="text-xs font-medium">{formData.is_active ? "Bahan Aktif" : "Nonaktif"}</span>
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Status Operasional</Label>
+                <div className="flex h-8 items-center justify-between rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-3">
+                  <span className="text-xs font-medium text-[var(--ink)]">{formData.is_active ? "Bahan Aktif" : "Nonaktif"}</span>
                   <Switch
                     checked={formData.is_active}
                     onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
@@ -191,31 +208,32 @@ export default function NutritionIngredientEdit() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="notes" className="text-xs font-medium">Catatan Tambahan</Label>
+              <Label htmlFor="notes" className="text-[11px] font-medium text-[var(--ink-2)]">Catatan Tambahan</Label>
               <Textarea
                 id="notes"
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 rows={2}
-                className="rounded-none text-xs resize-none min-h-[64px]"
+                className="rounded-[5px] bg-[var(--canvas)] text-xs resize-none min-h-[64px]"
               />
             </div>
           </section>
 
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between gap-2 bg-[var(--canvas)] px-5 py-3.5">
             <Button
               type="button"
               variant="outline"
               onClick={() => navigate("/nutrition/ingredients")}
               disabled={loading}
-              className="rounded-none h-8 px-4 text-xs"
+              className="h-8 rounded-[5px] px-4 text-xs font-medium"
             >
               Batal
             </Button>
             <Button
               type="submit"
+              variant="brand"
               disabled={loading}
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Simpan Perubahan

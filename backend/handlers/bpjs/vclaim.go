@@ -5041,52 +5041,56 @@ func GetSEPByRegistration(c *gin.Context) {
 
 // GetSEPList mendapatkan list SEP dengan filter
 func GetSEPList(c *gin.Context) {
-	var seps []models.SEP
-	query := database.DB.Joins("Patient").Joins("Registration")
+	seps := make([]models.SEP, 0)
+	query := database.DB.Joins("Patient").Joins("Registration").Joins("Visit").Preload("Visit.Room")
 
 	// Filter by patient_id (REQUIRED for security)
 	if patientID := c.Query("patient_id"); patientID != "" {
 		var patient models.Patient
 		if err := database.DB.Select("id, no_rm, no_bpjs, nik").First(&patient, patientID).Error; err == nil {
-			cond := database.DB.Where("seps.patient_id = ?", patient.ID)
+			cond := database.DB.Where("sep.patient_id = ?", patient.ID)
 			if patient.NoRM != "" {
-				cond = cond.Or("seps.no_mr = ?", patient.NoRM)
+				cond = cond.Or("sep.no_mr = ?", patient.NoRM)
 			}
 			if patient.NoBPJS != "" {
-				cond = cond.Or("seps.no_kartu = ?", patient.NoBPJS)
+				cond = cond.Or("sep.no_kartu = ?", patient.NoBPJS)
 			}
 			if patient.NIK != "" {
-				cond = cond.Or("seps.nik = ?", patient.NIK)
+				cond = cond.Or("sep.nik = ?", patient.NIK)
 			}
 			query = query.Where(cond)
 		} else {
-			query = query.Where("seps.patient_id = ?", patientID)
+			query = query.Where("sep.patient_id = ?", patientID)
 		}
 	}
 
 	// Filter by registration_id
 	if registrationID := c.Query("registration_id"); registrationID != "" {
-		query = query.Where("seps.registration_id = ?", registrationID)
+		query = query.Where("sep.registration_id = ?", registrationID)
 	}
 
 	// Filter by no_sep
 	if noSEP := c.Query("no_sep"); noSEP != "" {
-		query = query.Where("seps.no_sep = ?", noSEP)
+		query = query.Where("sep.no_sep = ?", noSEP)
 	}
 
 	// Filter by tanggal
 	if tglSEP := c.Query("tgl_sep"); tglSEP != "" {
-		query = query.Where("seps.tgl_sep = ?", tglSEP)
+		query = query.Where("sep.tgl_sep = ?", tglSEP)
 	}
 
 	// Filter by no_kartu
 	if noKartu := c.Query("no_kartu"); noKartu != "" {
-		query = query.Where("seps.no_kartu = ?", noKartu)
+		query = query.Where("sep.no_kartu = ?", noKartu)
 	}
 
 	// Filter by status
 	if status := c.Query("status"); status != "" {
-		query = query.Where("seps.status = ?", status)
+		if status == "active" || status == "aktif" {
+			query = query.Where("sep.status IN ?", []string{"active", "aktif"})
+		} else {
+			query = query.Where("sep.status = ?", status)
+		}
 	}
 
 	// Limit
@@ -5095,7 +5099,10 @@ func GetSEPList(c *gin.Context) {
 		fmt.Sscanf(l, "%d", &limit)
 	}
 
-	query.Order("seps.created_at DESC").Limit(limit).Find(&seps)
+	if err := query.Order("sep.created_at DESC").Limit(limit).Find(&seps).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data SEP: " + err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"data": seps})
 }

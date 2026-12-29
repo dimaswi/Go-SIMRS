@@ -39,4 +39,12 @@ func SetupBuildingRoutes(r *gin.Engine) {
 	{
 		bedside.GET("/:id/bedside-summary", masterHandlers.GetBedsideSummary)
 	}
+
+	// Visite IRNA Map Board & Blueprint Slot Mappings
+	visite := r.Group("/api/visite")
+	visite.Use(middleware.AuthMiddleware())
+	{
+		visite.GET("/board", masterHandlers.GetVisiteBoard)
+		visite.PUT("/mappings", masterHandlers.SaveVisiteBlueprintMappings)
+	}
 }

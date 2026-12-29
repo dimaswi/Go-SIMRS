@@ -559,9 +559,9 @@ func GetBedsideSummary(c *gin.Context) {
 		return
 	}
 
-	// Verify this is an inpatient visit
-	if visit.Room == nil || visit.Room.ServiceType != "rawat_inap" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Bedside view hanya untuk rawat inap"})
+	// Allow bedside summary for inpatient visits or any visit currently assigned to a bed / emergency room
+	if visit.Room == nil || (visit.Room.ServiceType != "rawat_inap" && visit.Room.ServiceType != "gawat_darurat" && visit.BedID == nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bedside view hanya untuk kunjungan dengan tempat tidur / rawat inap"})
 		return
 	}
 

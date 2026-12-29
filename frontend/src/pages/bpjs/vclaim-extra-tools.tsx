@@ -50,17 +50,17 @@ function SubModeBar({
   onChange: (key: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--line)] bg-[var(--canvas)] px-5 py-2.5">
       {modes.map((mode) => (
         <button
           key={mode.key}
           type="button"
           onClick={() => onChange(mode.key)}
           className={cn(
-            "px-2.5 py-1 text-xs rounded-sm border transition-colors",
+            "rounded-[5px] border px-2.5 py-1 text-xs transition-colors",
             active === mode.key
-              ? "bg-foreground text-background border-foreground font-medium"
-              : "bg-background text-muted-foreground border-neutral-200 dark:border-neutral-800 hover:text-foreground",
+              ? "border-[var(--wa)]/35 bg-[var(--wa-tint)] font-semibold text-[var(--wa)]"
+              : "border-[var(--line)] bg-[var(--canvas)] font-medium text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]",
           )}
         >
           {mode.label}
@@ -435,7 +435,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-peserta") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "nokartu", label: "Via No. Kartu BPJS" },
@@ -463,7 +463,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>Tanggal Pelayanan / SEP</Label>
                 <Input type="date" value={pesertaTglSep} onChange={(e) => setPesertaTglSep(e.target.value)} />
               </div>
-              <Button onClick={handleCheckPeserta} size="sm" className="h-8 text-xs" disabled={loadingKey === "peserta"}>
+              <Button onClick={handleCheckPeserta} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "peserta"}>
                 {loadingKey === "peserta" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                 Cek Peserta
               </Button>
@@ -508,7 +508,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-rujukan") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "nomor", label: "Cari No. Rujukan" },
@@ -585,7 +585,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                   </div>
                 </>
               )}
-              <Button onClick={handleRunRujukan} size="sm" className="h-8 text-xs" disabled={loadingKey === "rujukan"}>
+              <Button onClick={handleRunRujukan} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "rujukan"}>
                 {loadingKey === "rujukan" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                 Cari Rujukan
               </Button>
@@ -599,7 +599,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-rencana-kontrol") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "list-tgl", label: "List per Tanggal" },
@@ -679,7 +679,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                   />
                 </div>
               )}
-              <Button onClick={handleRunRencanaKontrol} size="sm" className="h-8 text-xs" disabled={loadingKey === "rk"}>
+              <Button onClick={handleRunRencanaKontrol} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "rk"}>
                 {loadingKey === "rk" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                 Tampilkan Data
               </Button>
@@ -719,7 +719,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-fingerprint") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "peserta", label: "Get Finger Print Peserta" },
@@ -747,7 +747,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                 <Label>{fpMode === "random" ? "Tanggal SEP" : "Tanggal Pelayanan"}</Label>
                 <Input type="date" value={fpTgl} onChange={(e) => setFpTgl(e.target.value)} />
               </div>
-              <Button onClick={handleRunFingerPrint} size="sm" className="h-8 text-xs" disabled={loadingKey === "fp"}>
+              <Button onClick={handleRunFingerPrint} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "fp"}>
                 {loadingKey === "fp" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="mr-1.5 h-3.5 w-3.5" />}
                 {fpMode === "peserta" ? "Cek Finger Print" : fpMode === "list" ? "Muat List Harian" : "Ambil Random Question"}
               </Button>
@@ -794,21 +794,21 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                             type="button"
                             onClick={() => setFpAnswerPpkPst(f.kode)}
                             className={cn(
-                              "text-left rounded-md border px-3 py-2 text-xs transition-colors",
+                              "text-left rounded-[5px] border px-3 py-2 text-xs transition-colors",
                               fpAnswerPpkPst === f.kode
-                                ? "border-foreground bg-muted font-semibold"
-                                : "hover:bg-muted/40",
+                                ? "border-[var(--wa)] bg-[var(--wa-tint)]/55 font-semibold text-[var(--ink)]"
+                                : "border-[var(--line)] bg-[var(--canvas)] hover:bg-[var(--subtle)]",
                             )}
                           >
-                            <div className="font-mono text-[11px] text-muted-foreground">{f.kode}</div>
+                            <div className="font-mono text-[11px] text-[var(--ink-3)]">{f.kode}</div>
                             <div className="mt-0.5">{f.nama}</div>
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="rounded-md border p-3 bg-muted/20 space-y-2.5 [&_label]:text-[11px] [&_label]:font-medium [&_label]:text-muted-foreground [&_input]:h-8 [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs">
-                      <p className="text-xs font-semibold">Kirim Random Answer Finger Print</p>
+                    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3.5 space-y-2.5 [&_label]:mb-1 [&_label]:block [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-3)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:bg-[var(--canvas)] [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:rounded-[5px] [&_button[role=combobox]]:bg-[var(--canvas)] [&_button[role=combobox]]:text-xs">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">Kirim Random Answer Finger Print</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
                         <div>
                           <Label>Jenis Pelayanan</Label>
@@ -832,7 +832,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                           <Label>PPK Pelayanan (Opsional)</Label>
                           <Input value={fpAnswerPpkPelSep} onChange={(e) => setFpAnswerPpkPelSep(e.target.value)} placeholder="Default PPK RS" />
                         </div>
-                        <Button onClick={handleSubmitRandomAnswer} size="sm" className="h-8 text-xs" disabled={loadingKey === "fp-answer"}>
+                        <Button onClick={handleSubmitRandomAnswer} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "fp-answer"}>
                           {loadingKey === "fp-answer" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
                           Kirim Jawaban
                         </Button>
@@ -853,7 +853,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-sep-tools") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "cbg", label: "Integrasi SEP & CBG" },
@@ -938,7 +938,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                     </div>
                   </>
                 )}
-                <Button onClick={handleRunSepTool} size="sm" className="h-8 text-xs" disabled={loadingKey === "sep-tool"}>
+                <Button onClick={handleRunSepTool} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "sep-tool"}>
                   {loadingKey === "sep-tool" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                   {sepToolMode === "updtglplg" ? "Update Tgl Pulang" : "Jalankan"}
                 </Button>
@@ -1027,7 +1027,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-monitoring") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "kunjungan", label: "Data Kunjungan" },
@@ -1092,7 +1092,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                   </Select>
                 </div>
               )}
-              <Button onClick={handleRunMonitoring} size="sm" className="h-8 text-xs" disabled={loadingKey === "monitoring"}>
+              <Button onClick={handleRunMonitoring} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "monitoring"}>
                 {loadingKey === "monitoring" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                 Tampilkan Monitoring
               </Button>
@@ -1107,7 +1107,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
 
   if (activeTab === "vclaim-prb-lpk") {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         <SubModeBar
           modes={[
             { key: "prb-srb", label: "Cari PRB (No. SRB)" },
@@ -1179,7 +1179,7 @@ export function VClaimExtraToolsPanels({ activeTab }: { activeTab: string }) {
                   </div>
                 </>
               )}
-              <Button onClick={handleRunPrbLpk} size="sm" className="h-8 text-xs" disabled={loadingKey === "prb-lpk"}>
+              <Button onClick={handleRunPrbLpk} size="sm" variant="brand" className="h-8 rounded-[5px] text-xs" disabled={loadingKey === "prb-lpk"}>
                 {loadingKey === "prb-lpk" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
                 Cari Data
               </Button>

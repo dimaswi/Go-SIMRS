@@ -270,11 +270,16 @@ export default function EmployeeCreate() {
       />
       <PageContent noPadding className="flex-none min-w-0">
         <form onSubmit={handleSubmit}>
-          <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <div className="divide-y divide-[var(--line)]">
           {/* Personal Information */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Data Pribadi
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Data Pribadi
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Identitas dasar pegawai meliputi NIK, NIP, nama lengkap, dan kontak pribadi.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -430,9 +435,14 @@ export default function EmployeeCreate() {
           </section>
 
           {/* Address Information */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Alamat
+          <section className="bg-[var(--subtle)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Alamat
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Wilayah administratif dan alamat lengkap sesuai KTP.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -550,9 +560,14 @@ export default function EmployeeCreate() {
           </section>
 
           {/* Employment Information */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Data Kepegawaian
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Data Kepegawaian
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Tipe karyawan, status kepegawaian, tanggal masuk, departemen, jabatan, dan spesialisasi.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
@@ -640,9 +655,14 @@ export default function EmployeeCreate() {
 
           {/* Medical Staff License Information */}
           {isMedicalStaff && (
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Surat Izin Praktik
+            <section className="bg-[var(--subtle)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Surat Izin Praktik
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Nomor dan masa berlaku STR serta SIP untuk tenaga medis/kesehatan.
+                </p>
               </div>
               <div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -726,9 +746,14 @@ export default function EmployeeCreate() {
           )}
 
           {/* Education */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Pendidikan
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Pendidikan
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Riwayat pendidikan terakhir, institusi asal, dan tahun kelulusan.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -776,9 +801,14 @@ export default function EmployeeCreate() {
           </section>
 
           {/* Bank Information */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Informasi Bank
+          <section className="bg-[var(--subtle)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Informasi Bank
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Data rekening bank untuk keperluan penggajian dan administrasi keuangan.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -824,9 +854,14 @@ export default function EmployeeCreate() {
           </section>
 
           {/* Emergency Contact */}
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Kontak Darurat
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Kontak Darurat
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Keluarga atau kerabat yang dapat dihubungi dalam keadaan darurat.
+              </p>
             </div>
             <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -872,22 +907,23 @@ export default function EmployeeCreate() {
           </section>
           </div>
 
-        <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
           <Button
             type="button"
             variant="outline"
             onClick={() => navigate("/employees")}
-            className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+            className="h-8 rounded-[5px] px-4 text-xs font-medium"
           >
             Batal
           </Button>
           <Button
             type="submit"
+            variant="brand"
             disabled={loading}
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
+            className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
           >
-            {loading && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-            Simpan
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Simpan Pegawai
           </Button>
         </div>
       </form>

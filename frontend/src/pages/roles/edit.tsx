@@ -103,10 +103,10 @@ export default function RoleEdit() {
         onBack={() => navigate('/roles')}
         actions={
           <div className="flex items-center gap-1.5">
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => navigate('/roles')}>
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => navigate('/roles')}>
               Batal
             </Button>
-            <Button type="submit" form="role-form" size="sm" className="h-8 text-xs" disabled={loading}>
+            <Button type="submit" form="role-form" variant="brand" size="sm" className="h-8 rounded-[5px] text-xs" disabled={loading}>
               {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               Update Role
             </Button>

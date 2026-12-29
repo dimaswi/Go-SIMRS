@@ -122,14 +122,19 @@ export default function DistrictCreatePage() {
         onBack={() => navigate(-1)}
       />
       <PageContent noPadding className="flex-none min-w-0">
-        <form onSubmit={handleSubmit} className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-              Data Kecamatan
+        <form onSubmit={handleSubmit} className="divide-y divide-[var(--line)]">
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Data Kecamatan
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Pilih provinsi dan kabupaten/kota induk, lalu isi kode 7 digit dan nama kecamatan.
+              </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-w-3xl">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Provinsi</Label>
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Provinsi</Label>
                 <Select
                   value={selectedProvinceId}
                   onValueChange={(value) => {
@@ -137,7 +142,7 @@ export default function DistrictCreatePage() {
                     setFormData({ ...formData, regency_id: '' });
                   }}
                 >
-                  <SelectTrigger className="h-9 rounded-none text-xs">
+                  <SelectTrigger className="h-8 rounded-[5px] text-xs">
                     <SelectValue placeholder="Pilih Provinsi" />
                   </SelectTrigger>
                   <SelectContent>
@@ -151,13 +156,13 @@ export default function DistrictCreatePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Kabupaten/Kota <span className="text-destructive">*</span></Label>
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Kabupaten/Kota <span className="text-destructive">*</span></Label>
                 <Select
                   value={formData.regency_id}
                   onValueChange={(value) => setFormData({ ...formData, regency_id: value })}
                   disabled={!selectedProvinceId}
                 >
-                  <SelectTrigger className="h-9 rounded-none text-xs">
+                  <SelectTrigger className="h-8 rounded-[5px] text-xs">
                     <SelectValue placeholder="Pilih Kabupaten/Kota" />
                   </SelectTrigger>
                   <SelectContent>
@@ -171,38 +176,38 @@ export default function DistrictCreatePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="id" className="text-xs font-medium">Kode Kecamatan <span className="text-destructive">*</span></Label>
+                <Label htmlFor="id" className="text-[11px] font-medium text-[var(--ink-2)]">Kode Kecamatan <span className="text-destructive">*</span></Label>
                 <Input
                   id="id"
                   placeholder="Contoh: 9999999"
                   value={formData.id}
                   onChange={(e) => setFormData({ ...formData, id: e.target.value })}
                   maxLength={7}
-                  className="h-9 rounded-none text-xs font-mono"
+                  className="h-8 rounded-[5px] text-xs font-mono"
                 />
-                <p className="text-[11px] text-muted-foreground">Kode 7 digit sesuai standar Kemendagri</p>
+                <p className="text-[11px] text-[var(--ink-3)]">Kode 7 digit sesuai standar Kemendagri</p>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="name" className="text-xs font-medium">Nama Kecamatan <span className="text-destructive">*</span></Label>
+                <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">Nama Kecamatan <span className="text-destructive">*</span></Label>
                 <Input
                   id="name"
                   placeholder="Contoh: KECAMATAN BARU"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
-                  className="h-9 rounded-none text-xs"
+                  className="h-8 rounded-[5px] text-xs"
                 />
               </div>
             </div>
           </section>
 
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => navigate(-1)} className="rounded-none h-8 px-4 text-xs">
+          <div className="flex items-center justify-between gap-2 bg-[var(--canvas)] px-5 py-3.5">
+            <Button type="button" variant="outline" onClick={() => navigate(-1)} className="h-8 rounded-[5px] px-4 text-xs font-medium">
               Batal
             </Button>
-            <Button type="submit" disabled={saving} className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold">
-              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Simpan
+            <Button type="submit" variant="brand" disabled={saving} className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5">
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Simpan Kecamatan
             </Button>
           </div>
         </form>

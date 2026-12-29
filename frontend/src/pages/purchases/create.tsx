@@ -446,7 +446,7 @@ export default function PurchaseCreate() {
               icon={Package}
               title="Daftar Item"
               actions={
-                <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)} className="h-7 px-2.5 text-xs rounded-none">
+                <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)} className="h-7 rounded-[5px] px-2.5 text-xs">
                   <Plus className="mr-1 h-3 w-3" />
                   Pilih Item
                 </Button>

@@ -136,90 +136,102 @@ export default function ApotekSaleCreate() {
         onBack={() => navigate('/apotek')}
       />
 
-      <PageContent>
-        <form onSubmit={handleSubmit} className="space-y-5">
+      <PageContent noPadding className="flex-none min-w-0">
+        <form onSubmit={handleSubmit} className="divide-y divide-[var(--line)]">
           {/* Compact 1-Line Buyer & Room Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Ruangan Apotek *</Label>
-              <Select
-                value={selectedRoomId}
-                onValueChange={(val) => {
-                  setSelectedRoomId(val);
-                  setEntries([]);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs rounded-none">
-                  <SelectValue placeholder="Pilih ruangan apotek" />
-                </SelectTrigger>
-                <SelectContent>
-                  {pharmacyRooms.map((r) => (
-                    <SelectItem key={r.id} value={String(r.id)}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <section className="bg-[var(--canvas)] p-5 space-y-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Data Pembeli &amp; Apotek
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                Pilih ruangan apotek sumber stok serta identitas pembeli langsung.
+              </p>
             </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Ruangan Apotek <span className="text-destructive">*</span></Label>
+                <Select
+                  value={selectedRoomId}
+                  onValueChange={(val) => {
+                    setSelectedRoomId(val);
+                    setEntries([]);
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs rounded-[5px]">
+                    <SelectValue placeholder="Pilih ruangan apotek" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pharmacyRooms.map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Nama Pembeli *</Label>
-              <Input
-                value={buyerName}
-                onChange={(e) => setBuyerName(e.target.value)}
-                placeholder="Nama lengkap pembeli"
-                className="h-9 text-xs rounded-none"
-                required
-              />
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Nama Pembeli <span className="text-destructive">*</span></Label>
+                <Input
+                  value={buyerName}
+                  onChange={(e) => setBuyerName(e.target.value)}
+                  placeholder="Nama lengkap pembeli"
+                  className="h-8 text-xs rounded-[5px]"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">No. HP (Opsional)</Label>
+                <Input
+                  value={buyerPhone}
+                  onChange={(e) => setBuyerPhone(e.target.value)}
+                  placeholder="08xxxxxxxxxx"
+                  className="h-8 text-xs rounded-[5px] font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Alamat (Opsional)</Label>
+                <Input
+                  value={buyerAddress}
+                  onChange={(e) => setBuyerAddress(e.target.value)}
+                  placeholder="Alamat pembeli"
+                  className="h-8 text-xs rounded-[5px]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-medium text-[var(--ink-2)]">Catatan Transaksi</Label>
+                <Input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Catatan tambahan..."
+                  className="h-8 text-xs rounded-[5px]"
+                />
+              </div>
             </div>
+          </section>
 
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">No. HP (Opsional)</Label>
-              <Input
-                value={buyerPhone}
-                onChange={(e) => setBuyerPhone(e.target.value)}
-                placeholder="08xxxxxxxxxx"
-                className="h-9 text-xs rounded-none"
-              />
-            </div>
+          <section className="bg-[var(--subtle)] p-5">
+            <SaleItemsTable
+              entries={entries}
+              onChange={setEntries}
+              medicineOptions={medicineOptions}
+              disabled={!selectedRoomId}
+              loadingMedicines={loadingMedicines}
+              onDuplicateWarning={(msg) =>
+                toast({ variant: 'destructive', title: 'Obat sudah ada', description: msg })
+              }
+            />
+          </section>
 
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Alamat (Opsional)</Label>
-              <Input
-                value={buyerAddress}
-                onChange={(e) => setBuyerAddress(e.target.value)}
-                placeholder="Alamat pembeli"
-                className="h-9 text-xs rounded-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Catatan Transaksi</Label>
-              <Input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Catatan tambahan..."
-                className="h-9 text-xs rounded-none"
-              />
-            </div>
-          </div>
-
-          <SaleItemsTable
-            entries={entries}
-            onChange={setEntries}
-            medicineOptions={medicineOptions}
-            disabled={!selectedRoomId}
-            loadingMedicines={loadingMedicines}
-            onDuplicateWarning={(msg) =>
-              toast({ variant: 'destructive', title: 'Obat sudah ada', description: msg })
-            }
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 bg-[var(--canvas)] px-5 py-3.5">
             <Button
               type="button"
               variant="outline"
-              className="rounded-none h-9 text-xs"
+              className="h-8 rounded-[5px] px-4 text-xs font-medium"
               onClick={() => navigate('/apotek')}
               disabled={submitting}
             >
@@ -227,11 +239,12 @@ export default function ApotekSaleCreate() {
             </Button>
             <Button
               type="submit"
-              className="rounded-none h-9 text-xs"
+              variant="brand"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
               disabled={submitting || entries.length === 0}
             >
-              {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Save className="h-4 w-4 mr-1.5" />}
-              Simpan & Kirim ke Kasir
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              Simpan &amp; Kirim ke Kasir
             </Button>
           </div>
         </form>

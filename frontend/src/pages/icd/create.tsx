@@ -137,7 +137,7 @@ export default function ICDCreatePage() {
         }
         onBack={() => navigate(`/icd?type=${type}`)}
       />
-      <PageContent noPadding className="flex-none">
+      <PageContent noPadding className="flex-none min-w-0">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
             <fieldset
@@ -145,23 +145,28 @@ export default function ICDCreatePage() {
               className="divide-y divide-[var(--line)]"
             >
               {/* Basic Information */}
-              <section className="p-4 sm:p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Informasi Dasar
+              <section className="bg-[var(--canvas)] p-5 space-y-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Informasi Dasar
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Masukkan kode utama, kode alternatif tanpa titik, serta deskripsi klinis.
+                  </p>
                 </div>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3.5 md:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="code"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">
                           Kode {isICD10 ? "ICD-10" : "ICD-9-CM"} <span className="text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
                           <Input
                             placeholder={isICD10 ? "Contoh: A00.1" : "Contoh: 00.01"}
-                            className="font-mono"
+                            className="h-8 rounded-[5px] font-mono text-xs"
                             {...field}
                           />
                         </FormControl>
@@ -174,13 +179,13 @@ export default function ICDCreatePage() {
                     name="code2"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">
                           Kode Alternatif (Tanpa Titik)
                         </FormLabel>
                         <FormControl>
                           <Input
                             placeholder={isICD10 ? "Contoh: A001" : "Contoh: 0001"}
-                            className="font-mono"
+                            className="h-8 rounded-[5px] font-mono text-xs"
                             {...field}
                           />
                         </FormControl>
@@ -194,7 +199,7 @@ export default function ICDCreatePage() {
                   name="display"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-[11px] font-medium text-muted-foreground">
+                      <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">
                         Nama / Deskripsi <span className="text-destructive">*</span>
                       </FormLabel>
                       <FormControl>
@@ -205,6 +210,7 @@ export default function ICDCreatePage() {
                               : "Contoh: Therapeutic ultrasound of vessels of head and neck"
                           }
                           rows={2}
+                          className="rounded-[5px] text-xs"
                           {...field}
                         />
                       </FormControl>
@@ -215,19 +221,24 @@ export default function ICDCreatePage() {
               </section>
 
               {/* Attributes */}
-              <section className="p-4 sm:p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Atribut Kode
+              <section className="bg-[var(--subtle)] p-5 space-y-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Atribut Kode
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Tentukan flag validitas, diagnosis primer (Acc PDx), asterisk, dan modifikasi Indonesia.
+                  </p>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                   <FormField
                     control={form.control}
                     name="valid_code"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                      <FormItem className="flex flex-row items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                         <div className="space-y-0.5 pr-2">
-                          <FormLabel className="text-xs font-medium cursor-pointer">Kode Valid</FormLabel>
-                          <p className="text-[11px] text-muted-foreground">Bukan header/kategori</p>
+                          <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Kode Valid</FormLabel>
+                          <p className="text-[11px] text-[var(--ink-3)]">Bukan header/kategori</p>
                         </div>
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -239,10 +250,10 @@ export default function ICDCreatePage() {
                     control={form.control}
                     name="acc_pdx"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                      <FormItem className="flex flex-row items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                         <div className="space-y-0.5 pr-2">
-                          <FormLabel className="text-xs font-medium cursor-pointer">Acc PDx</FormLabel>
-                          <p className="text-[11px] text-muted-foreground">Acceptable as Primary Dx</p>
+                          <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Acc PDx</FormLabel>
+                          <p className="text-[11px] text-[var(--ink-3)]">Acceptable as Primary Dx</p>
                         </div>
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -254,10 +265,10 @@ export default function ICDCreatePage() {
                     control={form.control}
                     name="asterisk"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                      <FormItem className="flex flex-row items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                         <div className="space-y-0.5 pr-2">
-                          <FormLabel className="text-xs font-medium cursor-pointer">Asterisk</FormLabel>
-                          <p className="text-[11px] text-muted-foreground">Kode manifestasi (*)</p>
+                          <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Asterisk</FormLabel>
+                          <p className="text-[11px] text-[var(--ink-3)]">Kode manifestasi (*)</p>
                         </div>
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -269,10 +280,10 @@ export default function ICDCreatePage() {
                     control={form.control}
                     name="im"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                      <FormItem className="flex flex-row items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
                         <div className="space-y-0.5 pr-2">
-                          <FormLabel className="text-xs font-medium cursor-pointer">Indonesia Modified</FormLabel>
-                          <p className="text-[11px] text-muted-foreground">Modifikasi Indonesia</p>
+                          <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Indonesia Modified</FormLabel>
+                          <p className="text-[11px] text-[var(--ink-3)]">Modifikasi Indonesia</p>
                         </div>
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -284,19 +295,24 @@ export default function ICDCreatePage() {
               </section>
 
               {/* Classification & Status */}
-              <section className="p-4 sm:p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Klasifikasi &amp; Status
+              <section className="bg-[var(--canvas)] p-5 space-y-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Klasifikasi &amp; Status
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Kelompokkan berdasarkan chapter dan atur ketersediaan kode pada pencarian.
+                  </p>
                 </div>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3.5 md:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="chapter"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Chapter</FormLabel>
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Chapter</FormLabel>
                         <FormControl>
-                          <Input placeholder="Contoh: I, II, III..." {...field} />
+                          <Input placeholder="Contoh: I, II, III..." className="h-8 rounded-[5px] text-xs" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -307,9 +323,9 @@ export default function ICDCreatePage() {
                     name="chapter_name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-[11px] font-medium text-muted-foreground">Nama Chapter</FormLabel>
+                        <FormLabel className="text-[11px] font-medium text-[var(--ink-2)]">Nama Chapter</FormLabel>
                         <FormControl>
-                          <Input placeholder="Contoh: Certain infectious and parasitic diseases" {...field} />
+                          <Input placeholder="Contoh: Certain infectious and parasitic diseases" className="h-8 rounded-[5px] text-xs" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -320,10 +336,10 @@ export default function ICDCreatePage() {
                   control={form.control}
                   name="is_active"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5 space-y-0">
+                    <FormItem className="flex flex-row items-center justify-between space-y-0 rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] px-3.5 py-2.5">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-xs font-medium cursor-pointer">Status Aktif</FormLabel>
-                        <p className="text-[11px] text-muted-foreground">
+                        <FormLabel className="text-xs font-medium text-[var(--ink)] cursor-pointer">Status Aktif</FormLabel>
+                        <p className="text-[11px] text-[var(--ink-3)]">
                           Kode yang tidak aktif tidak akan muncul di pencarian
                         </p>
                       </div>
@@ -337,22 +353,23 @@ export default function ICDCreatePage() {
             </fieldset>
 
             {/* Actions Footer */}
-            <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => navigate(`/icd?type=${type}`)}
-                className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+                className="h-8 rounded-[5px] px-4 text-xs font-medium"
               >
                 Batal
               </Button>
               <Button
                 type="submit"
+                variant="brand"
                 disabled={submitting}
-                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+                className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
               >
                 {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Simpan
+                Simpan Kode
               </Button>
             </div>
           </form>

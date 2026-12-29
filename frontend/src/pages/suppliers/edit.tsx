@@ -124,9 +124,10 @@ export default function SupplierEdit() {
           <Button
             type="submit"
             form="supplier-edit-form"
+            variant="brand"
             size="sm"
             disabled={saving}
-            className="rounded-none h-8 px-3 text-xs font-semibold gap-1.5 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200"
+            className="h-8 rounded-[5px] px-3.5 text-xs font-semibold gap-1.5"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Simpan Perubahan

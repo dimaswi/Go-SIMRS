@@ -627,7 +627,7 @@ export default function PatientCreate() {
           onClick={() => setShowShortcuts(false)}
         >
           <div
-            className="bg-background rounded-none border border-neutral-200 dark:border-neutral-800 shadow-xl p-6 max-w-md w-full mx-4"
+            className="bg-[var(--canvas)] rounded-[8px] border border-[var(--line)] shadow-xl p-5 max-w-md w-full mx-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -713,12 +713,12 @@ export default function PatientCreate() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowShortcuts(true)}
-                  className="text-muted-foreground rounded-none h-8 px-3 text-xs"
+                  className="h-8 rounded-[5px] px-3 text-xs text-[var(--ink-3)]"
                   tabIndex={-1}
                 >
                   <Keyboard className="h-3.5 w-3.5 mr-1.5" />
                   <span className="hidden sm:inline">Shortcuts</span>
-                  <kbd className="ml-2 px-1.5 py-0.5 bg-muted rounded-none text-xs font-mono hidden sm:inline">
+                  <kbd className="ml-2 rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[10px] font-mono hidden sm:inline">
                     F1
                   </kbd>
                 </Button>
@@ -785,7 +785,7 @@ export default function PatientCreate() {
 
                         {/* BPJS Lookup Result */}
                         {bpjsData && !bpjsApplied && (
-                          <div className="mt-2 rounded-none border border-green-200 bg-green-50 p-3 space-y-2">
+                          <div className="mt-2 rounded-[6px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] p-3 space-y-2">
                             <div className="flex items-start justify-between">
                               <div className="flex items-center gap-2">
                                 <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />

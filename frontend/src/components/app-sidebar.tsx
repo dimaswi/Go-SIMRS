@@ -125,6 +125,7 @@ const menuItems: MenuItem[] = [
       { path: '/queues', label: 'Antrean', icon: ClipboardList, permission: 'queues.view' },
       { path: '/registrations', label: 'Pendaftaran', icon: UserRound, permission: 'registrations.view' },
       { path: '/visits', label: 'Kunjungan', icon: Activity, permission: 'visits.view' },
+      { path: '/visite', label: 'Visite', icon: Map, permission: 'visits.view' },
       { path: '/billing', label: 'Kasir & Billing', icon: Receipt, permission: 'billing.view' },
       { path: '/apotek', label: 'Apotek', icon: Pill, permission: 'pharmacy_otc.view' },
     ]
@@ -136,7 +137,6 @@ const menuItems: MenuItem[] = [
     icon: Hotel,
     submenu: [
       { path: '/bed-monitoring', label: 'Monitoring Bed', icon: Hotel, permission: 'bed_monitoring.view' },
-      { path: '/floor-plan', label: 'Floor Plan', icon: Map, permission: 'floor_plan.view' },
     ]
   },
   {

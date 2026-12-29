@@ -71,25 +71,30 @@ export function MedicineForm({
     <form
       id={formId}
       onSubmit={onSubmit}
-      className="divide-y divide-neutral-200 dark:divide-neutral-800"
+      className="divide-y divide-[var(--line)]"
     >
       {/* Informasi Dasar */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-          Informasi Dasar & Klasifikasi
+      <section className="bg-[var(--canvas)] p-5 space-y-4">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+            Informasi Dasar &amp; Klasifikasi
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+            Identitas obat, golongan, bentuk sediaan, satuan, serta pemetaan DPHO BPJS.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Kode Obat</Label>
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">Kode Obat</Label>
             <Input
               value={mode === "create" ? "Otomatis dibuat sistem saat simpan" : formData.code || ""}
               disabled
-              className="h-9 rounded-none text-xs bg-muted font-mono"
+              className="h-8 rounded-[5px] text-xs bg-[var(--subtle)] text-[var(--ink-2)] font-mono"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="name" className="text-xs font-medium">
+            <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">
               Nama Obat <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -98,11 +103,11 @@ export function MedicineForm({
               placeholder="Contoh: Paracetamol 500mg"
               value={formData.name}
               onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="generic_name" className="text-xs font-medium">
+            <Label htmlFor="generic_name" className="text-[11px] font-medium text-[var(--ink-2)]">
               Nama Generik
             </Label>
             <Input
@@ -110,14 +115,14 @@ export function MedicineForm({
               placeholder="Contoh: Paracetamol"
               value={formData.generic_name}
               onChange={(e) => setFormData((prev) => ({ ...prev, generic_name: e.target.value }))}
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">
               Kategori <span className="text-destructive">*</span>
             </Label>
             <Combobox
@@ -129,11 +134,11 @@ export function MedicineForm({
               placeholder="Pilih kategori"
               searchPlaceholder="Cari kategori..."
               emptyText="Kategori tidak ditemukan"
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">
               Golongan Obat <span className="text-destructive">*</span>
             </Label>
             <Combobox
@@ -145,11 +150,11 @@ export function MedicineForm({
               placeholder="Pilih golongan"
               searchPlaceholder="Cari golongan..."
               emptyText="Golongan tidak ditemukan"
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">
+            <Label className="text-[11px] font-medium text-[var(--ink-2)]">
               Bentuk Sediaan <span className="text-destructive">*</span>
             </Label>
             <Combobox
@@ -161,14 +166,14 @@ export function MedicineForm({
               placeholder="Pilih bentuk"
               searchPlaceholder="Cari bentuk..."
               emptyText="Bentuk tidak ditemukan"
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
-            <Label htmlFor="strength" className="text-xs font-medium">
+            <Label htmlFor="strength" className="text-[11px] font-medium text-[var(--ink-2)]">
               Kekuatan / Dosis
             </Label>
             <Input
@@ -176,11 +181,11 @@ export function MedicineForm({
               placeholder="Contoh: 500mg, 10ml"
               value={formData.strength}
               onChange={(e) => setFormData((prev) => ({ ...prev, strength: e.target.value }))}
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="unit" className="text-xs font-medium">
+            <Label htmlFor="unit" className="text-[11px] font-medium text-[var(--ink-2)]">
               Satuan <span className="text-destructive">*</span>
             </Label>
             <Combobox
@@ -190,7 +195,7 @@ export function MedicineForm({
               placeholder="Pilih satuan..."
               searchPlaceholder="Cari satuan..."
               emptyText="Satuan tidak ditemukan"
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] text-xs"
             />
           </div>
         </div>
@@ -216,14 +221,19 @@ export function MedicineForm({
       </section>
 
       {/* Harga & Stok */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-          Harga & Batas Stok
+      <section className="bg-[var(--subtle)] p-5 space-y-4">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+            Harga &amp; Batas Stok
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+            Atur harga beli (HNA), harga jual (HET), serta ambang stok minimum dan maksimum.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="space-y-1.5">
-            <Label htmlFor="purchase_price" className="text-xs font-medium">
+            <Label htmlFor="purchase_price" className="text-[11px] font-medium text-[var(--ink-2)]">
               Harga Beli (HNA)
             </Label>
             <CurrencyInput
@@ -233,11 +243,11 @@ export function MedicineForm({
               onChange={(val) =>
                 setFormData((prev) => ({ ...prev, purchase_price: Number(val) || 0 }))
               }
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="selling_price" className="text-xs font-medium">
+            <Label htmlFor="selling_price" className="text-[11px] font-medium text-[var(--ink-2)]">
               Harga Jual (HET)
             </Label>
             <CurrencyInput
@@ -247,11 +257,11 @@ export function MedicineForm({
               onChange={(val) =>
                 setFormData((prev) => ({ ...prev, selling_price: Number(val) || 0 }))
               }
-              className="h-9 rounded-none text-xs"
+              className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="min_stock" className="text-xs font-medium">
+            <Label htmlFor="min_stock" className="text-[11px] font-medium text-[var(--ink-2)]">
               Stok Minimum
             </Label>
             <Input
@@ -263,11 +273,11 @@ export function MedicineForm({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, min_stock: parseInt(e.target.value) || 0 }))
               }
-              className="h-9 rounded-none text-xs font-mono"
+              className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="max_stock" className="text-xs font-medium">
+            <Label htmlFor="max_stock" className="text-[11px] font-medium text-[var(--ink-2)]">
               Stok Maksimum
             </Label>
             <Input
@@ -279,21 +289,26 @@ export function MedicineForm({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, max_stock: parseInt(e.target.value) || 0 }))
               }
-              className="h-9 rounded-none text-xs font-mono"
+              className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs font-mono"
             />
           </div>
         </div>
       </section>
 
       {/* Informasi Medis */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-          Informasi Medis & Klinis
+      <section className="bg-[var(--canvas)] p-5 space-y-4">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+            Informasi Medis &amp; Klinis
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+            Referensi farmakologis untuk telaah resep dan edukasi pasien.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
-            <Label htmlFor="indication" className="text-xs font-medium">
+            <Label htmlFor="indication" className="text-[11px] font-medium text-[var(--ink-2)]">
               Indikasi
             </Label>
             <Textarea
@@ -301,11 +316,11 @@ export function MedicineForm({
               placeholder="Indikasi penggunaan obat..."
               value={formData.indication}
               onChange={(e) => setFormData((prev) => ({ ...prev, indication: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="contraindication" className="text-xs font-medium">
+            <Label htmlFor="contraindication" className="text-[11px] font-medium text-[var(--ink-2)]">
               Kontraindikasi
             </Label>
             <Textarea
@@ -315,11 +330,11 @@ export function MedicineForm({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, contraindication: e.target.value }))
               }
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="dosage" className="text-xs font-medium">
+            <Label htmlFor="dosage" className="text-[11px] font-medium text-[var(--ink-2)]">
               Dosis
             </Label>
             <Textarea
@@ -327,11 +342,11 @@ export function MedicineForm({
               placeholder="Petunjuk dosis penggunaan..."
               value={formData.dosage}
               onChange={(e) => setFormData((prev) => ({ ...prev, dosage: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="side_effects" className="text-xs font-medium">
+            <Label htmlFor="side_effects" className="text-[11px] font-medium text-[var(--ink-2)]">
               Efek Samping
             </Label>
             <Textarea
@@ -339,11 +354,11 @@ export function MedicineForm({
               placeholder="Efek samping yang mungkin terjadi..."
               value={formData.side_effects}
               onChange={(e) => setFormData((prev) => ({ ...prev, side_effects: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="interaction" className="text-xs font-medium">
+            <Label htmlFor="interaction" className="text-[11px] font-medium text-[var(--ink-2)]">
               Interaksi Obat
             </Label>
             <Textarea
@@ -351,11 +366,11 @@ export function MedicineForm({
               placeholder="Interaksi dengan obat lain..."
               value={formData.interaction}
               onChange={(e) => setFormData((prev) => ({ ...prev, interaction: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="storage_info" className="text-xs font-medium">
+            <Label htmlFor="storage_info" className="text-[11px] font-medium text-[var(--ink-2)]">
               Penyimpanan
             </Label>
             <Textarea
@@ -363,25 +378,30 @@ export function MedicineForm({
               placeholder="Cara penyimpanan obat..."
               value={formData.storage_info}
               onChange={(e) => setFormData((prev) => ({ ...prev, storage_info: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] text-xs min-h-[64px] resize-none"
             />
           </div>
         </div>
       </section>
 
       {/* Properti & Catatan Tambahan */}
-      <section className="p-4 sm:p-5 space-y-4">
-        <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-          Properti & Catatan Tambahan
+      <section className="bg-[var(--subtle)] p-5 space-y-4">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+            Properti &amp; Catatan Tambahan
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+            Pengaturan resep dokter, status ketersediaan obat, dan keterangan tambahan.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex items-center justify-between px-3.5 py-2.5 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="flex items-center justify-between rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
             <div>
-              <Label htmlFor="require_recipe" className="text-xs font-medium cursor-pointer">
+              <Label htmlFor="require_recipe" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Butuh Resep Dokter
               </Label>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-[var(--ink-3)]">
                 Obat hanya bisa diberikan dengan resep
               </p>
             </div>
@@ -393,12 +413,12 @@ export function MedicineForm({
               }
             />
           </div>
-          <div className="flex items-center justify-between px-3.5 py-2.5 border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40">
+          <div className="flex items-center justify-between rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5 py-2.5">
             <div>
-              <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">
+              <Label htmlFor="is_active" className="text-xs font-medium text-[var(--ink)] cursor-pointer">
                 Status Obat Aktif
               </Label>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-[var(--ink-3)]">
                 Status obat aktif/tersedia di modul layanan
               </p>
             </div>
@@ -412,9 +432,9 @@ export function MedicineForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
-            <Label htmlFor="description" className="text-xs font-medium">
+            <Label htmlFor="description" className="text-[11px] font-medium text-[var(--ink-2)]">
               Deskripsi
             </Label>
             <Textarea
@@ -422,11 +442,11 @@ export function MedicineForm({
               placeholder="Deskripsi obat..."
               value={formData.description}
               onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] bg-[var(--canvas)] text-xs min-h-[64px] resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="notes" className="text-xs font-medium">
+            <Label htmlFor="notes" className="text-[11px] font-medium text-[var(--ink-2)]">
               Catatan
             </Label>
             <Textarea
@@ -434,27 +454,28 @@ export function MedicineForm({
               placeholder="Catatan tambahan..."
               value={formData.notes}
               onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
-              className="rounded-none text-xs min-h-[64px] resize-none"
+              className="rounded-[5px] bg-[var(--canvas)] text-xs min-h-[64px] resize-none"
             />
           </div>
         </div>
       </section>
 
       {/* Action Footer */}
-      <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 flex items-center justify-end gap-2">
+      <div className="flex items-center justify-between gap-2 bg-[var(--canvas)] px-5 py-3.5">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
           disabled={loading}
-          className="rounded-none h-8 px-4 text-xs"
+          className="h-8 rounded-[5px] px-4 text-xs font-medium"
         >
           Batal
         </Button>
         <Button
           type="submit"
+          variant="brand"
           disabled={loading}
-          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold gap-1.5"
+          className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
         >
           {loading ? (
             <>

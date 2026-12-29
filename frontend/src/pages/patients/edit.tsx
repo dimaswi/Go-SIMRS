@@ -689,7 +689,7 @@ export default function PatientEdit() {
           onClick={() => setShowShortcuts(false)}
         >
           <div
-            className="bg-background rounded-none border border-neutral-200 dark:border-neutral-800 shadow-xl p-6 max-w-md w-full mx-4"
+            className="bg-[var(--canvas)] rounded-[8px] border border-[var(--line)] shadow-xl p-5 max-w-md w-full mx-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -753,12 +753,12 @@ export default function PatientEdit() {
               variant="ghost"
               size="sm"
               onClick={() => setShowShortcuts(true)}
-              className="text-muted-foreground rounded-none h-8 px-3 text-xs"
+              className="h-8 rounded-[5px] px-3 text-xs text-[var(--ink-3)]"
               tabIndex={-1}
             >
               <Keyboard className="h-3.5 w-3.5 mr-1.5" />
               <span className="hidden sm:inline">Shortcuts</span>
-              <kbd className="ml-2 px-1.5 py-0.5 bg-muted rounded-none text-xs font-mono hidden sm:inline">F1</kbd>
+              <kbd className="ml-2 rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[10px] font-mono hidden sm:inline">F1</kbd>
             </Button>
           </div>
         }
@@ -774,9 +774,14 @@ export default function PatientEdit() {
       >
         <div className="divide-y divide-[var(--line)]">
             {/* Section: Identitas */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Data Identitas
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Data Identitas
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Identitas demografi pasien sesuai KTP/KK dan pencarian cepat peserta BPJS.
+                </p>
               </div>
               <div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -813,7 +818,7 @@ export default function PatientEdit() {
 
                   {/* BPJS Lookup Result */}
                   {bpjsData && !bpjsApplied && (
-                    <div className="mt-2 rounded-none border border-green-200 bg-green-50 p-3 space-y-2">
+                    <div className="mt-2 rounded-[6px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] p-3 space-y-2">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
@@ -1072,9 +1077,14 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Alamat KTP */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Alamat KTP
+            <section className="bg-[var(--subtle)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Alamat KTP
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Alamat administratif pasien sesuai kartu identitas.
+                </p>
               </div>
               <div className="space-y-4">
                 <div className="space-y-1">
@@ -1185,10 +1195,15 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Alamat Domisili */}
-            <section className="p-4 sm:p-5 space-y-4">
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Alamat Domisili
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Alamat Domisili
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Alamat tempat tinggal saat ini apabila berbeda dari KTP.
+                  </p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <Checkbox
@@ -1315,9 +1330,14 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Kontak */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Data Kontak
+            <section className="bg-[var(--subtle)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Data Kontak
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Nomor telepon dan email aktif untuk komunikasi layanan.
+                </p>
               </div>
               <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1374,9 +1394,14 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Keluarga */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Data Keluarga / Penanggung Jawab
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Data Keluarga / Penanggung Jawab
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Informasi penanggung jawab pasien dan data orang tua untuk pasien anak.
+                </p>
               </div>
               <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1529,9 +1554,14 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Jaminan */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Data Jaminan / Asuransi
+            <section className="bg-[var(--subtle)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Data Jaminan / Asuransi
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Metode penjaminan utama, kepesertaan BPJS/JKN, atau polis asuransi swasta.
+                </p>
               </div>
               <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1631,9 +1661,14 @@ export default function PatientEdit() {
             </section>
 
             {/* Section: Medis */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Data Medis
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Data Medis
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Riwayat alergi, penyakit kronis, operasi, obat rutin, dan catatan khusus.
+                </p>
               </div>
               <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1737,12 +1772,12 @@ export default function PatientEdit() {
             </section>
         </div>
 
-        <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
           <Button
             type="button"
             variant="outline"
             onClick={() => window.history.back()}
-            className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+            className="h-8 rounded-[5px] px-4 text-xs font-medium"
             tabIndex={-1}
           >
             Batal (ESC)
@@ -1750,16 +1785,17 @@ export default function PatientEdit() {
 
           <Button
             type="submit"
+            variant="brand"
             disabled={loading}
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 rounded-none h-8 px-4 text-xs font-semibold shadow-none"
+            className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
             tabIndex={64}
           >
             {loading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Save className="mr-1.5 h-3.5 w-3.5" />
+              <Save className="h-3.5 w-3.5" />
             )}
-            Perbarui (CTRL + S)
+            Simpan Perubahan (CTRL + S)
           </Button>
         </div>
       </form>

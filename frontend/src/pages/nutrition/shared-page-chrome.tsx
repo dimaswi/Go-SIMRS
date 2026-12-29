@@ -12,9 +12,9 @@ export function NutritionSummaryCue({
   tone?: string;
 }) {
   return (
-    <div className="border-l-2 border-neutral-900 dark:border-neutral-100 bg-neutral-50/60 dark:bg-neutral-900/40 px-3.5 py-2.5">
-      <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">{label}</div>
-      <div className="mt-1 text-xs font-medium text-neutral-900 dark:text-neutral-100">{description}</div>
+    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] px-3.5 py-2.5">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">{label}</div>
+      <div className="mt-0.5 text-xs font-medium text-[var(--ink)]">{description}</div>
     </div>
   );
 }
@@ -32,12 +32,12 @@ export function NutritionSectionPanel({
 }) {
   return (
     <section className="space-y-4">
-      <div className="border-b border-neutral-200 dark:border-neutral-800 pb-2.5">
+      <div className="border-b border-[var(--line)] pb-2.5">
         <div className="flex items-center gap-2">
-          <Icon className="size-4 text-neutral-500 dark:text-neutral-400 shrink-0" />
+          <Icon className="size-4 text-[var(--wa)] shrink-0" />
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">{title}</div>
-            <p className="mt-0.5 text-[11px] font-mono text-neutral-500">{description}</p>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">{title}</h2>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">{description}</p>
           </div>
         </div>
       </div>

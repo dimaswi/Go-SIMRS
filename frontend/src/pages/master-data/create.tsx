@@ -214,20 +214,25 @@ export default function CreateMasterDataPage() {
         description="Tambahkan data referensi master baru"
         onBack={() => navigate(-1)}
       />
-      <PageContent noPadding className="flex-none">
+      <PageContent noPadding className="flex-none min-w-0">
         <form onSubmit={handleSubmit} className="flex flex-col">
           <fieldset
             disabled={loading}
-            className="divide-y divide-neutral-200 dark:divide-neutral-800 [&_input]:h-9 [&_input]:rounded-none [&_input]:text-xs [&_textarea]:rounded-none [&_textarea]:text-xs [&_[role=combobox]]:h-9 [&_[role=combobox]]:rounded-none [&_[role=combobox]]:text-xs"
+            className="divide-y divide-[var(--line)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:text-xs [&_textarea]:rounded-[5px] [&_textarea]:text-xs [&_[role=combobox]]:h-8 [&_[role=combobox]]:rounded-[5px] [&_[role=combobox]]:text-xs"
           >
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Informasi Referensi Data
+            <section className="bg-[var(--canvas)] p-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Informasi Referensi Data
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Tentukan kategori, kode unik, nama tampilan, serta urutan item referensi.
+                </p>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-3.5 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="category" className="text-[11px] font-medium text-muted-foreground">
+                  <Label htmlFor="category" className="text-[11px] font-medium text-[var(--ink-2)]">
                     Kategori <span className="text-destructive">*</span>
                   </Label>
                   <Combobox
@@ -241,8 +246,8 @@ export default function CreateMasterDataPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="code" className="text-[11px] font-medium text-muted-foreground">Kode</Label>
-                  <div className="flex items-stretch">
+                  <Label htmlFor="code" className="text-[11px] font-medium text-[var(--ink-2)]">Kode</Label>
+                  <div className="flex items-stretch gap-1.5">
                     <Input
                       id="code"
                       value={formData.code}
@@ -256,7 +261,7 @@ export default function CreateMasterDataPage() {
                       size="icon"
                       onClick={() => handleChange('code', generateMasterDataCode(formData.name || ''))}
                       title="Generate Kode Otomatis"
-                      className="h-9 w-9 rounded-none border-l-0 shrink-0 shadow-none"
+                      className="h-8 w-8 rounded-[5px] shrink-0"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </Button>
@@ -264,9 +269,9 @@ export default function CreateMasterDataPage() {
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-3.5 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="name" className="text-[11px] font-medium text-muted-foreground">
+                  <Label htmlFor="name" className="text-[11px] font-medium text-[var(--ink-2)]">
                     Nama <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -277,7 +282,7 @@ export default function CreateMasterDataPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="sort_order" className="text-[11px] font-medium text-muted-foreground">Urutan</Label>
+                  <Label htmlFor="sort_order" className="text-[11px] font-medium text-[var(--ink-2)]">Urutan</Label>
                   <Input
                     id="sort_order"
                     type="number"
@@ -290,7 +295,7 @@ export default function CreateMasterDataPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="description" className="text-[11px] font-medium text-muted-foreground">Deskripsi</Label>
+                <Label htmlFor="description" className="text-[11px] font-medium text-[var(--ink-2)]">Deskripsi</Label>
                 <Textarea
                   id="description"
                   value={formData.description || ''}
@@ -302,14 +307,19 @@ export default function CreateMasterDataPage() {
             </section>
 
             {isBodyMarkerImageCategory && (
-              <section className="p-4 sm:p-5 space-y-4">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Pengaturan Gambar Marker
+              <section className="bg-[var(--subtle)] p-5 space-y-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Pengaturan Gambar Marker
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Pilih kategori marker dan unggah gambar anatomi yang digunakan di rekam medis.
+                  </p>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3.5 md:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label className="text-[11px] font-medium text-muted-foreground">
+                    <Label className="text-[11px] font-medium text-[var(--ink-2)]">
                       Kategori Gambar Marker <span className="text-destructive">*</span>
                     </Label>
                     <Combobox
@@ -325,7 +335,7 @@ export default function CreateMasterDataPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="marker-image-upload" className="text-[11px] font-medium text-muted-foreground">
+                    <Label htmlFor="marker-image-upload" className="text-[11px] font-medium text-[var(--ink-2)]">
                       Upload Gambar Marker <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -336,13 +346,13 @@ export default function CreateMasterDataPage() {
                       disabled={uploadingImage}
                     />
                     {uploadingImage && (
-                      <p className="text-[11px] text-muted-foreground">Mengunggah gambar...</p>
+                      <p className="text-[11px] text-[var(--ink-3)]">Mengunggah gambar...</p>
                     )}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="marker-image-url" className="text-[11px] font-medium text-muted-foreground">URL Gambar</Label>
+                  <Label htmlFor="marker-image-url" className="text-[11px] font-medium text-[var(--ink-2)]">URL Gambar</Label>
                   <Input
                     id="marker-image-url"
                     value={bodyMarkerImageUrl}
@@ -351,11 +361,11 @@ export default function CreateMasterDataPage() {
                     className="font-mono"
                   />
                   {bodyMarkerImageUrl && (
-                    <div className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 p-3">
+                    <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] p-3">
                       <img
                         src={resolveBackendFileUrl(bodyMarkerImageUrl)}
                         alt="Preview marker"
-                        className="max-h-48 w-auto border border-neutral-200 dark:border-neutral-800 bg-white"
+                        className="max-h-48 w-auto rounded-[5px] border border-[var(--line)] bg-white"
                       />
                     </div>
                   )}
@@ -364,12 +374,17 @@ export default function CreateMasterDataPage() {
             )}
 
             {isO2TypeCategory && (
-              <section className="p-4 sm:p-5 space-y-3">
-                <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                  Tarif Oksigen
+              <section className="bg-[var(--subtle)] p-5 space-y-3">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Tarif Oksigen
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                    Atur harga satuan per liter untuk pemakaian oksigen jenis ini.
+                  </p>
                 </div>
                 <div className="space-y-1.5 max-w-sm">
-                  <Label htmlFor="o2-price" className="text-[11px] font-medium text-muted-foreground">
+                  <Label htmlFor="o2-price" className="text-[11px] font-medium text-[var(--ink-2)]">
                     Harga per Liter (Rp) <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -385,21 +400,26 @@ export default function CreateMasterDataPage() {
               </section>
             )}
 
-            <section className="p-4 sm:p-5 space-y-3">
-              <div className="border-l-2 border-neutral-900 dark:border-neutral-100 pl-2.5 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                Status &amp; Pengaturan
+            <section className="bg-[var(--subtle)] p-5 space-y-3">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Status &amp; Pengaturan
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+                  Atur status aktif dan apakah opsi ini dipilih secara otomatis.
+                </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2">
-                  <Label htmlFor="is_active" className="text-xs font-medium cursor-pointer">Aktif</Label>
+                <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+                  <Label htmlFor="is_active" className="text-xs font-medium text-[var(--ink)] cursor-pointer">Aktif</Label>
                   <Switch
                     id="is_active"
                     checked={formData.is_active}
                     onCheckedChange={(checked) => handleChange('is_active', checked)}
                   />
                 </div>
-                <div className="h-9 border border-neutral-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2">
-                  <Label htmlFor="is_default" className="text-xs font-medium cursor-pointer">Jadikan Default</Label>
+                <div className="flex h-10 items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3.5">
+                  <Label htmlFor="is_default" className="text-xs font-medium text-[var(--ink)] cursor-pointer">Jadikan Default</Label>
                   <Switch
                     id="is_default"
                     checked={formData.is_default}
@@ -410,22 +430,23 @@ export default function CreateMasterDataPage() {
             </section>
           </fieldset>
 
-          <div className="px-4 sm:px-5 py-3 bg-neutral-50/60 dark:bg-neutral-900/40 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3.5">
             <Button
               type="button"
               variant="outline"
               onClick={() => navigate(-1)}
-              className="rounded-none h-8 px-4 text-xs font-medium shadow-none"
+              className="h-8 rounded-[5px] px-4 text-xs font-medium"
             >
               Batal
             </Button>
             <Button
               type="submit"
+              variant="brand"
               disabled={loading}
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 rounded-none h-8 px-4 text-xs font-semibold shadow-none gap-1.5"
+              className="h-8 rounded-[5px] px-4 text-xs font-semibold gap-1.5"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              Simpan
+              Simpan Data
             </Button>
           </div>
         </form>

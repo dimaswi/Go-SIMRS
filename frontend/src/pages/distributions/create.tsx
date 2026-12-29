@@ -429,7 +429,7 @@ export default function DistributionCreate() {
                 description="Pilih permintaan approved atau partial."
               >
                 <div className="space-y-3">
-                  <Button type="button" variant="outline" className="h-10 w-full justify-between rounded-none px-3" onClick={() => setRequestPickerOpen(true)}>
+                  <Button type="button" variant="outline" className="h-9 w-full justify-between rounded-[5px] px-3" onClick={() => setRequestPickerOpen(true)}>
                     <span className="truncate text-left text-sm text-foreground">
                       {selectedRequest ? `${selectedRequest.request_number} - ${selectedRequest.from_room?.name}` : "Pilih permintaan via modal"}
                     </span>
@@ -476,7 +476,7 @@ export default function DistributionCreate() {
                       placeholder="Catatan tambahan untuk sesi distribusi ini"
                       value={formData.notes}
                       onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      className="rounded-none"
+                      className="h-8 rounded-[5px] text-xs"
                     />
                   </div>
                 </SectionPanel>
@@ -495,16 +495,16 @@ export default function DistributionCreate() {
                   description="Pilih semua item yang masih tersisa atau isi kuantitas sisa otomatis."
                   actions={
                     <div className="flex items-center gap-2">
-                      <Button type="button" variant="outline" size="sm" className="h-7 rounded-none px-2 text-[10px]" onClick={handleSelectAll}>
+                      <Button type="button" variant="outline" size="sm" className="h-7 rounded-[5px] px-2.5 text-[11px]" onClick={handleSelectAll}>
                         {selectedCount === itemsWithRemaining ? "Batal Pilih" : "Pilih Semua"}
                       </Button>
-                      <Button type="button" variant="outline" size="sm" className="h-7 rounded-none px-2 text-[10px]" onClick={handleFillAll} disabled={selectedCount === 0}>
+                      <Button type="button" variant="outline" size="sm" className="h-7 rounded-[5px] px-2.5 text-[11px]" onClick={handleFillAll} disabled={selectedCount === 0}>
                         Isi Sisa
                       </Button>
                     </div>
                   }
                 >
-                  <Alert className="rounded-none border-border/70 bg-sky-50/50 px-3 py-2.5 text-sky-900 border-sky-200">
+                  <Alert className="rounded-[6px] border-sky-200 bg-sky-50/50 px-3 py-2.5 text-sky-900">
                     <Info className="h-4 w-4 text-sky-600" />
                     <AlertDescription className="text-xs text-sky-800">
                       Sistem menerapkan metode <strong>FEFO (First Expired, First Out)</strong> otomatis. Stok obat dengan tanggal kadaluarsa (ED) terdekat dari ruangan asal akan dipotong otomatis tanpa perlu input manual nomor batch dan expired date.
@@ -583,7 +583,7 @@ export default function DistributionCreate() {
                                     value={item.quantity}
                                     onChange={(e) => handleItemChange(item.id, "quantity", parseInt(e.target.value) || 0)}
                                     disabled={!item.selected || isComplete}
-                                    className="h-8 rounded-none text-center text-xs"
+                                    className="h-8 rounded-[5px] text-center text-xs font-mono"
                                   />
                                 </div>
                                 <p className="mt-1 text-[10px] text-muted-foreground">Maks. {item.remaining}</p>
@@ -677,8 +677,8 @@ export default function DistributionCreate() {
         </div>
 
         <Dialog open={requestPickerOpen} onOpenChange={setRequestPickerOpen}>
-          <DialogContent className="max-h-[85vh] max-w-6xl overflow-hidden rounded-none border-border/80 p-0">
-            <DialogHeader className="border-b border-border/70 px-5 py-4 pr-12">
+          <DialogContent className="max-h-[85vh] max-w-6xl overflow-hidden rounded-[8px] border-[var(--line)] p-0">
+            <DialogHeader className="border-b border-[var(--line)] px-5 py-4 pr-12">
               <DialogTitle>Pilih Permintaan Disetujui</DialogTitle>
               <DialogDescription>
                 Cari request approved atau partial yang masih punya sisa distribusi. Tabel menampilkan detail singkat agar lebih cepat dipindai.
@@ -690,7 +690,7 @@ export default function DistributionCreate() {
                 value={requestSearch}
                 onChange={(e) => setRequestSearch(e.target.value)}
                 placeholder="Cari nomor permintaan, ruangan, atau prioritas..."
-                className="rounded-none"
+                className="h-8 rounded-[5px] text-xs"
               />
 
               <div className="max-h-[60vh] overflow-auto border border-border/70">
@@ -734,7 +734,7 @@ export default function DistributionCreate() {
                           <td className="border-b border-r border-border/60 px-3 py-1.5 align-middle text-sm font-medium text-foreground">{getRemainingItemCount(request)}</td>
                           <td className="border-b border-r border-border/60 px-3 py-1.5 align-middle text-sm font-medium text-foreground">{getRemainingQuantity(request)}</td>
                           <td className="border-b border-border/60 px-3 py-1.5 align-middle">
-                            <Button type="button" variant="outline" size="sm" className="rounded-none" onClick={() => handleSelectRequest(request)}>
+                            <Button type="button" variant="outline" size="sm" className="h-7 rounded-[5px] text-xs" onClick={() => handleSelectRequest(request)}>
                               Pilih
                             </Button>
                           </td>

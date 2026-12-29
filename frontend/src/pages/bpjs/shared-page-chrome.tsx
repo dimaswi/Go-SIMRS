@@ -32,7 +32,9 @@ export function BPJSPageFrame({
         description={description}
         actions={actions}
       />
-      <PageContent noPadding={noPadding} className={cn("min-h-0 space-y-4", className)}>{children}</PageContent>
+      <PageContent noPadding={noPadding} className={cn("min-h-0 space-y-4", className)}>
+        {children}
+      </PageContent>
     </PageShell>
   );
 }
@@ -61,12 +63,12 @@ export function BPJSSectionPanel({
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
               {title && (
-                <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                   {title}
                 </h2>
               )}
               {description && (
-                <p className="mt-0.5 text-[11px] font-mono text-neutral-500">
+                <p className="mt-0.5 text-[11px] font-mono text-[var(--ink-3)]">
                   {description}
                 </p>
               )}
@@ -90,11 +92,11 @@ interface BPJSMetricCueProps {
 export function BPJSMetricCue({ label, value, hint, className }: BPJSMetricCueProps) {
   return (
     <div className={cn("bg-[var(--canvas)] p-3.5", className)}>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
         {label}
       </p>
-      <div className="mt-1 font-mono text-lg font-bold leading-none text-neutral-900 dark:text-white">{value}</div>
-      {hint && <p className="mt-1 font-mono text-[11px] text-neutral-500">{hint}</p>}
+      <div className="mt-1 font-mono text-lg font-bold leading-none text-[var(--ink)]">{value}</div>
+      {hint && <p className="mt-1 font-mono text-[11px] text-[var(--ink-3)]">{hint}</p>}
     </div>
   );
 }
@@ -118,6 +120,12 @@ function toHumanValue(value: unknown): string {
   return String(value);
 }
 
+function isMonoKey(key: string): boolean {
+  return /(^|\b|_)(no|nomor|nik|kode|kd|tgl|tanggal|sep|kartu|rm|id|jam|waktu|tarif|biaya|jumlah|kuota|hp|telp)/i.test(
+    key,
+  );
+}
+
 function extractPrimitiveEntries(obj: Record<string, unknown>) {
   return Object.entries(obj).filter(([, value]) => {
     const t = typeof value;
@@ -133,29 +141,37 @@ export function EmptyResult({
   message: string;
 }) {
   return (
-    <div className="w-full rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--subtle)] px-4 py-8 text-center">
-      <p className="text-xs font-semibold text-foreground">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{message}</p>
+    <div className="w-full py-12 text-center">
+      <p className="text-xs font-medium text-[var(--ink-2)]">{title}</p>
+      <p className="mt-1 text-[11px] text-[var(--ink-3)]">{message}</p>
     </div>
   );
 }
 
 export function ResultCards({ entries }: { entries: Array<[string, unknown]> }) {
   return (
-    <div className="rounded-[6px] border border-[var(--line)] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-[var(--canvas)]">
-      {entries.map(([key, value]) => (
-        <div
-          key={key}
-          className="px-3.5 py-2.5 border-b border-r border-[var(--line)] -mb-px -mr-px"
-        >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
-            {toHumanLabel(key)}
-          </p>
-          <p className="mt-1 break-words text-xs font-medium text-foreground">
-            {toHumanValue(value)}
-          </p>
-        </div>
-      ))}
+    <div className="grid grid-cols-1 overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] sm:grid-cols-2 lg:grid-cols-3">
+      {entries.map(([key, value]) => {
+        const display = toHumanValue(value);
+        return (
+          <div
+            key={key}
+            className="border-b border-r border-[var(--line)] px-3.5 py-2.5 -mb-px -mr-px transition-colors hover:bg-[var(--subtle)]/50"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+              {toHumanLabel(key)}
+            </p>
+            <p
+              className={cn(
+                "mt-0.5 break-words text-xs font-medium text-[var(--ink)]",
+                isMonoKey(key) && "font-mono",
+              )}
+            >
+              {display}
+            </p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -183,9 +199,20 @@ export function ResultTable({ rows }: { rows: unknown[] }) {
   const tableColumns: ColumnDef<Record<string, unknown>>[] = visibleColumns.map((column) => ({
     id: column,
     header: toHumanLabel(column),
-    cell: ({ row }) => (
-      <div className="text-sm text-foreground">{toHumanValue(row.original[column])}</div>
-    ),
+    cell: ({ row }) => {
+      const val = toHumanValue(row.original[column]);
+      return (
+        <span
+          className={cn(
+            "block max-w-[260px] truncate text-xs text-[var(--ink)]",
+            isMonoKey(column) && "font-mono",
+          )}
+          title={val !== "-" ? val : undefined}
+        >
+          {val}
+        </span>
+      );
+    },
   }));
 
   return (
@@ -194,14 +221,19 @@ export function ResultTable({ rows }: { rows: unknown[] }) {
       data={normalizedRows}
       showSearch={true}
       showPagination={true}
-      pageSize={8}
+      pageSize={10}
     />
   );
 }
 
 export function FriendlyResult({ data }: { data: unknown }) {
   if (!data) {
-    return <EmptyResult title="Belum ada hasil" message="Isi parameter lalu jalankan tool untuk melihat hasilnya." />;
+    return (
+      <EmptyResult
+        title="Belum ada hasil"
+        message="Isi parameter di atas lalu jalankan pencarian untuk melihat data."
+      />
+    );
   }
 
   if (Array.isArray(data)) {
@@ -227,14 +259,19 @@ export function FriendlyResult({ data }: { data: unknown }) {
         .filter(([, nestedValue]) => Array.isArray(nestedValue))
         .map(([key, nestedValue]) => ({
           key: `${parentKey}.${key}`,
-          label: `${toHumanLabel(parentKey)} - ${toHumanLabel(key)}`,
+          label: `${toHumanLabel(parentKey)} — ${toHumanLabel(key)}`,
           rows: nestedValue as unknown[],
         })),
     );
   const arraySections = [...directArrayEntries, ...nestedArrayEntries];
 
   if (!summaryEntries.length && !arraySections.length) {
-    return <EmptyResult title="Hasil tidak terbaca" message="Data diterima, tetapi tidak ada deskripsi atau daftar yang bisa ditampilkan." />;
+    return (
+      <EmptyResult
+        title="Hasil tidak terbaca"
+        message="Data diterima, tetapi tidak ada rincian atau daftar yang dapat ditampilkan."
+      />
+    );
   }
 
   return (
@@ -242,7 +279,7 @@ export function FriendlyResult({ data }: { data: unknown }) {
       {summaryEntries.length > 0 && <ResultCards entries={summaryEntries} />}
       {arraySections.map((section) => (
         <div key={section.key} className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
             {section.label}
           </p>
           <ResultTable rows={section.rows} />
@@ -269,15 +306,17 @@ export function ToolWorkspace({
   resultMeta?: ReactNode;
 }) {
   return (
-    <section className="w-full max-w-full min-w-0 space-y-4">
-      <div className="w-full max-w-full rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3.5">
-        <div className="flex flex-wrap items-end justify-between gap-3 [&_label]:font-mono [&_label]:text-[10px] [&_label]:uppercase [&_label]:tracking-wider [&_label]:font-semibold [&_label]:text-neutral-500 [&_input]:h-8 [&_input]:text-xs [&_input]:rounded-none [&_input]:bg-background [&_button]:rounded-none [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:text-xs [&_button[role=combobox]]:rounded-none [&_button[role=combobox]]:bg-background">
+    <section className="w-full max-w-full min-w-0 flex flex-col">
+      {/* Parameter Band */}
+      <div className="w-full max-w-full border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 [&_label]:mb-1 [&_label]:block [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[var(--ink-3)] [&_input]:h-8 [&_input]:rounded-[5px] [&_input]:bg-[var(--canvas)] [&_input]:text-xs [&_button[role=combobox]]:h-8 [&_button[role=combobox]]:rounded-[5px] [&_button[role=combobox]]:bg-[var(--canvas)] [&_button[role=combobox]]:text-xs">
           <div className="min-w-0 flex-1">{form}</div>
           {resultMeta && <div className="flex shrink-0 items-center gap-2">{resultMeta}</div>}
         </div>
       </div>
 
-      <div className="w-full max-w-full min-w-0">{result}</div>
+      {/* Result Band */}
+      <div className="w-full max-w-full min-w-0 bg-[var(--canvas)] px-5 py-5">{result}</div>
     </section>
   );
 }

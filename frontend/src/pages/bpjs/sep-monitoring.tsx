@@ -76,11 +76,20 @@ const statusBadgeMap: Record<string, { label: string; className: string }> = {
     className:
       "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700",
   },
+  aktif: {
+    label: "Aktif",
+    className:
+      "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700",
+  },
   deleted: {
     label: "Dihapus",
     className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300",
   },
   cancelled: {
+    label: "Dibatalkan",
+    className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300",
+  },
+  batal: {
     label: "Dibatalkan",
     className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300",
   },
@@ -142,7 +151,12 @@ export default function SEPMonitoringPage() {
   const filteredData = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sepList.filter((item) => {
-      if (statusFilter !== "all" && (item.status || "active") !== statusFilter) {
+      const normalizedStatus = (item.status || "active").toLowerCase();
+      if (statusFilter === "active") {
+        if (normalizedStatus !== "active" && normalizedStatus !== "aktif") {
+          return false;
+        }
+      } else if (statusFilter !== "all" && normalizedStatus !== statusFilter) {
         return false;
       }
       if (pelayananFilter === "1" && !isInapPelayanan(item.jns_pelayanan)) {
@@ -229,22 +243,28 @@ export default function SEPMonitoringPage() {
   const columns: ColumnDef<SEPRow>[] = [
     {
       accessorKey: "no_sep",
-      header: "No. SEP / Tanggal",
+      header: "No. SEP",
       cell: ({ row }) => {
         const item = row.original;
         return (
-          <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => openDrawer(item, false)}
-              className="font-mono text-xs font-semibold text-primary hover:underline text-left"
-            >
-              {item.no_sep}
-            </button>
-            <div className="text-[11px] text-muted-foreground">Tgl: {item.tgl_sep || "-"}</div>
-          </div>
+          <button
+            type="button"
+            onClick={() => openDrawer(item, false)}
+            className="font-mono text-xs font-semibold text-primary hover:underline text-left whitespace-nowrap"
+          >
+            {item.no_sep}
+          </button>
         );
       },
+    },
+    {
+      accessorKey: "tgl_sep",
+      header: "Tgl SEP",
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+          {row.original.tgl_sep || "-"}
+        </span>
+      ),
     },
     {
       id: "pasien",
@@ -252,38 +272,30 @@ export default function SEPMonitoringPage() {
       cell: ({ row }) => {
         const item = row.original;
         const nama = item.patient?.nama_lengkap || item.nama_pasien || "-";
-        const noRM = item.patient?.no_rm || item.no_mr || "-";
         return (
-          <div className="space-y-0.5">
-            <div className="text-xs font-medium">{nama}</div>
-            <div className="text-[11px] text-muted-foreground font-mono">
-              RM {noRM} &bull; {item.no_kartu || "-"}
-            </div>
-          </div>
+          <span className="text-xs font-medium truncate block max-w-[190px]" title={nama}>
+            {nama}
+          </span>
         );
       },
     },
     {
-      id: "kunjungan_pendaftaran",
-      header: "Pendaftaran & Kunjungan",
+      id: "kunjungan",
+      header: "Kunjungan",
       cell: ({ row }) => {
         const item = row.original;
+        const visitLabel = item.visit?.visit_number
+          ? item.visit.visit_number
+          : item.visit_id
+            ? `Visit #${item.visit_id}`
+            : "-";
         return (
-          <div className="space-y-0.5 text-[11px]">
-            <div className="font-mono text-foreground">
-              {item.registration?.registration_number || (item.registration_id ? `REG #${item.registration_id}` : "-")}
-            </div>
-            <div className="text-muted-foreground">
-              {item.visit?.visit_number ? (
-                <span className="font-mono">{item.visit.visit_number}</span>
-              ) : item.visit_id ? (
-                <span>Visit #{item.visit_id}</span>
-              ) : (
-                <span>Tanpa kunjungan</span>
-              )}
-              {item.visit?.room?.name ? ` · ${item.visit.room.name}` : ""}
-            </div>
-          </div>
+          <span
+            className="font-mono text-xs text-foreground whitespace-nowrap"
+            title={item.visit?.room?.name ? `${visitLabel} · ${item.visit.room.name}` : visitLabel}
+          >
+            {visitLabel}
+          </span>
         );
       },
     },
@@ -294,11 +306,11 @@ export default function SEPMonitoringPage() {
         const item = row.original;
         const inap = isInapPelayanan(item.jns_pelayanan);
         return (
-          <div className="space-y-1">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
             <Badge
               variant="outline"
               className={cn(
-                "rounded-none text-[10px] px-1.5 py-0",
+                "rounded-[4px] text-[10px] px-1.5 py-0",
                 inap
                   ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
                   : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
@@ -306,9 +318,9 @@ export default function SEPMonitoringPage() {
             >
               {inap ? "Rawat Inap" : "Rawat Jalan"}
             </Badge>
-            <div className="text-[11px] text-muted-foreground">
-              Kelas {item.kls_rawat_hak || "-"}
-            </div>
+            <span className="text-[11px] text-muted-foreground">
+              Kls {item.kls_rawat_hak || "-"}
+            </span>
           </div>
         );
       },
@@ -318,11 +330,13 @@ export default function SEPMonitoringPage() {
       header: "Poli & DPJP",
       cell: ({ row }) => {
         const item = row.original;
+        const poli = item.nama_poli || item.kode_poli || "-";
+        const dpjp = item.nama_dpjp || "-";
         return (
-          <div className="space-y-0.5 text-xs">
-            <div className="font-medium">{item.nama_poli || item.kode_poli || "-"}</div>
-            <div className="text-[11px] text-muted-foreground">{item.nama_dpjp || "-"}</div>
-          </div>
+          <span className="text-xs truncate block max-w-[200px]" title={`${poli} — ${dpjp}`}>
+            <span className="font-medium">{poli}</span>
+            {item.nama_dpjp ? <span className="text-muted-foreground"> · {dpjp}</span> : null}
+          </span>
         );
       },
     },
@@ -332,16 +346,12 @@ export default function SEPMonitoringPage() {
       cell: ({ row }) => {
         const item = row.original;
         return (
-          <div className="max-w-[220px] text-xs line-clamp-2">
-            {item.diag_awal ? (
-              <>
-                <span className="font-mono font-medium">{item.diag_awal}</span>
-                {item.nama_diagnosa ? ` - ${item.nama_diagnosa}` : ""}
-              </>
-            ) : (
-              item.nama_diagnosa || "-"
-            )}
-          </div>
+          <span
+            className="font-mono text-xs font-medium whitespace-nowrap"
+            title={item.nama_diagnosa || undefined}
+          >
+            {item.diag_awal || "-"}
+          </span>
         );
       },
     },
