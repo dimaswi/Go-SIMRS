@@ -49,9 +49,9 @@ func main() {
 		log.Fatal("Failed to migrate database:", err)
 	}
 
-	// Migrate E-Klaim Local tables (targeted migration)
-	if err := database.MigrateEKlaimLocal(); err != nil {
-		log.Fatal("Failed to migrate E-Klaim Local tables:", err)
+	// Migrate E-Klaim tables (targeted migration)
+	if err := database.MigrateEKlaim(); err != nil {
+		log.Fatal("Failed to migrate E-Klaim tables:", err)
 	}
 
 	// One-time backfill: isi source_order_id dan order_number untuk eklaim_rm_orders lama

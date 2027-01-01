@@ -23,7 +23,7 @@ func GetCasemixEklaimID(c *gin.Context) *uint {
 		if id, err := strconv.ParseUint(idStr, 10, 32); err == nil {
 			var rmDup models.EKlaimRMDuplicate
 			if err := database.DB.Select("e_klaim_local_id").First(&rmDup, uint(id)).Error; err == nil {
-				uid := rmDup.EKlaimLocalID
+				uid := rmDup.EKlaimID
 				return &uid
 			}
 		}

@@ -16,12 +16,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  eklaimLocalApi,
-  eklaimLocalStatusLabels,
-  eklaimLocalStatusColors,
+  eklaimApi,
+  eklaimStatusLabels,
+  eklaimStatusColors,
   jenisRawatOptions,
-} from '@/lib/api/eklaim-local';
-import type { EKlaimLocalStatus } from '@/lib/api/eklaim-local';
+} from '@/lib/api/eklaim';
+import type { EKlaimStatus } from '@/lib/api/eklaim';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
@@ -44,7 +44,7 @@ interface ClaimStatusItem {
   tgl_pulang: string;
   jenis_rawat: string;
   kelas_rawat: string;
-  status: EKlaimLocalStatus;
+  status: EKlaimStatus;
   diagnosa: string;
   procedure: string;
   nama_dokter: string;
@@ -114,7 +114,7 @@ export default function EklaimReportPage() {
       if (nextJenis !== 'all') params.jenis_rawat = nextJenis;
       if (nextStatus !== 'all') params.status = nextStatus;
 
-      const response = await eklaimLocalApi.getClaimStatus(params as never);
+      const response = await eklaimApi.getClaimStatus(params as never);
       setData(response.data || []);
     } catch {
       toast({ variant: 'destructive', title: 'Gagal', description: 'Gagal memuat laporan E-Klaim.' });
@@ -219,7 +219,7 @@ export default function EklaimReportPage() {
         item.los,
         jenis,
         kelasLabel(item.kelas_rawat),
-        eklaimLocalStatusLabels[item.status] || item.status,
+        eklaimStatusLabels[item.status] || item.status,
         item.diagnosa,
         item.idrg_code,
         item.idrg_description,
@@ -297,10 +297,10 @@ export default function EklaimReportPage() {
       accessorKey: 'status',
       header: 'Status',
       cell: ({ row }) => {
-        const status = row.original.status as EKlaimLocalStatus;
+        const status = row.original.status as EKlaimStatus;
         return (
-          <Badge className={`rounded-[4px] px-2 py-0.5 text-[10px] font-semibold ${eklaimLocalStatusColors[status] || ''}`}>
-            {eklaimLocalStatusLabels[status] || status}
+          <Badge className={`rounded-[4px] px-2 py-0.5 text-[10px] font-semibold ${eklaimStatusColors[status] || ''}`}>
+            {eklaimStatusLabels[status] || status}
           </Badge>
         );
       },

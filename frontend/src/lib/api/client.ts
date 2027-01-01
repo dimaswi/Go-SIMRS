@@ -177,12 +177,18 @@ api.interceptors.request.use(
       restoreCasemixContext();
     }
 
-    // Inject casemix parameters for visit/order routes used in RM Duplicate workflows
+    // Inject casemix parameters for visit/order/clinical routes used in RM Duplicate workflows
     const requestUrl = config.url || '';
     const supportsCasemixScope =
       requestUrl.includes('/visits/') ||
       requestUrl.includes('/medicine-orders') ||
-      requestUrl.includes('/procedure-orders');
+      requestUrl.includes('/procedure-orders') ||
+      requestUrl.includes('/nutrition-orders') ||
+      requestUrl.includes('/bed-transfers') ||
+      requestUrl.includes('/bhp-usage') ||
+      requestUrl.includes('/informed-consents') ||
+      requestUrl.includes('/sick-letters') ||
+      requestUrl.includes('/medical-records');
 
     if (globalIsCasemix && supportsCasemixScope) {
       config.params = {

@@ -1,8 +1,29 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+import { eklaimApi } from '@/lib/api/eklaim';
+import type { EKlaim } from '@/lib/api/eklaim';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Loader2,
+  Search,
+  CheckCircle,
+  XCircle,
+  BarChart3,
+  RotateCcw,
+  AlertTriangle,
+  Plus,
+  Download,
+  Code2,
+  ArrowUp,
+  Trash2,
+  Save,
+  X,
+  Lock,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -11,25 +32,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
-import { eklaimLocalApi } from '@/lib/api/eklaim-local';
-import type { EKlaimLocal } from '@/lib/api/eklaim-local';
-import { useToast } from '@/hooks/use-toast';
-import {
-  Loader2,
-  Search,
-  CheckCircle,
-  BarChart3,
-  RotateCcw,
-  AlertTriangle,
-  Plus,
-  Trash2,
-  Code2,
-  ArrowUp,
-  Save,
-  X,
-  Lock,
-} from 'lucide-react';
 
 interface CodeEntry {
   code: string;
@@ -78,20 +80,37 @@ const normalizeExpanded = (val: unknown): ExpandedItem[] => {
   return [];
 };
 
-const extractExpandedFromResponse = (raw?: string): ExpandedItem[] => {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return normalizeExpanded(
-      parsed?.data?.expanded ?? parsed?.response?.data?.expanded ?? parsed?.expanded
-    );
-  } catch {
-    return [];
+const extractINACBGExpanded = (
+  directRaw: string | undefined,
+  importRaw: string | undefined,
+  kind: 'diagnosa' | 'procedure'
+): ExpandedItem[] => {
+  if (directRaw) {
+    try {
+      const parsed = JSON.parse(directRaw);
+      const list = normalizeExpanded(
+        parsed?.data?.expanded ?? parsed?.response?.data?.expanded ?? parsed?.expanded
+      );
+      if (list.length > 0) return list;
+    } catch {
+      /* fallback to import response */
+    }
   }
+  if (importRaw) {
+    try {
+      const parsed = JSON.parse(importRaw);
+      const section =
+        parsed?.data?.[kind] ?? parsed?.response?.data?.[kind] ?? parsed?.[kind];
+      return normalizeExpanded(section?.expanded);
+    } catch {
+      return [];
+    }
+  }
+  return [];
 };
 
-interface IDRGCodingTabProps {
-  detail: EKlaimLocal;
+interface INACBGCodingTabProps {
+  detail: EKlaim;
   onRefresh: () => void;
 }
 
@@ -99,124 +118,122 @@ interface SearchResultItem {
   code: string;
   description: string;
   im?: boolean;
-  validcode?: string;
-  accpdx?: string;
 }
 
 interface ExpandedItem {
   code: string;
   display: string;
-  multiplicity?: number;
   no: string;
   validcode: string;
   metadata?: { code: string; message: string; error_no?: string };
 }
 
-interface IDRGGrouperParsed {
-  mdc_number?: string;
-  mdc_description?: string;
-  drg_code?: string;
-  drg_description?: string;
-  script_version?: string;
-  logic_version?: string;
-  cost_weight?: string;
-  sub_acute_weight?: string;
-  chronic_weight?: string;
-  total_cost_weight?: string;
-  nbr?: string;
-  status_cd?: string;
+interface SpecialCMGOptionItem {
+  code: string;
+  description: string;
+  type: string;
 }
 
-const isValidCodeOne = (value: unknown): boolean => {
-  if (typeof value === 'number') return value === 1;
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    return normalized === '1' || normalized === 'true' || normalized === 't';
-  }
-  return true;
-};
-
-const isAccPdxPrimaryAllowed = (value: unknown): boolean => {
-  if (typeof value === 'string') {
-    return value.trim().toUpperCase() === 'Y';
-  }
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value === 1;
-  return true;
-};
-
-export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps) {
+export default function INACBGCodingTab({ detail, onRefresh }: INACBGCodingTabProps) {
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
 
-  // After grouping: hide coding workbench, show grouper result. "Ubah Coding" re-opens workbench.
+  const grouped = detail.inacbg_grouper_stage1_success || detail.inacbg_grouper_stage2_success;
+  const cbgCodeNormalized = String(detail.inacbg_cbg_code || '').trim().toUpperCase();
+  const cbgDescNormalized = String(detail.inacbg_cbg_description || '').trim();
+  const inacbgStatusNorm = String(detail.inacbg_status_cd || '').trim().toLowerCase();
+  const isXCodeINACBG =
+    cbgCodeNormalized === 'X' ||
+    cbgCodeNormalized.startsWith('X-') ||
+    cbgCodeNormalized.endsWith('-X');
+  const isFailedINACBG =
+    isXCodeINACBG ||
+    /^(gagal|failed)\s*:|empty\s+result|ungroupable|unrelated/i.test(cbgDescNormalized) ||
+    (inacbgStatusNorm !== '' && inacbgStatusNorm !== 'normal' && inacbgStatusNorm !== 'final');
   const [groupedOverride, setGroupedOverride] = useState(false);
-  const grouped = detail.idrg_grouper_success || groupedOverride;
+  const [stage2LockedOverride, setStage2LockedOverride] = useState(false);
   const [codingEditMode, setCodingEditMode] = useState(false);
-  const showCodingForm = !grouped || codingEditMode;
+  const showCodingForm = !(grouped || groupedOverride) || codingEditMode;
 
-  const grouperParsed = useMemo<IDRGGrouperParsed | null>(() => {
-    if (!detail.idrg_grouper_response) return null;
-    try {
-      const raw = JSON.parse(detail.idrg_grouper_response);
-      const candidates = [
-        raw?.response_idrg,
-        raw?.response?.response_idrg,
-        raw?.response,
-        raw?.data?.response_idrg,
-        raw?.data,
-      ];
-      for (const c of candidates) {
-        if (!c) continue;
-        if (typeof c === 'string') {
-          try {
-            const p = JSON.parse(c);
-            if (p?.drg_code || p?.status_cd) return p;
-          } catch {
-            /* skip */
-          }
-        }
-        if (typeof c === 'object' && (c.drg_code || c.status_cd)) {
-          return c as IDRGGrouperParsed;
-        }
-      }
-      if (raw?.drg_code || raw?.status_cd) return raw as IDRGGrouperParsed;
-      return null;
-    } catch {
-      return null;
-    }
-  }, [detail.idrg_grouper_response]);
-
-  // Diagnosa state (supports secondary duplicates & +N multiplicity, e.g. KODE_UTAMA#KODE_SEKUNDER+3)
-  const [diagEntries, setDiagEntries] = useState<CodeEntry[]>(() => parseCodeEntries(detail.idrg_diagnosa));
+  // Diagnosa state (supports secondary duplicates & +N multiplicity)
+  const [diagEntries, setDiagEntries] = useState<CodeEntry[]>(() => parseCodeEntries(detail.inacbg_diagnosa));
   const [diagSearchKeyword, setDiagSearchKeyword] = useState('');
   const [diagSearchResults, setDiagSearchResults] = useState<SearchResultItem[]>([]);
   const [diagDropdownOpen, setDiagDropdownOpen] = useState(false);
   const [diagSearching, setDiagSearching] = useState(false);
   const [diagMetaMap, setDiagMetaMap] = useState<Record<string, SearchResultItem>>({});
   const [diagExpanded, setDiagExpanded] = useState<ExpandedItem[]>(() =>
-    extractExpandedFromResponse(detail.idrg_diagnosa_response)
+    extractINACBGExpanded(detail.inacbg_diagnosa_response, detail.inacbg_import_response, 'diagnosa')
   );
 
-  // Procedure state
-  const [procEntries, setProcEntries] = useState<CodeEntry[]>(() => parseCodeEntries(detail.idrg_procedure));
+  // Procedure state (supports secondary duplicates & +N multiplicity)
+  const [procEntries, setProcEntries] = useState<CodeEntry[]>(() => parseCodeEntries(detail.inacbg_procedure));
   const [procSearchKeyword, setProcSearchKeyword] = useState('');
   const [procSearchResults, setProcSearchResults] = useState<SearchResultItem[]>([]);
   const [procDropdownOpen, setProcDropdownOpen] = useState(false);
   const [procSearching, setProcSearching] = useState(false);
   const [procMetaMap, setProcMetaMap] = useState<Record<string, SearchResultItem>>({});
   const [procExpanded, setProcExpanded] = useState<ExpandedItem[]>(() =>
-    extractExpandedFromResponse(detail.idrg_procedure_response)
+    extractINACBGExpanded(detail.inacbg_procedure_response, detail.inacbg_import_response, 'procedure')
   );
 
   const diagBoxRef = useRef<HTMLDivElement>(null);
   const procBoxRef = useRef<HTMLDivElement>(null);
 
-  const disabled = detail.idrg_final_success;
-  const buttons = detail.buttons || {};
+  // Special CMG
+  const specialCMGOptions: SpecialCMGOptionItem[] = (() => {
+    if (detail.special_cmg_options) {
+      try {
+        return JSON.parse(detail.special_cmg_options) || [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  })();
+  const [selectedCMG, setSelectedCMG] = useState<string[]>(() =>
+    detail.selected_special_cmg ? detail.selected_special_cmg.split('#').filter(Boolean) : []
+  );
 
-  // Close inline search dropdowns on outside click
+  const disabled = detail.inacbg_final_success;
+  const buttons = detail.buttons || {};
+  const hasSpecialCMG = specialCMGOptions.length > 0;
+  const specialCMGDisabled = disabled || detail.inacbg_grouper_stage2_success || stage2LockedOverride;
+
+  const getCMGOptionsByType = (typeKey: 'procedure' | 'prosthesis' | 'investigation' | 'drug') => {
+    const keywords: Record<'procedure' | 'prosthesis' | 'investigation' | 'drug', string[]> = {
+      procedure: ['procedure', 'proc', 'special procedure'],
+      prosthesis: ['prosthesis', 'prosthetic'],
+      investigation: ['investigation', 'investigasi'],
+      drug: ['drug', 'obat'],
+    };
+    const terms = keywords[typeKey];
+    return specialCMGOptions.filter((opt) => {
+      const t = String(opt.type || '').toLowerCase();
+      return terms.some((term) => t.includes(term));
+    });
+  };
+
+  const getSelectedCMGByType = (typeKey: 'procedure' | 'prosthesis' | 'investigation' | 'drug') => {
+    const opts = getCMGOptionsByType(typeKey);
+    const found = opts.find((opt) => selectedCMG.includes(opt.code));
+    return found?.code || '';
+  };
+
+  const setSelectedCMGByType = (
+    typeKey: 'procedure' | 'prosthesis' | 'investigation' | 'drug',
+    code: string
+  ) => {
+    const opts = getCMGOptionsByType(typeKey);
+    const optCodes = new Set(opts.map((opt) => opt.code));
+    setSelectedCMG((prev) => {
+      const withoutCategory = prev.filter((c) => !optCodes.has(c));
+      if (!code) return withoutCategory;
+      return [...withoutCategory, code];
+    });
+  };
+
+  // Close inline popovers on outside click
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (diagBoxRef.current && !diagBoxRef.current.contains(e.target as Node)) {
@@ -232,25 +249,40 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
 
   // Sync local state when detail prop changes
   useEffect(() => {
-    setDiagEntries(parseCodeEntries(detail.idrg_diagnosa));
-  }, [detail.idrg_diagnosa]);
+    setDiagEntries(parseCodeEntries(detail.inacbg_diagnosa));
+  }, [detail.inacbg_diagnosa]);
 
   useEffect(() => {
-    setDiagExpanded(extractExpandedFromResponse(detail.idrg_diagnosa_response));
-  }, [detail.idrg_diagnosa_response]);
+    setDiagExpanded(
+      extractINACBGExpanded(detail.inacbg_diagnosa_response, detail.inacbg_import_response, 'diagnosa')
+    );
+  }, [detail.inacbg_diagnosa_response, detail.inacbg_import_response]);
 
   useEffect(() => {
-    setProcEntries(parseCodeEntries(detail.idrg_procedure));
-  }, [detail.idrg_procedure]);
+    setProcEntries(parseCodeEntries(detail.inacbg_procedure));
+  }, [detail.inacbg_procedure]);
 
   useEffect(() => {
-    setProcExpanded(extractExpandedFromResponse(detail.idrg_procedure_response));
-  }, [detail.idrg_procedure_response]);
+    setProcExpanded(
+      extractINACBGExpanded(detail.inacbg_procedure_response, detail.inacbg_import_response, 'procedure')
+    );
+  }, [detail.inacbg_procedure_response, detail.inacbg_import_response]);
 
   useEffect(() => {
-    setGroupedOverride(false);
-    if (detail.idrg_grouper_success) setCodingEditMode(false);
-  }, [detail.idrg_grouper_success]);
+    const cmg = detail.selected_special_cmg ? detail.selected_special_cmg.split('#').filter(Boolean) : [];
+    setSelectedCMG(cmg);
+  }, [detail.selected_special_cmg]);
+
+  useEffect(() => {
+    setStage2LockedOverride(!!detail.inacbg_grouper_stage2_success);
+  }, [detail.id, detail.inacbg_grouper_stage2_success]);
+
+  useEffect(() => {
+    if (detail.inacbg_grouper_stage1_success || detail.inacbg_grouper_stage2_success) {
+      setGroupedOverride(false);
+      setCodingEditMode(false);
+    }
+  }, [detail.inacbg_grouper_stage1_success, detail.inacbg_grouper_stage2_success]);
 
   // ========= Diagnosa Search =========
   const searchDiagnosa = useCallback(
@@ -260,16 +292,16 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       setDiagSearching(true);
       setDiagDropdownOpen(true);
       try {
-        const res = await eklaimLocalApi.searchDiagnosisIDRG(kw);
+        const res = await eklaimApi.searchDiagnosisINACBG(kw);
         const raw = res?.data;
         const data: any[] = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
-        const mapped: SearchResultItem[] = data.map((item: any) => ({
-          code: item.code || item[1] || '',
-          description: item.description || item[0] || '',
-          validcode: item.validcode ?? item.valid_code ?? '1',
-          accpdx: item.accpdx ?? item.acc_pdx ?? 'Y',
-        }));
-        setDiagSearchResults(mapped);
+        setDiagSearchResults(
+          data.map((item: any) => ({
+            code: item.code || item[1] || '',
+            description: item.description || item[0] || '',
+            im: !!item.im,
+          }))
+        );
       } catch (err: any) {
         toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal mencari diagnosa.' });
       } finally {
@@ -279,7 +311,6 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     [diagSearchKeyword, toast]
   );
 
-  // Debounced auto-search when typing >= 2 chars
   useEffect(() => {
     const kw = diagSearchKeyword.trim();
     if (kw.length < 2) {
@@ -300,7 +331,6 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       setDiagMetaMap((prev) => ({ ...prev, [trimmed]: meta }));
     }
     setDiagEntries((prev) => {
-      // Diagnosa pertama menjadi Utama (single), berikutnya selalu ditambahkan sebagai baris sekunder terpisah
       if (prev.length === 0) {
         return [{ code: trimmed, multiplicity: 1 }];
       }
@@ -311,45 +341,11 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     setDiagDropdownOpen(false);
   };
 
-  const addDiagFromSearch = (item: SearchResultItem) => {
-    if (!isValidCodeOne(item.validcode)) {
-      toast({
-        variant: 'destructive',
-        title: 'Diagnosa tidak valid untuk grouping',
-        description: `Kode ${item.code} memiliki VALIDCODE 0.`,
-      });
-      return;
-    }
-
-    const canBePrimary = isAccPdxPrimaryAllowed(item.accpdx);
-    if (diagEntries.length === 0 && !canBePrimary) {
-      toast({
-        variant: 'destructive',
-        title: 'Diagnosa utama tidak valid',
-        description: `Kode ${item.code} ACCPDX=N, hanya boleh sebagai diagnosa sekunder. Pilih diagnosa utama (ACCPDX=Y) terlebih dahulu.`,
-      });
-      return;
-    }
-
-    addDiagCode(item.code, item);
-  };
-
   const promoteDiagToPrimary = (index: number) => {
     if (index <= 0 || index >= diagEntries.length) return;
-    const target = diagEntries[index];
-    const meta = diagMetaMap[target.code.trim().toUpperCase()];
-    if (meta && !isAccPdxPrimaryAllowed(meta.accpdx)) {
-      toast({
-        variant: 'destructive',
-        title: 'Diagnosa utama tidak valid',
-        description: `Kode ${target.code} memiliki ACCPDX=N, tidak boleh dijadikan diagnosa utama.`,
-      });
-      return;
-    }
     setDiagEntries((prev) => {
       const next = [...prev];
       const [moved] = next.splice(index, 1);
-      // Jika sebelumnya sekunder memiliki multiplicity > 1, sisanya tetap jadi sekunder
       if (moved.multiplicity > 1) {
         next.splice(index - 1, 0, { code: moved.code, multiplicity: moved.multiplicity - 1 });
       }
@@ -375,16 +371,16 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       setProcSearching(true);
       setProcDropdownOpen(true);
       try {
-        const res = await eklaimLocalApi.searchProceduresIDRG(kw);
+        const res = await eklaimApi.searchProceduresINACBG(kw);
         const raw = res?.data;
         const data: any[] = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
-        const mapped: SearchResultItem[] = data.map((item: any) => ({
-          code: item.code || item[1] || '',
-          description: item.description || item[0] || '',
-          validcode: item.validcode ?? item.valid_code ?? '1',
-          accpdx: item.accpdx ?? item.acc_pdx ?? 'Y',
-        }));
-        setProcSearchResults(mapped);
+        setProcSearchResults(
+          data.map((item: any) => ({
+            code: item.code || item[1] || '',
+            description: item.description || item[0] || '',
+            im: !!item.im,
+          }))
+        );
       } catch (err: any) {
         toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal mencari prosedur.' });
       } finally {
@@ -407,10 +403,8 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [procSearchKeyword]);
 
-  const addProcEntry = (rawInput: string, multOverride?: number, meta?: SearchResultItem) => {
-    const parsed = parseManualCodeInput(rawInput);
-    const trimmed = parsed.code;
-    const mult = multOverride ? Math.max(1, multOverride) : parsed.multiplicity;
+  const addProcCode = (rawInput: string, meta?: SearchResultItem) => {
+    const { code: trimmed, multiplicity: mult } = parseManualCodeInput(rawInput);
     if (!trimmed) return;
     if (meta) {
       setProcMetaMap((prev) => ({ ...prev, [trimmed]: meta }));
@@ -421,62 +415,53 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     setProcDropdownOpen(false);
   };
 
-  const addProcFromSearch = (item: SearchResultItem) => {
-    if (!isValidCodeOne(item.validcode)) {
-      toast({
-        variant: 'destructive',
-        title: 'Procedure tidak valid untuk grouping',
-        description: `Kode ${item.code} memiliki VALIDCODE 0.`,
-      });
-      return;
-    }
-    if (!isAccPdxPrimaryAllowed(item.accpdx)) {
-      toast({
-        variant: 'destructive',
-        title: 'Procedure tidak valid untuk grouping',
-        description: `Kode ${item.code} memiliki ACCPDX=N.`,
-      });
-      return;
-    }
-    addProcEntry(item.code, 1, item);
-  };
-
-  const removeProcEntry = (index: number) => {
-    setProcEntries((prev) => prev.filter((_, i) => i !== index));
-  };
-
   const updateProcMultiplicity = (index: number, mult: number) => {
     const clamped = Math.max(1, Math.min(99, mult || 1));
     setProcEntries((prev) => prev.map((e, i) => (i === index ? { ...e, multiplicity: clamped } : e)));
   };
 
-  // ========= API Actions (rules unchanged) =========
-  const handleSetDiagnosa = async () => {
-    const primaryCode = diagEntries[0]?.code;
-    if (primaryCode) {
-      const key = primaryCode.trim().toUpperCase();
-      const primaryMeta =
-        diagMetaMap[key] || diagSearchResults.find((it) => it.code.trim().toUpperCase() === key);
-      if (primaryMeta && !isAccPdxPrimaryAllowed(primaryMeta.accpdx)) {
-        toast({
-          variant: 'destructive',
-          title: 'Diagnosa utama tidak valid',
-          description: `Kode utama ${primaryCode} memiliki ACCPDX=N. Diagnosa utama wajib ACCPDX=Y.`,
-        });
-        return;
-      }
-    }
+  const removeProcCode = (index: number) => {
+    setProcEntries((prev) => prev.filter((_, i) => i !== index));
+  };
 
+  // ========= API Actions (rules unchanged) =========
+  const handleImport = async () => {
+    setSubmitting(true);
+    try {
+      const res = await eklaimApi.sendImportINACBG(detail.id);
+      toast({ variant: 'success', title: 'Berhasil!', description: 'Import iDRG ke INACBG berhasil.' });
+      const importData = res?.response?.data || res?.data || res;
+      if (importData?.diagnosa?.string) {
+        setDiagEntries(parseCodeEntries(importData.diagnosa.string));
+        setDiagExpanded(normalizeExpanded(importData.diagnosa.expanded));
+      }
+      if (importData?.procedure?.string) {
+        setProcEntries(parseCodeEntries(importData.procedure.string));
+        setProcExpanded(normalizeExpanded(importData.procedure.expanded));
+      }
+      onRefresh();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal import iDRG ke INACBG.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSetDiagnosa = async () => {
+    if (diagEntries.length === 0) {
+      toast({ variant: 'destructive', title: 'Error!', description: 'Masukkan minimal 1 kode diagnosa.' });
+      return;
+    }
     setSubmitting(true);
     try {
       const diagnosa = formatCodeEntries(diagEntries);
-      const res = await eklaimLocalApi.sendIDRGDiagnosaSet(detail.id, { diagnosa });
+      const res = await eklaimApi.sendINACBGDiagnosaSet(detail.id, { diagnosa });
       const expanded = normalizeExpanded(res?.response?.data?.expanded ?? res?.data?.expanded ?? res?.expanded);
       setDiagExpanded(expanded);
-      toast({ variant: 'success', title: 'Berhasil!', description: 'Diagnosa iDRG berhasil diset.' });
+      toast({ variant: 'success', title: 'Berhasil!', description: 'Diagnosa INACBG berhasil diset.' });
       onRefresh();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal set diagnosa iDRG.' });
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal set diagnosa INACBG.' });
     } finally {
       setSubmitting(false);
     }
@@ -486,51 +471,55 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     setSubmitting(true);
     try {
       const procedure = formatCodeEntries(procEntries);
-      const res = await eklaimLocalApi.sendIDRGProcedureSet(detail.id, { procedure });
+      const res = await eklaimApi.sendINACBGProcedureSet(detail.id, { procedure });
       const expanded = normalizeExpanded(res?.response?.data?.expanded ?? res?.data?.expanded ?? res?.expanded);
       setProcExpanded(expanded);
-      toast({ variant: 'success', title: 'Berhasil!', description: 'Prosedur iDRG berhasil diset.' });
+      toast({ variant: 'success', title: 'Berhasil!', description: 'Prosedur INACBG berhasil diset.' });
       onRefresh();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal set prosedur iDRG.' });
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal set prosedur INACBG.' });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleGrouper = async () => {
-    const primaryCode = diagEntries[0]?.code;
-    if (primaryCode) {
-      const key = primaryCode.trim().toUpperCase();
-      const primaryMeta =
-        diagMetaMap[key] || diagSearchResults.find((it) => it.code.trim().toUpperCase() === key);
-      if (primaryMeta && !isAccPdxPrimaryAllowed(primaryMeta.accpdx)) {
-        toast({
-          variant: 'destructive',
-          title: 'Diagnosa utama tidak valid',
-          description: `Kode utama ${primaryCode} memiliki ACCPDX=N. Diagnosa utama wajib ACCPDX=Y.`,
-        });
-        return;
-      }
+  const handleGrouperStage1 = async () => {
+    if (diagEntries.length === 0) {
+      toast({ variant: 'destructive', title: 'Error!', description: 'Masukkan minimal 1 kode diagnosa.' });
+      return;
     }
-
     setSubmitting(true);
     try {
       const diagnosa = formatCodeEntries(diagEntries);
-      const diagRes = await eklaimLocalApi.sendIDRGDiagnosaSet(detail.id, { diagnosa });
+      const diagRes = await eklaimApi.sendINACBGDiagnosaSet(detail.id, { diagnosa });
       setDiagExpanded(normalizeExpanded(diagRes?.response?.data?.expanded ?? diagRes?.data?.expanded ?? diagRes?.expanded));
 
       const procedure = formatCodeEntries(procEntries);
-      const procRes = await eklaimLocalApi.sendIDRGProcedureSet(detail.id, { procedure });
+      const procRes = await eklaimApi.sendINACBGProcedureSet(detail.id, { procedure });
       setProcExpanded(normalizeExpanded(procRes?.response?.data?.expanded ?? procRes?.data?.expanded ?? procRes?.expanded));
 
-      await eklaimLocalApi.sendGrouperIDRG(detail.id);
+      await eklaimApi.sendGrouperINACBGStage1(detail.id);
       setGroupedOverride(true);
       setCodingEditMode(false);
-      toast({ variant: 'success', title: 'Berhasil!', description: 'Grouping iDRG berhasil.' });
+      toast({ variant: 'success', title: 'Berhasil!', description: 'Grouping INACBG berhasil.' });
       onRefresh();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal grouping iDRG.' });
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal grouping INACBG.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGrouperStage2 = async () => {
+    setSubmitting(true);
+    try {
+      const special_cmg = selectedCMG.join('#');
+      await eklaimApi.sendGrouperINACBGStage2(detail.id, { special_cmg });
+      setStage2LockedOverride(true);
+      toast({ variant: 'success', title: 'Berhasil!', description: 'Grouping INACBG Stage 2 berhasil.' });
+      onRefresh();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal grouping INACBG stage 2.' });
     } finally {
       setSubmitting(false);
     }
@@ -539,11 +528,11 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
   const handleFinal = async () => {
     setSubmitting(true);
     try {
-      await eklaimLocalApi.sendFinalIDRG(detail.id);
-      toast({ variant: 'success', title: 'Berhasil!', description: 'iDRG berhasil di-finalisasi.' });
+      await eklaimApi.sendFinalINACBG(detail.id);
+      toast({ variant: 'success', title: 'Berhasil!', description: 'INACBG berhasil di-finalisasi.' });
       onRefresh();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal finalisasi iDRG.' });
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal finalisasi INACBG.' });
     } finally {
       setSubmitting(false);
     }
@@ -552,17 +541,16 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
   const handleReedit = async () => {
     setSubmitting(true);
     try {
-      await eklaimLocalApi.sendReeditIDRG(detail.id);
-      toast({ variant: 'success', title: 'Berhasil!', description: 'iDRG berhasil di-reedit. Status INACBG di-reset.' });
+      await eklaimApi.sendReeditINACBG(detail.id);
+      toast({ variant: 'success', title: 'Berhasil!', description: 'INACBG berhasil di-reedit.' });
       onRefresh();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal reedit iDRG.' });
+      toast({ variant: 'destructive', title: 'Error!', description: err?.response?.data?.error || 'Gagal reedit INACBG.' });
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Lookup maps for unified ledger rows (merges chips + server validation into 1 table)
   const diagExpandedMap = useMemo(() => {
     const map = new Map<string, ExpandedItem>();
     for (const item of diagExpanded) {
@@ -579,12 +567,15 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
     return map;
   }, [procExpanded]);
 
+  const hasInvalidDiagIM = diagExpanded.some((item) => item.validcode !== '1');
+  const hasInvalidProcIM = procExpanded.some((item) => item.validcode !== '1');
+
   const currentDiagStr = formatCodeEntries(diagEntries);
-  const savedDiagStr = detail.idrg_diagnosa || '#';
+  const savedDiagStr = detail.inacbg_diagnosa || '#';
   const diagUnsaved = currentDiagStr !== savedDiagStr;
 
   const currentProcStr = formatCodeEntries(procEntries);
-  const savedProcStr = detail.idrg_procedure || '#';
+  const savedProcStr = detail.inacbg_procedure || '#';
   const procUnsaved = currentProcStr !== savedProcStr;
 
   return (
@@ -593,10 +584,10 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--subtle)] px-5 py-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink)]">
-            Coding iDRG
+            Coding INA-CBG
           </h3>
           <span className="text-xs text-[var(--ink-3)]">
-            INA-Grouper · 25 Kriteria KEMENKES
+            Diagnosa &amp; prosedur untuk grouping dan penetapan tarif klaim
           </span>
           {disabled && (
             <span className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--wa)]">
@@ -606,9 +597,31 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
         </div>
 
         <div className="flex items-center gap-1.5">
-          {detail.idrg_grouper_response && (
+          {showCodingForm && !disabled && (
+            <SimpleTooltip
+              content={
+                detail.inacbg_import_response
+                  ? 'Import ulang kode diagnosa & prosedur dari iDRG (sudah pernah import)'
+                  : 'Salin kode diagnosa & prosedur dari hasil iDRG'
+              }
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs"
+                onClick={handleImport}
+                disabled={submitting}
+              >
+                {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                Import dari iDRG
+              </Button>
+            </SimpleTooltip>
+          )}
+
+          {(detail.inacbg_grouper_stage1_response || detail.inacbg_grouper_stage2_response) && (
             <Dialog>
-              <SimpleTooltip content="Lihat Raw Response JSON iDRG">
+              <SimpleTooltip content="Lihat Raw Response JSON INA-CBG">
                 <DialogTrigger asChild>
                   <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]">
                     <Code2 className="h-3.5 w-3.5" />
@@ -617,21 +630,40 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
               </SimpleTooltip>
               <DialogContent className="flex max-h-[82vh] max-w-2xl flex-col gap-0 overflow-hidden border-[var(--line)] bg-[var(--canvas)] p-0">
                 <DialogHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
-                  <DialogTitle className="text-sm font-bold text-[var(--ink)]">Raw Response JSON — iDRG Grouper</DialogTitle>
+                  <DialogTitle className="text-sm font-bold text-[var(--ink)]">Raw Response JSON — INA-CBG Grouper</DialogTitle>
                   <DialogDescription className="text-xs text-[var(--ink-3)]">
-                    Payload balasan asli dari server E-Klaim untuk hasil grouping iDRG.
+                    Payload balasan asli dari server E-Klaim untuk Grouper Stage 1 dan Stage 2.
                   </DialogDescription>
                 </DialogHeader>
-                <div className="flex-1 overflow-y-auto p-5">
-                  <pre className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-xs text-[var(--ink)]">
-                    {(() => {
-                      try {
-                        return JSON.stringify(JSON.parse(detail.idrg_grouper_response), null, 2);
-                      } catch {
-                        return detail.idrg_grouper_response;
-                      }
-                    })()}
-                  </pre>
+                <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                  {detail.inacbg_grouper_stage1_response && (
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Response Grouper Stage 1</p>
+                      <pre className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-xs text-[var(--ink)]">
+                        {(() => {
+                          try {
+                            return JSON.stringify(JSON.parse(detail.inacbg_grouper_stage1_response), null, 2);
+                          } catch {
+                            return detail.inacbg_grouper_stage1_response;
+                          }
+                        })()}
+                      </pre>
+                    </div>
+                  )}
+                  {detail.inacbg_grouper_stage2_response && (
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Response Grouper Stage 2</p>
+                      <pre className="overflow-x-auto rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-xs text-[var(--ink)]">
+                        {(() => {
+                          try {
+                            return JSON.stringify(JSON.parse(detail.inacbg_grouper_stage2_response), null, 2);
+                          } catch {
+                            return detail.inacbg_grouper_stage2_response;
+                          }
+                        })()}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
@@ -639,12 +671,12 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
         </div>
       </div>
 
-      {/* Warning if Set Claim Data not done yet */}
-      {!buttons.idrg_coding && !disabled && (
-        <div className="flex items-center gap-2.5 bg-amber-50/75 px-5 py-2.5 text-xs text-amber-900 dark:bg-amber-950/25 dark:text-amber-300">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+      {/* Warning banner if IM invalid codes exist */}
+      {showCodingForm && (hasInvalidDiagIM || hasInvalidProcIM) && (
+        <div className="flex items-center gap-2.5 bg-destructive/10 px-5 py-2.5 text-xs text-destructive">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>
-            <strong>Data Klaim belum dikirim.</strong> Kirim &quot;Data Klaim&quot; pada tab Data Klaim terlebih dahulu sebelum melakukan coding iDRG.
+            <strong>Kode IM tidak berlaku pada INA-CBG.</strong> Ganti kode bertanda &quot;TIDAK BERLAKU&quot; dengan kode standar INA-CBG agar grouping akurat.
           </span>
         </div>
       )}
@@ -653,12 +685,12 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       {showCodingForm && (
         <>
           <div className="grid grid-cols-1 divide-y divide-[var(--line)] bg-[var(--canvas)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            {/* ---------- LEFT: DIAGNOSA (ICD-10 IM) ---------- */}
+            {/* ---------- LEFT: DIAGNOSA (ICD-10) ---------- */}
             <div className="flex flex-col">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--subtle)]/50 px-5 py-2.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
-                    Diagnosa (ICD-10 IM)
+                    Diagnosa (ICD-10)
                   </span>
                   <span className="rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] px-1.5 py-0 font-mono text-[10.5px] font-semibold text-[var(--ink-2)]">
                     {diagEntries.length}
@@ -673,16 +705,16 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   )}
                 </div>
                 {!disabled && (
-                  <SimpleTooltip content="Kirim daftar diagnosa ke server iDRG untuk validasi">
+                  <SimpleTooltip content="Kirim daftar diagnosa ke server INA-CBG untuk validasi">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleSetDiagnosa}
-                      disabled={submitting}
+                      disabled={submitting || diagEntries.length === 0}
                       className={cn(
                         'h-7 gap-1 rounded-[5px] text-[11px]',
-                        diagUnsaved
+                        diagUnsaved && diagEntries.length > 0
                           ? 'border-[var(--wa)]/40 bg-[var(--wa-tint)] font-medium text-[var(--wa)] hover:bg-[var(--wa-tint)]/80'
                           : 'border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)]'
                       )}
@@ -700,7 +732,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   <div className="relative flex items-center">
                     <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
                     <Input
-                      placeholder="Cari ICD-10 IM (misal: R50, S71, fever) — ketik untuk mencari..."
+                      placeholder="Cari ICD-10 INA-CBG — ketik untuk mencari..."
                       value={diagSearchKeyword}
                       onFocus={() => {
                         if (diagSearchKeyword.trim().length > 0) setDiagDropdownOpen(true);
@@ -744,18 +776,15 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                     </div>
                   </div>
 
-                  {/* Inline Results Popover */}
                   {diagDropdownOpen && diagSearchKeyword.trim().length > 0 && (
                     <div className="absolute inset-x-5 top-[calc(100%-6px)] z-30 max-h-72 overflow-y-auto rounded-[6px] border border-[var(--line-strong)] bg-[var(--canvas)] shadow-lg">
                       {diagSearching && diagSearchResults.length === 0 ? (
                         <div className="flex items-center justify-center gap-2 py-5 text-xs text-[var(--ink-3)]">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mencari kode ICD-10 IM...
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mencari kode ICD-10...
                         </div>
                       ) : diagSearchResults.length > 0 ? (
                         <div className="divide-y divide-[var(--line)]">
                           {diagSearchResults.map((item, i) => {
-                            const validOk = isValidCodeOne(item.validcode);
-                            const pdxOk = isAccPdxPrimaryAllowed(item.accpdx);
                             const matchCount = diagEntries
                               .filter((e) => e.code === item.code.trim().toUpperCase())
                               .reduce((acc, e) => acc + e.multiplicity, 0);
@@ -763,43 +792,22 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                               <button
                                 key={i}
                                 type="button"
-                                onClick={() => addDiagFromSearch(item)}
+                                onClick={() => addDiagCode(item.code, item)}
                                 className={cn(
-                                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors',
-                                  validOk
-                                    ? 'hover:bg-[var(--subtle)]'
-                                    : 'bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/20'
+                                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--subtle)]',
+                                  item.im && 'bg-rose-50/70 dark:bg-rose-950/20'
                                 )}
                               >
                                 <span className="w-16 shrink-0 font-mono font-bold text-[var(--ink)]">{item.code}</span>
                                 <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{item.description}</span>
-                                <div className="flex shrink-0 items-center gap-1">
-                                  <span
-                                    className={cn(
-                                      'rounded-[3px] border px-1 py-0 font-mono text-[9.5px] font-semibold',
-                                      validOk
-                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                                        : 'border-amber-400 bg-amber-50 text-amber-800'
-                                    )}
-                                  >
-                                    V:{validOk ? '1' : '0'}
+                                {item.im && (
+                                  <Badge variant="destructive" className="h-4 shrink-0 px-1.5 py-0 text-[9.5px]">IM · TIDAK BERLAKU</Badge>
+                                )}
+                                {matchCount > 0 && (
+                                  <span className="rounded-[3px] bg-[var(--wa-tint)] px-1 font-mono text-[9.5px] font-bold text-[var(--wa)]">
+                                    ×{matchCount}
                                   </span>
-                                  <span
-                                    className={cn(
-                                      'rounded-[3px] border px-1 py-0 font-mono text-[9.5px] font-semibold',
-                                      pdxOk
-                                        ? 'border-sky-300 bg-sky-50 text-sky-700'
-                                        : 'border-rose-300 bg-rose-50 text-rose-700'
-                                    )}
-                                  >
-                                    PDX:{pdxOk ? 'Y' : 'N'}
-                                  </span>
-                                  {matchCount > 0 && (
-                                    <span className="rounded-[3px] bg-[var(--wa-tint)] px-1 font-mono text-[9.5px] font-bold text-[var(--wa)]">
-                                      ×{matchCount}
-                                    </span>
-                                  )}
-                                </div>
+                                )}
                               </button>
                             );
                           })}
@@ -809,9 +817,8 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                           Tidak ditemukan hasil untuk &quot;{diagSearchKeyword.trim()}&quot;.
                         </div>
                       )}
-                      {/* Manual direct-add fallback inside popover */}
                       <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--subtle)] px-3 py-2 text-[11px]">
-                        <span className="text-[var(--ink-3)]">V:0 ditolak · PDX:Y boleh utama, PDX:N sekunder</span>
+                        <span className="text-[var(--ink-3)]">Hindari kode bertanda IM</span>
                         <button
                           type="button"
                           onClick={() => addDiagCode(diagSearchKeyword)}
@@ -829,7 +836,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
               <div className="flex-1 divide-y divide-[var(--line)]">
                 {diagEntries.length === 0 ? (
                   <div className="px-5 py-8 text-center text-xs text-[var(--ink-3)]">
-                    Belum ada diagnosa. Cari dan pilih kode ICD-10 IM di atas (kode pertama menjadi Diagnosa Utama).
+                    Belum ada diagnosa INA-CBG. Gunakan tombol <strong>Import dari iDRG</strong> atau cari kode ICD-10 di atas.
                   </div>
                 ) : (
                   diagEntries.map((entry, i) => {
@@ -846,10 +853,9 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                         key={`${entry.code}-${i}`}
                         className={cn(
                           'flex items-center gap-2.5 px-5 py-2.5 text-xs transition-colors hover:bg-[var(--subtle)]/50',
-                          isValidated && !isValid && 'bg-amber-50/50 dark:bg-amber-950/15'
+                          isValidated && !isValid && 'bg-destructive/5'
                         )}
                       >
-                        {/* Role badge */}
                         <span
                           className={cn(
                             'w-14 shrink-0 rounded-[4px] border px-1.5 py-0.5 text-center text-[10px] font-bold uppercase',
@@ -861,24 +867,22 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                           {isPrimary ? 'Utama' : `Sek #${i}`}
                         </span>
 
-                        {/* Validation status icon */}
                         {isValidated ? (
                           isValid ? (
-                            <SimpleTooltip content="Tervalidasi oleh server iDRG">
+                            <SimpleTooltip content="Tervalidasi oleh server INA-CBG">
                               <CheckCircle className="h-3.5 w-3.5 shrink-0 text-[var(--wa)]" />
                             </SimpleTooltip>
                           ) : (
-                            <SimpleTooltip content="Perlu dicek — validcode != 1">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                            <SimpleTooltip content="Kode IM — tidak berlaku pada INA-CBG">
+                              <XCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
                             </SimpleTooltip>
                           )
                         ) : (
-                          <SimpleTooltip content="Belum divalidasi ke server (klik Set Diagnosa atau Grouping)">
+                          <SimpleTooltip content="Belum divalidasi ke server">
                             <span className="mx-[3px] h-2 w-2 shrink-0 rounded-full bg-[var(--line-strong)]" />
                           </SimpleTooltip>
                         )}
 
-                        {/* Code + description */}
                         <span className="w-20 shrink-0 font-mono font-bold text-[var(--ink)]">
                           {entry.code}
                           {entry.multiplicity > 1 && (
@@ -889,7 +893,10 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                           {desc || <span className="text-[var(--ink-3)]">Belum divalidasi (klik Set atau Grouping)</span>}
                         </span>
 
-                        {/* Row Actions */}
+                        {isValidated && !isValid && (
+                          <Badge variant="destructive" className="h-4 shrink-0 px-1.5 py-0 text-[9.5px]">TIDAK BERLAKU</Badge>
+                        )}
+
                         <div className="flex shrink-0 items-center gap-1">
                           {!isPrimary && (
                             disabled ? (
@@ -948,12 +955,12 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
               </div>
             </div>
 
-            {/* ---------- RIGHT: PROSEDUR (ICD-9-CM IM) ---------- */}
+            {/* ---------- RIGHT: PROSEDUR (ICD-9-CM) ---------- */}
             <div className="flex flex-col">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--subtle)]/50 px-5 py-2.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
-                    Prosedur (ICD-9-CM IM)
+                    Prosedur (ICD-9-CM)
                   </span>
                   <span className="rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] px-1.5 py-0 font-mono text-[10.5px] font-semibold text-[var(--ink-2)]">
                     {procEntries.length}
@@ -968,7 +975,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   )}
                 </div>
                 {!disabled && (
-                  <SimpleTooltip content="Kirim daftar prosedur ke server iDRG untuk validasi">
+                  <SimpleTooltip content="Kirim daftar prosedur ke server INA-CBG untuk validasi">
                     <Button
                       type="button"
                       variant="outline"
@@ -995,7 +1002,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   <div className="relative flex items-center">
                     <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
                     <Input
-                      placeholder="Cari ICD-9-CM IM (misal: 81.51, appendectomy) — opsional..."
+                      placeholder="Cari ICD-9-CM INA-CBG — opsional..."
                       value={procSearchKeyword}
                       onFocus={() => {
                         if (procSearchKeyword.trim().length > 0) setProcDropdownOpen(true);
@@ -1039,18 +1046,15 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                     </div>
                   </div>
 
-                  {/* Inline Results Popover */}
                   {procDropdownOpen && procSearchKeyword.trim().length > 0 && (
                     <div className="absolute inset-x-5 top-[calc(100%-6px)] z-30 max-h-72 overflow-y-auto rounded-[6px] border border-[var(--line-strong)] bg-[var(--canvas)] shadow-lg">
                       {procSearching && procSearchResults.length === 0 ? (
                         <div className="flex items-center justify-center gap-2 py-5 text-xs text-[var(--ink-3)]">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mencari kode ICD-9-CM IM...
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mencari kode ICD-9-CM...
                         </div>
                       ) : procSearchResults.length > 0 ? (
                         <div className="divide-y divide-[var(--line)]">
                           {procSearchResults.map((item, i) => {
-                            const validOk = isValidCodeOne(item.validcode);
-                            const pdxOk = isAccPdxPrimaryAllowed(item.accpdx);
                             const matchCount = procEntries
                               .filter((e) => e.code === item.code.trim().toUpperCase())
                               .reduce((acc, e) => acc + e.multiplicity, 0);
@@ -1058,43 +1062,22 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                               <button
                                 key={i}
                                 type="button"
-                                onClick={() => addProcFromSearch(item)}
+                                onClick={() => addProcCode(item.code, item)}
                                 className={cn(
-                                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors',
-                                  validOk
-                                    ? 'hover:bg-[var(--subtle)]'
-                                    : 'bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/20'
+                                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--subtle)]',
+                                  item.im && 'bg-rose-50/70 dark:bg-rose-950/20'
                                 )}
                               >
                                 <span className="w-16 shrink-0 font-mono font-bold text-[var(--ink)]">{item.code}</span>
                                 <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{item.description}</span>
-                                <div className="flex shrink-0 items-center gap-1">
-                                  <span
-                                    className={cn(
-                                      'rounded-[3px] border px-1 py-0 font-mono text-[9.5px] font-semibold',
-                                      validOk
-                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                                        : 'border-amber-400 bg-amber-50 text-amber-800'
-                                    )}
-                                  >
-                                    V:{validOk ? '1' : '0'}
+                                {item.im && (
+                                  <Badge variant="destructive" className="h-4 shrink-0 px-1.5 py-0 text-[9.5px]">IM · TIDAK BERLAKU</Badge>
+                                )}
+                                {matchCount > 0 && (
+                                  <span className="rounded-[3px] bg-[var(--wa-tint)] px-1 font-mono text-[9.5px] font-bold text-[var(--wa)]">
+                                    ×{matchCount}
                                   </span>
-                                  <span
-                                    className={cn(
-                                      'rounded-[3px] border px-1 py-0 font-mono text-[9.5px] font-semibold',
-                                      pdxOk
-                                        ? 'border-sky-300 bg-sky-50 text-sky-700'
-                                        : 'border-rose-300 bg-rose-50 text-rose-700'
-                                    )}
-                                  >
-                                    PDX:{pdxOk ? 'Y' : 'N'}
-                                  </span>
-                                  {matchCount > 0 && (
-                                    <span className="rounded-[3px] bg-[var(--wa-tint)] px-1 font-mono text-[9.5px] font-bold text-[var(--wa)]">
-                                      ×{matchCount}
-                                    </span>
-                                  )}
-                                </div>
+                                )}
                               </button>
                             );
                           })}
@@ -1105,10 +1088,10 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                         </div>
                       )}
                       <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--subtle)] px-3 py-2 text-[11px]">
-                        <span className="text-[var(--ink-3)]">V:0 atau PDX:N ditolak saat dipilih</span>
+                        <span className="text-[var(--ink-3)]">Hindari kode bertanda IM</span>
                         <button
                           type="button"
-                          onClick={() => addProcEntry(procSearchKeyword)}
+                          onClick={() => addProcCode(procSearchKeyword)}
                           className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-[var(--wa)] hover:underline"
                         >
                           <Plus className="h-3 w-3" /> Input manual &quot;{procSearchKeyword.trim().toUpperCase()}&quot;
@@ -1123,7 +1106,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
               <div className="flex-1 divide-y divide-[var(--line)]">
                 {procEntries.length === 0 ? (
                   <div className="px-5 py-8 text-center text-xs text-[var(--ink-3)]">
-                    Tidak ada prosedur. Kosongkan bila tindakan tidak memerlukan kode ICD-9-CM IM.
+                    Tidak ada prosedur INA-CBG.
                   </div>
                 ) : (
                   procEntries.map((entry, i) => {
@@ -1139,7 +1122,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                         key={`${entry.code}-${i}`}
                         className={cn(
                           'flex items-center gap-2.5 px-5 py-2.5 text-xs transition-colors hover:bg-[var(--subtle)]/50',
-                          isValidated && !isValid && 'bg-amber-50/50 dark:bg-amber-950/15'
+                          isValidated && !isValid && 'bg-destructive/5'
                         )}
                       >
                         <span
@@ -1155,16 +1138,16 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
 
                         {isValidated ? (
                           isValid ? (
-                            <SimpleTooltip content="Tervalidasi oleh server iDRG">
+                            <SimpleTooltip content="Tervalidasi oleh server INA-CBG">
                               <CheckCircle className="h-3.5 w-3.5 shrink-0 text-[var(--wa)]" />
                             </SimpleTooltip>
                           ) : (
-                            <SimpleTooltip content="Perlu dicek — validcode != 1">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                            <SimpleTooltip content="Kode IM — tidak berlaku pada INA-CBG">
+                              <XCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
                             </SimpleTooltip>
                           )
                         ) : (
-                          <SimpleTooltip content="Belum divalidasi ke server (klik Set Prosedur atau Grouping)">
+                          <SimpleTooltip content="Belum divalidasi ke server">
                             <span className="mx-[3px] h-2 w-2 shrink-0 rounded-full bg-[var(--line-strong)]" />
                           </SimpleTooltip>
                         )}
@@ -1179,17 +1162,20 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                           {desc || <span className="text-[var(--ink-3)]">Belum divalidasi (klik Set atau Grouping)</span>}
                         </span>
 
-                        {/* Multiplicity + Delete */}
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {disabled ? (
-                            entry.multiplicity > 1 && (
-                              <span className="rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold">
-                                ×{entry.multiplicity}
-                              </span>
-                            )
-                          ) : (
-                            <>
-                              <SimpleTooltip content="Multiplicity (jumlah pengulangan prosedur)">
+                        {isValidated && !isValid && (
+                          <Badge variant="destructive" className="h-4 shrink-0 px-1.5 py-0 text-[9.5px]">TIDAK BERLAKU</Badge>
+                        )}
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          {i > 0 && (
+                            disabled ? (
+                              entry.multiplicity > 1 && (
+                                <span className="rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold">
+                                  ×{entry.multiplicity}
+                                </span>
+                              )
+                            ) : (
+                              <SimpleTooltip content="Jumlah pengulangan prosedur sekunder (+N)">
                                 <div className="inline-flex h-6 items-center rounded-[4px] border border-[var(--line-strong)] bg-[var(--canvas)] px-1">
                                   <span className="mr-0.5 font-mono text-[10px] text-[var(--ink-3)]">×</span>
                                   <input
@@ -1197,23 +1183,25 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                                     min={1}
                                     max={99}
                                     value={entry.multiplicity}
-                                    onChange={(e) => updateProcMultiplicity(i, parseInt(e.target.value) || 1)}
+                                    onChange={(e) => updateProcMultiplicity(i, parseInt(e.target.value, 10) || 1)}
                                     className="w-8 bg-transparent text-center font-mono text-[11px] font-semibold text-[var(--ink)] focus:outline-none"
                                   />
                                 </div>
                               </SimpleTooltip>
-                              <SimpleTooltip content="Hapus prosedur">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="icon"
-                                  className="h-6 w-6 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-destructive/40 hover:text-destructive"
-                                  onClick={() => removeProcEntry(i)}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </SimpleTooltip>
-                            </>
+                            )
+                          )}
+                          {!disabled && (
+                            <SimpleTooltip content="Hapus prosedur">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-6 w-6 shrink-0 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-destructive/40 hover:text-destructive"
+                                onClick={() => removeProcCode(i)}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </SimpleTooltip>
                           )}
                         </div>
                       </div>
@@ -1227,18 +1215,18 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
           {/* Flush Action Footer for Coding Mode */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--subtle)] px-5 py-3">
             <div className="text-xs text-[var(--ink-3)]">
-              {grouped && !disabled && detail.idrg_status_cd && !['normal', 'final'].includes(detail.idrg_status_cd.toLowerCase()) ? (
+              {grouped && !disabled && detail.inacbg_status_cd && !['normal', 'final'].includes(detail.inacbg_status_cd.toLowerCase()) ? (
                 <span className="font-medium text-destructive">
-                  Status &quot;{detail.idrg_status_cd}&quot; — tidak dapat di-finalisasi. Perbaiki coding lalu grouping ulang.
+                  Status &quot;{detail.inacbg_status_cd}&quot; — tidak dapat di-finalisasi. Perbaiki coding lalu grouping ulang.
                 </span>
               ) : (
                 <span>
-                  Klik <strong>Grouping iDRG</strong> untuk otomatis menyimpan diagnosa, prosedur, dan menjalankan grouper.
+                  Klik <strong>Grouping</strong> untuk otomatis menyimpan diagnosa, prosedur, dan menghitung tarif INA-CBG.
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {codingEditMode && (detail.idrg_code || grouperParsed) && (
+              {codingEditMode && detail.inacbg_cbg_code && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1249,20 +1237,33 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   Lihat Hasil Grouper
                 </Button>
               )}
-              {buttons.grouping_idrg && !disabled && (!grouped || codingEditMode) && (
+              {buttons.grouping_inacbg && !disabled && (!grouped || codingEditMode) && !hasSpecialCMG && (
                 <Button
                   type="button"
                   variant="brand"
                   size="sm"
                   className="h-8 gap-1.5 rounded-[5px] text-xs"
-                  onClick={handleGrouper}
+                  onClick={handleGrouperStage1}
                   disabled={submitting}
                 >
                   {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BarChart3 className="h-3.5 w-3.5" />}
-                  Grouping iDRG
+                  Grouping Stage 1
                 </Button>
               )}
-              {buttons.reedit_idrg && disabled && (
+              {!disabled && hasSpecialCMG && !detail.inacbg_grouper_stage2_success && (
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-[5px] text-xs"
+                  onClick={handleGrouperStage2}
+                  disabled={submitting}
+                >
+                  {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BarChart3 className="h-3.5 w-3.5" />}
+                  Grouping Stage 2
+                </Button>
+              )}
+              {buttons.reedit_inacbg && disabled && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1272,7 +1273,7 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                   disabled={submitting}
                 >
                   {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                  Edit Ulang iDRG
+                  Edit Ulang INA-CBG
                 </Button>
               )}
             </div>
@@ -1281,9 +1282,9 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
       )}
 
       {/* ==================== FLUSH GROUPER RESULT ==================== */}
-      {(detail.idrg_code || grouperParsed) && !codingEditMode && (
+      {detail.inacbg_cbg_code && !codingEditMode && (
         (() => {
-          const isFinal = !!detail.idrg_final_success;
+          const isFinal = !!detail.inacbg_final_success;
           const formatDateTime = (value?: string) => {
             if (!value) return '';
             const dt = new Date(value);
@@ -1303,24 +1304,20 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
             if (jr === '2') return '2 - Rawat Jalan (RJ)';
             return jr || '-';
           })();
-          const mdcDescription = String(grouperParsed?.mdc_description || '').trim();
-          const drgDescription = String(detail.idrg_description || grouperParsed?.drg_description || '').trim();
-          const drgCodeNorm = String(detail.idrg_code || grouperParsed?.drg_code || '').trim().toUpperCase();
-          const idrgStatusNorm = String(detail.idrg_status_cd || '').trim().toLowerCase();
-          const isXCodeIDRG = drgCodeNorm === 'X' || drgCodeNorm.startsWith('X-') || drgCodeNorm.endsWith('-X');
-          const isUngroupableIDRG =
-            isXCodeIDRG ||
-            /ungroupable|unrelated|^(gagal|failed)\s*:|empty\s+result/i.test(`${mdcDescription} ${drgDescription}`) ||
-            (idrgStatusNorm !== '' && idrgStatusNorm !== 'normal' && idrgStatusNorm !== 'final');
           const infoParts = [
-            formatDateTime(detail.idrg_grouper_sent_at || ''),
-            grouperParsed?.script_version || '',
-            grouperParsed?.logic_version || '',
+            formatDateTime(detail.inacbg_grouper_stage1_sent_at || detail.inacbg_grouper_stage2_sent_at || ''),
+            detail.kode_tarif || '',
           ].filter(Boolean);
 
           const rowClass = 'border-b border-[var(--line)] last:border-b-0';
-          const leftCellClass = 'w-44 border-r border-[var(--line)] bg-[var(--subtle)] px-4 py-2 text-right text-xs font-semibold text-[var(--ink-2)]';
+          const leftCellClass = 'w-52 border-r border-[var(--line)] bg-[var(--subtle)] px-4 py-2 text-right text-xs font-semibold text-[var(--ink-2)]';
           const rightCellClass = 'px-4 py-2 text-xs text-[var(--ink)]';
+          const selectClass = 'h-7 w-full rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] px-2 text-xs text-[var(--ink)] disabled:opacity-55';
+          const currency = (val?: string | number) => {
+            const num = typeof val === 'string' ? parseFloat(val) : Number(val || 0);
+            if (isNaN(num)) return '0';
+            return new Intl.NumberFormat('id-ID').format(num);
+          };
 
           return (
             <div className="bg-[var(--canvas)]">
@@ -1329,28 +1326,28 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Diagnosa</span>
-                    <span className="font-mono font-semibold text-[var(--ink)]">{detail.idrg_diagnosa || '-'}</span>
+                    <span className="font-mono font-semibold text-[var(--ink)]">{detail.inacbg_diagnosa || '-'}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Prosedur</span>
-                    <span className="font-mono font-semibold text-[var(--ink)]">{detail.idrg_procedure || '#'}</span>
+                    <span className="font-mono font-semibold text-[var(--ink)]">{detail.inacbg_procedure || '#'}</span>
                   </span>
                 </div>
                 <Badge
                   className={cn(
                     'rounded-[4px] border px-2 py-0.5 text-[10.5px] font-semibold shadow-none',
-                    isUngroupableIDRG
+                    isFailedINACBG
                       ? 'border-destructive/35 bg-destructive/10 text-destructive'
                       : isFinal
                         ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]'
                         : 'border-[var(--line-strong)] bg-[var(--subtle)] text-[var(--ink-2)]'
                   )}
                 >
-                  {isUngroupableIDRG
-                    ? 'Grouping iDRG Tidak Valid / Ungroupable'
+                  {isFailedINACBG
+                    ? 'Grouping INA-CBG Gagal / Kode X'
                     : isFinal
-                      ? 'Hasil Grouping iDRG — Final'
-                      : 'Hasil Grouping iDRG'}
+                      ? 'Hasil Grouping INA-CBG — Final'
+                      : 'Hasil Grouping INA-CBG'}
                 </Badge>
               </div>
 
@@ -1366,89 +1363,145 @@ export default function IDRGCodingTab({ detail, onRefresh }: IDRGCodingTabProps)
                     <td className={leftCellClass}>Jenis Rawat</td>
                     <td className={rightCellClass}>{jenisRawatLabel}</td>
                   </tr>
-                  <tr className={rowClass}>
-                    <td className={leftCellClass}>MDC</td>
+                  <tr className={cn(rowClass, isFailedINACBG && 'bg-destructive/5')}>
+                    <td className={leftCellClass}>Group</td>
                     <td className={rightCellClass}>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className={isUngroupableIDRG ? 'font-semibold text-destructive' : ''}>
-                          {grouperParsed?.mdc_description || '-'}
+                      <div className="grid grid-cols-[minmax(0,1fr)_120px_28px_120px] items-center gap-2">
+                        <span className={isFailedINACBG ? 'font-semibold text-destructive' : 'font-medium'}>
+                          {detail.inacbg_cbg_description || '-'}
                         </span>
-                        <span className="shrink-0 font-mono font-semibold text-[var(--ink)]">{grouperParsed?.mdc_number || '-'}</span>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr className={cn(rowClass, isUngroupableIDRG && 'bg-destructive/5')}>
-                    <td className={leftCellClass}>DRG</td>
-                    <td className={rightCellClass}>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className={isUngroupableIDRG ? 'font-semibold text-destructive' : 'font-medium'}>
-                          {detail.idrg_description || grouperParsed?.drg_description || '-'}
+                        <span className={cn('text-right font-mono font-semibold', isFailedINACBG ? 'text-destructive' : 'text-[var(--wa)]')}>
+                          {detail.inacbg_cbg_code || '-'}
                         </span>
-                        <span className={cn('shrink-0 font-mono font-bold', isUngroupableIDRG ? 'text-destructive' : 'text-[var(--wa)]')}>
-                          {detail.idrg_code || grouperParsed?.drg_code || '-'}
+                        <span className={cn('text-right', isFailedINACBG ? 'text-destructive/80' : 'text-[var(--ink-3)]')}>Rp</span>
+                        <span className={cn('text-right font-mono font-semibold tabular-nums', isFailedINACBG && 'text-destructive')}>
+                          {currency(detail.inacbg_tariff)}
                         </span>
                       </div>
                     </td>
                   </tr>
                   <tr className={rowClass}>
-                    <td className={leftCellClass}>Cost Weight **)</td>
-                    <td className={cn(rightCellClass, 'font-mono')}>{detail.idrg_cost_weight || grouperParsed?.total_cost_weight || '-'}</td>
+                    <td className={leftCellClass}>Sub Acute</td>
+                    <td className={rightCellClass}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_120px_28px_120px] items-center gap-2 text-[var(--ink-3)]">
+                        <span>-</span>
+                        <span className="text-right font-mono">-</span>
+                        <span className="text-right">Rp</span>
+                        <span className="text-right font-mono tabular-nums">0</span>
+                      </div>
+                    </td>
                   </tr>
                   <tr className={rowClass}>
-                    <td className={leftCellClass}>NBR **)</td>
-                    <td className={cn(rightCellClass, 'font-mono')}>{grouperParsed?.nbr || '-'}</td>
+                    <td className={leftCellClass}>Chronic</td>
+                    <td className={rightCellClass}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_120px_28px_120px] items-center gap-2 text-[var(--ink-3)]">
+                        <span>-</span>
+                        <span className="text-right font-mono">-</span>
+                        <span className="text-right">Rp</span>
+                        <span className="text-right font-mono tabular-nums">0</span>
+                      </div>
+                    </td>
+                  </tr>
+                  {(
+                    [
+                      ['Special Procedure', 'procedure'],
+                      ['Special Prosthesis', 'prosthesis'],
+                      ['Special Investigation', 'investigation'],
+                      ['Special Drug', 'drug'],
+                    ] as const
+                  ).map(([label, type]) => (
+                    <tr key={type} className={rowClass}>
+                      <td className={leftCellClass}>{label}</td>
+                      <td className="px-4 py-1.5 text-xs text-[var(--ink)]">
+                        <div className="grid grid-cols-[minmax(0,1fr)_120px_28px_120px] items-center gap-2">
+                          <select
+                            className={selectClass}
+                            disabled={specialCMGDisabled || getCMGOptionsByType(type).length === 0}
+                            value={getSelectedCMGByType(type)}
+                            onChange={(e) => setSelectedCMGByType(type, e.target.value)}
+                          >
+                            <option value="">None</option>
+                            {getCMGOptionsByType(type).map((opt) => (
+                              <option key={opt.code} value={opt.code}>{opt.description}</option>
+                            ))}
+                          </select>
+                          <span className="text-right font-mono text-[var(--ink-3)]">-</span>
+                          <span className="text-right text-[var(--ink-3)]">Rp</span>
+                          <span className="text-right font-mono tabular-nums text-[var(--ink-3)]">0</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className={cn(rowClass, 'bg-[var(--subtle)]/60')}>
+                    <td className={leftCellClass}>Total Klaim</td>
+                    <td className={rightCellClass}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_120px_28px_120px] items-center gap-2 font-bold text-[var(--ink)]">
+                        <span />
+                        <span />
+                        <span className="text-right text-[var(--ink-2)]">Rp</span>
+                        <span className="text-right font-mono text-sm tabular-nums text-[var(--wa)]">
+                          {currency(detail.inacbg_tariff)}
+                        </span>
+                      </div>
+                    </td>
                   </tr>
                   <tr className={rowClass}>
                     <td className={leftCellClass}>Status</td>
                     <td className={cn(rightCellClass, 'font-mono uppercase')}>
-                      {detail.idrg_status_cd || grouperParsed?.status_cd || (isFinal ? 'final' : '-')}
+                      {detail.inacbg_status_cd || (isFinal ? 'final' : '-')}
                     </td>
                   </tr>
                 </tbody>
               </table>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
-                <span className="text-[11px] italic text-[var(--ink-3)]">
-                  **) Catatan: Nilai belum final, sewaktu-waktu bisa berubah
-                </span>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
+                {isFailedINACBG && !disabled && (
+                  <p className="mr-auto flex items-center gap-1.5 text-xs font-medium text-destructive">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    Hasil grouping tidak valid ({detail.inacbg_cbg_code || 'Gagal'}) — Final INA-CBG dinonaktifkan. Perbaiki coding lalu grouping ulang.
+                  </p>
+                )}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {isUngroupableIDRG && !disabled && (
-                    <span className="text-xs font-medium text-destructive">
-                      Hasil ungroupable/unrelated — Final iDRG dinonaktifkan.
-                    </span>
-                  )}
-                  {buttons.grouping_idrg && !disabled && (!grouped || codingEditMode) && (
-                    <Button variant="brand" size="sm" className="h-8 gap-1.5 rounded-[5px] text-xs" onClick={handleGrouper} disabled={submitting}>
-                      {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BarChart3 className="h-3.5 w-3.5" />}
-                      Grouping iDRG
-                    </Button>
-                  )}
-                  {grouped && !disabled && !codingEditMode && (
-                    <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs" onClick={() => setCodingEditMode(true)}>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Ubah Coding iDRG
-                    </Button>
-                  )}
-                  {grouped && !disabled && !isUngroupableIDRG && (
-                    <Button
-                      variant="brand"
-                      size="sm"
-                      className="h-8 gap-1.5 rounded-[5px] text-xs"
-                      onClick={handleFinal}
-                      disabled={submitting || !buttons.final_idrg}
-                    >
-                      {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
-                      Final iDRG
-                    </Button>
-                  )}
-                  {buttons.reedit_idrg && disabled && (
-                    <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs" onClick={handleReedit} disabled={submitting}>
-                      {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                      Edit Ulang iDRG
-                    </Button>
-                  )}
-                </div>
+                {buttons.grouping_inacbg && !disabled && (!grouped || codingEditMode) && !hasSpecialCMG && (
+                  <Button variant="brand" size="sm" className="h-8 gap-1.5 rounded-[5px] text-xs" onClick={handleGrouperStage1} disabled={submitting}>
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BarChart3 className="h-3.5 w-3.5" />}
+                    Grouping
+                  </Button>
+                )}
+
+                {grouped && !disabled && !codingEditMode && (
+                  <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs" onClick={() => setCodingEditMode(true)}>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Ubah Coding INA-CBG
+                  </Button>
+                )}
+
+                {!disabled && hasSpecialCMG && !detail.inacbg_grouper_stage2_success && (
+                  <Button variant="brand" size="sm" className="h-8 gap-1.5 rounded-[5px] text-xs" onClick={handleGrouperStage2} disabled={submitting}>
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BarChart3 className="h-3.5 w-3.5" />}
+                    Grouping Stage 2
+                  </Button>
+                )}
+
+                {grouped && !disabled && !isFailedINACBG && (hasSpecialCMG ? detail.inacbg_grouper_stage2_success : true) && (
+                  <Button
+                    variant="brand"
+                    size="sm"
+                    className="h-8 gap-1.5 rounded-[5px] text-xs"
+                    onClick={handleFinal}
+                    disabled={submitting || !buttons.final_inacbg}
+                  >
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+                    Final INA-CBG
+                  </Button>
+                )}
+
+                {buttons.reedit_inacbg && disabled && (
+                  <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs" onClick={handleReedit} disabled={submitting}>
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                    Edit Ulang INA-CBG
+                  </Button>
+                )}
               </div>
             </div>
           );

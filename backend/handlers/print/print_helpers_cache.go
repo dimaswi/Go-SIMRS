@@ -35,8 +35,8 @@ func getCachedPDF(docType string, docID uint) ([]byte, string, bool) {
 		}
 	}
 
-	// Reject legacy cache files generated before layout/signature/address fixes (_v4.pdf)
-	if !strings.HasSuffix(cache.FilePath, "_v4.pdf") {
+	// Reject legacy cache files generated before layout/signature/address fixes (_v5.pdf)
+	if !strings.HasSuffix(cache.FilePath, "_v5.pdf") {
 		return nil, "", false
 	}
 	if b, err := os.ReadFile(cache.FilePath); err == nil && len(b) > 0 {
@@ -129,7 +129,7 @@ func writePDFCacheToFile(docType string, docID uint, pdfData []byte) (string, er
 	}
 
 	tmpPath := filepath.Join(docDir, fmt.Sprintf("%d_v2.tmp", docID))
-	finalPath := filepath.Join(docDir, fmt.Sprintf("%d_v4.pdf", docID))
+	finalPath := filepath.Join(docDir, fmt.Sprintf("%d_v5.pdf", docID))
 	if err := os.WriteFile(tmpPath, pdfData, 0o644); err != nil {
 		return "", err
 	}

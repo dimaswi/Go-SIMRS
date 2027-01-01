@@ -236,9 +236,10 @@ func printPrescriptionThermalImpl(c *gin.Context) {
 	pdf.CellFormat(contentWidth, 5, "RESEP OBAT", "", 1, "C", false, 0, "")
 
 	// Order number
+	thermalOrderNo := sanitizePrintedOrderNumber(order.OrderNumber)
 	pdf.SetFont("Arial", "", 7)
 	pdf.SetX(marginL)
-	pdf.CellFormat(contentWidth, 3, "No: "+order.OrderNumber, "", 1, "C", false, 0, "")
+	pdf.CellFormat(contentWidth, 3, "No: "+thermalOrderNo, "", 1, "C", false, 0, "")
 
 	// Divider
 	pdf.Ln(1)
@@ -405,7 +406,7 @@ func printPrescriptionThermalImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Resep_%s.pdf", order.OrderNumber)
+	filename := fmt.Sprintf("Resep_%s.pdf", thermalOrderNo)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
@@ -692,16 +693,51 @@ func printBillingImpl(c *gin.Context) {
 	pdf.CellFormat(35, 7, "Harga Satuan", "1", 0, "C", true, 0, "")
 	pdf.CellFormat(40, 7, "Subtotal", "1", 1, "C", true, 0, "")
 
-	// Item type labels
+	// Item type labels & display order (complete coverage so no billing item is ever omitted)
 	itemTypeLabels := map[string]string{
-		"registration": "Pendaftaran",
-		"procedure":    "Tindakan",
-		"radiology":    "Radiologi",
-		"laboratory":   "Laboratorium",
-		"consultation": "Konsultasi",
-		"medicine":     "Obat",
-		"room":         "Kamar",
-		"other":        "Lain-lain",
+		"registration":    "Pendaftaran",
+		"procedure":       "Tindakan",
+		"surgery":         "Operasi / Bedah",
+		"consultation":    "Konsultasi",
+		"radiology":       "Radiologi",
+		"laboratory":      "Laboratorium",
+		"keperawatan":     "Keperawatan",
+		"tenaga_ahli":     "Tenaga Ahli",
+		"rehabilitasi":    "Rehabilitasi",
+		"pelayanan_darah": "Pelayanan Darah",
+		"medicine":        "Obat",
+		"obat_kronis":     "Obat Kronis",
+		"obat_kemoterapi": "Obat Kemoterapi",
+		"alkes":           "Alat Kesehatan",
+		"bmhp":            "BMHP",
+		"sewa_alat":       "Sewa Alat",
+		"room":            "Kamar",
+		"accommodation":   "Akomodasi / Kamar",
+		"rawat_intensif":  "Rawat Intensif",
+		"administration":  "Administrasi",
+		"other":           "Lain-lain",
+	}
+	orderedItemTypes := []string{
+		"registration", "procedure", "surgery", "consultation",
+		"radiology", "laboratory", "keperawatan", "tenaga_ahli",
+		"rehabilitasi", "pelayanan_darah", "medicine", "obat_kronis",
+		"obat_kemoterapi", "alkes", "bmhp", "sewa_alat",
+		"room", "accommodation", "rawat_intensif", "administration", "other",
+	}
+	collectItemTypes := func(items []models.BillingItem) []string {
+		seen := make(map[string]bool)
+		res := make([]string, 0, len(orderedItemTypes))
+		for _, t := range orderedItemTypes {
+			seen[t] = true
+			res = append(res, t)
+		}
+		for _, item := range items {
+			if !seen[item.ItemType] {
+				seen[item.ItemType] = true
+				res = append(res, item.ItemType)
+			}
+		}
+		return res
 	}
 
 	visitTypeLabels := map[string]string{
@@ -767,8 +803,7 @@ func printBillingImpl(c *gin.Context) {
 			pdf.SetFont("Arial", "", 9)
 
 			// Group items within visit by type
-			itemTypes := []string{"registration", "procedure", "radiology", "laboratory", "consultation", "medicine", "room", "other"}
-			for _, it := range itemTypes {
+			for _, it := range collectItemTypes(g.items) {
 				var typeItems []models.BillingItem
 				for _, item := range g.items {
 					if item.ItemType == it {
@@ -846,8 +881,7 @@ func printBillingImpl(c *gin.Context) {
 			pdf.SetFont("Arial", "", 9)
 
 			// Group items within date by type
-			itemTypes := []string{"registration", "procedure", "radiology", "laboratory", "consultation", "medicine", "room", "other"}
-			for _, it := range itemTypes {
+			for _, it := range collectItemTypes(g.items) {
 				var typeItems []models.BillingItem
 				for _, item := range g.items {
 					if item.ItemType == it {
@@ -881,8 +915,7 @@ func printBillingImpl(c *gin.Context) {
 		}
 	} else {
 		// === DEFAULT MODE: group items by type ===
-		itemTypes := []string{"registration", "procedure", "radiology", "laboratory", "consultation", "medicine", "room", "other"}
-		for _, itemType := range itemTypes {
+		for _, itemType := range collectItemTypes(billing.Items) {
 			var typeItems []models.BillingItem
 			for _, item := range billing.Items {
 				if item.ItemType == itemType {
@@ -996,13 +1029,21 @@ func printRMDuplicateLabOrderImpl(c *gin.Context) {
 		}
 
 		info := getHospitalInfo()
+		orderNo := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
+		if orderNo == "" {
+			orderDate := rmOrder.CreatedAt
+			if rmOrder.FakeDate != nil {
+				orderDate = *rmOrder.FakeDate
+			}
+			orderNo = fmt.Sprintf("LAB%s%04d", orderDate.Format("20060102"), rmOrder.ID%10000)
+		}
 
 		pdf := gofpdf.New("P", "mm", "A4", "")
 		pdf.SetMargins(marginLeft, marginTop, marginRight)
 		pdf.SetAutoPageBreak(false, 0)
 		pdf.AddPage()
 
-		addHeader(pdf, info, "Permintaan Pemeriksaan Laboratorium", rmOrder.OrderNumber)
+		addHeader(pdf, info, "Permintaan Pemeriksaan Laboratorium", orderNo)
 		addRMOrderInfoTable(pdf, patient, rmOrder, visit)
 
 		addTableHeader(pdf, "DAFTAR PEMERIKSAAN")
@@ -1021,7 +1062,7 @@ func printRMDuplicateLabOrderImpl(c *gin.Context) {
 				procName = item.Procedure.Name
 				procCode = item.Procedure.Code
 			}
-			notes := item.Notes
+			notes := sanitizePrintedNotes(item.Notes)
 
 			pdf.CellFormat(10, 6, fmt.Sprintf("%d", i+1), "1", 0, "C", false, 0, "")
 			pdf.CellFormat(60, 6, truncateText(procName, 35), "1", 0, "", false, 0, "")
@@ -1029,10 +1070,10 @@ func printRMDuplicateLabOrderImpl(c *gin.Context) {
 			pdf.CellFormat(80, 6, truncateText(notes, 45), "1", 1, "", false, 0, "")
 		}
 
-		if rmOrder.ClinicalNotes != "" {
+		if clinicalNotes := sanitizePrintedNotes(rmOrder.ClinicalNotes); clinicalNotes != "" {
 			pdf.SetY(pdf.GetY() + 3)
 			addTableHeader(pdf, "CATATAN KLINIS")
-			addTableFullRow(pdf, rmOrder.ClinicalNotes, false)
+			addTableFullRow(pdf, clinicalNotes, false)
 			addTableEnd(pdf)
 		}
 
@@ -1047,12 +1088,12 @@ func printRMDuplicateLabOrderImpl(c *gin.Context) {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		filename := fmt.Sprintf("Order_Lab_RM_%s.pdf", rmOrder.OrderNumber)
+		filename := fmt.Sprintf("Order_Lab_%s.pdf", orderNo)
 		return buf.Bytes(), filename, nil
 	})
 }
 
-// PrintRMDuplicateLabResult generates PDF for lab results from RM Duplicate data
+// PrintRMDuplicateLabResult generates PDF for lab results matching printLaboratoryResultImpl 1:1
 func printRMDuplicateLabResultImpl(c *gin.Context) {
 	rmOrderID := c.Param("rmOrderId")
 	oid, err := strconv.ParseUint(rmOrderID, 10, 32)
@@ -1072,29 +1113,42 @@ func printRMDuplicateLabResultImpl(c *gin.Context) {
 		}
 
 		info := getHospitalInfo()
+		orderNo := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
+		if orderNo == "" {
+			orderDate := rmOrder.CreatedAt
+			if rmOrder.FakeDate != nil {
+				orderDate = *rmOrder.FakeDate
+			}
+			orderNo = fmt.Sprintf("LAB%s%04d", orderDate.Format("20060102"), rmOrder.ID%10000)
+		}
 
 		pdf := gofpdf.New("P", "mm", "A4", "")
 		pdf.SetMargins(marginLeft, 10, marginRight)
 		pdf.SetAutoPageBreak(false, 15)
+		pdf.AddPage()
 
-		for idx, item := range rmOrder.Items {
-			pdf.AddPage()
-			addHeader(pdf, info, "HASIL PEMERIKSAAN LABORATORIUM", "")
-			addRMOrderInfoTable(pdf, patient, rmOrder, visit)
+		addHeader(pdf, info, "HASIL PEMERIKSAAN LABORATORIUM", "")
+		addRMOrderInfoTable(pdf, patient, rmOrder, visit)
 
+		// Results Table Header (identical to printLaboratoryResultImpl)
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetFillColor(230, 230, 230)
+		pdf.CellFormat(60, 7, "Pemeriksaan / Parameter", "TB", 0, "C", true, 0, "")
+		pdf.CellFormat(35, 7, "Hasil", "TB", 0, "C", true, 0, "")
+		pdf.CellFormat(20, 7, "Satuan", "TB", 0, "C", true, 0, "")
+		pdf.CellFormat(45, 7, "Nilai Rujukan", "TB", 0, "C", true, 0, "")
+		pdf.CellFormat(20, 7, "Ket", "TB", 1, "C", true, 0, "")
+
+		for _, item := range rmOrder.Items {
 			procName := item.ProcedureName
 			if item.Procedure != nil {
 				procName = item.Procedure.Name
 			}
-			addTableHeader(pdf, fmt.Sprintf("PEMERIKSAAN: %s", strings.ToUpper(procName)))
 
+			pdf.SetDashPattern([]float64{}, 0) // Solid
 			pdf.SetFont("Arial", "B", 9)
-			pdf.SetFillColor(230, 230, 230)
-			pdf.CellFormat(60, 7, "Parameter", "1", 0, "C", true, 0, "")
-			pdf.CellFormat(35, 7, "Hasil", "1", 0, "C", true, 0, "")
-			pdf.CellFormat(20, 7, "Satuan", "1", 0, "C", true, 0, "")
-			pdf.CellFormat(45, 7, "Nilai Rujukan", "1", 0, "C", true, 0, "")
-			pdf.CellFormat(20, 7, "Ket", "1", 1, "C", true, 0, "")
+			pdf.SetFillColor(245, 245, 245)
+			pdf.CellFormat(180, 6, strings.ToUpper(procName), "B", 1, "L", true, 0, "")
 
 			pdf.SetFont("Arial", "", 9)
 			for _, result := range item.Results {
@@ -1114,73 +1168,58 @@ func printRMDuplicateLabResultImpl(c *gin.Context) {
 					paramName = "-"
 				}
 
-				status := ""
-				pdf.SetTextColor(0, 0, 0)
-				if result.IsCritical {
-					status = "KRITIS"
-					pdf.SetTextColor(255, 0, 0)
-				} else if result.IsHigh {
-					status = "H"
-					pdf.SetTextColor(255, 0, 0)
-				} else if result.IsLow {
-					status = "L"
-					pdf.SetTextColor(0, 0, 255)
+				status, fR, fG, fB, tR, tG, tB, hasFill := resolveLabResultRowStyle(models.ProcedureOrderResult{
+					Value:              result.Value,
+					IsLow:              result.IsLow,
+					IsHigh:             result.IsHigh,
+					IsCritical:         result.IsCritical,
+					ProcedureParameter: result.ProcedureParameter,
+				})
+				if hasFill {
+					pdf.SetFillColor(fR, fG, fB)
 				}
 
-				pdf.CellFormat(60, 6, paramName, "1", 0, "L", false, 0, "")
-				pdf.CellFormat(35, 6, formatNumericString(result.Value), "1", 0, "C", false, 0, "")
+				pdf.SetDashPattern([]float64{1, 1}, 0) // Dashed
 				pdf.SetTextColor(0, 0, 0)
-				pdf.CellFormat(20, 6, unit, "1", 0, "C", false, 0, "")
-				pdf.CellFormat(45, 6, formatNumericString(refRange), "1", 0, "C", false, 0, "")
-
-				if result.IsCritical || result.IsHigh {
-					pdf.SetTextColor(255, 0, 0)
-				} else if result.IsLow {
-					pdf.SetTextColor(0, 0, 255)
-				}
-				pdf.CellFormat(20, 6, status, "1", 1, "C", false, 0, "")
+				pdf.CellFormat(60, 6, "  "+paramName, "B", 0, "L", hasFill, 0, "")
+				pdf.SetTextColor(tR, tG, tB)
+				pdf.CellFormat(35, 6, formatNumericString(result.Value), "B", 0, "C", hasFill, 0, "")
+				pdf.SetTextColor(0, 0, 0)
+				pdf.CellFormat(20, 6, unit, "B", 0, "C", hasFill, 0, "")
+				pdf.CellFormat(45, 6, formatNumericString(refRange), "B", 0, "C", hasFill, 0, "")
+				pdf.SetTextColor(tR, tG, tB)
+				pdf.CellFormat(20, 6, status, "B", 1, "C", hasFill, 0, "")
 				pdf.SetTextColor(0, 0, 0)
 			}
 
-			if item.Notes != "" {
-				pdf.Ln(3)
+			if noteText := sanitizePrintedNotes(item.Notes); noteText != "" {
+				pdf.SetDashPattern([]float64{}, 0) // Solid
 				pdf.SetFont("Arial", "B", 9)
-				pdf.CellFormat(0, 5, "Catatan:", "", 1, "L", false, 0, "")
+				pdf.CellFormat(60, 5, "Catatan:", "", 0, "L", false, 0, "")
 				pdf.SetFont("Arial", "", 9)
-				pdf.MultiCell(0, 5, item.Notes, "", "L", false)
+				pdf.CellFormat(120, 5, noteText, "", 1, "L", false, 0, "")
+				pdf.CellFormat(180, 0, "", "T", 1, "L", false, 0, "")
 			}
-
-			labSignerName := "-"
-			if visit != nil && visit.Doctor != nil {
-				labSignerName = resolveAssignedUserNameFromEmployee(visit.Doctor, labSignerName)
-			}
-			pdf.Ln(10)
-			pdf.SetFont("Arial", "", 9)
-			examDate := formatDateIndonesian(rmOrder.CreatedAt)
-			if rmOrder.FakeDate != nil {
-				examDate = formatDateIndonesian(*rmOrder.FakeDate)
-			}
-			pdf.CellFormat(0, 5, fmt.Sprintf("Tanggal Pemeriksaan: %s", examDate), "", 1, "L", false, 0, "")
-			pdf.Ln(2)
-
-			addDualSignature(pdf, info.City, labSignerName, models.DocTypeRMDupLabResult, rmOrder.ID)
-
-			pdf.SetFont("Arial", "", 8)
-			pdf.SetXY(marginLeft, 280)
-			pdf.CellFormat(0, 5, fmt.Sprintf("Halaman %d dari %d", idx+1, len(rmOrder.Items)), "", 0, "C", false, 0, "")
 		}
+		pdf.SetDashPattern([]float64{}, 0) // Reset to solid
+
+		labSignerName := ""
+		if visit != nil && visit.Doctor != nil {
+			labSignerName = resolveAssignedUserNameFromEmployee(visit.Doctor, labSignerName)
+		}
+		addDualSignature(pdf, info.City, labSignerName, models.DocTypeRMDupLabResult, rmOrder.ID)
 
 		var buf bytes.Buffer
 		if err := pdf.Output(&buf); err != nil {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		filename := fmt.Sprintf("Hasil_Lab_RM_%s.pdf", rmOrder.OrderNumber)
+		filename := fmt.Sprintf("Hasil_Lab_%s.pdf", orderNo)
 		return buf.Bytes(), filename, nil
 	})
 }
 
-// PrintRMDuplicateRadiologyResult generates PDF for radiology results from RM Duplicate data
+// PrintRMDuplicateRadiologyResult generates PDF for radiology results matching printRadiologyResultImpl 1:1
 func printRMDuplicateRadiologyResultImpl(c *gin.Context) {
 	rmOrderID := c.Param("rmOrderId")
 	oid, err := strconv.ParseUint(rmOrderID, 10, 32)
@@ -1200,22 +1239,72 @@ func printRMDuplicateRadiologyResultImpl(c *gin.Context) {
 		}
 
 		info := getHospitalInfo()
+		orderNo := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
+		if orderNo == "" {
+			orderDate := rmOrder.CreatedAt
+			if rmOrder.FakeDate != nil {
+				orderDate = *rmOrder.FakeDate
+			}
+			orderNo = fmt.Sprintf("RAD%s%04d", orderDate.Format("20060102"), rmOrder.ID%10000)
+		}
 
 		pdf := gofpdf.New("P", "mm", "A4", "")
 		pdf.SetMargins(marginLeft, 10, marginRight)
 		pdf.SetAutoPageBreak(false, 15)
+		pdf.AddPage()
 
-		for idx, item := range rmOrder.Items {
-			pdf.AddPage()
-			addHeader(pdf, info, "HASIL PEMERIKSAAN RADIOLOGI", "")
-			addRMOrderInfoTable(pdf, patient, rmOrder, visit)
+		addHeader(pdf, info, "HASIL PEMERIKSAAN RADIOLOGI", "")
+		addRMOrderInfoTable(pdf, patient, rmOrder, visit)
 
+		// Results Table Header (identical to printRadiologyResultImpl)
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetFillColor(230, 230, 230)
+		pdf.CellFormat(60, 7, "Pemeriksaan / Parameter", "TB", 0, "C", true, 0, "")
+		pdf.CellFormat(120, 7, "Hasil", "TB", 1, "C", true, 0, "")
+
+		drawRadRow := func(label, value string) {
+			if pdf.GetY() > 265 {
+				pdf.AddPage()
+			}
+			yStart := pdf.GetY()
+			pdf.SetXY(marginLeft+60, yStart+0.5)
+			pdf.MultiCell(120, 5, value, "", "L", false)
+			yRightEnd := pdf.GetY()
+
+			pdf.SetXY(marginLeft, yStart+0.5)
+			pdf.MultiCell(60, 5, "  "+label, "", "L", false)
+			yLeftEnd := pdf.GetY()
+
+			rowEnd := yRightEnd
+			if yLeftEnd > rowEnd {
+				rowEnd = yLeftEnd
+			}
+			if rowEnd < yStart+6 {
+				rowEnd = yStart + 6
+			} else {
+				rowEnd += 0.5
+			}
+
+			pdf.SetDashPattern([]float64{1, 1}, 0) // Dashed
+			pdf.Line(marginLeft, rowEnd, marginLeft+180, rowEnd)
+			pdf.SetY(rowEnd)
+		}
+
+		for _, item := range rmOrder.Items {
 			procName := item.ProcedureName
 			if item.Procedure != nil {
 				procName = item.Procedure.Name
 			}
-			addTableHeader(pdf, fmt.Sprintf("PEMERIKSAAN: %s", strings.ToUpper(procName)))
+			if procName == "" {
+				procName = "-"
+			}
 
+			pdf.SetDashPattern([]float64{}, 0) // Solid
+			pdf.SetFont("Arial", "B", 9)
+			pdf.SetFillColor(245, 245, 245)
+			pdf.CellFormat(180, 6, strings.ToUpper(procName), "B", 1, "L", true, 0, "")
+
+			pdf.SetFont("Arial", "", 9)
 			for _, result := range item.Results {
 				paramName := result.ParameterName
 				if result.ProcedureParameter != nil {
@@ -1224,65 +1313,64 @@ func printRMDuplicateRadiologyResultImpl(c *gin.Context) {
 				if paramName == "" {
 					paramName = "-"
 				}
-
 				value := "-"
 				if result.Value != "" {
 					value = result.Value
 				}
-				addTableMultiRow(pdf, paramName, value, 35)
+				drawRadRow(paramName, value)
 			}
 
 			if len(item.Results) == 0 {
 				if rmOrder.ResultSummary != "" {
-					addTableMultiRow(pdf, "Deskripsi", rmOrder.ResultSummary, 35)
+					drawRadRow("Deskripsi", rmOrder.ResultSummary)
 				}
 				if rmOrder.Conclusion != "" {
-					addTableMultiRow(pdf, "Kesan", rmOrder.Conclusion, 35)
+					drawRadRow("Kesan", rmOrder.Conclusion)
 				}
 				if rmOrder.Suggestion != "" {
-					addTableMultiRow(pdf, "Saran", rmOrder.Suggestion, 35)
+					drawRadRow("Saran", rmOrder.Suggestion)
 				}
 			}
-			addTableEnd(pdf)
 
-			if item.Notes != "" {
-				pdf.Ln(2)
-				addTableHeader(pdf, "CATATAN")
-				addTableMultiRow(pdf, "Catatan", item.Notes, 35)
-				addTableEnd(pdf)
+			if noteText := sanitizePrintedNotes(item.Notes); noteText != "" {
+				pdf.SetDashPattern([]float64{}, 0) // Solid
+				if pdf.GetY() > 265 {
+					pdf.AddPage()
+				}
+				yStart := pdf.GetY()
+				pdf.SetFont("Arial", "B", 9)
+				pdf.SetXY(marginLeft, yStart+0.5)
+				pdf.CellFormat(60, 5, "  Catatan:", "", 0, "L", false, 0, "")
+				pdf.SetFont("Arial", "", 9)
+				pdf.SetXY(marginLeft+60, yStart+0.5)
+				pdf.MultiCell(120, 5, noteText, "", "L", false)
+				rowEnd := pdf.GetY() + 0.5
+				if rowEnd < yStart+6 {
+					rowEnd = yStart + 6
+				}
+				pdf.Line(marginLeft, rowEnd, marginLeft+180, rowEnd)
+				pdf.SetY(rowEnd)
 			}
-
-			radSignerName := "-"
-			if visit != nil && visit.Doctor != nil {
-				radSignerName = resolveAssignedUserNameFromEmployee(visit.Doctor, radSignerName)
-			}
-			pdf.Ln(10)
-			pdf.SetFont("Arial", "", 9)
-			examDate := formatDateIndonesian(rmOrder.CreatedAt)
-			if rmOrder.FakeDate != nil {
-				examDate = formatDateIndonesian(*rmOrder.FakeDate)
-			}
-			pdf.CellFormat(0, 5, fmt.Sprintf("Tanggal Pemeriksaan: %s", examDate), "", 1, "L", false, 0, "")
-			pdf.Ln(2)
-
-			addDualSignature(pdf, info.City, radSignerName, models.DocTypeRMDupRadResult, rmOrder.ID)
-
-			pdf.SetFont("Arial", "", 8)
-			pdf.SetXY(marginLeft, 280)
-			pdf.CellFormat(0, 5, fmt.Sprintf("Halaman %d dari %d", idx+1, len(rmOrder.Items)), "", 0, "C", false, 0, "")
 		}
+		pdf.SetDashPattern([]float64{}, 0) // Reset to solid
+
+		radSignerName := ""
+		if visit != nil && visit.Doctor != nil {
+			radSignerName = resolveAssignedUserNameFromEmployee(visit.Doctor, radSignerName)
+		}
+		addDualSignature(pdf, info.City, radSignerName, models.DocTypeRMDupRadResult, rmOrder.ID)
 
 		var buf bytes.Buffer
 		if err := pdf.Output(&buf); err != nil {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		filename := fmt.Sprintf("Hasil_Radiologi_RM_%s.pdf", rmOrder.OrderNumber)
+		filename := fmt.Sprintf("Hasil_Radiologi_%s.pdf", orderNo)
 		return buf.Bytes(), filename, nil
 	})
 }
 
-// PrintRMDuplicateProcedureResult generates PDF for surgery/consultation results from RM Duplicate data
+// PrintRMDuplicateProcedureResult generates PDF for surgery/consultation results matching printProcedureOrderResultImpl 1:1
 func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 	rmOrderID := c.Param("rmOrderId")
 	oid, err := strconv.ParseUint(rmOrderID, 10, 32)
@@ -1291,8 +1379,6 @@ func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 		return
 	}
 
-	// Determine doc type after loading order — use surgery by default, override below
-	// We need to peek at the order type first for correct cache key
 	var peekOrder models.EKlaimRMOrder
 	if err := database.DB.Select("order_type").First(&peekOrder, oid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Order tidak ditemukan"})
@@ -1314,23 +1400,48 @@ func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 		}
 
 		info := getHospitalInfo()
+		orderDate := rmOrder.CreatedAt
+		if rmOrder.FakeDate != nil {
+			orderDate = *rmOrder.FakeDate
+		}
+		orderNo := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
+		if orderNo == "" {
+			prefix := "SRG"
+			if rmOrder.OrderType == "consultation" {
+				prefix = "CONS"
+			}
+			orderNo = fmt.Sprintf("%s%s%04d", prefix, orderDate.Format("20060102"), rmOrder.ID%10000)
+		}
 
 		pdf := gofpdf.New("P", "mm", "A4", "")
 		pdf.SetMargins(marginLeft, 10, marginRight)
 		pdf.SetAutoPageBreak(false, 15)
 		pdf.AddPage()
 
+		title := "HASIL KONSULTASI"
 		if rmOrder.OrderType == "surgery" {
-			addHeader(pdf, info, "CATATAN OPERASI", rmOrder.OrderNumber)
-		} else {
-			addHeader(pdf, info, "HASIL KONSULTASI", rmOrder.OrderNumber)
+			title = "CATATAN OPERASI"
 		}
+		addHeader(pdf, info, title, orderNo)
 
-		addRMOrderInfoTable(pdf, patient, rmOrder, visit)
+		// Identitas pasien dan order (matching printProcedureOrderResultImpl)
+		addTableHeader(pdf, "INFORMASI PASIEN")
+		addTableRow(pdf, "No. RM", safeString(patient.NoRM), 40)
+		addTableRow(pdf, "Nama Pasien", safeString(patient.NamaLengkap), 40)
+		birthDate := "-"
+		if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
+			birthDate = formatDateIndonesian(patient.TanggalLahir.Time)
+		}
+		addTableRow(pdf, "Tanggal Lahir", birthDate, 40)
+		if visit != nil {
+			addTableRow(pdf, "No. Kunjungan", safeString(visit.VisitNumber), 40)
+		}
+		addTableRow(pdf, "No. Order", safeString(orderNo), 40)
+		addTableRow(pdf, "Tanggal Order", formatDateTimeIndonesian(orderDate), 40)
+		addTableEnd(pdf)
 
 		if rmOrder.OrderType == "consultation" {
-			addTableHeader(pdf, "KONSULTASI")
-
+			addTableHeader(pdf, "HASIL KONSULTASI")
 			if rmOrder.ConsultantName != "" {
 				addTableMultiRow(pdf, "Dokter Konsultan", rmOrder.ConsultantName, 40)
 			}
@@ -1354,36 +1465,17 @@ func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 			}
 			addTableEnd(pdf)
 		} else {
-			addTableHeader(pdf, "DATA OPERASI")
-
+			addTableHeader(pdf, "LAPORAN OPERASI")
 			if rmOrder.SurgeonName != "" {
-				addTableMultiRow(pdf, "Operator", rmOrder.SurgeonName, 40)
+				addTableMultiRow(pdf, "Dokter Operator", rmOrder.SurgeonName, 40)
 			}
 			if rmOrder.AnesthesiaType != "" {
 				addTableMultiRow(pdf, "Jenis Anestesi", rmOrder.AnesthesiaType, 40)
 			}
 			if rmOrder.ScheduledDate != nil {
-				addTableMultiRow(pdf, "Tanggal Operasi", formatDateIndonesian(*rmOrder.ScheduledDate), 40)
+				addTableMultiRow(pdf, "Jadwal Operasi", formatDateTimeIndonesian(*rmOrder.ScheduledDate), 40)
 			}
-
-			if len(rmOrder.Items) > 0 {
-				addTableEnd(pdf)
-				addTableHeader(pdf, "DAFTAR TINDAKAN")
-				for i, item := range rmOrder.Items {
-					procName := item.ProcedureName
-					if item.Procedure != nil {
-						procName = item.Procedure.Name
-					}
-					addTableMultiRow(pdf, fmt.Sprintf("Tindakan %d", i+1), procName, 40)
-					if item.Notes != "" {
-						addTableMultiRow(pdf, "Catatan", item.Notes, 40)
-					}
-				}
-			}
-
 			if rmOrder.ResultSummary != "" {
-				addTableEnd(pdf)
-				addTableHeader(pdf, "LAPORAN OPERASI")
 				addTableMultiRow(pdf, "Deskripsi", rmOrder.ResultSummary, 40)
 			}
 			if rmOrder.Conclusion != "" {
@@ -1392,12 +1484,25 @@ func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 			if rmOrder.Suggestion != "" {
 				addTableMultiRow(pdf, "Saran", rmOrder.Suggestion, 40)
 			}
+			for i, item := range rmOrder.Items {
+				procName := item.ProcedureName
+				if item.Procedure != nil {
+					procName = item.Procedure.Name
+				}
+				if procName == "" {
+					continue
+				}
+				addTableMultiRow(pdf, fmt.Sprintf("Tindakan %d", i+1), procName, 40)
+				if noteText := sanitizePrintedNotes(item.Notes); noteText != "" {
+					addTableMultiRow(pdf, "Catatan", noteText, 40)
+				}
+			}
 			addTableEnd(pdf)
 		}
 
-		if rmOrder.ClinicalNotes != "" {
+		if clinicalNotes := sanitizePrintedNotes(rmOrder.ClinicalNotes); clinicalNotes != "" {
 			addTableHeader(pdf, "CATATAN KLINIS")
-			addTableFullRow(pdf, rmOrder.ClinicalNotes, false)
+			addTableFullRow(pdf, clinicalNotes, false)
 			addTableEnd(pdf)
 		}
 
@@ -1423,29 +1528,22 @@ func printRMDuplicateProcedureResultImpl(c *gin.Context) {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		typeLabel := "Operasi"
+		filePrefix := "Laporan_Operasi"
 		if rmOrder.OrderType == "consultation" {
-			typeLabel = "Konsultasi"
+			filePrefix = "Hasil_Konsultasi"
 		}
-		filename := fmt.Sprintf("%s_RM_%s.pdf", typeLabel, rmOrder.OrderNumber)
+		filename := fmt.Sprintf("%s_%s.pdf", filePrefix, orderNo)
 		return buf.Bytes(), filename, nil
 	})
 }
 
-// ===========================================================================
-// BPJS Document Signature (always shows QR + footer, no SignatureLog needed)
-// ===========================================================================
-
-// addBPJSDocSignature adds a signature area with QR code and validation footer
-// that is always rendered. It generates a hash from the document number + signer + time
-// so the QR code serves as a tamper-evident seal on the document.
+// printRMDuplicatePrescriptionImpl generates A5 prescription PDF matching printPrescriptionImpl 1:1
 func printRMDuplicatePrescriptionImpl(c *gin.Context) {
 	rmOrderID := c.Param("rmOrderId")
 
-	// Load the RM order (pharmacy type)
 	var rmOrder models.EKlaimRMOrder
 	if err := database.DB.First(&rmOrder, rmOrderID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "RM Order tidak ditemukan"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Order resep tidak ditemukan"})
 		return
 	}
 	if rmOrder.OrderType != "pharmacy" {
@@ -1454,14 +1552,15 @@ func printRMDuplicatePrescriptionImpl(c *gin.Context) {
 	}
 
 	serveCachedOrGenerate(c, models.DocTypeRMDupPrescription, rmOrder.ID, func() ([]byte, string, error) {
-		// Load RMDuplicate → Visit → Registration → Patient
 		var rmDup models.EKlaimRMDuplicate
 		if err := database.DB.
 			Preload("Visit.Registration.Patient").
+			Preload("Visit.Registration.DestinationRoom").
 			Preload("Visit.Room").
+			Preload("Visit.Bed.RoomUnit").
 			Preload("Visit.Doctor").
 			First(&rmDup, rmOrder.RMDuplicateID).Error; err != nil {
-			return nil, "", fmt.Errorf("RM Duplicate tidak ditemukan")
+			return nil, "", fmt.Errorf("Data rekam medis tidak ditemukan")
 		}
 		if rmDup.Visit == nil || rmDup.Visit.Registration == nil || rmDup.Visit.Registration.Patient == nil {
 			return nil, "", fmt.Errorf("Data pasien tidak ditemukan")
@@ -1470,7 +1569,6 @@ func printRMDuplicatePrescriptionImpl(c *gin.Context) {
 		patient := rmDup.Visit.Registration.Patient
 		visit := rmDup.Visit
 
-		// Load medicine items linked to this pharmacy order via fake_date
 		var items []models.EKlaimRMMedicineItem
 		if rmOrder.FakeDate != nil {
 			database.DB.
@@ -1484,76 +1582,514 @@ func printRMDuplicatePrescriptionImpl(c *gin.Context) {
 				Find(&items)
 		}
 
-		info := getHospitalInfo()
+		// Load Casemix anamnesis & physical exam for allergies & BB/TB (matching printPrescriptionImpl)
+		var medRecord models.Anamnesis
+		var physExam models.PhysicalExamination
+		if database.CasemixDB != nil {
+			if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visit.ID, true, rmDup.EKlaimID).First(&medRecord).Error; err != nil {
+				medRecord.Allergies = rmDup.Allergies
+			}
+			if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visit.ID, true, rmDup.EKlaimID).First(&physExam).Error; err != nil {
+				physExam.Weight = rmDup.Weight
+				physExam.Height = rmDup.Height
+			}
+		} else {
+			medRecord.Allergies = rmDup.Allergies
+			physExam.Weight = rmDup.Weight
+			physExam.Height = rmDup.Height
+		}
+
+		hospitalInfo := getHospitalInfo()
 
 		orderDate := rmOrder.CreatedAt
 		if rmOrder.FakeDate != nil {
 			orderDate = *rmOrder.FakeDate
 		}
 
-		orderNumber := rmOrder.OrderNumber
+		orderNumber := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
 		if orderNumber == "" {
-			orderNumber = fmt.Sprintf("RX%s%d", orderDate.Format("02012006"), rmOrder.ID)
+			orderNumber = fmt.Sprintf("RX%s%04d", orderDate.Format("20060102"), rmOrder.ID%10000)
 		}
 
-		pdf := gofpdf.New("P", "mm", "A4", "")
-		pdf.SetMargins(marginLeft, marginTop, marginRight)
-		pdf.SetAutoPageBreak(false, 0)
+		// Create PDF (A5 format: 148 x 210 mm — identical to printPrescriptionImpl)
+		pdf := gofpdf.New("P", "mm", "A5", "")
+		pdf.SetMargins(10, 10, 10)
+		pdf.SetAutoPageBreak(true, 10)
 		pdf.AddPage()
 
-		addHeader(pdf, info, "Resep Obat", orderNumber)
-		addPatientInfoTable(pdf, patient, visit)
-
-		pdf.SetFont("Arial", "", 9)
-		pdf.CellFormat(0, 5, fmt.Sprintf("Tanggal Order: %s", orderDate.Format("02/01/2006 15:04")), "", 1, "", false, 0, "")
-		pdf.Ln(2)
-
-		addTableHeader(pdf, "DAFTAR OBAT")
-		pdf.SetFont("Arial", "B", 9)
-		pdf.SetFillColor(240, 240, 240)
-		pdf.CellFormat(10, 6, "No", "1", 0, "C", true, 0, "")
-		pdf.CellFormat(60, 6, "Nama Obat", "1", 0, "C", true, 0, "")
-		pdf.CellFormat(20, 6, "Jumlah", "1", 0, "C", true, 0, "")
-		pdf.CellFormat(25, 6, "Dosis", "1", 0, "C", true, 0, "")
-		pdf.CellFormat(25, 6, "Frekuensi", "1", 0, "C", true, 0, "")
-		pdf.CellFormat(40, 6, "Instruksi", "1", 1, "C", true, 0, "")
-
-		pdf.SetFont("Arial", "", 9)
-		for i, item := range items {
-			medName := item.MedicineName
-			qty := formatNumber(float64(item.Quantity))
-			dosage := item.Dosage
-			frequency := item.Frequency
-			instruction := item.Instructions
-			if instruction == "" {
-				instruction = item.Route
+		// Header (KOP)
+		pdf.SetFont("Arial", "", 10)
+		logoWidth := 15.0
+		if hospitalInfo.Logo != "" {
+			logoFile := strings.TrimPrefix(hospitalInfo.Logo, "/")
+			logoFile = strings.TrimPrefix(logoFile, "uploads/")
+			logoPath := filepath.Join("uploads", logoFile)
+			if _, err := os.Stat(logoPath); err == nil {
+				ext := strings.ToLower(filepath.Ext(logoPath))
+				imgType := ""
+				switch ext {
+				case ".png":
+					imgType = "PNG"
+				case ".jpg", ".jpeg":
+					imgType = "JPG"
+				}
+				if imgType != "" {
+					pdf.Image(logoPath, 10, 10, logoWidth, logoWidth, false, imgType, 0, "")
+				}
 			}
-
-			pdf.CellFormat(10, 6, fmt.Sprintf("%d", i+1), "1", 0, "C", false, 0, "")
-			pdf.CellFormat(60, 6, truncateText(medName, 35), "1", 0, "", false, 0, "")
-			pdf.CellFormat(20, 6, qty, "1", 0, "C", false, 0, "")
-			pdf.CellFormat(25, 6, dosage, "1", 0, "C", false, 0, "")
-			pdf.CellFormat(25, 6, frequency, "1", 0, "C", false, 0, "")
-			pdf.CellFormat(40, 6, truncateText(instruction, 25), "1", 1, "", false, 0, "")
 		}
+		textStartX := 10.0 + logoWidth + 2.0
+		textWidth := 128.0 - logoWidth - 2.0
+		pdf.SetFont("Arial", "B", 10)
+		pdf.SetXY(textStartX, 10)
+		pdf.MultiCell(textWidth, 4, strings.ToUpper(hospitalInfo.Name), "", "C", false)
+
+		pdf.SetFont("Arial", "", 7)
+		address := hospitalInfo.Address
+		if hospitalInfo.City != "" {
+			address += ", " + hospitalInfo.City
+		}
+		pdf.SetX(textStartX)
+		pdf.MultiCell(textWidth, 3.5, address, "", "C", false)
+
+		contact := []string{}
+		if hospitalInfo.Phone != "" {
+			contact = append(contact, "Telp: "+hospitalInfo.Phone)
+		}
+		if hospitalInfo.Fax != "" {
+			contact = append(contact, "Fax: "+hospitalInfo.Fax)
+		}
+		if hospitalInfo.Email != "" {
+			contact = append(contact, hospitalInfo.Email)
+		}
+		pdf.SetX(textStartX)
+		pdf.CellFormat(textWidth, 3.5, strings.Join(contact, " | "), "", 1, "C", false, 0, "")
+
+		if hospitalInfo.Website != "" {
+			pdf.SetX(textStartX)
+			pdf.CellFormat(textWidth, 3.5, hospitalInfo.Website, "", 1, "C", false, 0, "")
+		}
+
+		pdf.SetY(26)
+		pdf.SetLineWidth(0.5)
+		pdf.Line(10, 26, 138, 26)
+		pdf.SetLineWidth(0.2)
+		pdf.Line(10, 26.8, 138, 26.8)
+		pdf.SetY(28)
+
+		// Body Top Info
+		startX := 10.0
+		startY := pdf.GetY()
+		midX := 75.0
+		pdf.SetFont("Arial", "", 8)
+		y := startY + 2
+		lineH := 4.5
 
 		doctorName := "-"
+		sip := "____________________"
 		if visit.Doctor != nil {
 			doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, doctorName)
+			if visit.Doctor.NoSIP != "" {
+				sip = visit.Doctor.NoSIP
+			}
 		}
-		addDualSignature(pdf, info.City, doctorName, models.DocTypeRMDupPrescription, rmOrder.ID)
+
+		leftLabelW := 19.0
+		leftValX := startX + 2 + leftLabelW + 2.0
+		leftValW := midX - leftValX - 1.0
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "Pengirim", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, doctorName, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "SIP", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, sip, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "PRO", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		genderMarker := "L / P"
+		if patient.JenisKelamin == "L" {
+			genderMarker = "L / -"
+		} else if patient.JenisKelamin == "P" {
+			genderMarker = "- / P"
+		}
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, fmt.Sprintf("%s (%s)", patient.NamaLengkap, genderMarker), "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "Tanggal Lahir", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		birthDate := "-"
+		if patient.TanggalLahir != nil && !patient.TanggalLahir.IsZero() {
+			birthDate = patient.TanggalLahir.Format("02-01-2006")
+		}
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, birthDate, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "No. RM", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, patient.NoRM, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(startX+2, y)
+		pdf.CellFormat(leftLabelW, lineH, "Alamat", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(leftValX, y)
+		pdf.MultiCell(leftValW, lineH, formatPatientShortAddress(patient), "", "L", false)
+		leftMaxY := pdf.GetY()
+
+		// Right Side Info
+		rightLabelW := 22.0
+		rightValX := midX + 2 + rightLabelW + 2.0
+		rightValW := 138.0 - rightValX - 2.0
+
+		y = startY + 2
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "No. Resep", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, orderNumber, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "Tanggal Resep", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, formatDateIndonesian(orderDate), "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "Ruangan/Poli", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		roomName := "-"
+		if visit.Room != nil {
+			roomName = visit.Room.Name
+		} else if visit.Registration != nil && visit.Registration.DestinationRoom != nil {
+			roomName = visit.Registration.DestinationRoom.Name
+		}
+		if visit.Bed != nil {
+			roomParts := []string{}
+			if roomName != "" && roomName != "-" {
+				roomParts = append(roomParts, roomName)
+			}
+			if visit.Bed.RoomUnit != nil && strings.TrimSpace(visit.Bed.RoomUnit.Name) != "" {
+				roomParts = append(roomParts, strings.TrimSpace(visit.Bed.RoomUnit.Name))
+			}
+			if strings.TrimSpace(visit.Bed.BedNumber) != "" {
+				roomParts = append(roomParts, "Bed "+strings.TrimSpace(visit.Bed.BedNumber))
+			}
+			if len(roomParts) > 0 {
+				roomName = strings.Join(roomParts, " / ")
+			}
+		}
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, roomName, "", "L", false)
+		y = pdf.GetY()
+
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "Pembayaran", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		paymentStr := "BPJS"
+		if visit.Registration != nil && visit.Registration.PaymentMethod != "" {
+			pm := strings.ToLower(strings.TrimSpace(visit.Registration.PaymentMethod))
+			if strings.Contains(pm, "bpjs") {
+				paymentStr = "BPJS"
+			} else if pm == "cash" || pm == "umum" {
+				paymentStr = "Umum"
+			} else if pm == "insurance" || pm == "asuransi" {
+				paymentStr = "Asuransi"
+			} else {
+				paymentStr = strings.ToUpper(visit.Registration.PaymentMethod)
+			}
+		}
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, paymentStr, "", "L", false)
+		y = pdf.GetY()
+
+		weightVal := ""
+		if physExam.Weight != "" {
+			w := strings.TrimRight(strings.TrimSpace(physExam.Weight), " kKgG")
+			if w != "" {
+				weightVal = w + " kg"
+			}
+		}
+		heightVal := ""
+		if physExam.Height != "" {
+			h := strings.TrimRight(strings.TrimSpace(physExam.Height), " cCmM")
+			if h != "" {
+				heightVal = h + " cm"
+			}
+		}
+		bbtbStr := "___ kg / ___ cm"
+		if weightVal != "" && heightVal != "" {
+			bbtbStr = fmt.Sprintf("%s / %s", weightVal, heightVal)
+		} else if weightVal != "" {
+			bbtbStr = fmt.Sprintf("%s / ___ cm", weightVal)
+		} else if heightVal != "" {
+			bbtbStr = fmt.Sprintf("___ kg / %s", heightVal)
+		}
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "BB / TB", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, bbtbStr, "", "L", false)
+		y = pdf.GetY()
+
+		isNoneAllergy := func(s string) bool {
+			trimmed := strings.ToLower(strings.TrimSpace(s))
+			return trimmed == "" || trimmed == "-" || trimmed == "tidak ada" ||
+				trimmed == "tidak ada alergi" || trimmed == "tidak" || trimmed == "none" ||
+				trimmed == "t.a.k" || trimmed == "tak" || trimmed == "disangkal" ||
+				trimmed == "tidak ada riwayat alergi"
+		}
+		var allergies []string
+		if patient.AlergiObat != "" && !isNoneAllergy(patient.AlergiObat) {
+			allergies = append(allergies, patient.AlergiObat)
+		}
+		if patient.AlergiMakanan != "" && !isNoneAllergy(patient.AlergiMakanan) {
+			allergies = append(allergies, patient.AlergiMakanan)
+		}
+		if patient.AlergiLainnya != "" && !isNoneAllergy(patient.AlergiLainnya) {
+			allergies = append(allergies, patient.AlergiLainnya)
+		}
+		if medRecord.Allergies != "" && !isNoneAllergy(medRecord.Allergies) {
+			medAllergy := strings.TrimSpace(medRecord.Allergies)
+			found := false
+			for _, a := range allergies {
+				if strings.EqualFold(a, medAllergy) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				allergies = append(allergies, medAllergy)
+			}
+		}
+		allergyText := "Tidak ada"
+		if len(allergies) > 0 {
+			allergyText = strings.Join(allergies, ", ")
+		}
+		pdf.SetXY(midX+2, y)
+		pdf.CellFormat(rightLabelW, lineH, "Riwayat Alergi", "", 0, "L", false, 0, "")
+		pdf.CellFormat(2, lineH, ":", "", 0, "C", false, 0, "")
+		pdf.SetXY(rightValX, y)
+		pdf.MultiCell(rightValW, lineH, allergyText, "", "L", false)
+		rightMaxY := pdf.GetY()
+
+		maxY := leftMaxY
+		if rightMaxY > maxY {
+			maxY = rightMaxY
+		}
+		boxHeight := maxY - startY + 2
+		if boxHeight < 30 {
+			boxHeight = 30
+		}
+
+		y = startY + boxHeight
+		if y+125.0 > 200.0 {
+			pdf.AddPage()
+			y = 10.0
+		}
+		availH := 202.0 - y
+		if availH < 125.0 {
+			availH = 125.0
+		}
+
+		pdf.SetAutoPageBreak(false, 0)
+		pdf.SetXY(startX, y)
+		pdf.Rect(10, y, 128, availH, "D")
+		splitX := 75.0
+		pdf.Rect(10, startY, 128, boxHeight, "D")
+		pdf.Line(midX, startY, midX, startY+boxHeight)
+
+		// Medicine List (left side)
+		medY := y + 5
+		for _, item := range items {
+			pdf.SetFont("Arial", "B", 8.5)
+			pdf.SetXY(63, medY)
+			pdf.CellFormat(10, 4.0, fmt.Sprintf("%d", item.Quantity), "", 0, "R", false, 0, "")
+
+			pdf.SetFont("Times", "BI", 11)
+			pdf.SetXY(12, medY)
+			pdf.CellFormat(5, 4.0, "R/", "", 0, "L", false, 0, "")
+
+			pdf.SetFont("Arial", "B", 8)
+			pdf.SetXY(17, medY)
+			pdf.MultiCell(46, 3.8, item.MedicineName, "", "L", false)
+
+			signaText := formatMedicineSigna("", item.Frequency, item.Instructions, item.MedicineName)
+			if signaText == "" || signaText == "....... X ....... Tab/Kap/Bungkus" {
+				signaText = "-"
+			}
+			pdf.SetFont("Arial", "", 8)
+			pdf.SetXY(17, pdf.GetY()+0.3)
+			pdf.MultiCell(56, 3.8, "S "+signaText, "", "L", false)
+
+			ketText := sanitizePrintedNotes(item.Notes)
+			if ketText == "" {
+				ketText = strings.TrimSpace(item.Duration)
+			}
+			if ketText != "" {
+				pdf.SetFont("Arial", "", 7.5)
+				pdf.SetXY(17, pdf.GetY()+0.2)
+				pdf.MultiCell(56, 3.5, ketText, "", "L", false)
+			}
+
+			medY = pdf.GetY() + 3.0
+		}
+
+		// Right Checklist Side (TELAAH RESEP / VERIFIKASI AKHIR / PIO — identical to printPrescriptionImpl)
+		cY := y + 2
+		cLine := 4.0
+		renderCheckItem := func(label string, itemY float64) {
+			pdf.SetXY(splitX+2, itemY)
+			pdf.SetFont("Arial", "", 7)
+			pdf.CellFormat(1.8, 3.5, "[", "", 0, "L", false, 0, "")
+			pdf.CellFormat(3.0, 3.5, " ", "", 0, "C", false, 0, "")
+			pdf.CellFormat(2.0, 3.5, "]", "", 0, "L", false, 0, "")
+			pdf.CellFormat(53.0, 3.5, " "+label, "", 1, "L", false, 0, "")
+		}
+
+		pdf.SetFont("Arial", "BU", 8)
+		pdf.SetXY(splitX, cY)
+		pdf.CellFormat(63, cLine, "TELAAH RESEP", "", 1, "C", false, 0, "")
+		cY += cLine
+		for _, lbl := range []string{
+			"Lengkap Identitas Pasien",
+			"Lengkap Nama & Paraf Dokter",
+			"Tanggal Resep",
+			"Ada Nama Obat, Bentuk & Kekuatan",
+			"Ada Dosis & Jumlah Obat",
+			"Ada Cara Pemakaian",
+			"Interaksi Obat",
+			"Duplikasi",
+			"Kontra Indikasi",
+			"Alergi / Reaksi Obat Yg Tdk Diinginkan",
+		} {
+			renderCheckItem(lbl, cY)
+			cY += 3.3
+		}
+		pdf.SetFont("Arial", "I", 6.5)
+		pdf.SetXY(splitX+2, cY+0.3)
+		pdf.CellFormat(59, 3.2, "Penelaah Awal: -", "", 1, "L", false, 0, "")
+		cY += 3.8
+		pdf.Line(splitX, cY+1, 138, cY+1)
+
+		cY += 3.5
+		pdf.SetFont("Arial", "BU", 8)
+		pdf.SetXY(splitX, cY)
+		pdf.CellFormat(63, cLine, "VERIFIKASI AKHIR", "", 1, "C", false, 0, "")
+		cY += cLine
+		for _, lbl := range []string{
+			"Benar Pasien",
+			"Benar Obat",
+			"Benar Dosis",
+			"Benar Waktu Pemberian",
+			"Benar Rute Pemberian",
+		} {
+			renderCheckItem(lbl, cY)
+			cY += 3.3
+		}
+		pdf.Line(splitX, cY+1, 138, cY+1)
+
+		cY += 3.5
+		pdf.SetFont("Arial", "BU", 8)
+		pdf.SetXY(splitX, cY)
+		pdf.CellFormat(63, cLine, "PIO", "", 1, "C", false, 0, "")
+		cY += cLine
+		for _, lbl := range []string{
+			"Nama Obat",
+			"Cara Pakai",
+			"Kegunaan",
+			"Penyimpanan",
+			"Lain-lain",
+		} {
+			renderCheckItem(lbl, cY)
+			cY += 3.3
+		}
+		pdf.SetFont("Arial", "I", 6.5)
+		pdf.SetXY(splitX+2, cY+0.3)
+		pdf.CellFormat(59, 3.2, "Penelaah Akhir: -", "", 1, "L", false, 0, "")
+
+		// Bottom Signatures & Times (identical to printPrescriptionImpl)
+		sigH := 30.0
+		bY := y + availH - sigH
+		midB := 75.0
+		pdf.Line(midB, y, midB, bY)
+		pdf.Line(10, bY, 138, bY)
+		pdf.Line(midB, bY, midB, bY+sigH)
+
+		pharmacistName := ""
+		pharmacistTitle := ""
+		sigLookups := []signatureLookup{{models.DocTypeRMDupPrescription, rmOrder.ID}}
+
+		if leftLog, signed := findSignatureLogBySlot("left", sigLookups...); signed {
+			pharmacistName = resolveSignedUserName(leftLog, "Petugas Farmasi")
+			if title := signatureLabelFromMeta(leftLog); title != "" {
+				pharmacistTitle = title
+			}
+			meta := parseSignatureMeta(leftLog.Notes)
+			if meta.image == "" {
+				addSignatureQR(pdf, leftLog, 10+65.0/2.0, bY+(sigH/2.0), 16.0, fmt.Sprintf("default_%s_%d_left", models.DocTypeRMDupPrescription, rmOrder.ID))
+			}
+		}
+		if rightLog, signed := findSignatureLogBySlot("right", sigLookups...); signed {
+			meta := parseSignatureMeta(rightLog.Notes)
+			if meta.image == "" {
+				addSignatureQR(pdf, rightLog, midB+63.0/2.0, bY+(sigH/2.0), 16.0, fmt.Sprintf("default_%s_%d_right", models.DocTypeRMDupPrescription, rmOrder.ID))
+			}
+		}
+
+		pdf.SetFont("Arial", "", 7)
+		if pharmacistTitle != "" || pharmacistName != "" {
+			pdf.SetXY(10, bY+2)
+			pdf.CellFormat(65, 4, pharmacistTitle, "", 1, "C", false, 0, "")
+			pdf.SetXY(10, bY+sigH-6)
+			pdf.CellFormat(65, 4, pharmacistName, "", 1, "C", false, 0, "")
+		}
+
+		city := hospitalInfo.City
+		if strings.TrimSpace(city) == "" {
+			city = "Bojonegoro"
+		}
+		signDateStr := fmt.Sprintf("%s, %s", city, formatDateIndonesian(orderDate))
+		pdf.SetXY(midB, bY+2)
+		pdf.CellFormat(63, 3.5, signDateStr, "", 1, "C", false, 0, "")
+		pdf.SetXY(midB, bY+5.5)
+		pdf.CellFormat(63, 3.5, "Penerima", "", 1, "C", false, 0, "")
+		pdf.SetXY(midB, bY+sigH-6)
+		pdf.CellFormat(63, 4, "( ____________________ )", "", 1, "C", false, 0, "")
+
+		waktuMasuk := orderDate.Format("15:04")
+		pdf.SetXY(10, y+availH+1.0)
+		pdf.SetFont("Arial", "I", 6)
+		pdf.CellFormat(65, 3, "Jam Resep Masuk: "+waktuMasuk, "", 0, "L", false, 0, "")
+		pdf.SetXY(midB, y+availH+1.0)
+		pdf.CellFormat(63, 3, "Jam Penyerahan Obat: -", "", 0, "L", false, 0, "")
 
 		var buf bytes.Buffer
 		if err := pdf.Output(&buf); err != nil {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		filename := fmt.Sprintf("Resep_RM_%s.pdf", orderNumber)
+		filename := fmt.Sprintf("Resep_%s.pdf", orderNumber)
 		return buf.Bytes(), filename, nil
 	})
 }
 
-// PrintRMDuplicateBilling generates PDF for billing/rincian biaya from RM Duplicate data
+// PrintRMDuplicateBilling generates PDF for billing matching printBillingImpl 1:1
 // GET /api/print/rm-duplicate/billing/:rmDuplicateId
 func printRMDuplicateBillingImpl(c *gin.Context) {
 	rmDuplicateID := c.Param("rmDuplicateId")
@@ -1570,14 +2106,16 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 				return db.Order("sequence ASC, id ASC")
 			}).
 			Preload("Visit.Registration.Patient").
+			Preload("Visit.Registration.Queue").
+			Preload("Visit.RoomQueue").
 			Preload("Visit.Room").
 			Preload("Visit.Doctor").
 			First(&rmDup, rmDupID).Error; err != nil {
-			return nil, "", fmt.Errorf("RM Duplicate tidak ditemukan")
+			return nil, "", fmt.Errorf("Data rekam medis tidak ditemukan")
 		}
 
 		if rmDup.Billing == nil {
-			return nil, "", fmt.Errorf("Billing RM Duplikat tidak ditemukan")
+			return nil, "", fmt.Errorf("Data billing tidak ditemukan")
 		}
 		if rmDup.Visit == nil || rmDup.Visit.Registration == nil || rmDup.Visit.Registration.Patient == nil {
 			return nil, "", fmt.Errorf("Data pasien tidak ditemukan")
@@ -1586,19 +2124,62 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		billing := rmDup.Billing
 		patient := rmDup.Visit.Registration.Patient
 		visit := rmDup.Visit
-		info := getHospitalInfo()
+		hospitalInfo := getHospitalInfo()
+
+		// Look up original SIMRS billing metadata (billing number, class, payment method, status, cashier)
+		// so the printed Kwitansi / Invoice looks 100% identical to printBillingImpl.
+		var origBilling models.Billing
+		hasOrigBilling := false
+		if visit.RegistrationID > 0 {
+			if err := database.DB.
+				Preload("FinalizedBy").
+				Preload("GeneratedBy").
+				Where("(registration_id = ? OR visit_id = ?) AND status != ?", visit.RegistrationID, visit.ID, models.BillingStatusCancelled).
+				Order("id DESC").
+				First(&origBilling).Error; err == nil {
+				hasOrigBilling = true
+			}
+		} else {
+			if err := database.DB.
+				Preload("FinalizedBy").
+				Preload("GeneratedBy").
+				Where("visit_id = ? AND status != ?", visit.ID, models.BillingStatusCancelled).
+				Order("id DESC").
+				First(&origBilling).Error; err == nil {
+				hasOrigBilling = true
+			}
+		}
+
+		billingNumber := ""
+		if hasOrigBilling && strings.TrimSpace(origBilling.BillingNumber) != "" {
+			billingNumber = strings.TrimSpace(origBilling.BillingNumber)
+		} else {
+			billingDate := billing.CreatedAt
+			if visit.CheckInTime != nil {
+				billingDate = *visit.CheckInTime
+			}
+			billingNumber = fmt.Sprintf("BL%s%04d", billingDate.Format("20060102"), billing.ID%10000)
+		}
+
+		queueNumber := ""
+		if visit.Registration != nil && visit.Registration.Queue != nil && visit.Registration.Queue.QueueNumber != "" {
+			queueNumber = visit.Registration.Queue.QueueNumber
+		} else if visit.RoomQueue != nil && visit.RoomQueue.QueueNumber != "" {
+			queueNumber = visit.RoomQueue.QueueNumber
+		}
 
 		pdf := gofpdf.New("P", "mm", "A4", "")
 		pdf.SetMargins(15, 15, 15)
 		pdf.SetAutoPageBreak(true, 15)
 		pdf.AddPage()
 
-		regNumber := ""
-		if visit.Registration != nil {
-			regNumber = visit.Registration.RegistrationNumber
+		headerSubtitle := "No: " + billingNumber
+		if queueNumber != "" {
+			headerSubtitle += " | Antrian: " + queueNumber
 		}
-		addHeader(pdf, info, "RINCIAN BIAYA PELAYANAN", regNumber)
+		addHeader(pdf, hospitalInfo, "KWITANSI / INVOICE", headerSubtitle)
 
+		// Patient Info Section (identical to printBillingImpl)
 		pdf.SetY(pdf.GetY() + 8)
 		pdf.SetFont("Arial", "B", 10)
 		pdf.CellFormat(0, 6, "DATA PASIEN", "", 1, "", false, 0, "")
@@ -1608,6 +2189,7 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		rightColWidth := 55.0
 		gapWidth := 10.0
 
+		// Row 1: Nama & No. RM
 		pdf.CellFormat(leftColWidth, 5, "Nama", "", 0, "", false, 0, "")
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
 		pdf.SetFont("Arial", "B", 10)
@@ -1618,9 +2200,14 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
 		pdf.CellFormat(rightColWidth, 5, patient.NoRM, "", 1, "", false, 0, "")
 
+		// Row 2: NIK & No. Registrasi
 		nik := patient.NIK
 		if nik == "" {
 			nik = "-"
+		}
+		regNumber := "-"
+		if visit.Registration != nil && visit.Registration.RegistrationNumber != "" {
+			regNumber = visit.Registration.RegistrationNumber
 		}
 		pdf.CellFormat(leftColWidth, 5, "NIK", "", 0, "", false, 0, "")
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
@@ -1630,24 +2217,65 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
 		pdf.CellFormat(rightColWidth, 5, regNumber, "", 1, "", false, 0, "")
 
-		roomName := "-"
-		if visit.Room != nil {
-			roomName = visit.Room.Name
-		}
-		doctorName := "-"
-		if visit.Doctor != nil {
-			doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, "-")
-		}
-		pdf.CellFormat(leftColWidth, 5, "Ruangan", "", 0, "", false, 0, "")
+		// Row 3: Alamat
+		pdf.CellFormat(leftColWidth, 5, "Alamat", "", 0, "", false, 0, "")
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
-		pdf.CellFormat(rightColWidth, 5, roomName, "", 0, "", false, 0, "")
+		pdf.MultiCell(0, 5, formatPatientFullAddress(patient), "", "L", false)
+
+		// Row 4: Kelas & Cara Bayar
+		patientClass := ""
+		if hasOrigBilling && origBilling.PatientClass != "" {
+			patientClass = origBilling.PatientClass
+		} else if visit.InpatientClass != "" {
+			patientClass = visit.InpatientClass
+		} else if patient.KelasBPJS != "" {
+			patientClass = "kelas_" + patient.KelasBPJS
+		}
+		switch patientClass {
+		case "vip":
+			patientClass = "VIP"
+		case "kelas_1":
+			patientClass = "Kelas 1"
+		case "kelas_2":
+			patientClass = "Kelas 2"
+		case "kelas_3":
+			patientClass = "Kelas 3"
+		case "non_kelas":
+			patientClass = "Non Kelas"
+		case "":
+			patientClass = "-"
+		}
+
+		paymentMethod := ""
+		if hasOrigBilling && origBilling.PaymentMethod != "" {
+			paymentMethod = origBilling.PaymentMethod
+		} else if visit.Registration != nil && visit.Registration.PaymentMethod != "" {
+			paymentMethod = visit.Registration.PaymentMethod
+		}
+		switch strings.ToLower(strings.TrimSpace(paymentMethod)) {
+		case "":
+			paymentMethod = "BPJS"
+		case "bpjs":
+			paymentMethod = "BPJS"
+		case "insurance", "asuransi":
+			paymentMethod = "Asuransi"
+		case "cash", "tunai":
+			paymentMethod = "Tunai"
+		case "umum":
+			paymentMethod = "Umum"
+		}
+
+		pdf.CellFormat(leftColWidth, 5, "Kelas", "", 0, "", false, 0, "")
+		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
+		pdf.CellFormat(rightColWidth, 5, patientClass, "", 0, "", false, 0, "")
 		pdf.CellFormat(gapWidth, 5, "", "", 0, "", false, 0, "")
-		pdf.CellFormat(leftColWidth, 5, "Dokter", "", 0, "", false, 0, "")
+		pdf.CellFormat(leftColWidth, 5, "Cara Bayar", "", 0, "", false, 0, "")
 		pdf.CellFormat(5, 5, ":", "", 0, "", false, 0, "")
-		pdf.CellFormat(rightColWidth, 5, truncateText(doctorName, 30), "", 1, "", false, 0, "")
+		pdf.CellFormat(rightColWidth, 5, paymentMethod, "", 1, "", false, 0, "")
 
 		pdf.Ln(3)
 
+		// Billing Items Table (identical columns & complete item type coverage)
 		pdf.SetFont("Arial", "B", 10)
 		pdf.CellFormat(0, 6, "RINCIAN BIAYA", "", 1, "", false, 0, "")
 
@@ -1660,15 +2288,46 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 		pdf.CellFormat(40, 7, "Subtotal", "1", 1, "C", true, 0, "")
 
 		itemTypeLabels := map[string]string{
-			"procedure":  "Tindakan",
-			"medicine":   "Obat",
-			"radiology":  "Radiologi",
-			"laboratory": "Laboratorium",
-			"room":       "Kamar",
-			"other":      "Lain-lain",
+			"registration":    "Pendaftaran",
+			"procedure":       "Tindakan",
+			"surgery":         "Operasi / Bedah",
+			"consultation":    "Konsultasi",
+			"radiology":       "Radiologi",
+			"laboratory":      "Laboratorium",
+			"keperawatan":     "Keperawatan",
+			"tenaga_ahli":     "Tenaga Ahli",
+			"rehabilitasi":    "Rehabilitasi",
+			"pelayanan_darah": "Pelayanan Darah",
+			"medicine":        "Obat",
+			"obat_kronis":     "Obat Kronis",
+			"obat_kemoterapi": "Obat Kemoterapi",
+			"alkes":           "Alat Kesehatan",
+			"bmhp":            "BMHP",
+			"sewa_alat":       "Sewa Alat",
+			"room":            "Kamar",
+			"accommodation":   "Akomodasi / Kamar",
+			"rawat_intensif":  "Rawat Intensif",
+			"administration":  "Administrasi",
+			"other":           "Lain-lain",
+		}
+		itemTypes := []string{
+			"registration", "procedure", "surgery", "consultation",
+			"radiology", "laboratory", "keperawatan", "tenaga_ahli",
+			"rehabilitasi", "pelayanan_darah", "medicine", "obat_kronis",
+			"obat_kemoterapi", "alkes", "bmhp", "sewa_alat",
+			"room", "accommodation", "rawat_intensif", "administration", "other",
+		}
+		seenType := make(map[string]bool, len(itemTypes))
+		for _, t := range itemTypes {
+			seenType[t] = true
+		}
+		for _, it := range billing.Items {
+			if !seenType[it.ItemType] {
+				seenType[it.ItemType] = true
+				itemTypes = append(itemTypes, it.ItemType)
+			}
 		}
 
-		itemTypes := []string{"procedure", "radiology", "laboratory", "medicine", "room", "other"}
 		pdf.SetFont("Arial", "", 9)
 		no := 1
 		for _, itemType := range itemTypes {
@@ -1701,16 +2360,65 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 			}
 		}
 
-		renderBillingSummaryAndTerbilangPDF(pdf, billingSummaryData{
-			TotalAmount:    billing.TotalAmount,
-			DiscountAmount: billing.DiscountAmount,
-			AdjustAmount:   billing.AdjustAmount,
-			FinalAmount:    billing.FinalAmount,
-			Notes:          billing.Notes,
-		}, false)
+		billingStatus := models.BillingStatusPending
+		paidAmount := 0.0
+		remainingAmount := billing.FinalAmount
+		if hasOrigBilling && origBilling.Status == models.BillingStatusPaid {
+			billingStatus = models.BillingStatusPaid
+			paidAmount = billing.FinalAmount
+			remainingAmount = 0
+		} else if hasOrigBilling && origBilling.Status != "" {
+			billingStatus = origBilling.Status
+			if origBilling.PaidAmount > 0 {
+				paidAmount = origBilling.PaidAmount
+				if paidAmount > billing.FinalAmount {
+					paidAmount = billing.FinalAmount
+				}
+				remainingAmount = billing.FinalAmount - paidAmount
+			}
+		}
 
-		pdf.Ln(10)
-		addDualSignature(pdf, info.City, doctorName, models.DocTypeRMDupBilling, rmDup.ID)
+		renderBillingSummaryAndTerbilangPDF(pdf, billingSummaryData{
+			TotalAmount:     billing.TotalAmount,
+			DiscountAmount:  billing.DiscountAmount,
+			AdjustAmount:    billing.AdjustAmount,
+			FinalAmount:     billing.FinalAmount,
+			PaidAmount:      paidAmount,
+			RemainingAmount: remainingAmount,
+			Status:          billingStatus,
+			DiscountReason:  billing.DiscountReason,
+			AdjustReason:    billing.AdjustReason,
+			Notes:           sanitizePrintedNotes(billing.Notes),
+		}, true)
+
+		// Signature section (use digital signature if signed in Cetakan; otherwise match printBillingImpl Petugas Kasir)
+		signCashierName := ""
+		if hasOrigBilling {
+			if origBilling.FinalizedBy != nil {
+				signCashierName = origBilling.FinalizedBy.FullName
+			} else if origBilling.GeneratedBy != nil {
+				signCashierName = origBilling.GeneratedBy.FullName
+			}
+		}
+		if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeRMDupBilling, rmDup.ID}); isSigned {
+			pdf.Ln(10)
+			addDualSignature(pdf, hospitalInfo.City, signCashierName, models.DocTypeRMDupBilling, rmDup.ID)
+		} else {
+			pdf.Ln(10)
+			pdf.SetFont("Arial", "", 10)
+			signDate := formatDateIndonesian(time.Now())
+			if hasOrigBilling && origBilling.FinalizedAt != nil {
+				signDate = formatDateIndonesian(*origBilling.FinalizedAt)
+			}
+			pdf.SetX(130)
+			pdf.CellFormat(60, 5, hospitalInfo.City+", "+signDate, "", 1, "C", false, 0, "")
+			pdf.SetX(130)
+			pdf.CellFormat(60, 5, "Petugas Kasir,", "", 1, "C", false, 0, "")
+			pdf.Ln(15)
+			pdf.SetX(130)
+			pdf.SetFont("Arial", "B", 10)
+			pdf.CellFormat(60, 5, signCashierName, "", 1, "C", false, 0, "")
+		}
 
 		pdf.Ln(5)
 		pdf.SetFont("Arial", "I", 8)
@@ -1721,7 +2429,7 @@ func printRMDuplicateBillingImpl(c *gin.Context) {
 			return nil, "", fmt.Errorf("Gagal generate PDF")
 		}
 
-		filename := fmt.Sprintf("Rincian_Biaya_RM_%d.pdf", billing.ID)
+		filename := fmt.Sprintf("Kwitansi_%s.pdf", billingNumber)
 		return buf.Bytes(), filename, nil
 	})
 }

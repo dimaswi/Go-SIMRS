@@ -785,7 +785,7 @@ export function CPPTForm({
             <ClipboardCheck className="h-4 w-4 opacity-60 shrink-0" />
             <span>
               {readOnly
-                ? "Belum ada catatan CPPT pada RM duplikat."
+                ? "Belum ada catatan CPPT."
                 : "Belum ada catatan CPPT — klik Tambah CPPT untuk mulai mencatat perkembangan."}
             </span>
           </div>

@@ -1,7 +1,6 @@
 package printpdf
 
 import (
-	"fmt"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"starter/backend/database"
@@ -28,6 +27,52 @@ func clinicalVisitQuery(c *gin.Context, visitID interface{}) *gorm.DB {
 
 func clinicalSourceVisitQuery(c *gin.Context, visitID interface{}) *gorm.DB {
 	return applyCasemixEklaimScope(c, getClinicalDB(c).Where("source_visit_id = ? AND is_casemix = ?", visitID, useCasemixClinicalData(c)))
+}
+
+// sanitizePrintedOrderNumber strips legacy casemix prefixes (RXCMX, LABCMX, etc.)
+// so printed PDFs and filenames always use standard SIMRS order number format.
+func sanitizePrintedOrderNumber(orderNo string) string {
+	s := strings.TrimSpace(orderNo)
+	if s == "" {
+		return ""
+	}
+	replacements := []struct {
+		old string
+		new string
+	}{
+		{"RXCMX", "RX"},
+		{"LABCMX", "LAB"},
+		{"RADCMX", "RAD"},
+		{"OPCMX", "SRG"},
+		{"KONCMX", "CONS"},
+		{"PDCMX", "ORD"},
+	}
+	for _, r := range replacements {
+		if strings.HasPrefix(s, r.old) {
+			suffix := strings.TrimPrefix(s, r.old)
+			// Compact long nanosecond suffixes from legacy CMX numbers into YYYYMMDD + 4 digits
+			if len(suffix) > 12 {
+				suffix = suffix[:8] + suffix[len(suffix)-4:]
+			}
+			return r.new + suffix
+		}
+	}
+	return s
+}
+
+// sanitizePrintedNotes strips internal casemix/duplicate placeholder notes from printed PDFs.
+func sanitizePrintedNotes(notes string) string {
+	trimmed := strings.TrimSpace(notes)
+	if trimmed == "" {
+		return ""
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.Contains(lower, "duplikat casemix") ||
+		strings.Contains(lower, "resep duplikat") ||
+		strings.Contains(lower, "order duplikat") {
+		return ""
+	}
+	return trimmed
 }
 
 func parseRMDuplicateDateTime(value string) time.Time {
@@ -74,7 +119,7 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 		return
 	}
 
-	casemixEklaimID := rmDup.EKlaimLocalID
+	casemixEklaimID := rmDup.EKlaimID
 	cmx := database.CasemixDB
 
 	// Anamnesis — seed only if missing so edits in rm-casemix-page are preserved
@@ -236,7 +281,7 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 	var diagCount int64
 	cmx.Model(&models.Diagnosis{}).Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", rmDup.VisitID, true, casemixEklaimID).Count(&diagCount)
 	if diagCount == 0 {
-		for i, d := range rmDup.Diagnoses {
+		for _, d := range rmDup.Diagnoses {
 			diag := models.Diagnosis{
 				VisitID:         rmDup.VisitID,
 				IsCasemix:       true,
@@ -249,7 +294,7 @@ func ensureCasemixMirrorFromRMDuplicate(c *gin.Context, visitID uint) {
 				diag.Type = "secondary"
 			}
 			if diag.ICD10Code == "" {
-				diag.ICD10Code = fmt.Sprintf("DUP-%d", i+1)
+				diag.ICD10Code = "-"
 			}
 			if diag.ICD10Name == "" {
 				diag.ICD10Name = "-"

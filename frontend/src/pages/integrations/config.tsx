@@ -157,7 +157,7 @@ export default function IntegrationsConfigPage() {
     {
       id: "eklaim",
       name: "E-Klaim",
-      description: "E-Klaim Local Server (INA-CBG/iDRG)",
+      description: "E-Klaim (INA-CBG/iDRG)",
       icon: <Stethoscope className="h-5 w-5" />,
       isConfigured: false,
       isConnected: null,
@@ -218,6 +218,8 @@ export default function IntegrationsConfigPage() {
   const [ekSecretKey, setEkSecretKey] = useState("");
   const [ekCoderNik, setEkCoderNik] = useState("");
   const [ekKodeTarif, setEkKodeTarif] = useState("");
+  const [ekSimulationSep, setEkSimulationSep] = useState("0000S0000000V000001");
+  const [ekSimulationAutoDelete, setEkSimulationAutoDelete] = useState(false);
   const [showEkSecretKey, setShowEkSecretKey] = useState(false);
 
   // VClaim Test State
@@ -376,6 +378,8 @@ export default function IntegrationsConfigPage() {
       if (data.eklaim_local_url?.value) setEkLocalUrl(data.eklaim_local_url.value);
       if (data.eklaim_coder_nik?.value) setEkCoderNik(data.eklaim_coder_nik.value);
       if (data.eklaim_kode_tarif?.value) setEkKodeTarif(data.eklaim_kode_tarif.value);
+      if (data.eklaim_simulation_sep?.value) setEkSimulationSep(data.eklaim_simulation_sep.value);
+      setEkSimulationAutoDelete(data.eklaim_simulation_auto_delete?.value === "true");
 
       const isConfigured = !!(
         data.eklaim_local_url?.has_value && data.eklaim_secret_key?.has_value
@@ -456,6 +460,8 @@ export default function IntegrationsConfigPage() {
       setEkLocalUrl(ekConfig.eklaim_local_url?.value || "http://localhost/E-Klaim/ws.php");
       setEkCoderNik(ekConfig.eklaim_coder_nik?.value || "");
       setEkKodeTarif(ekConfig.eklaim_kode_tarif?.value || "");
+      setEkSimulationSep(ekConfig.eklaim_simulation_sep?.value || "0000S0000000V000001");
+      setEkSimulationAutoDelete(ekConfig.eklaim_simulation_auto_delete?.value === "true");
       setShowEkSecretKey(false);
     }
 
@@ -603,6 +609,8 @@ export default function IntegrationsConfigPage() {
         eklaim_secret_key: ekSecretKey,
         eklaim_coder_nik: ekCoderNik,
         eklaim_kode_tarif: ekKodeTarif,
+        eklaim_simulation_sep: ekSimulationSep.trim() || "0000S0000000V000001",
+        eklaim_simulation_auto_delete: ekSimulationAutoDelete ? "true" : "false",
       };
 
       await integrationsApi.updateConfig("eklaim", updateData);
@@ -1719,7 +1727,7 @@ export default function IntegrationsConfigPage() {
                   Konfigurasi E-Klaim
                 </SheetTitle>
                 <SheetDescription className="text-[11px] font-mono text-[var(--ink-3)] truncate">
-                  Integrasi dengan E-Klaim Local Server (INACBGs)
+                  Integrasi dengan Server E-Klaim (INA-CBG)
                 </SheetDescription>
               </div>
             </div>
@@ -1731,7 +1739,7 @@ export default function IntegrationsConfigPage() {
               <h4 className="text-sm font-semibold">Server E-Klaim</h4>
               <div className="space-y-2">
                 <Label htmlFor="ekLocalUrl" className="text-xs font-medium">
-                  URL E-Klaim Local Server
+                  URL Server E-Klaim
                 </Label>
                 <Input
                   id="ekLocalUrl"
@@ -1746,7 +1754,7 @@ export default function IntegrationsConfigPage() {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Alamat penuh ke endpoint ws.php pada server E-Klaim lokal
+                  Alamat penuh ke endpoint ws.php pada server E-Klaim
                 </p>
               </div>
             </div>
@@ -1865,6 +1873,43 @@ export default function IntegrationsConfigPage() {
                 <p className="text-xs text-muted-foreground">
                   Kode tarif RS yang otomatis terisi saat membuat klaim baru
                 </p>
+              </div>
+            </div>
+
+            <hr />
+
+            {/* Simulasi Tarif / Kendali Biaya */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-semibold">Simulasi Tarif (Kendali Biaya)</h4>
+              <div className="space-y-2">
+                <Label htmlFor="ekSimulationSep" className="text-xs font-medium">
+                  Nomor SEP Simulasi
+                </Label>
+                <Input
+                  id="ekSimulationSep"
+                  value={ekSimulationSep}
+                  onChange={(e) => setEkSimulationSep(e.target.value)}
+                  placeholder="0000S0000000V000001"
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Satu nomor SEP dummy khusus untuk estimasi tarif INA-CBG di rekam medis. Tidak disimpan ke tabel SEP maupun daftar klaim pasien, dan tidak pernah difinalisasi.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-3 py-2.5">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs font-medium text-[var(--ink)]">
+                    Hapus klaim simulasi otomatis setelah grouping
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Nonaktif (disarankan): pakai ulang 1 draft SEP dummy agar lebih cepat. Aktif: panggil delete_claim setiap selesai estimasi.
+                  </p>
+                </div>
+                <Switch
+                  checked={ekSimulationAutoDelete}
+                  onCheckedChange={setEkSimulationAutoDelete}
+                />
               </div>
             </div>
           </div>

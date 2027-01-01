@@ -600,7 +600,7 @@ func addProcedureOrderInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, order
 		// Row 1: No Order | Tgl Order
 		pdf.CellFormat(col1, rowHeight, " No. Order", "1", 0, "L", true, 0, "")
 		pdf.SetFont("Arial", "B", 9)
-		pdf.CellFormat(col2, rowHeight, " "+order.OrderNumber, "1", 0, "L", false, 0, "")
+		pdf.CellFormat(col2, rowHeight, " "+sanitizePrintedOrderNumber(order.OrderNumber), "1", 0, "L", false, 0, "")
 		pdf.SetFont("Arial", "", 9)
 		pdf.CellFormat(col3, rowHeight, " Tgl Order", "1", 0, "L", true, 0, "")
 		orderDate := formatDateIndonesian(order.CreatedAt) + ", " + order.CreatedAt.Format("15:04")
@@ -900,7 +900,7 @@ func addRMOrderInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, rmOrder *mod
 	}
 
 	// Generate order number if empty
-	orderNumber := rmOrder.OrderNumber
+	orderNumber := sanitizePrintedOrderNumber(rmOrder.OrderNumber)
 	if orderNumber == "" {
 		typeLabel := "ORD"
 		switch rmOrder.OrderType {
@@ -909,11 +909,11 @@ func addRMOrderInfoTable(pdf *gofpdf.Fpdf, patient *models.Patient, rmOrder *mod
 		case "radiology":
 			typeLabel = "RAD"
 		case "surgery":
-			typeLabel = "OPR"
+			typeLabel = "SRG"
 		case "consultation":
-			typeLabel = "KON"
+			typeLabel = "CONS"
 		}
-		orderNumber = fmt.Sprintf("%s%s%d", typeLabel, orderDate.Format("02012006"), rmOrder.ID)
+		orderNumber = fmt.Sprintf("%s%s%04d", typeLabel, orderDate.Format("20060102"), rmOrder.ID%10000)
 	}
 
 	fakeOrder := &models.ProcedureOrder{

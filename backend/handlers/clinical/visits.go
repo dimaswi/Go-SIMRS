@@ -876,9 +876,9 @@ func UpdateVisit(c *gin.Context) {
 			return
 		}
 
-		// Sync doctor name to EKlaimLocal if DPJP was updated in Casemix mode
+		// Sync doctor name to EKlaim if DPJP was updated in Casemix mode
 		if selectedDoctor != nil && casemixEklaimID != nil && *casemixEklaimID > 0 {
-			database.DB.Model(&models.EKlaimLocal{}).
+			database.DB.Model(&models.EKlaim{}).
 				Where("id = ?", *casemixEklaimID).
 				Update("nama_dokter", selectedDoctor.NamaLengkap)
 		}

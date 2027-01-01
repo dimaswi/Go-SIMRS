@@ -18,12 +18,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { api } from '@/lib/api/client';
 import { fetchAvailableDocs, printApi } from '@/lib/api/print';
 import { signatureApi, DOCUMENT_TYPES } from '@/lib/api/signature';
 import { SignOnBehalfDialog } from '@/components/signature/sign-on-behalf-dialog';
 import { mergePdfs } from '@/lib/pdf-merge';
 import type { MergeItem } from '@/lib/pdf-merge';
-import type { EKlaimLocal, OriginalRM } from '@/lib/api/eklaim-local';
+import type { EKlaim, OriginalRM } from '@/lib/api/eklaim';
 import { cn } from '@/lib/utils';
 import {
   ChevronDown,
@@ -76,13 +77,48 @@ type SignContext = {
 };
 
 interface CetakanTabProps {
-  detail: EKlaimLocal;
+  detail: EKlaim;
   originalRM: OriginalRM;
   hideTitle?: boolean;
 }
 
+interface CasemixLiveOrder {
+  id: number;
+  order_number?: string;
+  order_type?: string;
+  status?: string;
+}
+
+function cleanDisplayOrderNumber(orderNo?: string | null): string {
+  const s = String(orderNo || '').trim();
+  if (!s) return '';
+  const map: Array<[string, string]> = [
+    ['RXCMX', 'RX'],
+    ['LABCMX', 'LAB'],
+    ['RADCMX', 'RAD'],
+    ['OPCMX', 'SRG'],
+    ['KONCMX', 'CONS'],
+    ['PDCMX', 'ORD'],
+  ];
+  for (const [oldPrefix, newPrefix] of map) {
+    if (s.startsWith(oldPrefix)) {
+      let suffix = s.slice(oldPrefix.length);
+      if (suffix.length > 12) {
+        suffix = suffix.slice(0, 8) + suffix.slice(-4);
+      }
+      return newPrefix + suffix;
+    }
+  }
+  return s;
+}
+
 // ===== Build document list =====
-function buildCetakanNodes(detail: EKlaimLocal, _originalRM: OriginalRM): CetakanNode[] {
+function buildCetakanNodes(
+  detail: EKlaim,
+  _originalRM: OriginalRM,
+  casemixProcOrders: CasemixLiveOrder[],
+  casemixMedOrders: CasemixLiveOrder[],
+): CetakanNode[] {
   const visitId = detail.visit_id;
   const sepId = detail.sep_id;
   const registrationId = detail.sep?.registration_id;
@@ -333,112 +369,243 @@ function buildCetakanNodes(detail: EKlaimLocal, _originalRM: OriginalRM): Cetaka
     });
   }
 
-  // === E. Penunjang & F. Konsultasi — dari rm_duplicate.orders ===
+  // === E. Penunjang & F. Konsultasi ===
+  // Prioritaskan order Casemix aktif (procedure_orders is_casemix=true) agar cetakan 100% identik
+  // dengan halaman Penunjang/RM reguler; fallback ke rm_duplicate.orders jika belum ada.
   const rmOrders = detail.rm_duplicate?.orders ?? [];
-  const labRMOrders = rmOrders.filter(o => o.order_type === 'laboratory');
-  const radRMOrders = rmOrders.filter(o => o.order_type === 'radiology');
-  const surgeryRMOrders = rmOrders.filter(o => o.order_type === 'surgery');
-  const consultationRMOrders = rmOrders.filter(o => o.order_type === 'consultation');
+  const activeProcOrders = casemixProcOrders.filter((o) => o.status !== 'cancelled');
+  const activeMedOrders = casemixMedOrders.filter((o) => o.status !== 'cancelled');
 
-  for (const order of labRMOrders) {
-    const oid = order.id!;
-    const label = order.order_number || `Lab #${oid}`;
-    nodes.push({
-      id: `${p}-lab-result-${oid}`,
-      label: `Hasil Lab - ${label}`,
-      icon: <FlaskConical className="h-4 w-4" />,
-      category: 'E. Penunjang',
-      fetchBlob: () => printApi.blob.rmDuplicateLabResult(oid),
-      available: !!rmDuplicateId,
-      documentType: DOCUMENT_TYPES.RM_DUP_LAB_RESULT,
-      documentId: oid,
-      signerHint: 'Petugas Laboratorium',
-    });
+  const casemixLabOrders = activeProcOrders.filter((o) => o.order_type === 'laboratory');
+  const casemixRadOrders = activeProcOrders.filter((o) => o.order_type === 'radiology');
+  const casemixSurgeryOrders = activeProcOrders.filter((o) => o.order_type === 'surgery');
+  const casemixConsultationOrders = activeProcOrders.filter((o) => o.order_type === 'consultation');
+
+  const labRMOrders = rmOrders.filter((o) => o.order_type === 'laboratory');
+  const radRMOrders = rmOrders.filter((o) => o.order_type === 'radiology');
+  const surgeryRMOrders = rmOrders.filter((o) => o.order_type === 'surgery');
+  const consultationRMOrders = rmOrders.filter((o) => o.order_type === 'consultation');
+
+  if (casemixLabOrders.length > 0) {
+    for (const order of casemixLabOrders) {
+      const oid = order.id;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Lab #${oid}`;
+      nodes.push({
+        id: `${p}-cmx-lab-result-${oid}`,
+        label: `Hasil Lab - ${label}`,
+        icon: <FlaskConical className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () =>
+          printApi.blob.laboratoryResult(oid, {
+            rmDuplicateId,
+            casemixEklaimId: detail.id,
+            sigType: DOCUMENT_TYPES.RM_DUP_LAB_RESULT,
+            sigId: oid,
+          }),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_LAB_RESULT,
+        documentId: oid,
+        signerHint: 'Petugas Laboratorium',
+      });
+    }
+  } else {
+    for (const order of labRMOrders) {
+      const oid = order.id!;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Lab #${oid}`;
+      nodes.push({
+        id: `${p}-lab-result-${oid}`,
+        label: `Hasil Lab - ${label}`,
+        icon: <FlaskConical className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () => printApi.blob.rmDuplicateLabResult(oid),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_LAB_RESULT,
+        documentId: oid,
+        signerHint: 'Petugas Laboratorium',
+      });
+    }
   }
 
-  for (const order of radRMOrders) {
-    const oid = order.id!;
-    const label = order.order_number || `Radiologi #${oid}`;
-    nodes.push({
-      id: `${p}-radiology-result-${oid}`,
-      label: `Hasil Radiologi - ${label}`,
-      icon: <FileText className="h-4 w-4" />,
-      category: 'E. Penunjang',
-      fetchBlob: () => printApi.blob.rmDuplicateRadiologyResult(oid),
-      available: !!rmDuplicateId,
-      documentType: DOCUMENT_TYPES.RM_DUP_RADIOLOGY_RESULT,
-      documentId: oid,
-      signerHint: 'Dokter Radiologi',
-    });
+  if (casemixRadOrders.length > 0) {
+    for (const order of casemixRadOrders) {
+      const oid = order.id;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Radiologi #${oid}`;
+      nodes.push({
+        id: `${p}-cmx-radiology-result-${oid}`,
+        label: `Hasil Radiologi - ${label}`,
+        icon: <FileText className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () =>
+          printApi.blob.radiologyResult(oid, {
+            rmDuplicateId,
+            casemixEklaimId: detail.id,
+            sigType: DOCUMENT_TYPES.RM_DUP_RADIOLOGY_RESULT,
+            sigId: oid,
+          }),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_RADIOLOGY_RESULT,
+        documentId: oid,
+        signerHint: 'Dokter Radiologi',
+      });
+    }
+  } else {
+    for (const order of radRMOrders) {
+      const oid = order.id!;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Radiologi #${oid}`;
+      nodes.push({
+        id: `${p}-radiology-result-${oid}`,
+        label: `Hasil Radiologi - ${label}`,
+        icon: <FileText className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () => printApi.blob.rmDuplicateRadiologyResult(oid),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_RADIOLOGY_RESULT,
+        documentId: oid,
+        signerHint: 'Dokter Radiologi',
+      });
+    }
   }
 
-  for (const order of surgeryRMOrders) {
-    const oid = order.id!;
-    const label = order.order_number || `Operasi #${oid}`;
-    nodes.push({
-      id: `${p}-surgery-note-${oid}`,
-      label: `Catatan Operasi - ${label}`,
-      icon: <Scissors className="h-4 w-4" />,
-      category: 'E. Penunjang',
-      fetchBlob: () => printApi.blob.rmDuplicateProcedureResult(oid),
-      available: !!rmDuplicateId,
-      documentType: DOCUMENT_TYPES.RM_DUP_SURGERY_REPORT,
-      documentId: oid,
-      signerHint: 'Dokter Operator',
-    });
+  if (casemixSurgeryOrders.length > 0) {
+    for (const order of casemixSurgeryOrders) {
+      const oid = order.id;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Operasi #${oid}`;
+      nodes.push({
+        id: `${p}-cmx-surgery-note-${oid}`,
+        label: `Catatan Operasi - ${label}`,
+        icon: <Scissors className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () =>
+          printApi.blob.procedureOrderResult(oid, {
+            rmDuplicateId,
+            casemixEklaimId: detail.id,
+            sigType: DOCUMENT_TYPES.RM_DUP_SURGERY_REPORT,
+            sigId: oid,
+          }),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_SURGERY_REPORT,
+        documentId: oid,
+        signerHint: 'Dokter Operator',
+      });
+    }
+  } else {
+    for (const order of surgeryRMOrders) {
+      const oid = order.id!;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Operasi #${oid}`;
+      nodes.push({
+        id: `${p}-surgery-note-${oid}`,
+        label: `Catatan Operasi - ${label}`,
+        icon: <Scissors className="h-4 w-4" />,
+        category: 'E. Penunjang',
+        fetchBlob: () => printApi.blob.rmDuplicateProcedureResult(oid),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_SURGERY_REPORT,
+        documentId: oid,
+        signerHint: 'Dokter Operator',
+      });
+    }
   }
 
   // === F. Konsultasi ===
-  for (const order of consultationRMOrders) {
-    const oid = order.id!;
-    const label = order.order_number || `Konsultasi #${oid}`;
-    nodes.push({
-      id: `${p}-consultation-${oid}`,
-      label: `Konsultasi - ${label}`,
-      icon: <FileText className="h-4 w-4" />,
-      category: 'F. Konsultasi',
-      fetchBlob: () => printApi.blob.rmDuplicateProcedureResult(oid),
-      available: !!rmDuplicateId,
-      documentType: DOCUMENT_TYPES.RM_DUP_CONSULTATION,
-      documentId: oid,
-      signerHint: 'Dokter Konsultan',
-    });
+  if (casemixConsultationOrders.length > 0) {
+    for (const order of casemixConsultationOrders) {
+      const oid = order.id;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Konsultasi #${oid}`;
+      nodes.push({
+        id: `${p}-cmx-consultation-${oid}`,
+        label: `Hasil Konsultasi - ${label}`,
+        icon: <FileText className="h-4 w-4" />,
+        category: 'F. Konsultasi',
+        fetchBlob: () =>
+          printApi.blob.procedureOrderResult(oid, {
+            rmDuplicateId,
+            casemixEklaimId: detail.id,
+            sigType: DOCUMENT_TYPES.RM_DUP_CONSULTATION,
+            sigId: oid,
+          }),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_CONSULTATION,
+        documentId: oid,
+        signerHint: 'Dokter Konsultan',
+      });
+    }
+  } else {
+    for (const order of consultationRMOrders) {
+      const oid = order.id!;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Konsultasi #${oid}`;
+      nodes.push({
+        id: `${p}-consultation-${oid}`,
+        label: `Hasil Konsultasi - ${label}`,
+        icon: <FileText className="h-4 w-4" />,
+        category: 'F. Konsultasi',
+        fetchBlob: () => printApi.blob.rmDuplicateProcedureResult(oid),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_CONSULTATION,
+        documentId: oid,
+        signerHint: 'Dokter Konsultan',
+      });
+    }
   }
 
-  // === G. Farmasi — dari rm_duplicate.medicine_items (group by order) ===
-  const medicineOrders = detail.rm_duplicate?.orders?.filter(o => o.order_type === 'pharmacy') ?? [];
-  for (const order of medicineOrders) {
-    const oid = order.id!;
-    nodes.push({
-      id: `${p}-prescription-${oid}`,
-      label: `Resep Obat - ${order.order_number}`,
-      icon: <Pill className="h-4 w-4" />,
-      category: 'G. Farmasi',
-      fetchBlob: () => printApi.blob.rmDuplicatePrescription(oid),
-      available: !!rmDuplicateId,
-      documentType: DOCUMENT_TYPES.RM_DUP_PRESCRIPTION,
-      documentId: oid,
-      signerHint: 'DPJP / Apoteker',
-    });
+  // === G. Farmasi ===
+  if (activeMedOrders.length > 0) {
+    for (const order of activeMedOrders) {
+      const oid = order.id;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Resep #${oid}`;
+      nodes.push({
+        id: `${p}-cmx-prescription-${oid}`,
+        label: `Resep Obat - ${label}`,
+        icon: <Pill className="h-4 w-4" />,
+        category: 'G. Farmasi',
+        fetchBlob: () =>
+          printApi.blob.prescription(oid, {
+            rmDuplicateId,
+            casemixEklaimId: detail.id,
+            sigType: DOCUMENT_TYPES.RM_DUP_PRESCRIPTION,
+            sigId: oid,
+          }),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_PRESCRIPTION,
+        documentId: oid,
+        signerHint: 'DPJP / Apoteker',
+      });
+    }
+  } else {
+    const medicineOrders = detail.rm_duplicate?.orders?.filter((o) => o.order_type === 'pharmacy') ?? [];
+    for (const order of medicineOrders) {
+      const oid = order.id!;
+      const label = cleanDisplayOrderNumber(order.order_number) || `Resep #${oid}`;
+      nodes.push({
+        id: `${p}-prescription-${oid}`,
+        label: `Resep Obat - ${label}`,
+        icon: <Pill className="h-4 w-4" />,
+        category: 'G. Farmasi',
+        fetchBlob: () => printApi.blob.rmDuplicatePrescription(oid),
+        available: !!rmDuplicateId,
+        documentType: DOCUMENT_TYPES.RM_DUP_PRESCRIPTION,
+        documentId: oid,
+        signerHint: 'DPJP / Apoteker',
+      });
+    }
   }
 
-  // === H. Billing / Rincian Biaya ===
+  // === H. Billing / Kwitansi ===
   const rmBilling = detail.rm_duplicate?.billing;
   if (rmDuplicateId && rmBilling) {
     nodes.push({
       id: `${p}-billing-${rmBilling.id}`,
-      label: 'Rincian Biaya Pelayanan',
+      label: 'Kwitansi / Rincian Biaya',
       icon: <CreditCard className="h-4 w-4" />,
       category: 'H. Billing',
       fetchBlob: () => printApi.blob.rmDuplicateBilling(rmDuplicateId),
       available: (rmBilling.items?.length ?? 0) > 0,
       documentType: DOCUMENT_TYPES.RM_DUP_BILLING,
       documentId: rmDuplicateId,
-      signerHint: 'Petugas Billing',
+      signerHint: 'Petugas Kasir',
     });
   }
 
-  // Hanya tampilkan daftar cetakan yang benar-benar tersedia dari data RM duplicate.
+  // Hanya tampilkan daftar cetakan yang benar-benar tersedia.
   return nodes.filter((node) => node.available);
 }
 
@@ -709,13 +876,56 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
   const [signContext, setSignContext] = useState<SignContext | null>(null);
   const [availableDocKeys, setAvailableDocKeys] = useState<Set<string>>(new Set());
   const [availableDocsLoaded, setAvailableDocsLoaded] = useState(false);
+  const [casemixProcOrders, setCasemixProcOrders] = useState<CasemixLiveOrder[]>([]);
+  const [casemixMedOrders, setCasemixMedOrders] = useState<CasemixLiveOrder[]>([]);
 
   // Track currently previewed node for auto-refresh after signing
   const previewNodeRef = useRef<CetakanNode | null>(null);
 
-  const allNodes = useMemo(() => buildCetakanNodes(detail, originalRM), [detail, originalRM]);
+  const allNodes = useMemo(
+    () => buildCetakanNodes(detail, originalRM, casemixProcOrders, casemixMedOrders),
+    [detail, originalRM, casemixProcOrders, casemixMedOrders],
+  );
   const hasRMDuplicate = !!detail.rm_duplicate?.id;
   const isListDisabled = !hasRMDuplicate;
+
+  useEffect(() => {
+    let active = true;
+    const loadCasemixOrders = async () => {
+      if (!hasRMDuplicate || !detail.visit_id || !detail.id) {
+        if (active) {
+          setCasemixProcOrders([]);
+          setCasemixMedOrders([]);
+        }
+        return;
+      }
+      const scopeParams = {
+        source_visit_id: detail.visit_id,
+        is_casemix: true,
+        casemix_eklaim_id: detail.id,
+      };
+      try {
+        const [procRes, medRes] = await Promise.all([
+          api.get('/procedure-orders', { params: scopeParams }).catch(() => ({ data: [] })),
+          api.get('/medicine-orders', { params: scopeParams }).catch(() => ({ data: [] })),
+        ]);
+        if (!active) return;
+        const procRaw = Array.isArray(procRes.data?.data) ? procRes.data.data : Array.isArray(procRes.data) ? procRes.data : [];
+        const medRaw = Array.isArray(medRes.data?.data) ? medRes.data.data : Array.isArray(medRes.data) ? medRes.data : [];
+        setCasemixProcOrders(procRaw);
+        setCasemixMedOrders(medRaw);
+      } catch {
+        if (active) {
+          setCasemixProcOrders([]);
+          setCasemixMedOrders([]);
+        }
+      }
+    };
+    void loadCasemixOrders();
+    return () => {
+      active = false;
+    };
+  }, [detail.id, detail.visit_id, detail.rm_duplicate?.id, detail.updated_at, hasRMDuplicate]);
   const effectiveNodes = useMemo(() => {
     if (!availableDocsLoaded) return allNodes;
     return allNodes.filter((node) => !node.availabilityKey || availableDocKeys.has(node.availabilityKey));
@@ -1121,11 +1331,11 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
         <div className="lg:col-span-7 xl:col-span-8 space-y-2.5">
           {isListDisabled ? (
             <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-              Cetakan dinonaktifkan karena data rekam medis duplicate (casemix) belum tersedia.
+              Cetakan belum tersedia karena data rekam medis belum siap.
             </div>
           ) : categories.length === 0 ? (
             <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-              Belum ada dokumen cetakan yang tersedia dari data rekam medis duplicate.
+              Belum ada dokumen cetakan yang tersedia.
             </div>
           ) : (
             categories.map(([category, nodes]) => (
@@ -1363,7 +1573,7 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
               <DialogHeader className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
                 <DialogTitle className="text-sm font-bold text-[var(--ink)]">PDF Belum Tersedia</DialogTitle>
                 <DialogDescription className="text-xs text-[var(--ink-3)]">
-                  {missingPdfLabel ? `Dokumen "${missingPdfLabel}" belum bisa dipreview karena data RM Duplicate belum terisi.` : ''}
+                  {missingPdfLabel ? `Dokumen "${missingPdfLabel}" belum bisa dipreview karena datanya belum terisi.` : ''}
                 </DialogDescription>
               </DialogHeader>
               <div className="flex justify-end bg-[var(--canvas)] px-5 py-3">

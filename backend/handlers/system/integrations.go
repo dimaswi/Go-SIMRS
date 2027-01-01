@@ -598,7 +598,7 @@ func GetAllIntegrations(c *gin.Context) {
 		{
 			"id":          "eklaim",
 			"name":        "E-Klaim",
-			"description": "E-Klaim Local Server (INA-CBG/iDRG)",
+			"description": "E-Klaim (INA-CBG/iDRG)",
 			"category":    "BPJS",
 			"available":   true,
 		},

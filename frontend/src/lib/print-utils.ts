@@ -33,6 +33,50 @@ export interface VisitPrintInfo {
 }
 
 /**
+ * Strip legacy Casemix prefixes (RXCMX, LABCMX, etc.) so order numbers
+ * always display in standard SIMRS format.
+ */
+export function formatCleanOrderNumber(orderNo?: string | null): string {
+  const s = String(orderNo || "").trim();
+  if (!s) return "-";
+  const map: Array<[string, string]> = [
+    ["RXCMX", "RX"],
+    ["LABCMX", "LAB"],
+    ["RADCMX", "RAD"],
+    ["OPCMX", "SRG"],
+    ["KONCMX", "CONS"],
+    ["PDCMX", "ORD"],
+  ];
+  for (const [oldPrefix, newPrefix] of map) {
+    if (s.startsWith(oldPrefix)) {
+      let suffix = s.slice(oldPrefix.length);
+      if (suffix.length > 12) {
+        suffix = suffix.slice(0, 8) + suffix.slice(-4);
+      }
+      return newPrefix + suffix;
+    }
+  }
+  return s;
+}
+
+/**
+ * Strip internal placeholder notes containing duplicate/casemix phrasing.
+ */
+export function formatCleanOrderNotes(notes?: string | null): string {
+  const trimmed = String(notes || "").trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes("duplikat casemix") ||
+    lower.includes("resep duplikat") ||
+    lower.includes("order duplikat")
+  ) {
+    return "";
+  }
+  return trimmed;
+}
+
+/**
  * Calculate age from birth date
  */
 export function calculateAge(birthDate?: string): string {

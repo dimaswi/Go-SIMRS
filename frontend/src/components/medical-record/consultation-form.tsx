@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
 import { cn } from "@/lib/utils";
+import { formatCleanOrderNumber } from "@/lib/print-utils";
 import { Loader2, Save, User, Clock } from "lucide-react";
 import { OrderDetailInfoButton } from "./order-detail-info-button";
 import {
@@ -84,7 +85,11 @@ export function ConsultationForm({
   const loadConsultation = async () => {
     setLoading(true);
     try {
-      const orderRes = await orderApi.getAll({ target_visit_id: visitId, order_type: "consultation" });
+      const orderRes = await orderApi.getAll(
+        rmDuplicateMode
+          ? { source_visit_id: visitId, order_type: "consultation" }
+          : { target_visit_id: visitId, order_type: "consultation" },
+      );
 
       const orders = orderRes.data || [];
       const activeOrder =
@@ -119,9 +124,9 @@ export function ConsultationForm({
     }
   };
 
-  // In RM-duplicate mode the top-level "Simpan RM Duplikat" button handles persisting data,
-  // so we hide the per-section Simpan button by treating the form as locked.
-  const isLocked = readOnly || rmDuplicateMode || !canPerform || order?.status === "completed";
+  // In RM-duplicate Casemix mode, allow full editing of consultation results even when completed.
+  const canEditDuplicate = rmDuplicateMode && hasPermission("eklaim.edit");
+  const isLocked = readOnly || (rmDuplicateMode ? !canEditDuplicate : (!canPerform || order?.status === "completed"));
 
   useEffect(() => {
     if (!order) return;
@@ -471,7 +476,7 @@ export function ConsultationForm({
                         </tr>
                         <tr className="border-b">
                           <td className="w-28 py-1.5 align-top text-muted-foreground">No. Order</td>
-                          <td className="py-1.5 font-medium break-words">{order.order_number || "-"}</td>
+                          <td className="py-1.5 font-medium break-words">{formatCleanOrderNumber(order.order_number)}</td>
                         </tr>
                         <tr className="border-b">
                           <td className="py-1.5 align-top text-muted-foreground">Jumlah Item</td>

@@ -13,8 +13,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { eklaimLocalApi, eklaimLocalStatusLabels, eklaimLocalStatusColors } from '@/lib/api/eklaim-local';
-import type { SEPWithClaim, EKlaimLocalStatus } from '@/lib/api/eklaim-local';
+import { eklaimApi, eklaimStatusLabels, eklaimStatusColors } from '@/lib/api/eklaim';
+import type { SEPWithClaim, EKlaimStatus } from '@/lib/api/eklaim';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
 import { Loader2, Eye, Search, SlidersHorizontal, FilterX } from 'lucide-react';
@@ -78,7 +78,7 @@ export default function ListSEPPage() {
       if (jnsPelayananFilter !== 'all') params.jns_pelayanan = jnsPelayananFilter;
       if (tglFrom) params.tgl_from = tglFrom;
       if (tglTo) params.tgl_to = tglTo;
-      const response = await eklaimLocalApi.getListSEP(params);
+      const response = await eklaimApi.getListSEP(params);
       setData(response.data || []);
       setTotal(response.meta?.total || 0);
     } catch {
@@ -175,14 +175,14 @@ export default function ListSEPPage() {
       id: 'claim_status',
       header: 'Status Klaim',
       cell: ({ row }) => {
-        const eklaim = row.original.eklaim_local;
+        const eklaim = row.original.eklaim;
         if (!eklaim) {
           return <Badge variant="outline" className="text-muted-foreground">Belum diklaim</Badge>;
         }
-        const status = eklaim.status as EKlaimLocalStatus;
+        const status = eklaim.status as EKlaimStatus;
         return (
-          <Badge className={eklaimLocalStatusColors[status] || ''}>
-            {eklaimLocalStatusLabels[status] || status}
+          <Badge className={eklaimStatusColors[status] || ''}>
+            {eklaimStatusLabels[status] || status}
           </Badge>
         );
       },
@@ -361,7 +361,7 @@ export default function ListSEPPage() {
             data={data}
             searchPlaceholder="Cari No. SEP, nama pasien, kode..."
             pageSize={20}
-            tableId="eklaim-local-list"
+            tableId="eklaim-list"
             showSearch={true}
             showPagination={true}
           />

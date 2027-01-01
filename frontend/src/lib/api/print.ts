@@ -71,6 +71,35 @@ const withCasemixPrintQuery = (endpoint: string, rmDuplicateId?: number) => {
   return `${endpoint}${separator}rm_duplicate_id=${rmDuplicateId}&is_casemix=true`;
 };
 
+type OrderPrintQueryOptions = {
+  rmDuplicateId?: number;
+  casemixEklaimId?: number;
+  sigType?: string;
+  sigId?: number;
+};
+
+const withOrderPrintQuery = (endpoint: string, opts?: OrderPrintQueryOptions) => {
+  if (!opts) return endpoint;
+  const params = new URLSearchParams();
+  if (opts.rmDuplicateId) {
+    params.set("rm_duplicate_id", String(opts.rmDuplicateId));
+    params.set("is_casemix", "true");
+  } else if (opts.casemixEklaimId) {
+    params.set("is_casemix", "true");
+  }
+  if (opts.casemixEklaimId) {
+    params.set("casemix_eklaim_id", String(opts.casemixEklaimId));
+  }
+  if (opts.sigType && opts.sigId) {
+    params.set("sig_type", opts.sigType);
+    params.set("sig_id", String(opts.sigId));
+  }
+  const qs = params.toString();
+  if (!qs) return endpoint;
+  const separator = endpoint.includes("?") ? "&" : "?";
+  return `${endpoint}${separator}${qs}`;
+};
+
 /**
  * Fetch PDF blob with signature lookup params appended
  * Used by cetakan tab to tell backend which signature to look up
@@ -586,14 +615,23 @@ export const printApi = {
       fetchPdfBlob(withCasemixPrintQuery(`${BASE_URL}/vital-sign-chart/${visitId}`, rmDuplicateId)),
     bersalinRecord: (visitId: number, rmDuplicateId?: number) =>
       fetchPdfBlob(withCasemixPrintQuery(`${BASE_URL}/bersalin/${visitId}`, rmDuplicateId)),
-    prescription: (orderId: number, rmDuplicateId?: number) =>
-      fetchPdfBlob(withCasemixPrintQuery(`${BASE_URL}/prescription/${orderId}`, rmDuplicateId)),
+    prescription: (orderId: number, rmDuplicateIdOrOpts?: number | OrderPrintQueryOptions) => {
+      if (typeof rmDuplicateIdOrOpts === 'number') {
+        return fetchPdfBlob(withCasemixPrintQuery(`${BASE_URL}/prescription/${orderId}`, rmDuplicateIdOrOpts));
+      }
+      return fetchPdfBlob(withOrderPrintQuery(`${BASE_URL}/prescription/${orderId}`, rmDuplicateIdOrOpts));
+    },
     prescriptionThermal: (orderId: number) => fetchPdfBlob(`${BASE_URL}/prescription-thermal/${orderId}`),
-    labOrder: (orderId: number) => fetchPdfBlob(`${BASE_URL}/lab-order/${orderId}`),
-    labResult: (orderId: number) => fetchPdfBlob(`${BASE_URL}/lab-result/${orderId}`),
-    laboratoryResult: (orderId: number) => fetchPdfBlob(`/procedure-orders/${orderId}/print-lab`),
-    radiologyResult: (orderId: number) => fetchPdfBlob(`/procedure-orders/${orderId}/print-radiology`),
-    procedureOrderResult: (orderId: number) => fetchPdfBlob(`/procedure-orders/${orderId}/print`),
+    labOrder: (orderId: number, opts?: OrderPrintQueryOptions) =>
+      fetchPdfBlob(withOrderPrintQuery(`${BASE_URL}/lab-order/${orderId}`, opts)),
+    labResult: (orderId: number, opts?: OrderPrintQueryOptions) =>
+      fetchPdfBlob(withOrderPrintQuery(`${BASE_URL}/lab-result/${orderId}`, opts)),
+    laboratoryResult: (orderId: number, opts?: OrderPrintQueryOptions) =>
+      fetchPdfBlob(withOrderPrintQuery(`/procedure-orders/${orderId}/print-lab`, opts)),
+    radiologyResult: (orderId: number, opts?: OrderPrintQueryOptions) =>
+      fetchPdfBlob(withOrderPrintQuery(`/procedure-orders/${orderId}/print-radiology`, opts)),
+    procedureOrderResult: (orderId: number, opts?: OrderPrintQueryOptions) =>
+      fetchPdfBlob(withOrderPrintQuery(`/procedure-orders/${orderId}/print`, opts)),
     queueTicket: (queueId: number) => fetchPdfBlob(`${BASE_URL}/queue-ticket/${queueId}`),
     medicineLabel: (itemId: number) => fetchPdfBlob(`${BASE_URL}/medicine-label/${itemId}`),
     medicineLabels: (orderId: number) => fetchPdfBlob(`${BASE_URL}/medicine-labels/${orderId}`),

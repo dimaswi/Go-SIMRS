@@ -31,6 +31,7 @@ import {
   MapPin,
   Cloud,
   Wind,
+  Receipt,
 } from "lucide-react";
 
 interface SubTab {
@@ -451,6 +452,13 @@ export function MedicalRecordTabs({
       section: "assessment",
     },
     {
+      id: "bersalin",
+      label: "Bersalin",
+      icon: <Users />,
+      permission: "medical_records.anamnesis",
+      section: "assessment",
+    },
+    {
       id: "body-marker",
       label: "Marker Tubuh",
       icon: <MapPin />,
@@ -479,25 +487,60 @@ export function MedicalRecordTabs({
       section: "care",
     },
     {
+      id: "bhp-usage",
+      label: "Penggunaan Penunjang",
+      icon: <Package />,
+      permission: "medical_records.procedure",
+      section: "care",
+    },
+    {
       id: "laboratory-edit",
-      label: "Edit Lab",
-      icon: <ClipboardList />,
+      label: "Laboratorium",
+      icon: <TestTube />,
       permission: "medical_records.procedure",
       section: "laboratory",
     },
     {
       id: "radiology-edit",
-      label: "Edit Radiologi",
-      icon: <ClipboardList />,
+      label: "Radiologi",
+      icon: <FileImage />,
       permission: "medical_records.procedure",
       section: "radiology",
     },
     {
+      id: "surgery-edit",
+      label: "Operasi",
+      icon: <Scissors />,
+      permission: "procedure_orders.edit",
+      section: "surgery",
+    },
+    {
+      id: "consultation",
+      label: "Konsultasi",
+      icon: <Users />,
+      permission: "medical_records.cppt",
+      section: "consultation",
+    },
+    {
       id: "prescription-edit",
-      label: "Edit Farmasi",
+      label: "Resep Obat",
       icon: <Pill />,
       permission: "pharmacy.edit",
       section: "pharmacy",
+    },
+    {
+      id: "medicine-timesheet",
+      label: "Timesheet Obat",
+      icon: <Clock3 />,
+      permission: "medical_records.medicine_order",
+      section: "pharmacy",
+    },
+    {
+      id: "nutrition-order",
+      label: "Order Gizi",
+      icon: <UtensilsCrossed />,
+      permission: "medical_records.nutrition_order",
+      section: "care",
     },
     {
       id: "cppt",
@@ -535,11 +578,60 @@ export function MedicalRecordTabs({
       section: "care",
     },
     {
+      id: "bed-transfer",
+      label: "Mutasi Pasien",
+      icon: <ArrowRightLeft />,
+      permission: "medical_records.bed_transfer",
+      section: "care",
+    },
+    {
+      id: "unit-transfer",
+      label: "Mutasi Unit",
+      icon: <Repeat />,
+      permission: "medical_records.bed_transfer",
+      section: "care",
+    },
+    {
+      id: "informed-consent",
+      label: "Persetujuan Tindakan",
+      icon: <ClipboardCheck />,
+      permission: "medical_records.procedure",
+      section: "administrative",
+    },
+    {
       id: "discharge-planning",
       label: "Discharge Planning",
       icon: <ClipboardCheck />,
       permission: "medical_records.disposition",
       section: "administrative",
+    },
+    {
+      id: "followup-letters",
+      label: "SPRI / SKDP / Rujuk",
+      icon: <FileText />,
+      permission: "medical_records.disposition",
+      section: "administrative",
+    },
+    {
+      id: "surat",
+      label: "Surat",
+      icon: <FileText />,
+      permission: "medical_records.sick_letter",
+      section: "administrative",
+    },
+    {
+      id: "disposition",
+      label: "Pasien Pulang",
+      icon: <LogOut />,
+      permission: "medical_records.disposition",
+      section: "administrative",
+    },
+    {
+      id: "billing",
+      label: "Billing & Tagihan",
+      icon: <Receipt />,
+      permission: "eklaim.edit",
+      section: "billing",
     },
   ];
 
@@ -557,8 +649,14 @@ export function MedicalRecordTabs({
               ? surgeryTabs
               : clinicalTabs;
 
-  // Filter tabs based on permissions
-  const tabs = allTabs.filter(tab => hasPermission(tab.permission));
+  // Filter tabs based on permissions (in Casemix mode, eklaim.edit/create/view unlocks all RM + Order + Billing tabs)
+  const hasCasemixAccess =
+    casemixMode &&
+    (hasPermission("eklaim.edit") ||
+      hasPermission("eklaim.create") ||
+      hasPermission("eklaim.view") ||
+      hasPermission("eklaim.klaim.view"));
+  const tabs = allTabs.filter((tab) => hasCasemixAccess || hasPermission(tab.permission));
   const tabIdsKey = useMemo(() => tabs.map((tab) => tab.id).join("|"), [tabs]);
   const tabIds = useMemo(() => (tabIdsKey ? tabIdsKey.split("|") : []), [tabIdsKey]);
 
@@ -1136,6 +1234,7 @@ export function MedicalRecordTabs({
     laboratory: "Laboratorium",
     surgery: "Operasi",
     consultation: "Konsultasi",
+    billing: "Billing & Tagihan",
   };
 
   if (layout === "vertical") {

@@ -82,12 +82,26 @@ func printPrescriptionImpl(c *gin.Context) {
 
 	patient := reg.Patient
 
-	// Fetch additional data
+	// Fetch additional data (prefer Casemix clinical DB when order is in Casemix scope)
 	var medRecord models.Anamnesis
-	database.DB.Where("visit_id = ?", visit.ID).First(&medRecord)
-
 	var physExam models.PhysicalExamination
-	database.DB.Where("visit_id = ?", visit.ID).First(&physExam)
+	if (order.IsCasemix || useCasemixClinicalData(c)) && database.CasemixDB != nil {
+		anmQ := database.CasemixDB.Where("visit_id = ? AND is_casemix = ?", visit.ID, true)
+		peQ := database.CasemixDB.Where("visit_id = ? AND is_casemix = ?", visit.ID, true)
+		if order.CasemixEklaimID != nil && *order.CasemixEklaimID > 0 {
+			anmQ = anmQ.Where("casemix_eklaim_id = ?", *order.CasemixEklaimID)
+			peQ = peQ.Where("casemix_eklaim_id = ?", *order.CasemixEklaimID)
+		}
+		if err := anmQ.First(&medRecord).Error; err != nil {
+			database.DB.Where("visit_id = ? AND is_casemix = ?", visit.ID, false).First(&medRecord)
+		}
+		if err := peQ.First(&physExam).Error; err != nil {
+			database.DB.Where("visit_id = ? AND is_casemix = ?", visit.ID, false).First(&physExam)
+		}
+	} else {
+		database.DB.Where("visit_id = ?", visit.ID).First(&medRecord)
+		database.DB.Where("visit_id = ?", visit.ID).First(&physExam)
+	}
 
 	var presReview models.PrescriptionReview
 	database.DB.Preload("Reviewer").Preload("FinalReviewer").Where("medicine_order_id = ?", order.ID).First(&presReview)
@@ -253,9 +267,9 @@ func printPrescriptionImpl(c *gin.Context) {
 
 	y = startY + 2
 	version := strings.ToLower(strings.TrimSpace(c.Query("version")))
-	orderNoStr := strings.TrimSpace(order.OrderNumber)
+	orderNoStr := sanitizePrintedOrderNumber(order.OrderNumber)
 	if orderNoStr == "" {
-		orderNoStr = fmt.Sprintf("RX-%d", order.ID)
+		orderNoStr = fmt.Sprintf("RX%s%04d", order.CreatedAt.Format("20060102"), order.ID%10000)
 	}
 	if version == "doctor" {
 		orderNoStr += " "
@@ -817,7 +831,11 @@ func printPrescriptionImpl(c *gin.Context) {
 	pharmacistName := ""
 	pharmacistTitle := ""
 
-	sigLookups := []signatureLookup{{models.DocTypePrescription, order.ID}}
+	sigLookups := []signatureLookup{}
+	if qSig := sigLookupFromQuery(c); qSig.DocType != "" && qSig.DocID > 0 {
+		sigLookups = append(sigLookups, qSig)
+	}
+	sigLookups = append(sigLookups, signatureLookup{models.DocTypePrescription, order.ID})
 
 	if leftLog, signed := findSignatureLogBySlot("left", sigLookups...); signed {
 		pharmacistName = resolveSignedUserName(leftLog, "Petugas Farmasi")
@@ -880,9 +898,11 @@ func printPrescriptionImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Resep_%s.pdf", order.OrderNumber)
-	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypePrescription, order.ID}); isSigned {
-		go storeCachedPDF(models.DocTypePrescription, order.ID, buf.Bytes(), filename)
+	filename := fmt.Sprintf("Resep_%s.pdf", strings.TrimSpace(orderNoStr))
+	if !order.IsCasemix {
+		if _, isSigned := findSignatureLog(signatureLookup{models.DocTypePrescription, order.ID}); isSigned {
+			go storeCachedPDF(models.DocTypePrescription, order.ID, buf.Bytes(), filename)
+		}
 	}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
@@ -893,13 +913,15 @@ func printPrescriptionImpl(c *gin.Context) {
 func printLabOrderImpl(c *gin.Context) {
 	orderID := c.Param("orderId")
 
-	// Cache check
+	// Cache check (skip for casemix requests so edits always render fresh)
 	oid, _ := strconv.ParseUint(orderID, 10, 32)
-	if pdfData, fileName, found := getCachedPDF("lab_order", uint(oid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
-		return
+	if !useCasemixClinicalData(c) {
+		if pdfData, fileName, found := getCachedPDF("lab_order", uint(oid)); found {
+			c.Header("Content-Type", "application/pdf")
+			c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
+			c.Data(http.StatusOK, "application/pdf", pdfData)
+			return
+		}
 	}
 
 	// Load procedure order
@@ -932,7 +954,8 @@ func printLabOrderImpl(c *gin.Context) {
 	pdf.AddPage()
 
 	// Header
-	addHeader(pdf, hospitalInfo, "Permintaan Pemeriksaan Laboratorium", order.OrderNumber)
+	orderNo := sanitizePrintedOrderNumber(order.OrderNumber)
+	addHeader(pdf, hospitalInfo, "Permintaan Pemeriksaan Laboratorium", orderNo)
 
 	// Patient info
 	addPatientInfoTable(pdf, patient, visit)
@@ -963,10 +986,10 @@ func printLabOrderImpl(c *gin.Context) {
 	}
 
 	// Clinical notes
-	if order.ClinicalNotes != "" {
+	if clinicalNotes := sanitizePrintedNotes(order.ClinicalNotes); clinicalNotes != "" {
 		pdf.SetY(pdf.GetY() + 3)
 		addTableHeader(pdf, "CATATAN KLINIS")
-		addTableFullRow(pdf, order.ClinicalNotes, false)
+		addTableFullRow(pdf, clinicalNotes, false)
 		addTableEnd(pdf)
 	}
 
@@ -975,7 +998,7 @@ func printLabOrderImpl(c *gin.Context) {
 	if visit.Doctor != nil {
 		doctorName = resolveAssignedUserNameFromEmployee(visit.Doctor, doctorName)
 	}
-	addDualSignature(pdf, hospitalInfo.City, doctorName, models.DocTypeLabResult, order.ID)
+	addDualSignature(pdf, hospitalInfo.City, doctorName, models.DocTypeLabResult, order.ID, sigLookupFromQuery(c))
 
 	// Output PDF
 	var buf bytes.Buffer
@@ -985,9 +1008,11 @@ func printLabOrderImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Order_Lab_%s.pdf", order.OrderNumber)
-	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeLabResult, order.ID}); isSigned {
-		go storeCachedPDF("lab_order", order.ID, buf.Bytes(), filename)
+	filename := fmt.Sprintf("Order_Lab_%s.pdf", orderNo)
+	if !order.IsCasemix {
+		if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeLabResult, order.ID}); isSigned {
+			go storeCachedPDF("lab_order", order.ID, buf.Bytes(), filename)
+		}
 	}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
@@ -1029,7 +1054,8 @@ func printLabResultImpl(c *gin.Context) {
 	pdf.AddPage()
 
 	// Header
-	addHeader(pdf, hospitalInfo, "Hasil Pemeriksaan Laboratorium", order.OrderNumber)
+	labResOrderNo := sanitizePrintedOrderNumber(order.OrderNumber)
+	addHeader(pdf, hospitalInfo, "Hasil Pemeriksaan Laboratorium", labResOrderNo)
 
 	// Patient info
 	addPatientInfoTable(pdf, patient, visit)
@@ -1114,7 +1140,7 @@ func printLabResultImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Hasil_Lab_%s.pdf", order.OrderNumber)
+	filename := fmt.Sprintf("Hasil_Lab_%s.pdf", labResOrderNo)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
@@ -1198,13 +1224,15 @@ func resolveLabResultRowStyle(result models.ProcedureOrderResult) (status string
 func printLaboratoryResultImpl(c *gin.Context) {
 	id := c.Param("id")
 
-	// Cache check
+	// Cache check (skip for casemix requests so edits always render fresh)
 	lid, _ := strconv.ParseUint(id, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeLabResult, uint(lid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
-		return
+	if !useCasemixClinicalData(c) {
+		if pdfData, fileName, found := getCachedPDF(models.DocTypeLabResult, uint(lid)); found {
+			c.Header("Content-Type", "application/pdf")
+			c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
+			c.Data(http.StatusOK, "application/pdf", pdfData)
+			return
+		}
 	}
 
 	var order models.ProcedureOrder
@@ -1241,7 +1269,16 @@ func printLaboratoryResultImpl(c *gin.Context) {
 	info := getHospitalInfo()
 
 	// Get patient
-	patient := order.Registration.Patient
+	var patient *models.Patient
+	if order.Registration != nil && order.Registration.Patient != nil {
+		patient = order.Registration.Patient
+	} else if order.SourceVisit != nil && order.SourceVisit.Registration != nil {
+		patient = order.SourceVisit.Registration.Patient
+	}
+	if patient == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data pasien tidak ditemukan"})
+		return
+	}
 
 	pdf := gofpdf.New("P", "mm", "A4", "")
 	pdf.SetMargins(marginLeft, 10, marginRight)
@@ -1331,7 +1368,7 @@ func printLaboratoryResultImpl(c *gin.Context) {
 	} else if order.PerformedBy != nil {
 		performedByName = resolveAssignedUserNameFromEmployee(order.PerformedBy, performedByName)
 	}
-	addDualSignature(pdf, info.City, performedByName, models.DocTypeLabResult, order.ID)
+	addDualSignature(pdf, info.City, performedByName, models.DocTypeLabResult, order.ID, sigLookupFromQuery(c))
 
 	// Output PDF
 	var buf bytes.Buffer
@@ -1340,9 +1377,11 @@ func printLaboratoryResultImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Hasil_Lab_%s.pdf", order.OrderNumber)
-	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeLabResult, order.ID}); isSigned {
-		go storeCachedPDF(models.DocTypeLabResult, order.ID, buf.Bytes(), filename)
+	filename := fmt.Sprintf("Hasil_Lab_%s.pdf", sanitizePrintedOrderNumber(order.OrderNumber))
+	if !order.IsCasemix {
+		if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeLabResult, order.ID}); isSigned {
+			go storeCachedPDF(models.DocTypeLabResult, order.ID, buf.Bytes(), filename)
+		}
 	}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
@@ -1475,7 +1514,7 @@ func printLaboratoryResultItemImpl(c *gin.Context) {
 	if item.Procedure != nil {
 		procedureCode = item.Procedure.Code
 	}
-	filename := fmt.Sprintf("Hasil_Lab_%s_%s.pdf", order.OrderNumber, procedureCode)
+	filename := fmt.Sprintf("Hasil_Lab_%s_%s.pdf", sanitizePrintedOrderNumber(order.OrderNumber), procedureCode)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
@@ -1485,13 +1524,15 @@ func printLaboratoryResultItemImpl(c *gin.Context) {
 func printRadiologyResultImpl(c *gin.Context) {
 	id := c.Param("id")
 
-	// Cache check
+	// Cache check (skip for casemix requests so edits always render fresh)
 	rid, _ := strconv.ParseUint(id, 10, 32)
-	if pdfData, fileName, found := getCachedPDF(models.DocTypeRadiologyResult, uint(rid)); found {
-		c.Header("Content-Type", "application/pdf")
-		c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
-		c.Data(http.StatusOK, "application/pdf", pdfData)
-		return
+	if !useCasemixClinicalData(c) {
+		if pdfData, fileName, found := getCachedPDF(models.DocTypeRadiologyResult, uint(rid)); found {
+			c.Header("Content-Type", "application/pdf")
+			c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", fileName))
+			c.Data(http.StatusOK, "application/pdf", pdfData)
+			return
+		}
 	}
 
 	var order models.ProcedureOrder
@@ -1528,7 +1569,16 @@ func printRadiologyResultImpl(c *gin.Context) {
 	info := getHospitalInfo()
 
 	// Get patient
-	patient := order.Registration.Patient
+	var patient *models.Patient
+	if order.Registration != nil && order.Registration.Patient != nil {
+		patient = order.Registration.Patient
+	} else if order.SourceVisit != nil && order.SourceVisit.Registration != nil {
+		patient = order.SourceVisit.Registration.Patient
+	}
+	if patient == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data pasien tidak ditemukan"})
+		return
+	}
 
 	pdf := gofpdf.New("P", "mm", "A4", "")
 	pdf.SetMargins(marginLeft, 10, marginRight)
@@ -1635,7 +1685,7 @@ func printRadiologyResultImpl(c *gin.Context) {
 	} else if order.PerformedBy != nil {
 		performedByName = resolveAssignedUserNameFromEmployee(order.PerformedBy, performedByName)
 	}
-	addDualSignature(pdf, info.City, performedByName, models.DocTypeRadiologyResult, order.ID)
+	addDualSignature(pdf, info.City, performedByName, models.DocTypeRadiologyResult, order.ID, sigLookupFromQuery(c))
 
 	// Output PDF
 	var buf bytes.Buffer
@@ -1644,9 +1694,11 @@ func printRadiologyResultImpl(c *gin.Context) {
 		return
 	}
 
-	filename := fmt.Sprintf("Hasil_Radiologi_%s.pdf", order.OrderNumber)
-	if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeRadiologyResult, order.ID}); isSigned {
-		go storeCachedPDF(models.DocTypeRadiologyResult, order.ID, buf.Bytes(), filename)
+	filename := fmt.Sprintf("Hasil_Radiologi_%s.pdf", sanitizePrintedOrderNumber(order.OrderNumber))
+	if !order.IsCasemix {
+		if _, isSigned := findSignatureLog(signatureLookup{models.DocTypeRadiologyResult, order.ID}); isSigned {
+			go storeCachedPDF(models.DocTypeRadiologyResult, order.ID, buf.Bytes(), filename)
+		}
 	}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
@@ -1753,7 +1805,7 @@ func printRadiologyResultItemImpl(c *gin.Context) {
 	if item.Procedure != nil {
 		procedureCode = item.Procedure.Code
 	}
-	filename := fmt.Sprintf("Hasil_Radiologi_%s_%s.pdf", order.OrderNumber, procedureCode)
+	filename := fmt.Sprintf("Hasil_Radiologi_%s_%s.pdf", sanitizePrintedOrderNumber(order.OrderNumber), procedureCode)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
@@ -1819,7 +1871,8 @@ func printProcedureOrderResultImpl(c *gin.Context) {
 	if order.OrderType == models.ProcedureOrderTypeSurgery {
 		title = "CATATAN OPERASI"
 	}
-	addHeader(pdf, hospitalInfo, title, order.OrderNumber)
+	orderNo := sanitizePrintedOrderNumber(order.OrderNumber)
+	addHeader(pdf, hospitalInfo, title, orderNo)
 
 	// Identitas pasien dan order
 	addTableHeader(pdf, "INFORMASI PASIEN")
@@ -1833,7 +1886,7 @@ func printProcedureOrderResultImpl(c *gin.Context) {
 	if order.SourceVisit != nil {
 		addTableRow(pdf, "No. Kunjungan", safeString(order.SourceVisit.VisitNumber), 40)
 	}
-	addTableRow(pdf, "No. Order", safeString(order.OrderNumber), 40)
+	addTableRow(pdf, "No. Order", safeString(orderNo), 40)
 	addTableRow(pdf, "Tanggal Order", formatDateTimeIndonesian(order.CreatedAt), 40)
 	if order.CompletedAt != nil {
 		addTableRow(pdf, "Tanggal Selesai", formatDateTimeIndonesian(*order.CompletedAt), 40)
@@ -1987,9 +2040,9 @@ func printProcedureOrderResultImpl(c *gin.Context) {
 		addTableEnd(pdf)
 	}
 
-	if order.ClinicalNotes != "" {
+	if clinicalNotes := sanitizePrintedNotes(order.ClinicalNotes); clinicalNotes != "" {
 		addTableHeader(pdf, "CATATAN KLINIS")
-		addTableFullRow(pdf, order.ClinicalNotes, false)
+		addTableFullRow(pdf, clinicalNotes, false)
 		addTableEnd(pdf)
 	}
 
@@ -2019,9 +2072,10 @@ func printProcedureOrderResultImpl(c *gin.Context) {
 	if order.OrderType == models.ProcedureOrderTypeConsultation {
 		// Keep backward compatibility with older signatures that might have used operative_report.
 		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID,
+			sigLookupFromQuery(c),
 			signatureLookup{DocType: models.DocTypeOperativeReport, DocID: order.ID})
 	} else {
-		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID)
+		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID, sigLookupFromQuery(c))
 	}
 
 	var buf bytes.Buffer
@@ -2034,7 +2088,7 @@ func printProcedureOrderResultImpl(c *gin.Context) {
 	if order.OrderType == models.ProcedureOrderTypeSurgery {
 		filePrefix = "Laporan_Operasi"
 	}
-	filename := fmt.Sprintf("%s_%s.pdf", filePrefix, order.OrderNumber)
+	filename := fmt.Sprintf("%s_%s.pdf", filePrefix, orderNo)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())

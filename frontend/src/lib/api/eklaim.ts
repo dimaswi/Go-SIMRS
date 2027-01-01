@@ -2,7 +2,7 @@ import { api } from './client';
 
 // ==================== TYPES ====================
 
-export interface EKlaimLocal {
+export interface EKlaim {
   id: number;
   sep_id: number;
   sep?: SEPData;
@@ -13,7 +13,7 @@ export interface EKlaimLocal {
   nama_pasien: string;
 
   // Status tracking
-  status: EKlaimLocalStatus;
+  status: EKlaimStatus;
 
   // new_claim
   new_claim_sent_at?: string;
@@ -178,7 +178,7 @@ export interface EKlaimLocal {
 
   // Relations
   rm_duplicate?: EKlaimRMDuplicate;
-  logs?: EKlaimLocalLog[];
+  logs?: EKlaimLog[];
   created_by?: any;
   created_by_id?: number;
 
@@ -186,7 +186,7 @@ export interface EKlaimLocal {
   updated_at: string;
 }
 
-export type EKlaimLocalStatus =
+export type EKlaimStatus =
   | 'draft'
   | 'new_claim'
   | 'set_claim_data'
@@ -206,21 +206,40 @@ export type EKlaimLocalStatus =
 
 export interface SEPData {
   id: number;
+  created_at?: string;
   no_sep: string;
   no_kartu: string;
   nama_pasien: string;
+  nik?: string;
   tgl_sep: string;
   tgl_lahir: string;
   jenis_kelamin: string;
   jns_pelayanan: string;
   kls_rawat_hak: string;
+  kls_rawat_naik?: string;
+  pembiayaan?: string;
   no_mr: string;
+  asal_rujukan?: string;
+  no_rujukan?: string;
+  tgl_rujukan?: string;
+  ppk_rujukan?: string;
+  nama_rujukan?: string;
   diag_awal: string;
   nama_diagnosa: string;
   kode_poli: string;
   nama_poli: string;
+  poli_eks?: string;
+  kode_dpjp?: string;
   nama_dpjp: string;
   ppk_pelayanan: string;
+  laka_lantas?: string;
+  cob?: string;
+  katarak?: string;
+  tujuan_kunj?: string;
+  no_surat_kontrol?: string;
+  catatan?: string;
+  no_telp?: string;
+  user_buat?: string;
   status: string;
   patient_id: number;
   patient?: any;
@@ -231,7 +250,7 @@ export interface SEPData {
 
 export interface EKlaimRMDuplicate {
   id: number;
-  eklaim_local_id: number;
+  eklaim_id: number;
   visit_id: number;
 
   // Anamnesis meta
@@ -678,9 +697,9 @@ export interface EKlaimRMBillingItem {
   sequence: number;
 }
 
-export interface EKlaimLocalLog {
+export interface EKlaimLog {
   id: number;
-  eklaim_local_id: number;
+  eklaim_id: number;
   method: string;
   request_body?: string;
   response_code?: string;
@@ -694,7 +713,7 @@ export interface EKlaimLocalLog {
 }
 
 export interface SEPWithClaim extends SEPData {
-  eklaim_local?: EKlaimLocal;
+  eklaim?: EKlaim;
 }
 
 // ==================== ORIGINAL RM TYPES ====================
@@ -892,13 +911,13 @@ export interface OriginalMedicineOrderItem {
 }
 
 export interface EKlaimDetailResponse {
-  data: EKlaimLocal;
+  data: EKlaim;
   original_rm: OriginalRM;
 }
 
 // ==================== LABELS ====================
 
-export const eklaimLocalStatusLabels: Record<EKlaimLocalStatus, string> = {
+export const eklaimStatusLabels: Record<EKlaimStatus, string> = {
   draft: 'Draft',
   new_claim: 'New Claim',
   set_claim_data: 'Data Terisi',
@@ -917,7 +936,7 @@ export const eklaimLocalStatusLabels: Record<EKlaimLocalStatus, string> = {
   sent: 'Terkirim',
 };
 
-export const eklaimLocalStatusColors: Record<EKlaimLocalStatus, string> = {
+export const eklaimStatusColors: Record<EKlaimStatus, string> = {
   draft: 'bg-gray-100 text-gray-800',
   new_claim: 'bg-blue-100 text-blue-800',
   set_claim_data: 'bg-purple-100 text-purple-800',
@@ -1071,7 +1090,7 @@ export interface DashboardData {
   tgl_from: string;
   tgl_to: string;
   total_claims: number;
-  status_counts: { status: EKlaimLocalStatus; count: number }[];
+  status_counts: { status: EKlaimStatus; count: number }[];
   jenis_rawat_counts: { jenis_rawat: string; count: number }[];
   kelas_rawat_counts: { kelas_rawat: string; count: number }[];
   financial: {
@@ -1085,7 +1104,7 @@ export interface DashboardData {
     id: number;
     no_sep: string;
     nama_pasien: string;
-    status: EKlaimLocalStatus;
+    status: EKlaimStatus;
     jenis_rawat: string;
     kelas_rawat: string;
     tgl_masuk: string;
@@ -1111,16 +1130,16 @@ export interface DashboardData {
   };
 }
 
-export const eklaimLocalApi = {
+export const eklaimApi = {
   // Dashboard
   getDashboard: async (bulan?: string): Promise<DashboardData> => {
-    const response = await api.get('/eklaim-local/dashboard', { params: bulan ? { bulan } : {} });
+    const response = await api.get('/eklaim/dashboard', { params: bulan ? { bulan } : {} });
     return response.data;
   },
 
   // Ping server
   ping: async () => {
-    const response = await api.get('/eklaim-local/ping');
+    const response = await api.get('/eklaim/ping');
     return response.data;
   },
 
@@ -1135,17 +1154,17 @@ export const eklaimLocalApi = {
     claim_status?: string;
     jns_pelayanan?: string;
   }) => {
-    const response = await api.get('/eklaim-local/list-sep', { params });
+    const response = await api.get('/eklaim/list-sep', { params });
     return response.data;
   },
 
   getSEPDetail: async (sepId: number) => {
-    const response = await api.get(`/eklaim-local/list-sep/${sepId}`);
+    const response = await api.get(`/eklaim/list-sep/${sepId}`);
     return response.data;
   },
 
   duplicateRM: async (sepId: number) => {
-    const response = await api.post(`/eklaim-local/list-sep/${sepId}/duplicate-rm`);
+    const response = await api.post(`/eklaim/list-sep/${sepId}/duplicate-rm`);
     return response.data;
   },
 
@@ -1157,11 +1176,11 @@ export const eklaimLocalApi = {
     tgl_lahir: string;
     gender: number;
   }) => {
-    const response = await api.post(`/eklaim-local/list-sep/${sepId}/create-claim`, data);
+    const response = await api.post(`/eklaim/list-sep/${sepId}/create-claim`, data);
     return response.data;
   },
 
-  // ========= E-Klaim Local =========
+  // ========= E-Klaim =========
   getList: async (params?: {
     page?: number;
     per_page?: number;
@@ -1172,22 +1191,22 @@ export const eklaimLocalApi = {
     tgl_from?: string;
     tgl_to?: string;
   }) => {
-    const response = await api.get('/eklaim-local', { params });
+    const response = await api.get('/eklaim', { params });
     return response.data;
   },
 
   getDetail: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}`);
+    const response = await api.get(`/eklaim/${id}`);
     return response.data;
   },
 
   initRMDuplicate: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/init-rm-duplicate`);
+    const response = await api.post(`/eklaim/${id}/init-rm-duplicate`);
     return response.data;
   },
 
-  updateRMDuplicate: async (id: number, data: Partial<Omit<EKlaimRMDuplicate, 'id' | 'eklaim_local_id' | 'visit_id' | 'total_tarif' | 'duplicated_at' | 'duplicated_by' | 'original_diagnoses_json' | 'original_procedures_json' | 'original_tarif_json' | 'original_rm_json'>>) => {
-    const response = await api.put(`/eklaim-local/${id}/rm-duplicate`, data);
+  updateRMDuplicate: async (id: number, data: Partial<Omit<EKlaimRMDuplicate, 'id' | 'eklaim_id' | 'visit_id' | 'total_tarif' | 'duplicated_at' | 'duplicated_by' | 'original_diagnoses_json' | 'original_procedures_json' | 'original_tarif_json' | 'original_rm_json'>>) => {
+    const response = await api.put(`/eklaim/${id}/rm-duplicate`, data);
     return response.data;
   },
 
@@ -1203,69 +1222,110 @@ export const eklaimLocalApi = {
     current_medications?: string;
     review_of_systems?: string;
   }) => {
-    const response = await api.put(`/eklaim-local/${id}/rm-duplicate/anamnesis`, data);
+    const response = await api.put(`/eklaim/${id}/rm-duplicate/anamnesis`, data);
     return response.data;
   },
 
   syncRMFromVisit: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-rm-from-visit`);
+    const response = await api.post(`/eklaim/${id}/sync-rm-from-visit`);
     return response.data;
   },
 
   syncPharmacyFromVisit: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-pharmacy-from-visit`);
+    const response = await api.post(`/eklaim/${id}/sync-pharmacy-from-visit`);
     return response.data;
   },
 
   syncPharmacyOrderFromVisit: async (id: number, sourceOrderId: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-pharmacy-order-from-visit`, {
+    const response = await api.post(`/eklaim/${id}/sync-pharmacy-order-from-visit`, {
       source_order_id: sourceOrderId,
     });
     return response.data;
   },
 
   syncProcedureOrderFromVisit: async (id: number, sourceOrderId: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-procedure-order-from-visit`, {
+    const response = await api.post(`/eklaim/${id}/sync-procedure-order-from-visit`, {
       source_order_id: sourceOrderId,
     });
     return response.data;
   },
 
   createPharmacyOrder: async (id: number, data?: { prescriber_id?: number; order_date?: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/create-pharmacy-order`, data || {});
+    const response = await api.post(`/eklaim/${id}/create-pharmacy-order`, data || {});
     return response.data;
   },
 
   createProcedureOrder: async (
     id: number,
     data: {
-      order_type: "laboratory" | "radiology";
+      order_type: "laboratory" | "radiology" | "surgery" | "consultation";
       ordered_by_id?: number;
       order_date?: string;
     },
   ) => {
-    const response = await api.post(`/eklaim-local/${id}/create-procedure-order`, data);
+    const response = await api.post(`/eklaim/${id}/create-procedure-order`, data);
+    return response.data;
+  },
+
+  getCasemixBilling: async (id: number) => {
+    const response = await api.get(`/eklaim/${id}/billing`);
+    return response.data;
+  },
+
+  updateCasemixBilling: async (
+    id: number,
+    data: {
+      discount_amount: number;
+      discount_reason: string;
+      adjust_amount: number;
+      adjust_reason: string;
+      notes: string;
+      items: {
+        item_type: string;
+        reference_id?: number;
+        reference_type?: string;
+        reference_code?: string;
+        description: string;
+        quantity: number;
+        unit: string;
+        unit_price: number;
+        performed_by_id?: number | null;
+        performed_by_name?: string;
+        performed_by_role?: string;
+        notes?: string;
+      }[];
+    },
+  ) => {
+    const response = await api.put(`/eklaim/${id}/billing`, data);
+    return response.data;
+  },
+
+  syncCasemixBilling: async (
+    id: number,
+    source: "original_billing" | "casemix_orders" = "original_billing",
+  ) => {
+    const response = await api.post(`/eklaim/${id}/billing/sync`, { source });
     return response.data;
   },
 
   syncBillingTarif: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-billing-tarif`);
+    const response = await api.post(`/eklaim/${id}/sync-billing-tarif`);
     return response.data;
   },
 
   updateTarifRS: async (id: number, data: Record<string, number>) => {
-    const response = await api.put(`/eklaim-local/${id}/tarif-rs`, data);
+    const response = await api.put(`/eklaim/${id}/tarif-rs`, data);
     return response.data;
   },
 
   recalculateRMDuplicateBilling: async (eklaimId: number, rmDuplicateId: number) => {
-    const response = await api.post(`/eklaim-local/${eklaimId}/rm-duplicate/${rmDuplicateId}/recalculate-billing`);
+    const response = await api.post(`/eklaim/${eklaimId}/rm-duplicate/${rmDuplicateId}/recalculate-billing`);
     return response.data;
   },
 
   // ========= API Calls to E-Klaim Server =========
   sendNewClaim: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/new-claim`);
+    const response = await api.post(`/eklaim/${id}/new-claim`);
     return response.data;
   },
 
@@ -1276,166 +1336,166 @@ export const eklaimLocalApi = {
     tgl_lahir?: string;
     gender?: number;
   }) => {
-    const response = await api.post(`/eklaim-local/${id}/update-patient`, data || {});
+    const response = await api.post(`/eklaim/${id}/update-patient`, data || {});
     return response.data;
   },
 
   sendSetClaimData: async (id: number, data: any) => {
-    const response = await api.post(`/eklaim-local/${id}/set-claim-data`, data);
+    const response = await api.post(`/eklaim/${id}/set-claim-data`, data);
     return response.data;
   },
 
   sendGrouper: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/grouper`);
+    const response = await api.post(`/eklaim/${id}/grouper`);
     return response.data;
   },
 
   sendFinal: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/final`);
+    const response = await api.post(`/eklaim/${id}/final`);
     return response.data;
   },
 
   sendCancel: async (id: number, reason: string) => {
-    const response = await api.post(`/eklaim-local/${id}/cancel`, { reason });
+    const response = await api.post(`/eklaim/${id}/cancel`, { reason });
     return response.data;
   },
 
   deleteClaim: async (id: number) => {
-    const response = await api.delete(`/eklaim-local/${id}/delete-claim`);
+    const response = await api.delete(`/eklaim/${id}/delete-claim`);
     return response.data;
   },
 
   sendReedit: async (id: number, data: { diagnosa: string; procedure: string; reason: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/reedit`, data);
+    const response = await api.post(`/eklaim/${id}/reedit`, data);
     return response.data;
   },
 
   getClaimData: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/claim-data`);
+    const response = await api.get(`/eklaim/${id}/claim-data`);
     return response.data;
   },
 
   getClaimPrint: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/claim-print`);
+    const response = await api.get(`/eklaim/${id}/claim-print`);
     return response.data;
   },
 
   syncClaimDataFromEKlaim: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/sync-claim-data`);
+    const response = await api.post(`/eklaim/${id}/sync-claim-data`);
     return response.data;
   },
 
   // ========= iDRG Flow =========
   sendIDRGDiagnosaSet: async (id: number, data: { diagnosa: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/idrg-diagnosa`, data);
+    const response = await api.post(`/eklaim/${id}/idrg-diagnosa`, data);
     return response.data;
   },
 
   getIDRGDiagnosa: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/idrg-diagnosa`);
+    const response = await api.get(`/eklaim/${id}/idrg-diagnosa`);
     return response.data;
   },
 
   sendIDRGProcedureSet: async (id: number, data: { procedure: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/idrg-procedure`, data);
+    const response = await api.post(`/eklaim/${id}/idrg-procedure`, data);
     return response.data;
   },
 
   getIDRGProcedure: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/idrg-procedure`);
+    const response = await api.get(`/eklaim/${id}/idrg-procedure`);
     return response.data;
   },
 
   sendGrouperIDRG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/grouper-idrg`);
+    const response = await api.post(`/eklaim/${id}/grouper-idrg`);
     return response.data;
   },
 
   sendFinalIDRG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/final-idrg`);
+    const response = await api.post(`/eklaim/${id}/final-idrg`);
     return response.data;
   },
 
   sendReeditIDRG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/reedit-idrg`);
+    const response = await api.post(`/eklaim/${id}/reedit-idrg`);
     return response.data;
   },
 
   // ========= INACBG Flow =========
   sendImportINACBG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/import-inacbg`);
+    const response = await api.post(`/eklaim/${id}/import-inacbg`);
     return response.data;
   },
 
   sendINACBGDiagnosaSet: async (id: number, data: { diagnosa: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/inacbg-diagnosa`, data);
+    const response = await api.post(`/eklaim/${id}/inacbg-diagnosa`, data);
     return response.data;
   },
 
   getINACBGDiagnosa: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/inacbg-diagnosa`);
+    const response = await api.get(`/eklaim/${id}/inacbg-diagnosa`);
     return response.data;
   },
 
   sendINACBGProcedureSet: async (id: number, data: { procedure: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/inacbg-procedure`, data);
+    const response = await api.post(`/eklaim/${id}/inacbg-procedure`, data);
     return response.data;
   },
 
   getINACBGProcedure: async (id: number) => {
-    const response = await api.get(`/eklaim-local/${id}/inacbg-procedure`);
+    const response = await api.get(`/eklaim/${id}/inacbg-procedure`);
     return response.data;
   },
 
   sendGrouperINACBGStage1: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/grouper-inacbg-stage1`);
+    const response = await api.post(`/eklaim/${id}/grouper-inacbg-stage1`);
     return response.data;
   },
 
   sendGrouperINACBGStage2: async (id: number, data: { special_cmg: string }) => {
-    const response = await api.post(`/eklaim-local/${id}/grouper-inacbg-stage2`, data);
+    const response = await api.post(`/eklaim/${id}/grouper-inacbg-stage2`, data);
     return response.data;
   },
 
   sendFinalINACBG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/final-inacbg`);
+    const response = await api.post(`/eklaim/${id}/final-inacbg`);
     return response.data;
   },
 
   sendReeditINACBG: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/reedit-inacbg`);
+    const response = await api.post(`/eklaim/${id}/reedit-inacbg`);
     return response.data;
   },
 
   // ========= Claim Send & Re-edit =========
   sendClaimSend: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/send-claim`);
+    const response = await api.post(`/eklaim/${id}/send-claim`);
     return response.data;
   },
 
   sendClaimReedit: async (id: number) => {
-    const response = await api.post(`/eklaim-local/${id}/reedit-claim`);
+    const response = await api.post(`/eklaim/${id}/reedit-claim`);
     return response.data;
   },
 
   // ========= Search APIs =========
   searchDiagnosisIDRG: async (keyword: string) => {
-    const response = await api.get('/eklaim-local/search/idrg-diagnosa', { params: { keyword } });
+    const response = await api.get('/eklaim/search/idrg-diagnosa', { params: { keyword } });
     return response.data;
   },
 
   searchProceduresIDRG: async (keyword: string) => {
-    const response = await api.get('/eklaim-local/search/idrg-procedure', { params: { keyword } });
+    const response = await api.get('/eklaim/search/idrg-procedure', { params: { keyword } });
     return response.data;
   },
 
   searchDiagnosisINACBG: async (keyword: string) => {
-    const response = await api.get('/eklaim-local/search/inacbg-diagnosa', { params: { keyword } });
+    const response = await api.get('/eklaim/search/inacbg-diagnosa', { params: { keyword } });
     return response.data;
   },
 
   searchProceduresINACBG: async (keyword: string) => {
-    const response = await api.get('/eklaim-local/search/inacbg-procedure', { params: { keyword } });
+    const response = await api.get('/eklaim/search/inacbg-procedure', { params: { keyword } });
     return response.data;
   },
 
@@ -1446,13 +1506,13 @@ export const eklaimLocalApi = {
     jenis_rawat?: string;
     status?: string;
   }) => {
-    const response = await api.get('/eklaim-local/claim-status', { params });
+    const response = await api.get('/eklaim/claim-status', { params });
     return response.data;
   },
 
   // ========= Logs =========
   getLogs: async (id: number, params?: { page?: number; per_page?: number }) => {
-    const response = await api.get(`/eklaim-local/${id}/logs`, { params });
+    const response = await api.get(`/eklaim/${id}/logs`, { params });
     return response.data;
   },
 
@@ -1463,14 +1523,117 @@ export const eklaimLocalApi = {
     status?: string;
     search?: string;
   }) => {
-    const response = await api.get('/eklaim-local/logs', { params });
+    const response = await api.get('/eklaim/logs', { params });
     return response.data;
   },
 
   // ========= Defaults =========
   getDefaults: async (): Promise<{ coder_nik: string; kode_tarif: string }> => {
-    const response = await api.get('/eklaim-local/defaults');
+    const response = await api.get('/eklaim/defaults');
+    return response.data;
+  },
+
+  // ========= Kendali Biaya / BPJS INA-CBG Tariff Estimation =========
+  getVisitTariffEstimate: async (
+    visitId: number,
+    forceRefresh = false,
+  ): Promise<VisitTariffEstimateResponse> => {
+    const response = await api.get(`/eklaim/visit-estimate/${visitId}`, {
+      params: forceRefresh ? { force_refresh: "true" } : undefined,
+    });
+    return response.data;
+  },
+
+  simulateTariff: async (
+    payload: SimulateTariffRequest,
+  ): Promise<SimulateTariffResponse> => {
+    const response = await api.post('/eklaim/simulate-tariff', payload);
     return response.data;
   },
 };
+
+export interface BillingBreakdownItemDetail {
+  code?: string;
+  description: string;
+  quantity: number;
+  unit?: string;
+  unit_price: number;
+  subtotal: number;
+  status?: string;
+}
+
+export interface BillingBreakdownCategory {
+  key: string;
+  label: string;
+  amount: number;
+  count: number;
+  percent_cbg: number;
+  items: BillingBreakdownItemDetail[];
+}
+
+export interface EstimateDiagnosisRef {
+  code: string;
+  name: string;
+  type: string;
+}
+
+export interface EstimateProcedureRef {
+  code: string;
+  name: string;
+}
+
+export interface VisitTariffEstimateResponse {
+  visit_id: number;
+  registration_id: number;
+  is_bpjs: boolean;
+  payment_method: string;
+  sep_number?: string;
+  jenis_rawat: string;
+  jenis_rawat_label: string;
+  kelas_rawat: string;
+  kelas_rawat_label: string;
+  kode_tarif: string;
+  patient_class: string;
+  diagnoses: EstimateDiagnosisRef[];
+  procedures: EstimateProcedureRef[];
+  cbg_code: string;
+  cbg_description: string;
+  cbg_tariff: number;
+  base_tariff: number;
+  idrg_code?: string;
+  idrg_description?: string;
+  estimate_source: "claim" | "cache" | "eklaim" | "history" | "no_diagnosis" | "unavailable";
+  estimate_note?: string;
+  cached_at?: string;
+  running_billing_total: number;
+  usage_percent: number;
+  difference: number;
+  status: "safe" | "warning" | "over" | "no_diagnosis" | "unavailable";
+  billing_breakdown: BillingBreakdownCategory[];
+}
+
+export interface SimulateTariffRequest {
+  jenis_rawat: string;
+  kelas_rawat: string;
+  diagnoses: string[];
+  procedures?: string[];
+  force_refresh?: boolean;
+}
+
+export interface SimulateTariffResponse {
+  jenis_rawat: string;
+  kelas_rawat: string;
+  kode_tarif: string;
+  diagnosa: string;
+  procedure: string;
+  cbg_code: string;
+  cbg_description: string;
+  cbg_tariff: number;
+  base_tariff: number;
+  idrg_code?: string;
+  idrg_description?: string;
+  estimate_source: string;
+  estimate_note?: string;
+  cached_at?: string;
+}
 

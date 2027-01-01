@@ -13,8 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { eklaimLocalApi } from '@/lib/api/eklaim-local';
-import type { EKlaimLocalLog } from '@/lib/api/eklaim-local';
+import { eklaimApi } from '@/lib/api/eklaim';
+import type { EKlaimLog } from '@/lib/api/eklaim';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
@@ -35,15 +35,15 @@ export default function EklaimLogsPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [logs, setLogs] = useState<EKlaimLocalLog[]>([]);
-  const [selectedLog, setSelectedLog] = useState<EKlaimLocalLog | null>(null);
+  const [logs, setLogs] = useState<EKlaimLog[]>([]);
+  const [selectedLog, setSelectedLog] = useState<EKlaimLog | null>(null);
   const [copiedKey, setCopiedKey] = useState<'req' | 'res' | null>(null);
 
   const loadData = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     try {
-      const response = await eklaimLocalApi.getLogs(Number(id));
+      const response = await eklaimApi.getLogs(Number(id));
       setLogs(response.data || []);
     } catch {
       toast({ variant: 'destructive', title: 'Gagal', description: 'Gagal memuat log komunikasi klaim.' });
@@ -92,7 +92,7 @@ export default function EklaimLogsPage() {
     ? Math.round(logs.reduce((s, l) => s + (l.response_time_ms || 0), 0) / logs.length)
     : 0;
 
-  const columns: ColumnDef<EKlaimLocalLog>[] = [
+  const columns: ColumnDef<EKlaimLog>[] = [
     {
       accessorKey: 'created_at',
       header: 'Waktu',

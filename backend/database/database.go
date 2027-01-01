@@ -305,7 +305,7 @@ func Migrate() error {
 		&models.O2UsageRecord{},      // Penggunaan Oksigen
 		&models.VisitBHPUsage{},      // Penggunaan BHP per kunjungan
 		&models.Notification{}, &models.UserTabPreference{},
-		&models.EKlaimLocalLog{}, // E-Klaim Local Communication Logs
+		&models.EKlaimLog{}, // E-Klaim Local Communication Logs
 		// Digital Signatures & Audit Trail
 		&models.SignatureLog{},            // Signature Activity Logs
 		&models.DocumentSignature{},       // Document Signature Status
@@ -1061,23 +1061,63 @@ func seedRolesAndAdmin() error {
 		DB.Model(&userRole).Association("Permissions").Replace(limitedPermissions)
 	}
 
-	// Seed default permissions for casemix workflow on Rekam Medis role.
+	// Seed default Casemix role & permissions for full RM Duplicate + Orders + Pharmacy + Billing workflow.
 	// Append only (non-destructive) so custom role configs are preserved.
-	rekamMedisDefaultPermissions := loadPermissionsByNames([]string{
+	var casemixRole models.Role
+	DB.Where(models.Role{Name: "Casemix"}).FirstOrCreate(&casemixRole, models.Role{
+		Name:        "Casemix",
+		Description: "Tim Casemix & E-Klaim (akses penuh RM duplicate, order penunjang, farmasi, dan billing klaim)",
+	})
+
+	casemixDefaultPermissions := loadPermissionsByNames([]string{
+		"dashboard.view",
+		"patients.view",
+		"visits.view",
+		"rooms.view",
+		"medicines.view",
+		"procedures.view",
+		"employees.view",
 		"eklaim.view",
+		"eklaim.dashboard.view",
+		"eklaim.sep.view",
+		"eklaim.klaim.view",
+		"eklaim.report.view",
+		"eklaim.log.view",
 		"eklaim.create",
 		"eklaim.edit",
 		"eklaim.grouping",
-		"pharmacy.view",
-		"pharmacy.edit",
+		"eklaim.final",
+		"eklaim.send",
+		"medical_records.view",
+		"medical_records.triage",
+		"medical_records.anamnesis",
+		"medical_records.physical_exam",
+		"medical_records.diagnosis",
+		"medical_records.assessment_plan",
+		"medical_records.disposition",
+		"medical_records.procedure",
+		"medical_records.cppt",
+		"medical_records.nursing_care",
+		"medical_records.fall_risk",
+		"medical_records.fluid_balance",
+		"medical_records.bed_transfer",
+		"medical_records.sick_letter",
+		"medical_records.medicine_order",
 		"medical_records.laboratory_order",
 		"medical_records.radiology_order",
+		"medical_records.consultation_order",
+		"medical_records.surgery_order",
+		"medical_records.nutrition_order",
+		"pharmacy.view",
+		"pharmacy.edit",
 		"procedure_orders.view",
 		"procedure_orders.create",
 		"procedure_orders.edit",
 		"procedure_orders.perform",
+		"billing.view",
+		"billing.update",
 	})
-	assignPermissionsToRoles([]string{"Rekam Medis"}, rekamMedisDefaultPermissions, false)
+	assignPermissionsToRoles([]string{"Casemix", "casemix", "Rekam Medis"}, casemixDefaultPermissions, false)
 
 	kasirDefaultPermissions := loadPermissionsByNames([]string{
 		"billing.view",
@@ -1190,9 +1230,9 @@ func SeedCounters() error {
 	return nil
 }
 
-// MigrateEKlaimLocal creates/updates only E-Klaim Local tables.
+// MigrateEKlaim creates/updates only E-Klaim tables.
 // Called from main.go since the full Migrate() is disabled.
-func MigrateEKlaimLocal() error {
+func MigrateEKlaim() error {
 	// Fix column names: GORM may have derived EKlaimRMOrderID / RMDuplicateID
 	// with wrong snake_case. Also, a previous failed migration may have created
 	// the new column (empty) alongside the old one (with data).
@@ -1240,7 +1280,7 @@ func MigrateEKlaimLocal() error {
 	fixColumnName("eklaim_rm_order_results", "eklaim_rm_order_item_id", "%order_item_id%", "")
 
 	return DB.AutoMigrate(
-		&models.EKlaimLocal{},
+		&models.EKlaim{},
 		&models.EKlaimRMDuplicate{},
 		&models.EKlaimRMDiagnosis{},
 		&models.EKlaimRMProcedure{},
@@ -1253,7 +1293,8 @@ func MigrateEKlaimLocal() error {
 		&models.EKlaimRMFluidBalance{},
 		&models.EKlaimRMBilling{},
 		&models.EKlaimRMBillingItem{},
-		&models.EKlaimLocalLog{},
+		&models.EKlaimLog{},
+		&models.EKlaimTariffCache{},
 	)
 }
 

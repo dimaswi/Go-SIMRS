@@ -65,6 +65,7 @@ import { SuratForm } from "@/components/medical-record/surat-form";
 import { DocumentPreviewTab } from "@/components/medical-record/document-preview-tab";
 import { VisitHistoryDrawer } from "@/components/medical-record/visit-history-drawer";
 import { VisitMedicineSummary } from "@/components/medical-record/visit-medicine-summary";
+import { BPJSCostMonitor } from "@/components/medical-record/bpjs-cost-monitor";
 import { MedicalRecordPrintSelect } from "@/components/medical-record/print-select";
 import { PharmacyQueueCallButton } from "@/components/medical-record/pharmacy-queue-call-button";
 import { ObservationReportDrawer } from "@/components/medical-record/observation-report-drawer";
@@ -2323,6 +2324,17 @@ export default function VisitShow() {
           </aside>
 
           <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--canvas)]">
+            {!(isPharmacy || isRadiology || isLaboratory || isConsultation || isSurgery) && !isCasemixMode && (
+              <BPJSCostMonitor
+                visitId={visit.id}
+                isBPJS={
+                  (visit.registration?.payment_method || "").toLowerCase().includes("bpjs") ||
+                  (visit.registration?.payment_method || "").toLowerCase().includes("jkn") ||
+                  Boolean(visit.registration?.bpjs_number)
+                }
+              />
+            )}
+
             {!!medicalRecordSummary?.visit_medicine_items?.length && (
               <div className="shrink-0 border-b border-[var(--line)] bg-[var(--subtle)] p-3 sm:px-4">
                 <VisitMedicineSummary items={medicalRecordSummary?.visit_medicine_items} />

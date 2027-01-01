@@ -3,13 +3,13 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { ProtectedRoute as PermissionGuard, AnyPermissionRoute } from '@/components/protected-route';
 
 const EKlaimDashboard = lazy(() => import('@/pages/eklaim'));
-const SEPDetail = lazy(() => import('@/pages/eklaim-local/sep-detail'));
-const EklaimList = lazy(() => import('@/pages/eklaim-local/eklaim-list'));
-const EklaimDetail = lazy(() => import('@/pages/eklaim-local/eklaim-detail'));
-const EklaimLogs = lazy(() => import('@/pages/eklaim-local/logs'));
-const AllEklaimLogs = lazy(() => import('@/pages/eklaim-local/all-logs'));
-const EklaimReport = lazy(() => import('@/pages/eklaim-local/report'));
-const RMCasemixPage = lazy(() => import('@/pages/eklaim-local/rm-casemix-page'));
+const SEPDetail = lazy(() => import('@/pages/eklaim/sep-detail'));
+const EklaimList = lazy(() => import('@/pages/eklaim/eklaim-list'));
+const EklaimDetail = lazy(() => import('@/pages/eklaim/eklaim-detail'));
+const EklaimLogs = lazy(() => import('@/pages/eklaim/logs'));
+const AllEklaimLogs = lazy(() => import('@/pages/eklaim/all-logs'));
+const EklaimReport = lazy(() => import('@/pages/eklaim/report'));
+const RMCasemixPage = lazy(() => import('@/pages/eklaim/rm-casemix-page'));
 
 function CetakanRedirect() {
   const { id } = useParams();
@@ -21,7 +21,7 @@ export default function EKlaimRoutes() {
     <Routes>
       {/* Dashboard */}
       <Route index element={<PermissionGuard permission="eklaim.dashboard.view"><EKlaimDashboard /></PermissionGuard>} />
-      {/* E-Klaim Local Server (List SEP merged into tabbed Data Klaim) */}
+      {/* E-Klaim (List SEP merged into tabbed Data Klaim) */}
       <Route path="list-sep" element={<Navigate to="/eklaim/data-klaim?tab=unclaimed" replace />} />
       <Route path="list-sep/:sepId" element={<PermissionGuard permission="eklaim.sep.view"><SEPDetail /></PermissionGuard>} />
       <Route path="data-klaim" element={<AnyPermissionRoute permissions={['eklaim.klaim.view', 'eklaim.sep.view']}><EklaimList /></AnyPermissionRoute>} />

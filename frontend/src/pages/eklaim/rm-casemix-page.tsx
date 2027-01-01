@@ -38,8 +38,8 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { setCasemixContext } from "@/lib/api/client";
-import { eklaimLocalApi } from "@/lib/api/eklaim-local";
-import type { EKlaimLocal, OriginalRM } from "@/lib/api/eklaim-local";
+import { eklaimApi } from "@/lib/api/eklaim";
+import type { EKlaim, OriginalRM } from "@/lib/api/eklaim";
 import { medicalRecordsApi } from "@/lib/api/medical-records";
 import {
   cpptApi,
@@ -54,6 +54,7 @@ import { emitMedicalRecordTabSaved } from "@/components/medical-record/tab-indic
 
 import { PatientInfo } from "@/components/medical-record/patient-info";
 import { MedicalRecordTabs } from "@/components/medical-record/medical-record-tabs";
+import { BersalinForm } from "@/components/medical-record/bersalin-form";
 import { TriageForm } from "@/components/medical-record/triage-form";
 import { AnamnesisForm } from "@/components/medical-record/anamnesis-form";
 import { PhysicalExamForm } from "@/components/medical-record/physical-exam-form";
@@ -61,13 +62,18 @@ import { BodyMarkerForm } from "@/components/medical-record/body-marker-form";
 import { DiagnosisForm } from "@/components/medical-record/diagnosis-form";
 import { AssessmentPlanForm } from "@/components/medical-record/assessment-plan-form";
 import { DispositionForm } from "@/components/medical-record/disposition-form";
+import { FollowUpLettersForm } from "@/components/medical-record/followup-letters-form";
 import { MedicineOrderForm } from "@/components/medical-record/medicine-order-form";
 import { MedicineTimesheetForm } from "@/components/medical-record/medicine-timesheet-form";
+import { InformedConsentContainer } from "@/components/medical-record/informed-consent-container";
+import { RadiologyOrderForm } from "@/components/medical-record/radiology-order-form";
+import { LaboratoryOrderForm } from "@/components/medical-record/laboratory-order-form";
 import { ConsultationOrderForm } from "@/components/medical-record/consultation-order-form";
 import { LaboratoryWorkstation } from "@/components/medical-record/laboratory-workstation";
 import { RadiologyWorkstation } from "@/components/medical-record/radiology-workstation";
 import { PharmacyEditPrescription } from "@/components/medical-record/pharmacy-edit-prescription";
 import { ProcedureForm } from "@/components/medical-record/procedure-form";
+import { BHPUsageForm } from "@/components/medical-record/bhp-usage-form";
 import { CPPTForm } from "@/components/medical-record/cppt-form";
 import { FluidBalanceForm } from "@/components/medical-record/fluid-balance-form";
 import { NursingCareForm } from "@/components/medical-record/nursing-care-form";
@@ -75,10 +81,13 @@ import { FallRiskForm } from "@/components/medical-record/fall-risk-form";
 import { O2UsageForm } from "@/components/medical-record/o2-usage-form";
 import { DischargePlanningForm } from "@/components/medical-record/discharge-planning-form";
 import { BedTransferForm } from "@/components/medical-record/bed-transfer-form";
+import { UnitTransferForm } from "@/components/medical-record/unit-transfer-form";
 import { NutritionOrderForm } from "@/components/medical-record/nutrition-order-form";
 import { ConsultationForm } from "@/components/medical-record/consultation-form";
 import { SurgeryOrderForm } from "@/components/medical-record/surgery-order-form";
 import { SurgeryWorkstation } from "@/components/medical-record/surgery-workstation";
+import { SuratForm } from "@/components/medical-record/surat-form";
+import { CasemixBillingEditor } from "./casemix-billing-editor";
 import CetakanTab from "./cetakan-tab";
 
 const FOOTER_ACTION_EVENT = "medical-record-footer-action";
@@ -90,9 +99,11 @@ const importableTabLabels: Record<string, string> = {
   "body-marker": "Marker Tubuh",
   diagnosis: "Diagnosis",
   "assessment-plan": "Assessment & Plan",
-  "prescription-edit": "Edit Farmasi",
-  "laboratory-edit": "Edit Lab",
-  "radiology-edit": "Edit Radiologi",
+  "prescription-edit": "Resep Obat",
+  "laboratory-edit": "Laboratorium",
+  "radiology-edit": "Radiologi",
+  "surgery-edit": "Operasi",
+  consultation: "Konsultasi",
   procedure: "Tindakan",
   cppt: "CPPT",
   "nursing-care": "Asuhan Keperawatan",
@@ -100,7 +111,8 @@ const importableTabLabels: Record<string, string> = {
   "o2-usage": "Oksigen",
   "fluid-balance": "Balance Cairan",
   "discharge-planning": "Discharge Planning",
-  disposition: "Tindak Lanjut",
+  disposition: "Pasien Pulang",
+  billing: "Billing & Tagihan",
 };
 
 const normalizeDiagnosisImport = (diagnoses: any[]) => ({
@@ -260,7 +272,7 @@ const fluidPayload = (item: any) => ({
 
 export default function RMCasemixPage() {
   // Route: /eklaim/data-klaim/:id/rekam-medis
-  // :id = eklaimLocalId
+  // :id = eklaimId
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -269,10 +281,11 @@ export default function RMCasemixPage() {
   const eklaimId = Number(id);
 
   const [loading, setLoading] = useState(true);
-  const [detail, setDetail] = useState<EKlaimLocal | null>(null);
+  const [detail, setDetail] = useState<EKlaim | null>(null);
   const [originalRM, setOriginalRM] = useState<OriginalRM>({});
   const [visit, setVisit] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("anamnesis");
+  const [suratInitialType, setSuratInitialType] = useState<React.ComponentProps<typeof SuratForm>["initialType"]>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const [downloadConfirmOpen, setDownloadConfirmOpen] = useState(false);
   const [downloadingOriginal, setDownloadingOriginal] = useState(false);
@@ -315,10 +328,10 @@ export default function RMCasemixPage() {
   const loadCasemixVisitAndDetail = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const res = await eklaimLocalApi.getDetail(eklaimId);
+      const res = await eklaimApi.getDetail(eklaimId);
       const eklaimData = res.data || res; // Fallback in case api interceptor unwraps it
 
-      // Backend preloads Visit, but Visit.Registration.Patient might be empty in the EklaimLocal context.
+      // Backend preloads Visit, but Visit.Registration.Patient might be empty in the EKlaim context.
       // Or if visit_id is 0, visit is null. We polyfill it from eklaimData.patient so PatientInfo component renders correctly.
       let eklaimVisit = eklaimData.visit;
       const targetVisitId = Number(
@@ -411,6 +424,7 @@ export default function RMCasemixPage() {
   const isLaboratory = visit?.visit_type === "lab";
   const isConsultation = visit?.visit_type === "consultation" && !!visit?.referral_from;
   const isSurgery = visit?.visit_type === "surgery";
+  const isFemale = visit?.registration?.patient?.jenis_kelamin === "P";
   const allowedServiceTypes = ["rawat_jalan", "rawat_inap", "gawat_darurat"];
   const showProcedureTab = allowedServiceTypes.includes(visit?.room?.service_type || "");
   const activeTabLabel = importableTabLabels[activeTab] || activeTab;
@@ -419,10 +433,12 @@ export default function RMCasemixPage() {
     visitId > 0 &&
     (activeTab === "prescription-edit" ||
       activeTab === "laboratory-edit" ||
-      activeTab === "radiology-edit");
+      activeTab === "radiology-edit" ||
+      activeTab === "surgery-edit" ||
+      activeTab === "consultation");
   const originalPharmacyOrders = Array.isArray(originalRM?.medicine_orders) ? originalRM.medicine_orders : [];
 
-  const handleQuickAddClick = () => {
+  const handleQuickAddClick = async () => {
     if (activeTab === "prescription-edit") {
       window.dispatchEvent(new CustomEvent("rm-duplicate-add-pharmacy-medicine"));
       return;
@@ -433,6 +449,28 @@ export default function RMCasemixPage() {
     }
     if (activeTab === "radiology-edit") {
       window.dispatchEvent(new CustomEvent("rm-duplicate-add-radiology-order"));
+      return;
+    }
+    if (activeTab === "surgery-edit" || activeTab === "consultation") {
+      const orderType = activeTab === "surgery-edit" ? "surgery" : "consultation";
+      try {
+        await eklaimApi.createProcedureOrder(eklaimId, {
+          order_type: orderType,
+          ordered_by_id: visit?.doctor?.id ? Number(visit.doctor.id) : undefined,
+        });
+        window.dispatchEvent(new CustomEvent("refresh-final-visit"));
+        toast({
+          variant: "success",
+          title: "Order duplikat dibuat",
+          description: `Order ${orderType === "surgery" ? "operasi" : "konsultasi"} casemix baru berhasil ditambahkan.`,
+        });
+      } catch (err: any) {
+        toast({
+          variant: "destructive",
+          title: "Gagal menambah order",
+          description: err?.response?.data?.error || "Tidak dapat membuat order duplikat.",
+        });
+      }
     }
   };
 
@@ -507,7 +545,7 @@ export default function RMCasemixPage() {
 
       if (activeTab === "prescription-edit") return;
 
-      const response = await eklaimLocalApi.getDetail(eklaimId);
+      const response = await eklaimApi.getDetail(eklaimId);
       const originalRM = response?.original_rm || {};
       const importedData = pickOriginalTabData(originalRM, activeTab);
 
@@ -695,9 +733,22 @@ export default function RMCasemixPage() {
   };
 
   const handleSaveActiveTabFromFooter = () => {
-    if (activeTab === "laboratory-edit" || activeTab === "radiology-edit") {
+    if (
+      activeTab === "laboratory-edit" ||
+      activeTab === "radiology-edit" ||
+      activeTab === "surgery-edit" ||
+      activeTab === "billing"
+    ) {
+      const targetTabId =
+        activeTab === "laboratory-edit"
+          ? "laboratory-workstation"
+          : activeTab === "radiology-edit"
+            ? "radiology-workstation"
+            : activeTab === "surgery-edit"
+              ? "surgery-workstation"
+              : "billing";
       const detail = {
-        tabId: activeTab === "laboratory-edit" ? "laboratory-workstation" : "radiology-workstation",
+        tabId: targetTabId,
         action: "save" as const,
         handled: false,
       };
@@ -743,15 +794,84 @@ export default function RMCasemixPage() {
 
     switch (activeTab) {
       case "triage": return <TriageForm visitId={visitId} onSave={handleSaveTriage} externalData={importedData} useExternalData={usesImportedData} />;
-      case "anamnesis": return <AnamnesisForm visitId={visitId} patientId={patientId} onSave={handleSaveAnamnesis} externalData={importedData} useExternalData={usesImportedData} />;
-      case "physical-exam": return <PhysicalExamForm visitId={visitId} onSave={handleSavePhysicalExam} externalData={importedData} useExternalData={usesImportedData} footerSaveOnly />;
-      case "body-marker": return <BodyMarkerForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} footerSaveOnly />;
+      case "anamnesis": return <AnamnesisForm visitId={visitId} patientId={patientId || undefined} onSave={handleSaveAnamnesis} externalData={importedData} useExternalData={usesImportedData} />;
+      case "physical-exam": return <PhysicalExamForm visitId={visitId} onSave={handleSavePhysicalExam} isEmergency={isEmergency} externalData={importedData} useExternalData={usesImportedData} />;
+      case "bersalin":
+      case "bersalin-asesmen":
+      case "bersalin-skrining":
+      case "bersalin-medis":
+      case "bersalin-observasi":
+      case "bersalin-partograf":
+      case "bersalin-catatan":
+      case "bersalin-bayi":
+        return (
+          <BersalinForm
+            visitId={visitId}
+            patientId={patientId || undefined}
+            motherContext={{
+              visitId,
+              patientName: visit?.registration?.patient?.nama_lengkap || "",
+              noRm: visit?.registration?.patient?.no_rm || "",
+              roomId: visit?.room_id,
+              roomName: visit?.room?.name,
+              bedLabel: visit?.bed
+                ? `${visit.bed.room_unit?.name ? `${visit.bed.room_unit.name} · ` : ""}Bed ${visit.bed.bed_number}`
+                : undefined,
+              doctorId: visit?.doctor_id,
+              doctorName: visit?.doctor?.nama_lengkap,
+              paymentMethod: visit?.registration?.payment_method,
+            }}
+            onSave={() => void loadCasemixVisitAndDetail(true)}
+            initialTab={activeTab.replace("bersalin-", "") === "bersalin" ? "asesmen" : activeTab.replace("bersalin-", "")}
+          />
+        );
+      case "body-marker": return <BodyMarkerForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
       case "diagnosis": return <DiagnosisForm visitId={visitId} onSave={handleSaveDiagnosis} externalData={importedData} useExternalData={usesImportedData} />;
       case "procedure": return <ProcedureForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
+      case "bhp-usage": return <BHPUsageForm visitId={visitId} />;
       case "assessment-plan": return <AssessmentPlanForm visitId={visitId} onSave={handleSaveAssessmentPlan} externalData={importedData} useExternalData={usesImportedData} />;
-      case "disposition": return <DispositionForm visitId={visitId} />;
-      case "discharge-planning": return <DischargePlanningForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} footerSaveOnly />;
-      case "bed-transfer": return <BedTransferForm visitId={visitId} currentRoomId={visit?.room_id} />;
+      case "disposition":
+        return (
+          <DispositionForm
+            visitId={visitId}
+            isEmergency={isEmergency}
+            onSave={() => void loadCasemixVisitAndDetail(true)}
+            onNavigateToDeathCertificate={() => {
+              setSuratInitialType("death-certificate");
+              setActiveTab("surat");
+            }}
+          />
+        );
+      case "discharge-planning": return <DischargePlanningForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
+      case "followup-letters":
+        return (
+          <FollowUpLettersForm
+            visitId={visitId}
+            isEmergency={isEmergency}
+            isInpatient={isInpatient}
+            onUpdate={() => void loadCasemixVisitAndDetail(true)}
+          />
+        );
+      case "informed-consent": return <InformedConsentContainer visitId={visitId} />;
+      case "surat": return <SuratForm visitId={visitId} initialType={suratInitialType} />;
+      case "bed-transfer":
+        return (
+          <BedTransferForm
+            visitId={visitId}
+            currentRoomId={visit?.room_id}
+            currentBedId={visit?.bed_id}
+            onTransferComplete={() => void loadCasemixVisitAndDetail(true)}
+          />
+        );
+      case "unit-transfer":
+        return (
+          <UnitTransferForm
+            visitId={visitId}
+            currentRoomId={visit?.room_id}
+            serviceType={visit?.room?.service_type || "rawat_jalan"}
+            onTransferComplete={() => void loadCasemixVisitAndDetail(true)}
+          />
+        );
       case "cppt": return <CPPTForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
       case "fluid-balance": return <FluidBalanceForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
       case "nursing-care": return <NursingCareForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
@@ -759,6 +879,8 @@ export default function RMCasemixPage() {
       case "o2-usage": return <O2UsageForm visitId={visitId} externalData={importedData} useExternalData={usesImportedData} />;
       case "medicine-order": return <MedicineOrderForm visitId={visitId} registrationId={visit?.registration_id} sourceRoomId={visit?.room_id} sourceServiceType={visit?.room?.service_type} />;
       case "medicine-timesheet": return <MedicineTimesheetForm visitId={visitId} />;
+      case "laboratory-order": return <LaboratoryOrderForm visitId={visitId} registrationId={visit?.registration_id} sourceRoomId={visit?.room_id} />;
+      case "radiology-order": return <RadiologyOrderForm visitId={visitId} registrationId={visit?.registration_id} sourceRoomId={visit?.room_id} />;
       case "consultation-order": return <ConsultationOrderForm visitId={visitId} registrationId={visit?.registration_id} sourceRoomId={visit?.room_id} />;
       case "surgery-order": return <SurgeryOrderForm visitId={visitId} registrationId={visit?.registration_id} sourceRoomId={visit?.room_id} />;
       case "nutrition-order": return <NutritionOrderForm visitId={visitId} />;
@@ -769,7 +891,7 @@ export default function RMCasemixPage() {
             rmDuplicateMode
             duplicateDoctorOptions={visit?.doctor ? [{ id: Number(visit.doctor.id), name: visit.doctor.nama_lengkap || "-" }] : []}
             onCreateDuplicateOrder={async (payload) => {
-              const res = await eklaimLocalApi.createProcedureOrder(eklaimId, {
+              const res = await eklaimApi.createProcedureOrder(eklaimId, {
                 order_type: "laboratory",
                 ordered_by_id: payload?.ordered_by_id,
                 order_date: payload?.order_date,
@@ -785,7 +907,7 @@ export default function RMCasemixPage() {
             rmDuplicateMode
             duplicateDoctorOptions={visit?.doctor ? [{ id: Number(visit.doctor.id), name: visit.doctor.nama_lengkap || "-" }] : []}
             onCreateDuplicateOrder={async (payload) => {
-              const res = await eklaimLocalApi.createProcedureOrder(eklaimId, {
+              const res = await eklaimApi.createProcedureOrder(eklaimId, {
                 order_type: "radiology",
                 ordered_by_id: payload?.ordered_by_id,
                 order_date: payload?.order_date,
@@ -794,8 +916,15 @@ export default function RMCasemixPage() {
             }}
           />
         );
-      case "surgery-edit": return <SurgeryWorkstation visitId={visitId} />;
-      case "consultation": return <ConsultationForm visitId={visitId} />;
+      case "surgery-edit": return <SurgeryWorkstation visitId={visitId} rmDuplicateMode />;
+      case "consultation": return <ConsultationForm visitId={visitId} rmDuplicateMode />;
+      case "billing":
+        return (
+          <CasemixBillingEditor
+            eklaimId={eklaimId}
+            onSaved={() => void loadCasemixVisitAndDetail(true)}
+          />
+        );
       case "prescription-edit":
         return (
           <PharmacyEditPrescription
@@ -804,7 +933,7 @@ export default function RMCasemixPage() {
             rmDuplicateMode
             duplicateDoctorOptions={visit?.doctor ? [{ id: Number(visit.doctor.id), name: visit.doctor.nama_lengkap || "-" }] : []}
             onCreateDuplicateOrder={async (payload) => {
-              const res = await eklaimLocalApi.createPharmacyOrder(eklaimId, payload);
+              const res = await eklaimApi.createPharmacyOrder(eklaimId, payload);
               return res.data;
             }}
           />
@@ -827,18 +956,66 @@ export default function RMCasemixPage() {
       setPharmacySourceDialogOpen(true);
       return;
     }
-    if (activeTab === "laboratory-edit" || activeTab === "radiology-edit") {
+    if (activeTab === "billing") {
       try {
         setDownloadingOriginal(true);
-        const response = await eklaimLocalApi.getDetail(eklaimId);
+        const res = await eklaimApi.syncCasemixBilling(eklaimId, "original_billing");
+        emitMedicalRecordTabSaved("billing", true);
+        void loadCasemixVisitAndDetail(true);
+        toast({
+          variant: "success",
+          title: "Billing asli disalin",
+          description: res?.message || "Billing asli berhasil disalin ke Casemix.",
+        });
+      } catch (error: any) {
+        toast({
+          title: "Gagal menarik billing asli",
+          description: error.response?.data?.error || "Billing asli belum tersedia.",
+          variant: "destructive",
+        });
+      } finally {
+        setDownloadingOriginal(false);
+      }
+      return;
+    }
+    if (
+      activeTab === "laboratory-edit" ||
+      activeTab === "radiology-edit" ||
+      activeTab === "surgery-edit" ||
+      activeTab === "consultation"
+    ) {
+      try {
+        setDownloadingOriginal(true);
+        const response = await eklaimApi.getDetail(eklaimId);
         const sourceRM = response?.original_rm || {};
         setOriginalRM(sourceRM);
-        const sourceOrders = activeTab === "laboratory-edit"
-          ? (Array.isArray(sourceRM?.lab_orders) ? sourceRM.lab_orders : [])
-          : (Array.isArray(sourceRM?.radiology_orders) ? sourceRM.radiology_orders : []);
+        const sourceOrders =
+          activeTab === "laboratory-edit"
+            ? Array.isArray(sourceRM?.lab_orders)
+              ? sourceRM.lab_orders
+              : []
+            : activeTab === "radiology-edit"
+              ? Array.isArray(sourceRM?.radiology_orders)
+                ? sourceRM.radiology_orders
+                : []
+              : activeTab === "surgery-edit"
+                ? Array.isArray(sourceRM?.surgery_orders)
+                  ? sourceRM.surgery_orders
+                  : []
+                : Array.isArray(sourceRM?.consultation_orders)
+                  ? sourceRM.consultation_orders
+                  : [];
+        const label =
+          activeTab === "laboratory-edit"
+            ? "laboratorium"
+            : activeTab === "radiology-edit"
+              ? "radiologi"
+              : activeTab === "surgery-edit"
+                ? "operasi"
+                : "konsultasi";
         if (sourceOrders.length === 0) {
           toast({
-            title: `Data ${activeTab === "laboratory-edit" ? "laboratorium" : "radiologi"} asli kosong`,
+            title: `Data ${label} asli kosong`,
             description: "Belum ada order pada rekam medis asli untuk disalin.",
             variant: "destructive",
           });
@@ -846,7 +1023,7 @@ export default function RMCasemixPage() {
         }
         for (const order of sourceOrders) {
           if (order?.id) {
-            await eklaimLocalApi.syncProcedureOrderFromVisit(eklaimId, Number(order.id));
+            await eklaimApi.syncProcedureOrderFromVisit(eklaimId, Number(order.id));
           }
         }
         emitMedicalRecordTabSaved(activeTab, true);
@@ -854,7 +1031,7 @@ export default function RMCasemixPage() {
         window.dispatchEvent(new CustomEvent("refresh-final-visit"));
         toast({
           title: "Order berhasil diunduh",
-          description: `${sourceOrders.length} order ${activeTab === "laboratory-edit" ? "laboratorium" : "radiologi"} asli berhasil disalin.`,
+          description: `${sourceOrders.length} order ${label} asli berhasil disalin.`,
         });
         return;
       } catch (error: any) {
@@ -878,7 +1055,7 @@ export default function RMCasemixPage() {
     }
     try {
       setDownloadingOriginal(true);
-      const syncRes = await eklaimLocalApi.syncPharmacyOrderFromVisit(eklaimId, selectedOriginalPharmacyOrderId);
+      const syncRes = await eklaimApi.syncPharmacyOrderFromVisit(eklaimId, selectedOriginalPharmacyOrderId);
       setPharmacyRefreshKey((prev) => prev + 1);
       emitMedicalRecordTabSaved("prescription-edit", true);
       toast({
@@ -1004,12 +1181,16 @@ export default function RMCasemixPage() {
                     </TooltipTrigger>
                     <TooltipContent>
                       {!canQuickAddAction
-                        ? "Tambah data hanya tersedia di tab Edit Farmasi/Lab/Radiologi"
+                        ? "Tambah data hanya tersedia di tab Farmasi/Lab/Radiologi/Operasi/Konsultasi"
                         : activeTab === "prescription-edit"
-                          ? "Tambah resep farmasi duplikat"
+                          ? "Tambah resep farmasi"
                           : activeTab === "laboratory-edit"
-                            ? "Tambah order laboratorium duplikat"
-                            : "Tambah order radiologi duplikat"}
+                            ? "Tambah order laboratorium"
+                            : activeTab === "radiology-edit"
+                              ? "Tambah order radiologi"
+                              : activeTab === "surgery-edit"
+                                ? "Tambah order operasi"
+                                : "Tambah order konsultasi"}
                     </TooltipContent>
                   </Tooltip>
 
@@ -1025,7 +1206,7 @@ export default function RMCasemixPage() {
                         <Printer className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Cetakan RM Duplicate</TooltipContent>
+                    <TooltipContent>Cetakan Rekam Medis</TooltipContent>
                   </Tooltip>
 
                   <Tooltip>
@@ -1067,39 +1248,41 @@ export default function RMCasemixPage() {
                   isSurgery={isSurgery}
                   isPharmacy={isPharmacy}
                   isConsultation={isConsultation}
+                  isFemale={isFemale}
                   casemixMode
                 />
               </div>
             </aside>
 
             {/* MAIN CONTENT */}
-            <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-white dark:bg-neutral-950">
+            <main className="mr-main flex min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--canvas)]">
 
               {/* Form Content */}
-              <div className="mr-content relative flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6" data-mr-tab-pane={activeTab}>
+              <div className="mr-content relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-5" data-mr-tab-pane={activeTab}>
                 {visitId > 0 ? (
                   renderContent()
                 ) : (
-                  <div className="rounded-none border bg-background p-4 text-sm text-muted-foreground">
+                  <div className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] p-4 text-sm text-muted-foreground">
                     Visit untuk data klaim ini belum terhubung, jadi komponen Rekam Medis belum bisa mengambil data.
                   </div>
                 )}
               </div>
 
-              <div className="mr-footer sticky bottom-0 z-20 shrink-0 border-t bg-background px-3 py-2 sm:px-4">
+              <div className="mr-footer shrink-0 border-t border-[var(--line)] bg-[var(--canvas)] px-4 py-2.5">
                 <div className="flex items-center justify-end gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-none bg-background"
+                    className="h-8 rounded-[5px] px-3.5 text-xs font-medium"
                     onClick={() => window.location.reload()}
                   >
                     <X className="mr-1.5 h-3.5 w-3.5" />
                     Batal
                   </Button>
                   <Button
+                    variant="brand"
                     size="sm"
-                    className="h-8 rounded-none"
+                    className="h-8 rounded-[5px] px-4 text-xs font-semibold"
                     onClick={handleSaveActiveTabFromFooter}
                     disabled={visitId <= 0}
                   >
@@ -1119,7 +1302,7 @@ export default function RMCasemixPage() {
           <DialogHeader>
             <DialogTitle>Unduh Resep Farmasi Asli</DialogTitle>
             <DialogDescription>
-              Pilih satu resep asli untuk ditambahkan sebagai resep duplikat.
+              Pilih satu resep untuk ditambahkan.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -1198,7 +1381,7 @@ export default function RMCasemixPage() {
           <SheetHeader className="border-b bg-muted/30 px-4 py-3">
             <SheetTitle className="flex items-center gap-2 text-base">
               <Printer className="h-4 w-4" />
-              Cetakan Rekam Medis Duplicate
+              Cetakan Rekam Medis
             </SheetTitle>
             <SheetDescription>
               Pilih PDF, atur TTD kanan/kiri, urutkan, merge, preview, lalu download.

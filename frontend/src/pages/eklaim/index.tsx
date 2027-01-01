@@ -8,12 +8,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { DashboardSkeleton } from '@/components/ui/page-skeleton';
 import {
-  eklaimLocalApi,
-  eklaimLocalStatusLabels,
-  eklaimLocalStatusColors,
+  eklaimApi,
+  eklaimStatusLabels,
+  eklaimStatusColors,
   jenisRawatOptions,
-} from '@/lib/api/eklaim-local';
-import type { DashboardData } from '@/lib/api/eklaim-local';
+} from '@/lib/api/eklaim';
+import type { DashboardData } from '@/lib/api/eklaim';
 import {
   qualityCostApi,
   type QualityMetricsResponse,
@@ -138,7 +138,7 @@ export default function EKlaimDashboard() {
   const loadDashboard = useCallback(async (month: string) => {
     setLoading(true);
     try {
-      const result = await eklaimLocalApi.getDashboard(month);
+      const result = await eklaimApi.getDashboard(month);
       setData(result);
     } catch {
       toast({ variant: 'destructive', title: 'Gagal', description: 'Gagal memuat data dashboard E-Klaim.' });
@@ -505,8 +505,8 @@ export default function EKlaimDashboard() {
                         return (
                           <div key={s.status} className="space-y-1">
                             <div className="flex items-center justify-between gap-2 text-xs">
-                              <Badge className={`rounded-[4px] px-1.5 py-0 text-[10px] font-semibold ${eklaimLocalStatusColors[s.status] || ''}`}>
-                                {eklaimLocalStatusLabels[s.status] || s.status}
+                              <Badge className={`rounded-[4px] px-1.5 py-0 text-[10px] font-semibold ${eklaimStatusColors[s.status] || ''}`}>
+                                {eklaimStatusLabels[s.status] || s.status}
                               </Badge>
                               <span className="font-mono text-[11px] tabular-nums text-[var(--ink-2)]">
                                 <strong className="text-[var(--ink)]">{s.count}</strong> ({pct}%)
@@ -630,8 +630,8 @@ export default function EKlaimDashboard() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="truncate text-xs font-semibold text-[var(--ink)]">{claim.nama_pasien}</span>
-                              <Badge className={`rounded-[4px] px-1.5 py-0 text-[10px] font-semibold ${eklaimLocalStatusColors[claim.status] || ''}`}>
-                                {eklaimLocalStatusLabels[claim.status] || claim.status}
+                              <Badge className={`rounded-[4px] px-1.5 py-0 text-[10px] font-semibold ${eklaimStatusColors[claim.status] || ''}`}>
+                                {eklaimStatusLabels[claim.status] || claim.status}
                               </Badge>
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-3)]">

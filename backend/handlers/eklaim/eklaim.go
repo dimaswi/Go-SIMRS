@@ -107,15 +107,15 @@ func GetListSEP(c *gin.Context) {
 	// Add eklaim_local status info for each SEP
 	type SEPWithClaim struct {
 		models.SEP
-		EKlaimLocal *models.EKlaimLocal `json:"eklaim_local,omitempty"`
+		EKlaim *models.EKlaim `json:"eklaim,omitempty"`
 	}
 
 	var result []SEPWithClaim
 	for _, sep := range seps {
 		item := SEPWithClaim{SEP: sep}
-		var eklaimLocal models.EKlaimLocal
-		if err := database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimLocal).Error; err == nil {
-			item.EKlaimLocal = &eklaimLocal
+		var eklaimRec models.EKlaim
+		if err := database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimRec).Error; err == nil {
+			item.EKlaim = &eklaimRec
 		}
 		result = append(result, item)
 	}
@@ -164,21 +164,21 @@ func GetSEPDetail(c *gin.Context) {
 	}
 
 	// Check if eklaim_local already exists
-	var eklaimLocal *models.EKlaimLocal
-	var el models.EKlaimLocal
+	var eklaimRec *models.EKlaim
+	var el models.EKlaim
 	if err := database.DB.Where("no_sep = ?", sep.NoSEP).
 		Preload("Logs", func(db *gorm.DB) *gorm.DB {
 			return db.Order("created_at DESC").Limit(10)
 		}).
 		First(&el).Error; err == nil {
-		eklaimLocal = &el
+		eklaimRec = &el
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"sep":              sep,
 		"diagnoses":        diagnoses,
 		"visit_procedures": visitProcedures,
-		"eklaim_local":     eklaimLocal,
+		"eklaim":     eklaimRec,
 	})
 }
 
@@ -204,10 +204,10 @@ func DuplicateRM(c *gin.Context) {
 	}
 
 	// Ensure EKlaimLocal exists
-	var eklaimLocal models.EKlaimLocal
-	err = database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimLocal).Error
+	var eklaimRec models.EKlaim
+	err = database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimRec).Error
 	if err != nil {
-		eklaimLocal = models.EKlaimLocal{
+		eklaimRec = models.EKlaim{
 			SEPID:      sep.ID,
 			VisitID:    *sep.VisitID,
 			NoSEP:      sep.NoSEP,
@@ -217,33 +217,33 @@ func DuplicateRM(c *gin.Context) {
 		}
 		userID := getUserIDValue(c)
 		if userID > 0 {
-			eklaimLocal.CreatedByID = &userID
+			eklaimRec.CreatedByID = &userID
 		}
-		if err := database.DB.Create(&eklaimLocal).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat eklaim local"})
+		if err := database.DB.Create(&eklaimRec).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat data E-Klaim"})
 			return
 		}
 	}
 
 	// Call service to duplicate RM
-	if err := duplicateRMLogic(*sep.VisitID, eklaimLocal.ID); err != nil {
+	if err := duplicateRMLogic(*sep.VisitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal duplikasi RM ke Casemix: " + err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
 		"message":      "Duplikasi RM ke Casemix berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 	})
 }
 
 // duplicateRMLogic copies original RM data to Casemix marked records
-func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
+func duplicateRMLogic(visitID uint, eklaimRefID uint) error {
 	return database.DB.Transaction(func(tx *gorm.DB) error {
-		// 1. Delete old Casemix records scoped to this visit + eklaimLocalID
+		// 1. Delete old Casemix records scoped to this visit + eklaimRefID
 		var oldProcOrderIDs []uint
 		tx.Model(&models.ProcedureOrder{}).
-			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimRefID).
 			Pluck("id", &oldProcOrderIDs)
 		if len(oldProcOrderIDs) > 0 {
 			var oldProcItemIDs []uint
@@ -257,7 +257,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 
 		var oldMedOrderIDs []uint
 		tx.Model(&models.MedicineOrder{}).
-			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Where("source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimRefID).
 			Pluck("id", &oldMedOrderIDs)
 		if len(oldMedOrderIDs) > 0 {
 			tx.Unscoped().Where("medicine_order_id IN ?", oldMedOrderIDs).Delete(&models.MedicineOrderItem{})
@@ -266,7 +266,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 
 		var oldVPIDs []uint
 		tx.Model(&models.VisitProcedure{}).
-			Where("visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID).
+			Where("visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimRefID).
 			Pluck("id", &oldVPIDs)
 		if len(oldVPIDs) > 0 {
 			tx.Unscoped().Where("visit_procedure_id IN ?", oldVPIDs).Delete(&models.VisitProcedureResult{})
@@ -279,9 +279,9 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			"nursing_cares", "body_markers", "fall_risk_assessments", "discharge_plannings",
 		}
 		for _, t := range visitScopedTables {
-			tx.Exec(fmt.Sprintf("DELETE FROM %s WHERE visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", t), visitID, true, eklaimLocalID)
+			tx.Exec(fmt.Sprintf("DELETE FROM %s WHERE visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", t), visitID, true, eklaimRefID)
 		}
-		tx.Exec("DELETE FROM visits WHERE source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimLocalID)
+		tx.Exec("DELETE FROM visits WHERE source_visit_id = ? AND is_casemix = ? AND (casemix_eklaim_id = ? OR casemix_eklaim_id IS NULL)", visitID, true, eklaimRefID)
 
 		// Duplicate Visit as Casemix visit copy so visit-level edits (DPJP, status, etc.) stay isolated
 		var origVisit models.Visit
@@ -289,7 +289,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			casemixVisit := origVisit
 			casemixVisit.ID = 0
 			casemixVisit.IsCasemix = true
-			casemixVisit.CasemixEklaimID = &eklaimLocalID
+			casemixVisit.CasemixEklaimID = &eklaimRefID
 			casemixVisit.SourceVisitID = &visitID
 			tx.Create(&casemixVisit)
 		}
@@ -313,7 +313,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newDiags {
 			newDiags[i].ID = 0
 			newDiags[i].IsCasemix = true
-			newDiags[i].CasemixEklaimID = &eklaimLocalID
+			newDiags[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newDiags[i])
 		}
 
@@ -323,7 +323,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newDiagSummaries {
 			newDiagSummaries[i].ID = 0
 			newDiagSummaries[i].IsCasemix = true
-			newDiagSummaries[i].CasemixEklaimID = &eklaimLocalID
+			newDiagSummaries[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newDiagSummaries[i])
 		}
 
@@ -333,7 +333,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newAnm {
 			newAnm[i].ID = 0
 			newAnm[i].IsCasemix = true
-			newAnm[i].CasemixEklaimID = &eklaimLocalID
+			newAnm[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newAnm[i])
 		}
 
@@ -343,7 +343,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newTrg {
 			newTrg[i].ID = 0
 			newTrg[i].IsCasemix = true
-			newTrg[i].CasemixEklaimID = &eklaimLocalID
+			newTrg[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newTrg[i])
 		}
 		if len(newTrg) == 0 {
@@ -352,7 +352,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 				triageCopy.ID = 0
 				triageCopy.VisitID = visitID
 				triageCopy.IsCasemix = true
-				triageCopy.CasemixEklaimID = &eklaimLocalID
+				triageCopy.CasemixEklaimID = &eklaimRefID
 				tx.Create(&triageCopy)
 			}
 		}
@@ -363,7 +363,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newPe {
 			newPe[i].ID = 0
 			newPe[i].IsCasemix = true
-			newPe[i].CasemixEklaimID = &eklaimLocalID
+			newPe[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newPe[i])
 		}
 
@@ -373,7 +373,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newAp {
 			newAp[i].ID = 0
 			newAp[i].IsCasemix = true
-			newAp[i].CasemixEklaimID = &eklaimLocalID
+			newAp[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newAp[i])
 		}
 
@@ -383,7 +383,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newBm {
 			newBm[i].ID = 0
 			newBm[i].IsCasemix = true
-			newBm[i].CasemixEklaimID = &eklaimLocalID
+			newBm[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newBm[i])
 		}
 
@@ -393,7 +393,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newDisp {
 			newDisp[i].ID = 0
 			newDisp[i].IsCasemix = true
-			newDisp[i].CasemixEklaimID = &eklaimLocalID
+			newDisp[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newDisp[i])
 		}
 
@@ -403,7 +403,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newDp {
 			newDp[i].ID = 0
 			newDp[i].IsCasemix = true
-			newDp[i].CasemixEklaimID = &eklaimLocalID
+			newDp[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newDp[i])
 		}
 
@@ -413,7 +413,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newCppts {
 			newCppts[i].ID = 0
 			newCppts[i].IsCasemix = true
-			newCppts[i].CasemixEklaimID = &eklaimLocalID
+			newCppts[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newCppts[i])
 		}
 
@@ -423,7 +423,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newFluids {
 			newFluids[i].ID = 0
 			newFluids[i].IsCasemix = true
-			newFluids[i].CasemixEklaimID = &eklaimLocalID
+			newFluids[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newFluids[i])
 		}
 
@@ -433,7 +433,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newNursings {
 			newNursings[i].ID = 0
 			newNursings[i].IsCasemix = true
-			newNursings[i].CasemixEklaimID = &eklaimLocalID
+			newNursings[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newNursings[i])
 		}
 
@@ -443,7 +443,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 		for i := range newFalls {
 			newFalls[i].ID = 0
 			newFalls[i].IsCasemix = true
-			newFalls[i].CasemixEklaimID = &eklaimLocalID
+			newFalls[i].CasemixEklaimID = &eklaimRefID
 			tx.Create(&newFalls[i])
 		}
 
@@ -454,7 +454,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			newVP := vp
 			newVP.ID = 0
 			newVP.IsCasemix = true
-			newVP.CasemixEklaimID = &eklaimLocalID
+			newVP.CasemixEklaimID = &eklaimRefID
 			newVP.Results = nil
 			tx.Create(&newVP)
 			for _, res := range vp.Results {
@@ -472,7 +472,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			newOrder := order
 			newOrder.ID = 0
 			newOrder.IsCasemix = true
-			newOrder.CasemixEklaimID = &eklaimLocalID
+			newOrder.CasemixEklaimID = &eklaimRefID
 			newOrder.Items = nil
 			tx.Create(&newOrder)
 
@@ -491,7 +491,7 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 			newOrder := order
 			newOrder.ID = 0
 			newOrder.IsCasemix = true
-			newOrder.CasemixEklaimID = &eklaimLocalID
+			newOrder.CasemixEklaimID = &eklaimRefID
 			newOrder.Items = nil
 			tx.Create(&newOrder)
 
@@ -517,8 +517,8 @@ func duplicateRMLogic(visitID uint, eklaimLocalID uint) error {
 
 // ensureCasemixRMSeeded automatically copies original visit RM into is_casemix=true
 // once per claim if no is_casemix=true records exist yet for this claim.
-func ensureCasemixRMSeeded(visitID uint, eklaimLocalID uint) {
-	if visitID == 0 || eklaimLocalID == 0 {
+func ensureCasemixRMSeeded(visitID uint, eklaimRefID uint) {
+	if visitID == 0 || eklaimRefID == 0 {
 		return
 	}
 	var existingCount int64
@@ -539,21 +539,21 @@ func ensureCasemixRMSeeded(visitID uint, eklaimLocalID uint) {
 	for _, ct := range checkTables {
 		var c int64
 		database.DB.Table(ct.table).
-			Where(ct.col+" = ? AND is_casemix = ? AND casemix_eklaim_id = ? AND deleted_at IS NULL", visitID, true, eklaimLocalID).
+			Where(ct.col+" = ? AND is_casemix = ? AND casemix_eklaim_id = ? AND deleted_at IS NULL", visitID, true, eklaimRefID).
 			Count(&c)
 		existingCount += c
 		if existingCount > 0 {
 			return
 		}
 	}
-	_ = duplicateRMLogic(visitID, eklaimLocalID)
+	_ = duplicateRMLogic(visitID, eklaimRefID)
 }
 
 // ensureRMDuplicateDraftOnly makes sure one RM duplicate header exists
 // without re-syncing or replacing existing editable casemix data.
-func ensureRMDuplicateDraftOnly(visitID uint, eklaimLocalID uint) error {
+func ensureRMDuplicateDraftOnly(visitID uint, eklaimRefID uint) error {
 	var existing models.EKlaimRMDuplicate
-	err := database.DB.Where("e_klaim_local_id = ?", eklaimLocalID).First(&existing).Error
+	err := database.DB.Where("e_klaim_local_id = ?", eklaimRefID).First(&existing).Error
 	if err == nil {
 		return nil
 	}
@@ -563,7 +563,7 @@ func ensureRMDuplicateDraftOnly(visitID uint, eklaimLocalID uint) error {
 
 	now := time.Now()
 	rmDup := models.EKlaimRMDuplicate{
-		EKlaimLocalID: eklaimLocalID,
+		EKlaimID: eklaimRefID,
 		VisitID:       visitID,
 		DuplicatedAt:  &now,
 	}
@@ -605,15 +605,15 @@ func CreateClaimFromSEP(c *gin.Context) {
 	userID := getUserIDValue(c)
 
 	// Step 1: Create or get EKlaimLocal
-	var eklaimLocal models.EKlaimLocal
-	findErr := database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimLocal).Error
+	var eklaimRec models.EKlaim
+	findErr := database.DB.Where("no_sep = ?", sep.NoSEP).First(&eklaimRec).Error
 	if findErr != nil && !errors.Is(findErr, gorm.ErrRecordNotFound) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal cek eklaim local: " + findErr.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa data E-Klaim: " + findErr.Error()})
 		return
 	}
 
 	if errors.Is(findErr, gorm.ErrRecordNotFound) {
-		eklaimLocal = models.EKlaimLocal{
+		eklaimRec = models.EKlaim{
 			SEPID:      sep.ID,
 			VisitID:    *sep.VisitID,
 			NoSEP:      sep.NoSEP,
@@ -622,19 +622,19 @@ func CreateClaimFromSEP(c *gin.Context) {
 			Status:     "draft",
 		}
 		if userID > 0 {
-			eklaimLocal.CreatedByID = &userID
+			eklaimRec.CreatedByID = &userID
 		}
-		if err := database.DB.Create(&eklaimLocal).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat eklaim local: " + err.Error()})
+		if err := database.DB.Create(&eklaimRec).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat data E-Klaim: " + err.Error()})
 			return
 		}
 	}
 
 	// If new_claim already succeeded, return conflict
-	if eklaimLocal.NewClaimSuccess {
+	if eklaimRec.NewClaimSuccess {
 		c.JSON(http.StatusConflict, gin.H{
 			"error":        "new_claim sudah berhasil sebelumnya",
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 		})
 		return
 	}
@@ -694,8 +694,8 @@ func CreateClaimFromSEP(c *gin.Context) {
 	resp, reqJSON, respJSON, elapsed, apiErr := client.NewClaim(claimData)
 
 	// Log the API call
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "new_claim",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -715,31 +715,31 @@ func CreateClaimFromSEP(c *gin.Context) {
 
 	// Update eklaim_local status
 	now := time.Now()
-	eklaimLocal.NewClaimSentAt = &now
-	eklaimLocal.NewClaimResponse = string(respJSON)
+	eklaimRec.NewClaimSentAt = &now
+	eklaimRec.NewClaimResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.NewClaimSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.NewClaimSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "new_claim gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
 		})
 		return
 	}
 
-	eklaimLocal.NewClaimSuccess = true
-	eklaimLocal.Status = "new_claim"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.NewClaimSuccess = true
+	eklaimRec.Status = "new_claim"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusCreated, gin.H{
 		"message":      "Klaim baru berhasil dibuat dan dikirim ke server E-Klaim",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 	})
 }
 
@@ -1096,9 +1096,9 @@ func UpdateRMDuplicate(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -1109,7 +1109,7 @@ func UpdateRMDuplicate(c *gin.Context) {
 		VALUES (?, ?, NOW(), NOW(), NOW(), NULL)
 		ON CONFLICT (e_klaim_local_id) DO UPDATE SET deleted_at = NULL, updated_at = NOW()
 		RETURNING id
-	`, eklaimLocal.ID, eklaimLocal.VisitID).Row()
+	`, eklaimRec.ID, eklaimRec.VisitID).Row()
 	if err := row.Scan(&rmDupID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat/menemukan RM Duplicate: " + err.Error()})
 		return
@@ -1427,35 +1427,35 @@ func UpdateRMDuplicate(c *gin.Context) {
 	}
 
 	// Sinkronkan total tarif_rs pada eklaim_local
-	_ = tx.Model(&eklaimLocal).Update("tarif_rs", rmDup.TotalTarif).Error
+	_ = tx.Model(&eklaimRec).Update("tarif_rs", rmDup.TotalTarif).Error
 
 	// Update EKlaimLocal tanggal masuk/pulang jika belum set_claim_data_success
 	// Ini penting untuk sinkronisasi data klaim
-	if !eklaimLocal.SetClaimDataSuccess {
+	if !eklaimRec.SetClaimDataSuccess {
 		dateChanged := false
 
 		// Update tgl_masuk jika berubah
 		if req.AdmissionDate != "" && req.AdmissionDate != oldAdmissionDate {
-			eklaimLocal.TglMasuk = req.AdmissionDate
+			eklaimRec.TglMasuk = req.AdmissionDate
 			dateChanged = true
 		}
 
 		// Update tgl_pulang jika berubah
 		if req.DischargeDate != "" && req.DischargeDate != oldDischargeDate {
-			eklaimLocal.TglPulang = req.DischargeDate
+			eklaimRec.TglPulang = req.DischargeDate
 			dateChanged = true
 		}
 
 		if dateChanged {
-			if err := tx.Model(&eklaimLocal).Updates(map[string]interface{}{
-				"tgl_masuk":  eklaimLocal.TglMasuk,
-				"tgl_pulang": eklaimLocal.TglPulang,
+			if err := tx.Model(&eklaimRec).Updates(map[string]interface{}{
+				"tgl_masuk":  eklaimRec.TglMasuk,
+				"tgl_pulang": eklaimRec.TglPulang,
 			}).Error; err != nil {
 				tx.Rollback()
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update tanggal di eklaim local: " + err.Error()})
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui tanggal di E-Klaim: " + err.Error()})
 				return
 			}
-			fmt.Printf("[UpdateRMDuplicate] Updated eklaim_local dates - TglMasuk: %s, TglPulang: %s\n", eklaimLocal.TglMasuk, eklaimLocal.TglPulang)
+			fmt.Printf("[UpdateRMDuplicate] Updated eklaim_local dates - TglMasuk: %s, TglPulang: %s\n", eklaimRec.TglMasuk, eklaimRec.TglPulang)
 		}
 	}
 
@@ -1689,7 +1689,7 @@ func UpdateRMDuplicate(c *gin.Context) {
 		updates["tarif_rs"] = totalTarif
 	}
 	if len(updates) > 0 {
-		database.DB.Model(&eklaimLocal).Updates(updates)
+		database.DB.Model(&eklaimRec).Updates(updates)
 	}
 
 	// Reload
@@ -1715,9 +1715,9 @@ func UpdateRMDuplicateAnamnesis(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -1744,7 +1744,7 @@ func UpdateRMDuplicateAnamnesis(c *gin.Context) {
 		VALUES (?, ?, NOW(), NOW(), NOW(), NULL)
 		ON CONFLICT (e_klaim_local_id) DO UPDATE SET deleted_at = NULL, updated_at = NOW()
 		RETURNING id
-	`, eklaimLocal.ID, eklaimLocal.VisitID).Row()
+	`, eklaimRec.ID, eklaimRec.VisitID).Row()
 	if err := row.Scan(&rmDupID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat/menemukan RM Duplicate: " + err.Error()})
 		return
@@ -1752,7 +1752,7 @@ func UpdateRMDuplicateAnamnesis(c *gin.Context) {
 
 	updates := map[string]interface{}{
 		"is_casemix":                 true,
-		"casemix_eklaim_id":          eklaimLocal.ID,
+		"casemix_eklaim_id":          eklaimRec.ID,
 		"anamnesis_source":           req.AnamnesisSource,
 		"functional_status":          req.FunctionalStatus,
 		"chief_complaint":            req.ChiefComplaint,
@@ -1767,13 +1767,13 @@ func UpdateRMDuplicateAnamnesis(c *gin.Context) {
 
 	// 1. Update CasemixDB (Clinical Isolation)
 	var anamnesis models.Anamnesis
-	if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", eklaimLocal.VisitID, true, eklaimLocal.ID).First(&anamnesis).Error; err == nil {
+	if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", eklaimRec.VisitID, true, eklaimRec.ID).First(&anamnesis).Error; err == nil {
 		database.CasemixDB.Model(&anamnesis).Updates(updates)
 	} else {
 		anamnesis = models.Anamnesis{
-			VisitID:                 eklaimLocal.VisitID,
+			VisitID:                 eklaimRec.VisitID,
 			IsCasemix:               true,
-			CasemixEklaimID:         &eklaimLocal.ID,
+			CasemixEklaimID:         &eklaimRec.ID,
 			AnamnesisSource:         req.AnamnesisSource,
 			FunctionalStatus:        req.FunctionalStatus,
 			ChiefComplaint:          req.ChiefComplaint,
@@ -1816,9 +1816,9 @@ func UpdateRMDuplicateTriage(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -1859,7 +1859,7 @@ func UpdateRMDuplicateTriage(c *gin.Context) {
 		VALUES (?, ?, NOW(), NOW(), NOW(), NULL)
 		ON CONFLICT (e_klaim_local_id) DO UPDATE SET deleted_at = NULL, updated_at = NOW()
 		RETURNING id
-	`, eklaimLocal.ID, eklaimLocal.VisitID).Row()
+	`, eklaimRec.ID, eklaimRec.VisitID).Row()
 	if err := row.Scan(&rmDupID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat/menemukan RM Duplicate: " + err.Error()})
 		return
@@ -1869,7 +1869,7 @@ func UpdateRMDuplicateTriage(c *gin.Context) {
 	var triage models.Triage
 	triageUpdates := map[string]interface{}{
 		"is_casemix":        true,
-		"casemix_eklaim_id": eklaimLocal.ID,
+		"casemix_eklaim_id": eklaimRec.ID,
 		"arrival_mode":      req.ArrivalMode,
 		"triage_complaint":  req.TriageComplaint,
 		"triage_level":      req.TriageLevel,
@@ -1896,13 +1896,13 @@ func UpdateRMDuplicateTriage(c *gin.Context) {
 		"immediate_actions": req.ImmediateActions,
 	}
 
-	if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", eklaimLocal.VisitID, true, eklaimLocal.ID).First(&triage).Error; err == nil {
+	if err := database.CasemixDB.Where("visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", eklaimRec.VisitID, true, eklaimRec.ID).First(&triage).Error; err == nil {
 		database.CasemixDB.Model(&triage).Updates(triageUpdates)
 	} else {
 		triage = models.Triage{
-			VisitID:          eklaimLocal.VisitID,
+			VisitID:          eklaimRec.VisitID,
 			IsCasemix:        true,
-			CasemixEklaimID:  &eklaimLocal.ID,
+			CasemixEklaimID:  &eklaimRec.ID,
 			ArrivalMode:      req.ArrivalMode,
 			TriageComplaint:  req.TriageComplaint,
 			TriageLevel:      req.TriageLevel,
@@ -2012,15 +2012,15 @@ func InitRMDuplicate(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.Preload("SEP").First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.Preload("SEP").First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
 	// Check if already exists
 	var existing models.EKlaimRMDuplicate
-	existingFound := database.DB.Where("e_klaim_local_id = ?", eklaimLocal.ID).
+	existingFound := database.DB.Where("e_klaim_local_id = ?", eklaimRec.ID).
 		Preload("Diagnoses").Preload("Procedures").
 		Preload("Orders.Items.Procedure.Parameters").Preload("Orders.Items.Results.ProcedureParameter").
 		Preload("MedicineItems.Medicine").
@@ -2037,9 +2037,9 @@ func InitRMDuplicate(c *gin.Context) {
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
@@ -2316,7 +2316,7 @@ func InitRMDuplicate(c *gin.Context) {
 	now := time.Now()
 
 	rmDup := models.EKlaimRMDuplicate{
-		EKlaimLocalID:          eklaimLocal.ID,
+		EKlaimID:          eklaimRec.ID,
 		VisitID:                visitID,
 		OriginalDiagnosesJSON:  string(origDiagJSON),
 		OriginalProceduresJSON: string(origProcJSON),
@@ -2372,7 +2372,7 @@ func InitRMDuplicate(c *gin.Context) {
 		// Handle race condition: if another request already created the record, load and re-sync it
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
 			var raceExisting models.EKlaimRMDuplicate
-			if database.DB.Where("e_klaim_local_id = ?", eklaimLocal.ID).First(&raceExisting).Error == nil {
+			if database.DB.Where("e_klaim_local_id = ?", eklaimRec.ID).First(&raceExisting).Error == nil {
 				// Re-sync fields
 				database.DB.Model(&raceExisting).Updates(map[string]interface{}{
 					"chief_complaint": anamnesis.ChiefComplaint, "history_of_present_illness": anamnesis.HistoryOfPresentIllness,
@@ -2537,23 +2537,23 @@ func SendNewClaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.Preload("SEP").Preload("SEP.Patient").First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.Preload("SEP").Preload("SEP.Patient").First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
 	// Validate status - should be draft or has previous error
-	if eklaimLocal.NewClaimSuccess {
+	if eklaimRec.NewClaimSuccess {
 		c.JSON(http.StatusConflict, gin.H{
 			"error":  "new_claim sudah berhasil sebelumnya",
-			"status": eklaimLocal.Status,
+			"status": eklaimRec.Status,
 		})
 		return
 	}
 
 	// Build new_claim data
-	sep := eklaimLocal.SEP
+	sep := eklaimRec.SEP
 	if sep == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "SEP data tidak ditemukan"})
 		return
@@ -2620,8 +2620,8 @@ func SendNewClaim(c *gin.Context) {
 
 	// Log the API call
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "new_claim",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -2641,31 +2641,31 @@ func SendNewClaim(c *gin.Context) {
 
 	// Update eklaim_local status
 	now := time.Now()
-	eklaimLocal.NewClaimSentAt = &now
-	eklaimLocal.NewClaimResponse = string(respJSON)
+	eklaimRec.NewClaimSentAt = &now
+	eklaimRec.NewClaimResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.NewClaimSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.NewClaimSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "new_claim gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
 		})
 		return
 	}
 
-	eklaimLocal.NewClaimSuccess = true
-	eklaimLocal.Status = "new_claim"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.NewClaimSuccess = true
+	eklaimRec.Status = "new_claim"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "new_claim berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -2690,21 +2690,21 @@ func SendUpdatePatient(c *gin.Context) {
 	}
 	c.ShouldBindJSON(&req)
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.Preload("SEP").Preload("SEP.Patient").First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.Preload("SEP").Preload("SEP.Patient").First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
 	// Validate: new_claim harus sudah berhasil
-	if !eklaimLocal.NewClaimSuccess {
+	if !eklaimRec.NewClaimSuccess {
 		c.JSON(http.StatusConflict, gin.H{
 			"error": "new_claim belum berhasil, tidak bisa update_patient",
 		})
 		return
 	}
 
-	sep := eklaimLocal.SEP
+	sep := eklaimRec.SEP
 	if sep == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "SEP data tidak ditemukan"})
 		return
@@ -2788,8 +2788,8 @@ func SendUpdatePatient(c *gin.Context) {
 
 	// Log the API call
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "update_patient",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -2809,12 +2809,12 @@ func SendUpdatePatient(c *gin.Context) {
 
 	if apiErr != nil {
 		now := time.Now()
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "update_patient gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
 		})
 		return
@@ -2822,7 +2822,7 @@ func SendUpdatePatient(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "update_patient berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -2837,20 +2837,20 @@ func SendSetClaimData(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
+	var eklaimRec models.EKlaim
 	if err := database.DB.
 		Preload("RMDuplicate").
 		Preload("RMDuplicate.Diagnoses").
 		Preload("RMDuplicate.Procedures").
 		Preload("RMDuplicate.Billing.Items").
 		Preload("SEP").
-		First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+		First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
 	// Validate - new_claim must have succeeded first
-	if !eklaimLocal.NewClaimSuccess {
+	if !eklaimRec.NewClaimSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Harus new_claim terlebih dahulu"})
 		return
 	}
@@ -2863,11 +2863,11 @@ func SendSetClaimData(c *gin.Context) {
 	}
 
 	// Override nomor_sep and nomor_kartu from our record
-	req.NomorSEP = eklaimLocal.NoSEP
-	req.NomorKartu = eklaimLocal.NoKartu
+	req.NomorSEP = eklaimRec.NoSEP
+	req.NomorKartu = eklaimRec.NoKartu
 
 	// Auto-populate from RM Duplicate if present
-	if rm := eklaimLocal.RMDuplicate; rm != nil {
+	if rm := eklaimRec.RMDuplicate; rm != nil {
 		// Sistole & Diastole from RM vitals
 		if rm.Systolic > 0 && req.Sistole == 0 {
 			req.Sistole = rm.Systolic
@@ -2972,7 +2972,7 @@ func SendSetClaimData(c *gin.Context) {
 				"tarif_sewa_alat":          rm.TarifSewaAlat,
 				"total_tarif":              rm.TotalTarif,
 			}).Error
-			eklaimLocal.TarifRS = rm.TotalTarif
+			eklaimRec.TarifRS = rm.TotalTarif
 		}
 
 		// Store diagnosa/procedure comma-separated for eklaim_local reference
@@ -2983,7 +2983,7 @@ func SendSetClaimData(c *gin.Context) {
 			}
 		}
 		if len(diagCodes) > 0 {
-			eklaimLocal.Diagnosa = strings.Join(diagCodes, ",")
+			eklaimRec.Diagnosa = strings.Join(diagCodes, ",")
 		}
 		var procCodes []string
 		for _, p := range rm.Procedures {
@@ -2992,7 +2992,7 @@ func SendSetClaimData(c *gin.Context) {
 			}
 		}
 		if len(procCodes) > 0 {
-			eklaimLocal.Procedure = strings.Join(procCodes, ",")
+			eklaimRec.Procedure = strings.Join(procCodes, ",")
 		}
 	}
 
@@ -3031,8 +3031,8 @@ func SendSetClaimData(c *gin.Context) {
 		"dializer_single_use":  req.DializerSingleUse,
 		"kantong_darah":        req.KantongDarah,
 		"alteplase_ind":        req.AlteplaseInd,
-		"diagnosa":             eklaimLocal.Diagnosa,
-		"procedure":            eklaimLocal.Procedure,
+		"diagnosa":             eklaimRec.Diagnosa,
+		"procedure":            eklaimRec.Procedure,
 	}
 
 	if req.TarifRS != nil {
@@ -3113,33 +3113,33 @@ func SendSetClaimData(c *gin.Context) {
 	}
 
 	// Persist form data to DB — use Updates (map) to avoid GORM association issues
-	if saveErr := database.DB.Model(&models.EKlaimLocal{}).Where("id = ?", eklaimLocal.ID).Updates(formFields).Error; saveErr != nil {
-		log.Printf("[SendSetClaimData] ERROR saving form data for ID %d: %v", eklaimLocal.ID, saveErr)
+	if saveErr := database.DB.Model(&models.EKlaim{}).Where("id = ?", eklaimRec.ID).Updates(formFields).Error; saveErr != nil {
+		log.Printf("[SendSetClaimData] ERROR saving form data for ID %d: %v", eklaimRec.ID, saveErr)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan data form ke database: " + saveErr.Error()})
 		return
 	}
-	log.Printf("[SendSetClaimData] Form data saved to DB for ID %d (tgl_masuk=%s, tgl_pulang=%s)", eklaimLocal.ID, req.TglMasuk, req.TglPulang)
+	log.Printf("[SendSetClaimData] Form data saved to DB for ID %d (tgl_masuk=%s, tgl_pulang=%s)", eklaimRec.ID, req.TglMasuk, req.TglPulang)
 
 	// Also update the in-memory struct for response
-	eklaimLocal.FormDataSaved = true
-	eklaimLocal.TglMasuk = req.TglMasuk
-	eklaimLocal.TglPulang = req.TglPulang
-	eklaimLocal.CaraMasuk = req.CaraMasuk
-	eklaimLocal.JenisRawat = req.JenisRawat
-	eklaimLocal.KelasRawat = req.KelasRawat
-	eklaimLocal.DischargeStatus = req.DischargeStatus
+	eklaimRec.FormDataSaved = true
+	eklaimRec.TglMasuk = req.TglMasuk
+	eklaimRec.TglPulang = req.TglPulang
+	eklaimRec.CaraMasuk = req.CaraMasuk
+	eklaimRec.JenisRawat = req.JenisRawat
+	eklaimRec.KelasRawat = req.KelasRawat
+	eklaimRec.DischargeStatus = req.DischargeStatus
 
 	// Create client and send to E-Klaim server
 	client, err := eklaimSvc.NewClient()
 	if err != nil {
 		now := time.Now()
-		database.DB.Model(&models.EKlaimLocal{}).Where("id = ?", eklaimLocal.ID).Updates(map[string]interface{}{
+		database.DB.Model(&models.EKlaim{}).Where("id = ?", eklaimRec.ID).Updates(map[string]interface{}{
 			"last_error":    "Gagal koneksi ke server E-Klaim: " + err.Error(),
 			"last_error_at": now,
 		})
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":        "Gagal koneksi ke server E-Klaim: " + err.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 		})
 		return
 	}
@@ -3148,8 +3148,8 @@ func SendSetClaimData(c *gin.Context) {
 
 	// Log
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "set_claim_data",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3171,27 +3171,27 @@ func SendSetClaimData(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		database.DB.Model(&models.EKlaimLocal{}).Where("id = ?", eklaimLocal.ID).Updates(map[string]interface{}{
+		database.DB.Model(&models.EKlaim{}).Where("id = ?", eklaimRec.ID).Updates(map[string]interface{}{
 			"set_claim_data_sent_at":  now,
 			"set_claim_data_response": string(respJSON),
 			"set_claim_data_success":  false,
 			"last_error":              apiErr.Error(),
 			"last_error_at":           now,
 		})
-		eklaimLocal.SetClaimDataSentAt = &now
-		eklaimLocal.SetClaimDataSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		log.Printf("[SendSetClaimData] E-Klaim API FAILED for ID %d: %v", eklaimLocal.ID, apiErr)
+		eklaimRec.SetClaimDataSentAt = &now
+		eklaimRec.SetClaimDataSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		log.Printf("[SendSetClaimData] E-Klaim API FAILED for ID %d: %v", eklaimRec.ID, apiErr)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "set_claim_data gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
 		})
 		return
 	}
 
 	// E-Klaim call succeeded
-	database.DB.Model(&models.EKlaimLocal{}).Where("id = ?", eklaimLocal.ID).Updates(map[string]interface{}{
+	database.DB.Model(&models.EKlaim{}).Where("id = ?", eklaimRec.ID).Updates(map[string]interface{}{
 		"set_claim_data_sent_at":  now,
 		"set_claim_data_response": string(respJSON),
 		"set_claim_data_success":  true,
@@ -3199,16 +3199,16 @@ func SendSetClaimData(c *gin.Context) {
 		"last_error":              "",
 		"last_error_at":           nil,
 	})
-	eklaimLocal.SetClaimDataSentAt = &now
-	eklaimLocal.SetClaimDataSuccess = true
-	eklaimLocal.Status = "set_claim_data"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	log.Printf("[SendSetClaimData] E-Klaim API SUCCESS for ID %d", eklaimLocal.ID)
+	eklaimRec.SetClaimDataSentAt = &now
+	eklaimRec.SetClaimDataSuccess = true
+	eklaimRec.Status = "set_claim_data"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	log.Printf("[SendSetClaimData] E-Klaim API SUCCESS for ID %d", eklaimRec.ID)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "set_claim_data berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -3222,13 +3222,13 @@ func SendGrouper(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.SetClaimDataSuccess {
+	if !eklaimRec.SetClaimDataSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Harus set_claim_data terlebih dahulu"})
 		return
 	}
@@ -3239,12 +3239,12 @@ func SendGrouper(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.Grouper(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.Grouper(eklaimRec.NoSEP)
 
 	// Log
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "grouper",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3263,44 +3263,44 @@ func SendGrouper(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.GrouperSentAt = &now
-	eklaimLocal.GrouperResponse = string(respJSON)
+	eklaimRec.GrouperSentAt = &now
+	eklaimRec.GrouperResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.GrouperSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.GrouperSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "grouper gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
 		})
 		return
 	}
 
 	// Parse grouper response to extract CBG result
-	eklaimLocal.GrouperSuccess = true
-	eklaimLocal.Status = "grouped"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
+	eklaimRec.GrouperSuccess = true
+	eklaimRec.Status = "grouped"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
 
 	if resp != nil && resp.Response != nil {
 		var grouperResult eklaimSvc.GrouperResult
 		if json.Unmarshal(resp.Response, &grouperResult) == nil {
-			eklaimLocal.CBGCode = grouperResult.CBG.Code
-			eklaimLocal.CBGDescription = grouperResult.CBG.Description
-			eklaimLocal.CBGTariff = grouperResult.CBG.Tariff
-			eklaimLocal.HospitalTariff = grouperResult.HospitalTariff
-			eklaimLocal.TariffDiff = grouperResult.Difference
+			eklaimRec.CBGCode = grouperResult.CBG.Code
+			eklaimRec.CBGDescription = grouperResult.CBG.Description
+			eklaimRec.CBGTariff = grouperResult.CBG.Tariff
+			eklaimRec.HospitalTariff = grouperResult.HospitalTariff
+			eklaimRec.TariffDiff = grouperResult.Difference
 		}
 	}
 
-	database.DB.Save(&eklaimLocal)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "grouper berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -3314,13 +3314,13 @@ func SendFinalClaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanClaimFinal() {
+	if !eklaimRec.CanClaimFinal() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "INACBG harus di-final terlebih dahulu"})
 		return
 	}
@@ -3331,11 +3331,11 @@ func SendFinalClaim(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalClaim(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalClaim(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "claim_final",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3354,38 +3354,38 @@ func SendFinalClaim(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.FinalSentAt = &now
-	eklaimLocal.FinalResponse = string(respJSON)
+	eklaimRec.FinalSentAt = &now
+	eklaimRec.FinalResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.FinalSuccess = false
-		eklaimLocal.ClaimFinalSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.FinalSuccess = false
+		eklaimRec.ClaimFinalSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "claim_final gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.FinalSuccess = true
-	eklaimLocal.ClaimFinalSentAt = &now
-	eklaimLocal.ClaimFinalResponse = string(respJSON)
-	eklaimLocal.ClaimFinalSuccess = true
-	eklaimLocal.Status = "claim_final"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.FinalSuccess = true
+	eklaimRec.ClaimFinalSentAt = &now
+	eklaimRec.ClaimFinalResponse = string(respJSON)
+	eklaimRec.ClaimFinalSuccess = true
+	eklaimRec.Status = "claim_final"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "claim_final berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -3407,9 +3407,9 @@ func SendCancelClaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3419,11 +3419,11 @@ func SendCancelClaim(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.CancelClaim(eklaimLocal.NoSEP, req.Reason)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.CancelClaim(eklaimRec.NoSEP, req.Reason)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "claim_cancel",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3447,14 +3447,14 @@ func SendCancelClaim(c *gin.Context) {
 	}
 
 	// Reset status after cancel
-	eklaimLocal.Status = "set_claim_data" // Can re-grouper/re-final
-	eklaimLocal.FinalSuccess = false
-	eklaimLocal.GrouperSuccess = false
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.Status = "set_claim_data" // Can re-grouper/re-final
+	eklaimRec.FinalSuccess = false
+	eklaimRec.GrouperSuccess = false
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "claim_cancel berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -3468,9 +3468,9 @@ func SendDeleteClaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3480,11 +3480,11 @@ func SendDeleteClaim(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.DeleteClaim(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.DeleteClaim(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "delete_claim",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3508,16 +3508,16 @@ func SendDeleteClaim(c *gin.Context) {
 	}
 
 	// Reset status
-	eklaimLocal.Status = "draft"
-	eklaimLocal.NewClaimSuccess = false
-	eklaimLocal.SetClaimDataSuccess = false
-	eklaimLocal.GrouperSuccess = false
-	eklaimLocal.FinalSuccess = false
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.Status = "draft"
+	eklaimRec.NewClaimSuccess = false
+	eklaimRec.SetClaimDataSuccess = false
+	eklaimRec.GrouperSuccess = false
+	eklaimRec.FinalSuccess = false
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "delete_claim berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -3542,9 +3542,9 @@ func SendReeditClaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3554,11 +3554,11 @@ func SendReeditClaim(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditClaim(eklaimLocal.NoSEP, req.Diagnosa, req.Procedure, req.Reason)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditClaim(eklaimRec.NoSEP, req.Diagnosa, req.Procedure, req.Reason)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "reedit_claim",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -3581,14 +3581,14 @@ func SendReeditClaim(c *gin.Context) {
 		return
 	}
 
-	eklaimLocal.Status = "set_claim_data"
-	eklaimLocal.FinalSuccess = false
-	eklaimLocal.GrouperSuccess = false
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.Status = "set_claim_data"
+	eklaimRec.FinalSuccess = false
+	eklaimRec.GrouperSuccess = false
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "reedit_claim berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -3602,9 +3602,9 @@ func GetClaimData(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3614,7 +3614,7 @@ func GetClaimData(c *gin.Context) {
 		return
 	}
 
-	resp, _, _, _, apiErr := client.GetClaimData(eklaimLocal.NoSEP)
+	resp, _, _, _, apiErr := client.GetClaimData(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "get_claim_data gagal: " + apiErr.Error(), "response": resp})
 		return
@@ -3635,9 +3635,9 @@ func GetClaimPrint(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3647,7 +3647,7 @@ func GetClaimPrint(c *gin.Context) {
 		return
 	}
 
-	resp, _, _, _, apiErr := client.ClaimPrint(eklaimLocal.NoSEP)
+	resp, _, _, _, apiErr := client.ClaimPrint(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "claim_print gagal: " + apiErr.Error(), "response": resp})
 		return
@@ -3668,9 +3668,9 @@ func SyncClaimDataFromEKlaim(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -3680,11 +3680,11 @@ func SyncClaimDataFromEKlaim(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.GetClaimData(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.GetClaimData(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "sync_claim_data_from_eklaim",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -4041,21 +4041,21 @@ func SyncClaimDataFromEKlaim(c *gin.Context) {
 		return fallback
 	}
 
-	claimSendSuccess := getBoolUpdate("claim_send_success", eklaimLocal.ClaimSendSuccess)
-	claimFinalSuccess := getBoolUpdate("claim_final_success", eklaimLocal.ClaimFinalSuccess)
-	inacbgFinalSuccess := getBoolUpdate("inacbg_final_success", eklaimLocal.INACBGFinalSuccess)
-	inacbgGrouped := getBoolUpdate("inacbg_grouper_stage1_success", eklaimLocal.INACBGGrouperStage1Success) ||
-		getBoolUpdate("inacbg_grouper_stage2_success", eklaimLocal.INACBGGrouperStage2Success)
-	idrgFinalSuccess := getBoolUpdate("idrg_final_success", eklaimLocal.IDRGFinalSuccess)
-	idrgGrouped := getBoolUpdate("idrg_grouper_success", eklaimLocal.IDRGGrouperSuccess)
+	claimSendSuccess := getBoolUpdate("claim_send_success", eklaimRec.ClaimSendSuccess)
+	claimFinalSuccess := getBoolUpdate("claim_final_success", eklaimRec.ClaimFinalSuccess)
+	inacbgFinalSuccess := getBoolUpdate("inacbg_final_success", eklaimRec.INACBGFinalSuccess)
+	inacbgGrouped := getBoolUpdate("inacbg_grouper_stage1_success", eklaimRec.INACBGGrouperStage1Success) ||
+		getBoolUpdate("inacbg_grouper_stage2_success", eklaimRec.INACBGGrouperStage2Success)
+	idrgFinalSuccess := getBoolUpdate("idrg_final_success", eklaimRec.IDRGFinalSuccess)
+	idrgGrouped := getBoolUpdate("idrg_grouper_success", eklaimRec.IDRGGrouperSuccess)
 	// Fallback: jika kedua modul sudah final berdasarkan status_cd masing-masing,
 	// anggap claim final juga true saat klaim_status_cd tidak dikirim.
 	if !claimFinalSuccess && idrgFinalSuccess && inacbgFinalSuccess {
 		claimFinalSuccess = true
 		updates["claim_final_success"] = true
 	}
-	setClaimDataSuccess := eklaimLocal.SetClaimDataSuccess
-	newClaimSuccess := eklaimLocal.NewClaimSuccess
+	setClaimDataSuccess := eklaimRec.SetClaimDataSuccess
+	newClaimSuccess := eklaimRec.NewClaimSuccess
 
 	newStatus := "draft"
 	if claimSendSuccess {
@@ -4077,19 +4077,19 @@ func SyncClaimDataFromEKlaim(c *gin.Context) {
 	}
 	updates["status"] = newStatus
 
-	if err := database.DB.Model(&eklaimLocal).Updates(updates).Error; err != nil {
+	if err := database.DB.Model(&eklaimRec).Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan sinkronisasi ke database: " + err.Error()})
 		return
 	}
 
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat data setelah sinkronisasi: " + err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "Sinkronisasi dari E-Klaim berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
 	})
 }
@@ -4105,7 +4105,7 @@ func GetClaimStatusList(c *gin.Context) {
 		return
 	}
 
-	query := database.DB.Model(&models.EKlaimLocal{})
+	query := database.DB.Model(&models.EKlaim{})
 
 	// Date range filter on tgl_masuk
 	query = query.Where("tgl_masuk >= ? AND tgl_masuk <= ?", tglFrom, tglTo)
@@ -4118,7 +4118,7 @@ func GetClaimStatusList(c *gin.Context) {
 		query = query.Where("status = ?", status)
 	}
 
-	var records []models.EKlaimLocal
+	var records []models.EKlaim
 	if err := query.Order("tgl_masuk DESC, created_at DESC").Find(&records).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data laporan: " + err.Error()})
 		return
@@ -4193,9 +4193,9 @@ func GetClaimStatusList(c *gin.Context) {
 	})
 }
 
-// GetEKlaimLocalList returns all E-Klaim local records (the "Eklaim" page).
+// GetEKlaimList returns all E-Klaim local records (the "Eklaim" page).
 // GET /eklaim-local?page=1&per_page=20&status=&search=
-func GetEKlaimLocalList(c *gin.Context) {
+func GetEKlaimList(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	perPage, _ := strconv.Atoi(c.DefaultQuery("per_page", "20"))
 	search := c.Query("search")
@@ -4207,7 +4207,7 @@ func GetEKlaimLocalList(c *gin.Context) {
 
 	offset := (page - 1) * perPage
 
-	query := database.DB.Model(&models.EKlaimLocal{})
+	query := database.DB.Model(&models.EKlaim{})
 
 	if search != "" {
 		query = query.Where(
@@ -4249,7 +4249,7 @@ func GetEKlaimLocalList(c *gin.Context) {
 	var total int64
 	query.Count(&total)
 
-	var items []models.EKlaimLocal
+	var items []models.EKlaim
 	if err := query.Order("updated_at DESC").
 		Offset(offset).Limit(perPage).
 		Find(&items).Error; err != nil {
@@ -4267,16 +4267,16 @@ func GetEKlaimLocalList(c *gin.Context) {
 	})
 }
 
-// GetEKlaimLocalDetail returns a single E-Klaim local record with all relations.
+// GetEKlaimDetail returns a single E-Klaim local record with all relations.
 // GET /eklaim-local/:id
-func GetEKlaimLocalDetail(c *gin.Context) {
+func GetEKlaimDetail(c *gin.Context) {
 	eklaimID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
 		return
 	}
 
-	var item models.EKlaimLocal
+	var item models.EKlaim
 	if err := database.DB.
 		Preload("SEP").
 		Preload("SEP.Patient").
@@ -4299,7 +4299,7 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 		}).
 		Preload("CreatedBy").
 		First(&item, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
@@ -4358,7 +4358,7 @@ func GetEKlaimLocalDetail(c *gin.Context) {
 
 			now := time.Now()
 			rmDup := models.EKlaimRMDuplicate{
-				EKlaimLocalID:          item.ID,
+				EKlaimID:          item.ID,
 				VisitID:                visitID,
 				OriginalDiagnosesJSON:  string(origDiagJSON),
 				OriginalProceduresJSON: string(origProcJSON),
@@ -4881,30 +4881,30 @@ func SyncBillingTarif(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
+	var eklaimRec models.EKlaim
 	if err := database.DB.
 		Preload("RMDuplicate.Billing.Items").
-		First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+		First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if eklaimLocal.RMDuplicate == nil {
+	if eklaimRec.RMDuplicate == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "RM Duplikat belum dibuat. Silakan init RM Duplikat terlebih dahulu."})
 		return
 	}
 
 	// Check if RM Duplicate has billing data
-	if eklaimLocal.RMDuplicate.Billing == nil || len(eklaimLocal.RMDuplicate.Billing.Items) == 0 {
+	if eklaimRec.RMDuplicate.Billing == nil || len(eklaimRec.RMDuplicate.Billing.Items) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Billing duplikat belum ada. Silakan hitung ulang billing terlebih dahulu."})
 		return
 	}
 
 	// Map billing items to tarif breakdown
-	tb := mapRMDuplicateBillingToTarif(eklaimLocal.RMDuplicate.Billing)
+	tb := mapRMDuplicateBillingToTarif(eklaimRec.RMDuplicate.Billing)
 
 	// Force-overwrite all tarif fields from billing
-	rm := eklaimLocal.RMDuplicate
+	rm := eklaimRec.RMDuplicate
 	rm.TarifProsedurNonBedah = tb.ProsedurNonBedah
 	rm.TarifProsedurBedah = tb.ProsedurBedah
 	rm.TarifKonsultasi = tb.Konsultasi
@@ -4936,7 +4936,7 @@ func SyncBillingTarif(c *gin.Context) {
 	}
 
 	// Also update tarif_rs on EKlaimLocal
-	database.DB.Model(&eklaimLocal).Update("tarif_rs", rm.TotalTarif)
+	database.DB.Model(&eklaimRec).Update("tarif_rs", rm.TotalTarif)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "Tarif berhasil disinkronkan dari billing duplikat",
@@ -4954,13 +4954,13 @@ func UpdateTarifRS(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.Preload("RMDuplicate").First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.Preload("RMDuplicate").First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if eklaimLocal.IDRGFinalSuccess {
+	if eklaimRec.IDRGFinalSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tarif terkunci karena iDRG sudah di-finalisasi. Lakukan Edit Ulang iDRG terlebih dahulu."})
 		return
 	}
@@ -5004,7 +5004,7 @@ func UpdateTarifRS(c *gin.Context) {
 		clamp(req.Obat) + clamp(req.ObatKronis) + clamp(req.ObatKemoterapi) +
 		clamp(req.Alkes) + clamp(req.BMHP) + clamp(req.SewaAlat)
 
-	if rm := eklaimLocal.RMDuplicate; rm != nil {
+	if rm := eklaimRec.RMDuplicate; rm != nil {
 		rm.TarifProsedurNonBedah = clamp(req.ProsedurNonBedah)
 		rm.TarifProsedurBedah = clamp(req.ProsedurBedah)
 		rm.TarifKonsultasi = clamp(req.Konsultasi)
@@ -5051,16 +5051,63 @@ func UpdateTarifRS(c *gin.Context) {
 		}
 	}
 
-	if err := database.DB.Model(&eklaimLocal).Update("tarif_rs", totalTarif).Error; err != nil {
+	if err := database.DB.Model(&eklaimRec).Update("tarif_rs", totalTarif).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan total tarif RS: " + err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "Tarif RS berhasil diperbarui",
-		"rm_duplicate": eklaimLocal.RMDuplicate,
+		"rm_duplicate": eklaimRec.RMDuplicate,
 		"total_tarif":  totalTarif,
 	})
+}
+
+// generateStandardMedicineOrderNumber creates a standard RXYYYYMMDDNNNN order number
+// matching CreateMedicineOrder without any casemix/duplicate tag.
+func generateStandardMedicineOrderNumber(db *gorm.DB) string {
+	today := time.Now().Format("20060102")
+	var lastOrder models.MedicineOrder
+	orderNum := 1
+	if err := db.Unscoped().
+		Where("order_number LIKE ?", "RX"+today+"%").
+		Order("order_number DESC").
+		First(&lastOrder).Error; err == nil {
+		var lastNum int
+		if n, _ := fmt.Sscanf(lastOrder.OrderNumber, "RX"+today+"%d", &lastNum); n == 1 && lastNum >= 0 {
+			orderNum = lastNum + 1
+		}
+	}
+	return fmt.Sprintf("RX%s%04d", today, orderNum)
+}
+
+// generateStandardProcedureOrderNumber creates a standard procedure order number
+// (LAB/RAD/SRG/CONS/ORD + YYYYMMDD + NNNN) matching CreateProcedureOrder.
+func generateStandardProcedureOrderNumber(db *gorm.DB, orderType string) string {
+	today := time.Now().Format("20060102")
+	prefix := "ORD"
+	switch orderType {
+	case models.ProcedureOrderTypeRadiology:
+		prefix = "RAD"
+	case models.ProcedureOrderTypeLaboratory:
+		prefix = "LAB"
+	case models.ProcedureOrderTypeConsultation:
+		prefix = "CONS"
+	case models.ProcedureOrderTypeSurgery:
+		prefix = "SRG"
+	}
+	var lastOrder models.ProcedureOrder
+	orderNum := 1
+	if err := db.Unscoped().
+		Where("order_number LIKE ?", prefix+today+"%").
+		Order("order_number DESC").
+		First(&lastOrder).Error; err == nil {
+		var lastNum int
+		if n, _ := fmt.Sscanf(lastOrder.OrderNumber, prefix+today+"%d", &lastNum); n == 1 && lastNum >= 0 {
+			orderNum = lastNum + 1
+		}
+	}
+	return fmt.Sprintf("%s%s%04d", prefix, today, orderNum)
 }
 
 // CreateCasemixPharmacyOrder creates one empty editable pharmacy order in casemix scope.
@@ -5083,19 +5130,19 @@ func CreateCasemixPharmacyOrder(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
-	if err := ensureRMDuplicateDraftOnly(visitID, eklaimLocal.ID); err != nil {
+	if err := ensureRMDuplicateDraftOnly(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan draft RM Duplikat: " + err.Error()})
 		return
 	}
@@ -5171,7 +5218,7 @@ func CreateCasemixPharmacyOrder(c *gin.Context) {
 		return
 	}
 
-	orderNumber := fmt.Sprintf("RXCMX%s%09d", time.Now().Format("20060102150405"), time.Now().Nanosecond())
+	orderNumber := generateStandardMedicineOrderNumber(database.DB)
 	var manualOrderDate time.Time
 	if strings.TrimSpace(input.OrderDate) != "" {
 		layouts := []string{
@@ -5196,7 +5243,7 @@ func CreateCasemixPharmacyOrder(c *gin.Context) {
 		SourceVisitID:    sourceVisit.ID,
 		PharmacyVisitID:  nil,
 		IsCasemix:        true,
-		CasemixEklaimID:  &eklaimLocal.ID,
+		CasemixEklaimID:  &eklaimRec.ID,
 		SourceRoomID:     sourceVisit.RoomID,
 		PharmacyRoomID:   pharmacyRoomID,
 		RegistrationID:   sourceVisit.RegistrationID,
@@ -5206,7 +5253,7 @@ func CreateCasemixPharmacyOrder(c *gin.Context) {
 		Priority:         "normal",
 		Diagnosis:        sourceVisit.Diagnosis,
 		Status:           models.OrderStatusPending,
-		Notes:            "Resep duplikat casemix (editable, tidak memengaruhi stok)",
+		Notes:            "",
 	}
 	if !manualOrderDate.IsZero() {
 		order.CreatedAt = manualOrderDate
@@ -5253,8 +5300,12 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 		return
 	}
 
-	if input.OrderType != models.ProcedureOrderTypeLaboratory && input.OrderType != models.ProcedureOrderTypeRadiology {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "order_type harus laboratorium atau radiologi"})
+	isValidOrderType := input.OrderType == models.ProcedureOrderTypeLaboratory ||
+		input.OrderType == models.ProcedureOrderTypeRadiology ||
+		input.OrderType == models.ProcedureOrderTypeSurgery ||
+		input.OrderType == models.ProcedureOrderTypeConsultation
+	if !isValidOrderType {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "order_type harus laboratory, radiology, surgery, atau consultation"})
 		return
 	}
 
@@ -5264,19 +5315,19 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
-	if err := ensureRMDuplicateDraftOnly(visitID, eklaimLocal.ID); err != nil {
+	if err := ensureRMDuplicateDraftOnly(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan draft RM Duplikat: " + err.Error()})
 		return
 	}
@@ -5333,8 +5384,13 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 
 	if targetRoomID == 0 {
 		targetService := "laboratorium"
-		if input.OrderType == models.ProcedureOrderTypeRadiology {
+		switch input.OrderType {
+		case models.ProcedureOrderTypeRadiology:
 			targetService = "radiologi"
+		case models.ProcedureOrderTypeSurgery:
+			targetService = "bedah"
+		case models.ProcedureOrderTypeConsultation:
+			targetService = "rawat_jalan"
 		}
 		var targetRoom models.Room
 		if err := database.DB.
@@ -5349,11 +5405,7 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 		targetRoomID = sourceVisit.RoomID
 	}
 
-	prefix := "LABCMX"
-	if input.OrderType == models.ProcedureOrderTypeRadiology {
-		prefix = "RADCMX"
-	}
-	orderNumber := fmt.Sprintf("%s%s%09d", prefix, time.Now().Format("20060102150405"), time.Now().Nanosecond())
+	orderNumber := generateStandardProcedureOrderNumber(database.DB, input.OrderType)
 
 	var manualOrderDate time.Time
 	if strings.TrimSpace(input.OrderDate) != "" {
@@ -5380,7 +5432,7 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 		SourceVisitID:   sourceVisit.ID,
 		TargetVisitID:   nil,
 		IsCasemix:       true,
-		CasemixEklaimID: &eklaimLocal.ID,
+		CasemixEklaimID: &eklaimRec.ID,
 		SourceRoomID:    sourceVisit.RoomID,
 		TargetRoomID:    targetRoomID,
 		RegistrationID:  sourceVisit.RegistrationID,
@@ -5388,7 +5440,7 @@ func CreateCasemixProcedureOrder(c *gin.Context) {
 		Priority:        "normal",
 		Diagnosis:       sourceVisit.Diagnosis,
 		Status:          models.ProcedureOrderStatusPending,
-		Notes:           "Order duplikat casemix (editable, tidak memengaruhi order asli)",
+		Notes:           "",
 	}
 	if !manualOrderDate.IsZero() {
 		order.CreatedAt = manualOrderDate
@@ -5439,19 +5491,19 @@ func SyncSinglePharmacyOrderFromVisit(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
-	if err := ensureRMDuplicateDraftOnly(visitID, eklaimLocal.ID); err != nil {
+	if err := ensureRMDuplicateDraftOnly(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan draft RM Duplikat: " + err.Error()})
 		return
 	}
@@ -5478,13 +5530,13 @@ func SyncSinglePharmacyOrderFromVisit(c *gin.Context) {
 		priority = "normal"
 	}
 
-	orderNumber := fmt.Sprintf("RXCMX%s%09d", time.Now().Format("20060102150405"), time.Now().Nanosecond())
+	orderNumber := generateStandardMedicineOrderNumber(database.DB)
 	casemixOrder := models.MedicineOrder{
 		OrderNumber:      orderNumber,
 		SourceVisitID:    src.SourceVisitID,
 		PharmacyVisitID:  nil,
 		IsCasemix:        true,
-		CasemixEklaimID:  &eklaimLocal.ID,
+		CasemixEklaimID:  &eklaimRec.ID,
 		SourceRoomID:     src.SourceRoomID,
 		PharmacyRoomID:   src.PharmacyRoomID,
 		RegistrationID:   src.RegistrationID,
@@ -5519,7 +5571,7 @@ func SyncSinglePharmacyOrderFromVisit(c *gin.Context) {
 		casemixItem := models.MedicineOrderItem{
 			MedicineOrderID: casemixOrder.ID,
 			IsCasemix:       true,
-			CasemixEklaimID: &eklaimLocal.ID,
+			CasemixEklaimID: &eklaimRec.ID,
 			MedicineID:      srcItem.MedicineID,
 			ItemType:        itemType,
 			RacikanGroup:    srcItem.RacikanGroup,
@@ -5577,19 +5629,19 @@ func SyncSingleProcedureOrderFromVisit(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
-	if err := ensureRMDuplicateDraftOnly(visitID, eklaimLocal.ID); err != nil {
+	if err := ensureRMDuplicateDraftOnly(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan draft RM Duplikat: " + err.Error()})
 		return
 	}
@@ -5604,26 +5656,23 @@ func SyncSingleProcedureOrderFromVisit(c *gin.Context) {
 		return
 	}
 
-	if src.OrderType != models.ProcedureOrderTypeLaboratory && src.OrderType != models.ProcedureOrderTypeRadiology {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Hanya order laboratorium/radiologi yang dapat diunduh"})
+	isValidSyncType := src.OrderType == models.ProcedureOrderTypeLaboratory ||
+		src.OrderType == models.ProcedureOrderTypeRadiology ||
+		src.OrderType == models.ProcedureOrderTypeSurgery ||
+		src.OrderType == models.ProcedureOrderTypeConsultation
+	if !isValidSyncType {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tipe order tindakan tidak didukung untuk unduh casemix"})
 		return
 	}
 
-	prefix := "PDCMX"
-	if src.OrderType == models.ProcedureOrderTypeLaboratory {
-		prefix = "LABCMX"
-	} else if src.OrderType == models.ProcedureOrderTypeRadiology {
-		prefix = "RADCMX"
-	}
-
-	orderNumber := fmt.Sprintf("%s%s%09d", prefix, time.Now().Format("20060102150405"), time.Now().Nanosecond())
+	orderNumber := generateStandardProcedureOrderNumber(database.DB, src.OrderType)
 	casemixOrder := models.ProcedureOrder{
 		OrderNumber:     orderNumber,
 		OrderType:       src.OrderType,
 		SourceVisitID:   src.SourceVisitID,
 		TargetVisitID:   nil,
 		IsCasemix:       true,
-		CasemixEklaimID: &eklaimLocal.ID,
+		CasemixEklaimID: &eklaimRec.ID,
 		SourceRoomID:    src.SourceRoomID,
 		TargetRoomID:    src.TargetRoomID,
 		RegistrationID:  src.RegistrationID,
@@ -5667,7 +5716,7 @@ func SyncSingleProcedureOrderFromVisit(c *gin.Context) {
 		casemixItem := models.ProcedureOrderItem{
 			ProcedureOrderID: casemixOrder.ID,
 			IsCasemix:        true,
-			CasemixEklaimID:  &eklaimLocal.ID,
+			CasemixEklaimID:  &eklaimRec.ID,
 			ProcedureID:      srcItem.ProcedureID,
 			Status:           srcItem.Status,
 			PerformedByID:    srcItem.PerformedByID,
@@ -5686,7 +5735,7 @@ func SyncSingleProcedureOrderFromVisit(c *gin.Context) {
 			casemixResult := models.ProcedureOrderResult{
 				ProcedureOrderItemID: casemixItem.ID,
 				IsCasemix:            true,
-				CasemixEklaimID:      &eklaimLocal.ID,
+				CasemixEklaimID:      &eklaimRec.ID,
 				ProcedureParameterID: srcResult.ProcedureParameterID,
 				Value:                srcResult.Value,
 				NumericValue:         srcResult.NumericValue,
@@ -5730,20 +5779,20 @@ func SyncPharmacyFromVisit(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
 	// Ensure draft RM duplicate exists (keeps workflow consistent for casemix users).
-	if err := duplicateRMLogic(visitID, eklaimLocal.ID); err != nil {
+	if err := duplicateRMLogic(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyiapkan RM Duplikat: " + err.Error()})
 		return
 	}
@@ -5763,7 +5812,7 @@ func SyncPharmacyFromVisit(c *gin.Context) {
 	// Replace previous casemix pharmacy orders for this visit + eklaim scope.
 	var existingOrderIDs []uint
 	if err := tx.Model(&models.MedicineOrder{}).
-		Where("source_visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visitID, true, eklaimLocal.ID).
+		Where("source_visit_id = ? AND is_casemix = ? AND casemix_eklaim_id = ?", visitID, true, eklaimRec.ID).
 		Pluck("id", &existingOrderIDs).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat order casemix lama: " + err.Error()})
@@ -5784,9 +5833,8 @@ func SyncPharmacyFromVisit(c *gin.Context) {
 
 	createdOrders := 0
 	createdItems := 0
-	orderStamp := time.Now().Format("20060102150405")
 
-	for idx, src := range sourceOrders {
+	for _, src := range sourceOrders {
 		fulfillmentType := src.FulfillmentType
 		if fulfillmentType != models.FulfillmentTypeInRoom && fulfillmentType != models.FulfillmentTypeTakeHome {
 			fulfillmentType = models.FulfillmentTypeTakeHome
@@ -5802,14 +5850,14 @@ func SyncPharmacyFromVisit(c *gin.Context) {
 			priority = "normal"
 		}
 
-		orderNumber := fmt.Sprintf("RXCMX%s%03d", orderStamp, idx+1)
+		orderNumber := generateStandardMedicineOrderNumber(tx)
 
 		casemixOrder := models.MedicineOrder{
 			OrderNumber:      orderNumber,
 			SourceVisitID:    src.SourceVisitID,
 			PharmacyVisitID:  nil,
 			IsCasemix:        true,
-			CasemixEklaimID:  &eklaimLocal.ID,
+			CasemixEklaimID:  &eklaimRec.ID,
 			SourceRoomID:     src.SourceRoomID,
 			PharmacyRoomID:   src.PharmacyRoomID,
 			RegistrationID:   src.RegistrationID,
@@ -5842,7 +5890,7 @@ func SyncPharmacyFromVisit(c *gin.Context) {
 			casemixItem := models.MedicineOrderItem{
 				MedicineOrderID: casemixOrder.ID,
 				IsCasemix:       true,
-				CasemixEklaimID: &eklaimLocal.ID,
+				CasemixEklaimID: &eklaimRec.ID,
 				MedicineID:      srcItem.MedicineID,
 				ItemType:        itemType,
 				RacikanGroup:    srcItem.RacikanGroup,
@@ -5951,30 +5999,30 @@ func SyncRMFromVisit(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
+	var eklaimRec models.EKlaim
 	if err := database.DB.
 		Preload("RMDuplicate").
-		First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+		First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	visitID := eklaimLocal.VisitID
+	visitID := eklaimRec.VisitID
 	if visitID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "EKlaim local belum terhubung dengan visit"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data E-Klaim belum terhubung dengan visit"})
 		return
 	}
 
-	if err := duplicateRMLogic(visitID, eklaimLocal.ID); err != nil {
+	if err := duplicateRMLogic(visitID, eklaimRec.ID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyalin RM asli ke draft Casemix: " + err.Error()})
 		return
 	}
 
-	if eklaimLocal.RMDuplicate == nil {
+	if eklaimRec.RMDuplicate == nil {
 		c.JSON(http.StatusOK, gin.H{
 			"message":   "RM asli berhasil disalin ke draft Casemix",
 			"visit_id":  visitID,
-			"eklaim_id": eklaimLocal.ID,
+			"eklaim_id": eklaimRec.ID,
 		})
 		return
 	}
@@ -6000,7 +6048,7 @@ func SyncRMFromVisit(c *gin.Context) {
 
 	tx := database.DB.Begin()
 
-	rm := eklaimLocal.RMDuplicate
+	rm := eklaimRec.RMDuplicate
 
 	// Overwrite clinical fields - Anamnesis
 	rm.ChiefComplaint = anm.ChiefComplaint
@@ -6478,7 +6526,7 @@ func SyncRMFromVisit(c *gin.Context) {
 
 	// Sync tarif_rs back to EKlaimLocal
 	if rm.TotalTarif > 0 {
-		database.DB.Model(&eklaimLocal).Update("tarif_rs", rm.TotalTarif)
+		database.DB.Model(&eklaimRec).Update("tarif_rs", rm.TotalTarif)
 	}
 
 	// Reload
@@ -6514,9 +6562,9 @@ func GetEKlaimDefaults(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": defaults})
 }
 
-// GetEKlaimLocalLogs returns logs for an E-Klaim local record.
+// GetEKlaimLogs returns logs for an E-Klaim local record.
 // GET /eklaim-local/:id/logs?page=1&per_page=20
-func GetEKlaimLocalLogs(c *gin.Context) {
+func GetEKlaimLogs(c *gin.Context) {
 	eklaimID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
@@ -6528,17 +6576,17 @@ func GetEKlaimLocalLogs(c *gin.Context) {
 	offset := (page - 1) * perPage
 
 	var total int64
-	if err := database.DB.Model(&models.EKlaimLocalLog{}).Where("e_klaim_local_id = ?", eklaimID).Count(&total).Error; err != nil {
+	if err := database.DB.Model(&models.EKlaimLog{}).Where("e_klaim_local_id = ?", eklaimID).Count(&total).Error; err != nil {
 		log.Printf("[WARN] Count eklaim_local_logs failed: %v", err)
 	}
 
-	var logs []models.EKlaimLocalLog
+	var logs []models.EKlaimLog
 	if err := database.DB.Where("e_klaim_local_id = ?", eklaimID).
 		Preload("User").
 		Order("created_at DESC").
 		Offset(offset).Limit(perPage).
 		Find(&logs).Error; err != nil {
-		log.Printf("[ERROR] GetEKlaimLocalLogs query failed for id=%d: %v", eklaimID, err)
+		log.Printf("[ERROR] GetEKlaimLogs query failed for id=%d: %v", eklaimID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil logs: " + err.Error()})
 		return
 	}
@@ -6553,15 +6601,15 @@ func GetEKlaimLocalLogs(c *gin.Context) {
 	})
 }
 
-// GetAllEKlaimLocalLogs returns ALL logs across all eklaim_local records (global log view).
+// GetAllEKlaimLogs returns ALL logs across all eklaim_local records (global log view).
 // GET /eklaim-local/logs?page=1&per_page=20&method=new_claim&status=success&search=xxx
-func GetAllEKlaimLocalLogs(c *gin.Context) {
+func GetAllEKlaimLogs(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	perPage, _ := strconv.Atoi(c.DefaultQuery("per_page", "20"))
 	offset := (page - 1) * perPage
 
-	query := database.DB.Model(&models.EKlaimLocalLog{})
-	countQuery := database.DB.Model(&models.EKlaimLocalLog{})
+	query := database.DB.Model(&models.EKlaimLog{})
+	countQuery := database.DB.Model(&models.EKlaimLog{})
 
 	// Filter by method
 	if method := c.Query("method"); method != "" {
@@ -6580,7 +6628,7 @@ func GetAllEKlaimLocalLogs(c *gin.Context) {
 
 	// Search by SEP number or patient name via eklaim_local
 	if search := c.Query("search"); search != "" {
-		subQuery := database.DB.Model(&models.EKlaimLocal{}).Select("id").
+		subQuery := database.DB.Model(&models.EKlaim{}).Select("id").
 			Where("no_sep ILIKE ? OR nama_pasien ILIKE ?", "%"+search+"%", "%"+search+"%")
 		query = query.Where("e_klaim_local_id IN (?)", subQuery)
 		countQuery = countQuery.Where("e_klaim_local_id IN (?)", subQuery)
@@ -6589,7 +6637,7 @@ func GetAllEKlaimLocalLogs(c *gin.Context) {
 	var total int64
 	countQuery.Count(&total)
 
-	var logs []models.EKlaimLocalLog
+	var logs []models.EKlaimLog
 	if err := query.
 		Preload("User").
 		Order("created_at DESC").
@@ -6601,7 +6649,7 @@ func GetAllEKlaimLocalLogs(c *gin.Context) {
 
 	// Enrich logs with eklaim_local info (no_sep, nama_pasien)
 	type LogWithClaim struct {
-		models.EKlaimLocalLog
+		models.EKlaimLog
 		NoSEP      string `json:"no_sep"`
 		NamaPasien string `json:"nama_pasien"`
 	}
@@ -6610,16 +6658,16 @@ func GetAllEKlaimLocalLogs(c *gin.Context) {
 	// Collect unique eklaim_local_ids
 	idSet := make(map[uint]bool)
 	for _, l := range logs {
-		idSet[l.EKlaimLocalID] = true
+		idSet[l.EKlaimID] = true
 	}
 	ids := make([]uint, 0, len(idSet))
 	for id := range idSet {
 		ids = append(ids, id)
 	}
 
-	claimMap := make(map[uint]models.EKlaimLocal)
+	claimMap := make(map[uint]models.EKlaim)
 	if len(ids) > 0 {
-		var claims []models.EKlaimLocal
+		var claims []models.EKlaim
 		database.DB.Where("id IN ?", ids).Find(&claims)
 		for _, cl := range claims {
 			claimMap[cl.ID] = cl
@@ -6627,8 +6675,8 @@ func GetAllEKlaimLocalLogs(c *gin.Context) {
 	}
 
 	for _, l := range logs {
-		entry := LogWithClaim{EKlaimLocalLog: l}
-		if cl, ok := claimMap[l.EKlaimLocalID]; ok {
+		entry := LogWithClaim{EKlaimLog: l}
+		if cl, ok := claimMap[l.EKlaimID]; ok {
 			entry.NoSEP = cl.NoSEP
 			entry.NamaPasien = cl.NamaPasien
 		}
@@ -7116,20 +7164,58 @@ func mapRMDuplicateBillingToTarif(billing *models.EKlaimRMBilling) *eKlaimTarifB
 				t.ProsedurNonBedah += item.Subtotal
 			}
 
+		case "laboratory":
+			t.Laboratorium += item.Subtotal
+
+		case "radiology":
+			t.Radiologi += item.Subtotal
+
+		case "surgery":
+			t.ProsedurBedah += item.Subtotal
+
+		case "consultation":
+			t.Konsultasi += item.Subtotal
+
 		case "medicine":
-			// All medicines go to Obat (could differentiate kronis/kemoterapi if needed)
 			t.Obat += item.Subtotal
 
-		case "administration":
-			// Administration fee → Penunjang
+		case "obat_kronis":
+			t.ObatKronis += item.Subtotal
+
+		case "obat_kemoterapi":
+			t.ObatKemoterapi += item.Subtotal
+
+		case "alkes":
+			t.Alkes += item.Subtotal
+
+		case "bmhp":
+			t.BMHP += item.Subtotal
+
+		case "keperawatan":
+			t.Keperawatan += item.Subtotal
+
+		case "tenaga_ahli":
+			t.TenagaAhli += item.Subtotal
+
+		case "rehabilitasi":
+			t.Rehabilitasi += item.Subtotal
+
+		case "pelayanan_darah":
+			t.PelayananDarah += item.Subtotal
+
+		case "sewa_alat":
+			t.SewaAlat += item.Subtotal
+
+		case "rawat_intensif":
+			t.RawatIntensif += item.Subtotal
+
+		case "registration", "administration":
 			t.Penunjang += item.Subtotal
 
-		case "accommodation":
-			// Accommodation + Makan → Kamar
+		case "room", "accommodation":
 			t.Kamar += item.Subtotal
 
 		default:
-			// Unknown item types → Penunjang
 			t.Penunjang += item.Subtotal
 		}
 	}
@@ -7182,13 +7268,13 @@ func SendIDRGDiagnosaSet(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanDoIDRGCoding() {
+	if !eklaimRec.CanDoIDRGCoding() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan iDRG coding saat ini"})
 		return
 	}
@@ -7204,11 +7290,11 @@ func SendIDRGDiagnosaSet(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGDiagnosaSet(eklaimLocal.NoSEP, req.Diagnosa)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGDiagnosaSet(eklaimRec.NoSEP, req.Diagnosa)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "idrg_diagnosa_set",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7229,30 +7315,30 @@ func SendIDRGDiagnosaSet(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "idrg_diagnosa_set gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.IDRGDiagnosa = req.Diagnosa
-	eklaimLocal.IDRGDiagnosaResponse = string(respJSON)
-	eklaimLocal.Status = "idrg_coded"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.IDRGDiagnosa = req.Diagnosa
+	eklaimRec.IDRGDiagnosaResponse = string(respJSON)
+	eklaimRec.Status = "idrg_coded"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "idrg_diagnosa_set berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7295,13 +7381,13 @@ func GetIDRGDiagnosa(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.SetClaimDataSuccess {
+	if !eklaimRec.SetClaimDataSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Harus set_claim_data terlebih dahulu"})
 		return
 	}
@@ -7312,14 +7398,14 @@ func GetIDRGDiagnosa(c *gin.Context) {
 		return
 	}
 
-	resp, _, respJSON, _, apiErr := client.IDRGDiagnosaGet(eklaimLocal.NoSEP)
+	resp, _, respJSON, _, apiErr := client.IDRGDiagnosaGet(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "idrg_diagnosa_get gagal: " + apiErr.Error(), "response": resp})
 		return
 	}
 
-	eklaimLocal.IDRGDiagnosaResponse = string(respJSON)
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.IDRGDiagnosaResponse = string(respJSON)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "idrg_diagnosa_get berhasil",
@@ -7348,13 +7434,13 @@ func SendIDRGProcedureSet(c *gin.Context) {
 		req.Procedure = "#"
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanDoIDRGCoding() {
+	if !eklaimRec.CanDoIDRGCoding() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan iDRG coding saat ini"})
 		return
 	}
@@ -7387,11 +7473,11 @@ func SendIDRGProcedureSet(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGProcedureSet(eklaimLocal.NoSEP, req.Procedure)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGProcedureSet(eklaimRec.NoSEP, req.Procedure)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "idrg_procedure_set",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7412,30 +7498,30 @@ func SendIDRGProcedureSet(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "idrg_procedure_set gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.IDRGProcedure = req.Procedure
-	eklaimLocal.IDRGProcedureResponse = string(respJSON)
-	eklaimLocal.Status = "idrg_coded"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.IDRGProcedure = req.Procedure
+	eklaimRec.IDRGProcedureResponse = string(respJSON)
+	eklaimRec.Status = "idrg_coded"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "idrg_procedure_set berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7560,13 +7646,13 @@ func GetIDRGProcedure(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.SetClaimDataSuccess {
+	if !eklaimRec.SetClaimDataSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Harus set_claim_data terlebih dahulu"})
 		return
 	}
@@ -7577,14 +7663,14 @@ func GetIDRGProcedure(c *gin.Context) {
 		return
 	}
 
-	resp, _, respJSON, _, apiErr := client.IDRGProcedureGet(eklaimLocal.NoSEP)
+	resp, _, respJSON, _, apiErr := client.IDRGProcedureGet(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "idrg_procedure_get gagal: " + apiErr.Error(), "response": resp})
 		return
 	}
 
-	eklaimLocal.IDRGProcedureResponse = string(respJSON)
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.IDRGProcedureResponse = string(respJSON)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "idrg_procedure_get berhasil",
@@ -7601,13 +7687,13 @@ func SendGrouperIDRG(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanGroupIDRG() {
+	if !eklaimRec.CanGroupIDRG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan iDRG grouping saat ini"})
 		return
 	}
@@ -7618,11 +7704,11 @@ func SendGrouperIDRG(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperIDRG(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperIDRG(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "grouper_idrg",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7641,45 +7727,45 @@ func SendGrouperIDRG(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.IDRGGrouperSentAt = &now
-	eklaimLocal.IDRGGrouperResponse = string(respJSON)
+	eklaimRec.IDRGGrouperSentAt = &now
+	eklaimRec.IDRGGrouperResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.IDRGGrouperSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.IDRGGrouperSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "grouper_idrg gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.IDRGGrouperSuccess = true
-	eklaimLocal.Status = "idrg_grouped"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
+	eklaimRec.IDRGGrouperSuccess = true
+	eklaimRec.Status = "idrg_grouped"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
 
 	if resp != nil && resp.ResponseIDRG != nil {
 		var result eklaimSvc.IDRGGrouperResult
 		if json.Unmarshal(resp.ResponseIDRG, &result) == nil {
-			eklaimLocal.IDRGCode = result.DRGCode
-			eklaimLocal.IDRGDescription = result.DRGDescription
-			eklaimLocal.IDRGCostWeight = result.TotalCostWeight
-			eklaimLocal.IDRGStatusCd = result.StatusCd
+			eklaimRec.IDRGCode = result.DRGCode
+			eklaimRec.IDRGDescription = result.DRGDescription
+			eklaimRec.IDRGCostWeight = result.TotalCostWeight
+			eklaimRec.IDRGStatusCd = result.StatusCd
 		}
 	}
 
-	database.DB.Save(&eklaimLocal)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "grouper_idrg berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7692,13 +7778,13 @@ func SendFinalIDRG(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanFinalIDRG() {
+	if !eklaimRec.CanFinalIDRG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat memfinalisasi iDRG saat ini"})
 		return
 	}
@@ -7709,11 +7795,11 @@ func SendFinalIDRG(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalIDRG(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalIDRG(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "idrg_grouper_final",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7732,33 +7818,33 @@ func SendFinalIDRG(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.IDRGFinalSentAt = &now
+	eklaimRec.IDRGFinalSentAt = &now
 
 	if apiErr != nil {
-		eklaimLocal.IDRGFinalSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.IDRGFinalSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "idrg_grouper_final gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.IDRGFinalSuccess = true
-	eklaimLocal.Status = "idrg_final"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.IDRGFinalSuccess = true
+	eklaimRec.Status = "idrg_final"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "idrg_grouper_final berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7771,13 +7857,13 @@ func SendReeditIDRG(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanReeditIDRG() {
+	if !eklaimRec.CanReeditIDRG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat reedit iDRG saat ini"})
 		return
 	}
@@ -7788,11 +7874,11 @@ func SendReeditIDRG(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditIDRG(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditIDRG(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "idrg_grouper_reedit",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7813,29 +7899,29 @@ func SendReeditIDRG(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "idrg_grouper_reedit gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.ResetIDRGState()
-	eklaimLocal.Status = "set_claim_data"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.ResetIDRGState()
+	eklaimRec.Status = "set_claim_data"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "idrg_grouper_reedit berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7848,13 +7934,13 @@ func SendIDRGToINACBGImport(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.IDRGFinalSuccess || eklaimLocal.INACBGFinalSuccess {
+	if !eklaimRec.IDRGFinalSuccess || eklaimRec.INACBGFinalSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "iDRG harus sudah final dan INACBG belum final"})
 		return
 	}
@@ -7865,11 +7951,11 @@ func SendIDRGToINACBGImport(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGToINACBGImport(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.IDRGToINACBGImport(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "idrg_to_inacbg_import",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7890,39 +7976,39 @@ func SendIDRGToINACBGImport(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "idrg_to_inacbg_import gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGImportResponse = string(respJSON)
-	eklaimLocal.Status = "inacbg_imported"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
+	eklaimRec.INACBGImportResponse = string(respJSON)
+	eklaimRec.Status = "inacbg_imported"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
 
 	// Parse import response to get diagnosa/procedure strings
 	if resp != nil && resp.Data != nil {
 		var importResp eklaimSvc.ImportINACBGResponse
 		if json.Unmarshal(resp.Data, &importResp) == nil {
-			eklaimLocal.INACBGDiagnosa = importResp.Diagnosa.String
-			eklaimLocal.INACBGProcedure = importResp.Procedure.String
+			eklaimRec.INACBGDiagnosa = importResp.Diagnosa.String
+			eklaimRec.INACBGProcedure = importResp.Procedure.String
 		}
 	}
 
-	database.DB.Save(&eklaimLocal)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "idrg_to_inacbg_import berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -7944,13 +8030,13 @@ func SendINACBGDiagnosaSet(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanDoINACBGCoding() {
+	if !eklaimRec.CanDoINACBGCoding() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan INACBG coding saat ini"})
 		return
 	}
@@ -7961,11 +8047,11 @@ func SendINACBGDiagnosaSet(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.INACBGDiagnosaSet(eklaimLocal.NoSEP, req.Diagnosa)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.INACBGDiagnosaSet(eklaimRec.NoSEP, req.Diagnosa)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "inacbg_diagnosa_set",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -7986,44 +8072,44 @@ func SendINACBGDiagnosaSet(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "inacbg_diagnosa_set gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGDiagnosa = req.Diagnosa
-	eklaimLocal.INACBGDiagnosaResponse = string(respJSON)
+	eklaimRec.INACBGDiagnosa = req.Diagnosa
+	eklaimRec.INACBGDiagnosaResponse = string(respJSON)
 	// Diagnosis/procedure changes invalidate previous grouping and special CMG options.
-	eklaimLocal.INACBGGrouperStage1SentAt = nil
-	eklaimLocal.INACBGGrouperStage1Response = ""
-	eklaimLocal.INACBGGrouperStage1Success = false
-	eklaimLocal.SpecialCMGOptions = ""
-	eklaimLocal.SelectedSpecialCMG = ""
-	eklaimLocal.INACBGGrouperStage2SentAt = nil
-	eklaimLocal.INACBGGrouperStage2Response = ""
-	eklaimLocal.INACBGGrouperStage2Success = false
-	eklaimLocal.INACBGCBGCode = ""
-	eklaimLocal.INACBGCBGDescription = ""
-	eklaimLocal.INACBGBaseTariff = ""
-	eklaimLocal.INACBGTariff = ""
-	eklaimLocal.INACBGStatusCd = ""
-	eklaimLocal.Status = "inacbg_coded"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.INACBGGrouperStage1SentAt = nil
+	eklaimRec.INACBGGrouperStage1Response = ""
+	eklaimRec.INACBGGrouperStage1Success = false
+	eklaimRec.SpecialCMGOptions = ""
+	eklaimRec.SelectedSpecialCMG = ""
+	eklaimRec.INACBGGrouperStage2SentAt = nil
+	eklaimRec.INACBGGrouperStage2Response = ""
+	eklaimRec.INACBGGrouperStage2Success = false
+	eklaimRec.INACBGCBGCode = ""
+	eklaimRec.INACBGCBGDescription = ""
+	eklaimRec.INACBGBaseTariff = ""
+	eklaimRec.INACBGTariff = ""
+	eklaimRec.INACBGStatusCd = ""
+	eklaimRec.Status = "inacbg_coded"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "inacbg_diagnosa_set berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8036,13 +8122,13 @@ func GetINACBGDiagnosa(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.IDRGFinalSuccess {
+	if !eklaimRec.IDRGFinalSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "iDRG harus sudah final terlebih dahulu"})
 		return
 	}
@@ -8053,14 +8139,14 @@ func GetINACBGDiagnosa(c *gin.Context) {
 		return
 	}
 
-	resp, _, respJSON, _, apiErr := client.INACBGDiagnosaGet(eklaimLocal.NoSEP)
+	resp, _, respJSON, _, apiErr := client.INACBGDiagnosaGet(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "inacbg_diagnosa_get gagal: " + apiErr.Error(), "response": resp})
 		return
 	}
 
-	eklaimLocal.INACBGDiagnosaResponse = string(respJSON)
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.INACBGDiagnosaResponse = string(respJSON)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "inacbg_diagnosa_get berhasil",
@@ -8089,13 +8175,13 @@ func SendINACBGProcedureSet(c *gin.Context) {
 		req.Procedure = "#"
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanDoINACBGCoding() {
+	if !eklaimRec.CanDoINACBGCoding() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan INACBG coding saat ini"})
 		return
 	}
@@ -8106,11 +8192,11 @@ func SendINACBGProcedureSet(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.INACBGProcedureSet(eklaimLocal.NoSEP, req.Procedure)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.INACBGProcedureSet(eklaimRec.NoSEP, req.Procedure)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "inacbg_procedure_set",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8131,44 +8217,44 @@ func SendINACBGProcedureSet(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "inacbg_procedure_set gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGProcedure = req.Procedure
-	eklaimLocal.INACBGProcedureResponse = string(respJSON)
+	eklaimRec.INACBGProcedure = req.Procedure
+	eklaimRec.INACBGProcedureResponse = string(respJSON)
 	// Diagnosis/procedure changes invalidate previous grouping and special CMG options.
-	eklaimLocal.INACBGGrouperStage1SentAt = nil
-	eklaimLocal.INACBGGrouperStage1Response = ""
-	eklaimLocal.INACBGGrouperStage1Success = false
-	eklaimLocal.SpecialCMGOptions = ""
-	eklaimLocal.SelectedSpecialCMG = ""
-	eklaimLocal.INACBGGrouperStage2SentAt = nil
-	eklaimLocal.INACBGGrouperStage2Response = ""
-	eklaimLocal.INACBGGrouperStage2Success = false
-	eklaimLocal.INACBGCBGCode = ""
-	eklaimLocal.INACBGCBGDescription = ""
-	eklaimLocal.INACBGBaseTariff = ""
-	eklaimLocal.INACBGTariff = ""
-	eklaimLocal.INACBGStatusCd = ""
-	eklaimLocal.Status = "inacbg_coded"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.INACBGGrouperStage1SentAt = nil
+	eklaimRec.INACBGGrouperStage1Response = ""
+	eklaimRec.INACBGGrouperStage1Success = false
+	eklaimRec.SpecialCMGOptions = ""
+	eklaimRec.SelectedSpecialCMG = ""
+	eklaimRec.INACBGGrouperStage2SentAt = nil
+	eklaimRec.INACBGGrouperStage2Response = ""
+	eklaimRec.INACBGGrouperStage2Success = false
+	eklaimRec.INACBGCBGCode = ""
+	eklaimRec.INACBGCBGDescription = ""
+	eklaimRec.INACBGBaseTariff = ""
+	eklaimRec.INACBGTariff = ""
+	eklaimRec.INACBGStatusCd = ""
+	eklaimRec.Status = "inacbg_coded"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "inacbg_procedure_set berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8181,13 +8267,13 @@ func GetINACBGProcedure(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.IDRGFinalSuccess {
+	if !eklaimRec.IDRGFinalSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "iDRG harus sudah final terlebih dahulu"})
 		return
 	}
@@ -8198,14 +8284,14 @@ func GetINACBGProcedure(c *gin.Context) {
 		return
 	}
 
-	resp, _, respJSON, _, apiErr := client.INACBGProcedureGet(eklaimLocal.NoSEP)
+	resp, _, respJSON, _, apiErr := client.INACBGProcedureGet(eklaimRec.NoSEP)
 	if apiErr != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "inacbg_procedure_get gagal: " + apiErr.Error(), "response": resp})
 		return
 	}
 
-	eklaimLocal.INACBGProcedureResponse = string(respJSON)
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.INACBGProcedureResponse = string(respJSON)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "inacbg_procedure_get berhasil",
@@ -8222,13 +8308,13 @@ func SendGrouperINACBGStage1(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanGroupINACBG() {
+	if !eklaimRec.CanGroupINACBG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat melakukan INACBG grouping saat ini"})
 		return
 	}
@@ -8239,11 +8325,11 @@ func SendGrouperINACBGStage1(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperINACBGStage1(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperINACBGStage1(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "grouper_inacbg_stage1",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8262,52 +8348,52 @@ func SendGrouperINACBGStage1(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.INACBGGrouperStage1SentAt = &now
-	eklaimLocal.INACBGGrouperStage1Response = string(respJSON)
+	eklaimRec.INACBGGrouperStage1SentAt = &now
+	eklaimRec.INACBGGrouperStage1Response = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.INACBGGrouperStage1Success = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.INACBGGrouperStage1Success = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "grouper_inacbg_stage1 gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGGrouperStage1Success = true
-	eklaimLocal.Status = "inacbg_grouped"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
+	eklaimRec.INACBGGrouperStage1Success = true
+	eklaimRec.Status = "inacbg_grouped"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
 
 	// Store special_cmg_option as raw JSON string
 	if resp != nil && resp.SpecialCMGOption != nil {
-		eklaimLocal.SpecialCMGOptions = string(resp.SpecialCMGOption)
+		eklaimRec.SpecialCMGOptions = string(resp.SpecialCMGOption)
 	}
 
 	// Parse INACBG grouper result
 	if resp != nil && resp.ResponseINACBG != nil {
 		var result eklaimSvc.INACBGGrouperResult
 		if json.Unmarshal(resp.ResponseINACBG, &result) == nil {
-			eklaimLocal.INACBGCBGCode = result.CBG.Code
-			eklaimLocal.INACBGCBGDescription = result.CBG.Description
-			eklaimLocal.INACBGBaseTariff = result.BaseTariff
-			eklaimLocal.INACBGTariff = result.Tariff
-			eklaimLocal.INACBGStatusCd = result.StatusCd
+			eklaimRec.INACBGCBGCode = result.CBG.Code
+			eklaimRec.INACBGCBGDescription = result.CBG.Description
+			eklaimRec.INACBGBaseTariff = result.BaseTariff
+			eklaimRec.INACBGTariff = result.Tariff
+			eklaimRec.INACBGStatusCd = result.StatusCd
 		}
 	}
 
-	database.DB.Save(&eklaimLocal)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "grouper_inacbg_stage1 berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8329,13 +8415,13 @@ func SendGrouperINACBGStage2(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.INACBGGrouperStage1Success || eklaimLocal.INACBGFinalSuccess {
+	if !eklaimRec.INACBGGrouperStage1Success || eklaimRec.INACBGFinalSuccess {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "INACBG stage 1 harus sudah berhasil dan belum di-final"})
 		return
 	}
@@ -8346,11 +8432,11 @@ func SendGrouperINACBGStage2(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperINACBGStage2(eklaimLocal.NoSEP, req.SpecialCMG)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.GrouperINACBGStage2(eklaimRec.NoSEP, req.SpecialCMG)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "grouper_inacbg_stage2",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8369,53 +8455,53 @@ func SendGrouperINACBGStage2(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.INACBGGrouperStage2SentAt = &now
-	eklaimLocal.INACBGGrouperStage2Response = string(respJSON)
+	eklaimRec.INACBGGrouperStage2SentAt = &now
+	eklaimRec.INACBGGrouperStage2Response = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.INACBGGrouperStage2Success = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.INACBGGrouperStage2Success = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "grouper_inacbg_stage2 gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGGrouperStage2Success = true
-	eklaimLocal.SelectedSpecialCMG = req.SpecialCMG
-	eklaimLocal.Status = "inacbg_grouped"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
+	eklaimRec.INACBGGrouperStage2Success = true
+	eklaimRec.SelectedSpecialCMG = req.SpecialCMG
+	eklaimRec.Status = "inacbg_grouped"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
 
 	// Store special_cmg_option from stage 2 as well
 	if resp != nil && resp.SpecialCMGOption != nil {
-		eklaimLocal.SpecialCMGOptions = string(resp.SpecialCMGOption)
+		eklaimRec.SpecialCMGOptions = string(resp.SpecialCMGOption)
 	}
 
 	// Parse INACBG grouper result
 	if resp != nil && resp.ResponseINACBG != nil {
 		var result eklaimSvc.INACBGGrouperResult
 		if json.Unmarshal(resp.ResponseINACBG, &result) == nil {
-			eklaimLocal.INACBGCBGCode = result.CBG.Code
-			eklaimLocal.INACBGCBGDescription = result.CBG.Description
-			eklaimLocal.INACBGBaseTariff = result.BaseTariff
-			eklaimLocal.INACBGTariff = result.Tariff
-			eklaimLocal.INACBGStatusCd = result.StatusCd
+			eklaimRec.INACBGCBGCode = result.CBG.Code
+			eklaimRec.INACBGCBGDescription = result.CBG.Description
+			eklaimRec.INACBGBaseTariff = result.BaseTariff
+			eklaimRec.INACBGTariff = result.Tariff
+			eklaimRec.INACBGStatusCd = result.StatusCd
 		}
 	}
 
-	database.DB.Save(&eklaimLocal)
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "grouper_inacbg_stage2 berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8428,13 +8514,13 @@ func SendFinalINACBG(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanFinalINACBG() {
+	if !eklaimRec.CanFinalINACBG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat memfinalisasi INACBG saat ini"})
 		return
 	}
@@ -8445,11 +8531,11 @@ func SendFinalINACBG(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalINACBG(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.FinalINACBG(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "inacbg_grouper_final",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8468,33 +8554,33 @@ func SendFinalINACBG(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.INACBGFinalSentAt = &now
+	eklaimRec.INACBGFinalSentAt = &now
 
 	if apiErr != nil {
-		eklaimLocal.INACBGFinalSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.INACBGFinalSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "inacbg_grouper_final gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.INACBGFinalSuccess = true
-	eklaimLocal.Status = "inacbg_final"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.INACBGFinalSuccess = true
+	eklaimRec.Status = "inacbg_final"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "inacbg_grouper_final berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8507,13 +8593,13 @@ func SendReeditINACBG(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanReeditINACBG() {
+	if !eklaimRec.CanReeditINACBG() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat reedit INACBG saat ini"})
 		return
 	}
@@ -8524,11 +8610,11 @@ func SendReeditINACBG(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditINACBG(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditINACBG(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "inacbg_grouper_reedit",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8549,29 +8635,29 @@ func SendReeditINACBG(c *gin.Context) {
 	now := time.Now()
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "inacbg_grouper_reedit gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.ResetINACBGState()
-	eklaimLocal.Status = "idrg_final"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.ResetINACBGState()
+	eklaimRec.Status = "idrg_final"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "inacbg_grouper_reedit berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -8584,13 +8670,13 @@ func SendClaimSend(c *gin.Context) {
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanClaimSend() {
+	if !eklaimRec.CanClaimSend() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengirim klaim saat ini"})
 		return
 	}
@@ -8601,11 +8687,11 @@ func SendClaimSend(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.SendClaimIndividual(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.SendClaimIndividual(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "send_claim_individual",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8624,54 +8710,54 @@ func SendClaimSend(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.ClaimSendSentAt = &now
-	eklaimLocal.ClaimSendResponse = string(respJSON)
+	eklaimRec.ClaimSendSentAt = &now
+	eklaimRec.ClaimSendResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.ClaimSendSuccess = false
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.ClaimSendSuccess = false
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "send_claim_individual gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.ClaimSendSuccess = true
-	eklaimLocal.Status = "claim_sent"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.ClaimSendSuccess = true
+	eklaimRec.Status = "claim_sent"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "send_claim_individual berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
 // SendClaimReeditLocal re-opens a finalized claim for editing via simple reedit.
 // POST /eklaim-local/:id/reedit-claim
 // This is the simple reedit (no diagnosa/procedure/reason required), distinct from SendReeditClaim.
-func SendClaimReeditLocal(c *gin.Context) {
+func SendClaimReedit(c *gin.Context) {
 	eklaimID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
 		return
 	}
 
-	var eklaimLocal models.EKlaimLocal
-	if err := database.DB.First(&eklaimLocal, eklaimID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+	var eklaimRec models.EKlaim
+	if err := database.DB.First(&eklaimRec, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data E-Klaim tidak ditemukan"})
 		return
 	}
 
-	if !eklaimLocal.CanReeditClaim() {
+	if !eklaimRec.CanReeditClaim() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat reedit klaim saat ini"})
 		return
 	}
@@ -8682,11 +8768,11 @@ func SendClaimReeditLocal(c *gin.Context) {
 		return
 	}
 
-	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditClaimSimple(eklaimLocal.NoSEP)
+	resp, reqJSON, respJSON, elapsed, apiErr := client.ReeditClaimSimple(eklaimRec.NoSEP)
 
 	userID := getUserIDValue(c)
-	logEntry := models.EKlaimLocalLog{
-		EKlaimLocalID: eklaimLocal.ID,
+	logEntry := models.EKlaimLog{
+		EKlaimID: eklaimRec.ID,
 		Method:        "reedit_claim_simple",
 		RequestBody:   string(reqJSON),
 		ResponseBody:  string(respJSON),
@@ -8705,33 +8791,33 @@ func SendClaimReeditLocal(c *gin.Context) {
 	database.DB.Create(&logEntry)
 
 	now := time.Now()
-	eklaimLocal.ClaimReeditSentAt = &now
-	eklaimLocal.ClaimReeditResponse = string(respJSON)
+	eklaimRec.ClaimReeditSentAt = &now
+	eklaimRec.ClaimReeditResponse = string(respJSON)
 
 	if apiErr != nil {
-		eklaimLocal.LastError = apiErr.Error()
-		eklaimLocal.LastErrorAt = &now
-		database.DB.Save(&eklaimLocal)
+		eklaimRec.LastError = apiErr.Error()
+		eklaimRec.LastErrorAt = &now
+		database.DB.Save(&eklaimRec)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"error":        "reedit_claim gagal: " + apiErr.Error(),
-			"eklaim_local": eklaimLocal,
+			"eklaim": eklaimRec,
 			"response":     resp,
-			"buttons":      eklaimLocal.GetButtonVisibility(),
+			"buttons":      eklaimRec.GetButtonVisibility(),
 		})
 		return
 	}
 
-	eklaimLocal.ResetClaimFinalState()
-	eklaimLocal.Status = "inacbg_final"
-	eklaimLocal.LastError = ""
-	eklaimLocal.LastErrorAt = nil
-	database.DB.Save(&eklaimLocal)
+	eklaimRec.ResetClaimFinalState()
+	eklaimRec.Status = "inacbg_final"
+	eklaimRec.LastError = ""
+	eklaimRec.LastErrorAt = nil
+	database.DB.Save(&eklaimRec)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":      "reedit_claim berhasil",
-		"eklaim_local": eklaimLocal,
+		"eklaim": eklaimRec,
 		"response":     resp,
-		"buttons":      eklaimLocal.GetButtonVisibility(),
+		"buttons":      eklaimRec.GetButtonVisibility(),
 	})
 }
 
@@ -9078,7 +9164,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		Count  int64  `json:"count"`
 	}
 	var statusCounts []StatusCount
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select("status, COUNT(*) as count").
 		Group("status").Order("count DESC").
 		Find(&statusCounts)
@@ -9089,7 +9175,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		Count      int64  `json:"count"`
 	}
 	var jenisRawatCounts []JenisRawatCount
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select("jenis_rawat, COUNT(*) as count").
 		Where("jenis_rawat != ''").
 		Group("jenis_rawat").Order("count DESC").
@@ -9101,7 +9187,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		Count      int64  `json:"count"`
 	}
 	var kelasRawatCounts []KelasRawatCount
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select("kelas_rawat, COUNT(*) as count").
 		Where("kelas_rawat != ''").
 		Group("kelas_rawat").Order("count DESC").
@@ -9116,7 +9202,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		ClaimCount        int64   `json:"claim_count"`
 	}
 	var financial FinancialSummary
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select(`COUNT(*) as claim_count,
 			COALESCE(SUM(CASE WHEN inacbg_tariff != '' THEN CAST(inacbg_tariff AS NUMERIC) ELSE 0 END),0) as total_inacbg_tariff,
 			COALESCE(SUM(tarif_rs),0) as total_tarif_rs,
@@ -9125,8 +9211,8 @@ func GetEKlaimDashboard(c *gin.Context) {
 		Scan(&financial)
 
 	// 5. Recent claims (last 10)
-	var recentClaims []models.EKlaimLocal
-	db.Model(&models.EKlaimLocal{}).
+	var recentClaims []models.EKlaim
+	db.Model(&models.EKlaim{}).
 		Order("created_at DESC").Limit(10).
 		Find(&recentClaims)
 
@@ -9170,7 +9256,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		TotalTariff    float64 `json:"total_tariff"`
 	}
 	var topCBGs []TopCBG
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select("inacbg_cbg_code as cbg_code, inacbg_cbg_description as cbg_description, COUNT(*) as count, SUM(CASE WHEN inacbg_tariff != '' THEN CAST(inacbg_tariff AS NUMERIC) ELSE 0 END) as total_tariff").
 		Where("inacbg_cbg_code != ''").
 		Group("inacbg_cbg_code, inacbg_cbg_description").
@@ -9185,7 +9271,7 @@ func GetEKlaimDashboard(c *gin.Context) {
 		TotalTarifRS float64 `json:"total_tarif_rs"`
 	}
 	var dailyClaims []DailyClaim
-	monthFilter(db.Model(&models.EKlaimLocal{})).
+	monthFilter(db.Model(&models.EKlaim{})).
 		Select("tgl_masuk as date, COUNT(*) as count, COALESCE(SUM(CASE WHEN inacbg_tariff != '' THEN CAST(inacbg_tariff AS NUMERIC) ELSE 0 END),0) as total_inacbg, COALESCE(SUM(tarif_rs),0) as total_tarif_rs").
 		Where("tgl_masuk != ''").
 		Group("tgl_masuk").Order("tgl_masuk ASC").
@@ -9193,11 +9279,11 @@ func GetEKlaimDashboard(c *gin.Context) {
 
 	// 8. Pending actions (global, not month-filtered)
 	var pendingDraft, pendingSetData, pendingGrouper, pendingFinal, pendingSend int64
-	db.Model(&models.EKlaimLocal{}).Where("status = ?", "draft").Count(&pendingDraft)
-	db.Model(&models.EKlaimLocal{}).Where("status = ?", "new_claim").Count(&pendingSetData)
-	db.Model(&models.EKlaimLocal{}).Where("status IN ?", []string{"set_claim_data", "idrg_coded"}).Count(&pendingGrouper)
-	db.Model(&models.EKlaimLocal{}).Where("status IN ?", []string{"idrg_grouped", "inacbg_grouped"}).Count(&pendingFinal)
-	db.Model(&models.EKlaimLocal{}).Where("status = ?", "claim_final").Count(&pendingSend)
+	db.Model(&models.EKlaim{}).Where("status = ?", "draft").Count(&pendingDraft)
+	db.Model(&models.EKlaim{}).Where("status = ?", "new_claim").Count(&pendingSetData)
+	db.Model(&models.EKlaim{}).Where("status IN ?", []string{"set_claim_data", "idrg_coded"}).Count(&pendingGrouper)
+	db.Model(&models.EKlaim{}).Where("status IN ?", []string{"idrg_grouped", "inacbg_grouped"}).Count(&pendingFinal)
+	db.Model(&models.EKlaim{}).Where("status = ?", "claim_final").Count(&pendingSend)
 
 	c.JSON(http.StatusOK, gin.H{
 		"bulan":              bulan,

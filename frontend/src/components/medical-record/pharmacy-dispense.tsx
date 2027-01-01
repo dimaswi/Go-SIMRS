@@ -529,11 +529,6 @@ export function PharmacyDispense({
                       </Label>
                     </div>
                   )}
-                  {rmDuplicateMode && (
-                    <Badge variant="outline" className="h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none">
-                      Mode RM Duplikat
-                    </Badge>
-                  )}
                   <Badge
                     variant={getPharmacyOrderStatusMeta(selectedOrder.status).variant}
                     className={`h-6 px-2 text-[10px] font-semibold uppercase tracking-wider rounded-none ${getPharmacyOrderStatusMeta(selectedOrder.status).className}`}

@@ -45,6 +45,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { formatCleanOrderNumber } from "@/lib/print-utils";
 
 const FOOTER_ACTION_EVENT = "medical-record-footer-action";
 
@@ -103,6 +104,8 @@ export function SurgeryWorkstation({
   const [orderPickerOpen, setOrderPickerOpen] = useState(false);
 
   const canPerform = hasPermission("procedure_orders.perform");
+  const canEditDuplicate = rmDuplicateMode && hasPermission("eklaim.edit");
+  const canPerformOrDuplicate = canPerform || canEditDuplicate;
   const orderApi = apiAdapter || procedureOrdersApi;
 
   useEffect(() => {
@@ -116,7 +119,10 @@ export function SurgeryWorkstation({
       customEvent.detail.handled = true;
 
       if (submitting) return;
-      if (!selectedOrder || selectedOrder.status !== "in_progress" || !canPerform || rmDuplicateMode) {
+      const canSaveOrder = rmDuplicateMode
+        ? Boolean(selectedOrder && selectedOrder.status !== "cancelled" && canPerformOrDuplicate)
+        : Boolean(selectedOrder && selectedOrder.status === "in_progress" && canPerformOrDuplicate);
+      if (!canSaveOrder) {
         toast({
           title: "Info",
           description: "Tidak ada data hasil yang dapat disimpan pada order aktif.",
@@ -124,14 +130,18 @@ export function SurgeryWorkstation({
         return;
       }
 
-      void requestPINVerification(handleSaveAllResults);
+      if (rmDuplicateMode) {
+        void handleSaveAllResults();
+      } else {
+        void requestPINVerification(handleSaveAllResults);
+      }
     };
 
     window.addEventListener(FOOTER_ACTION_EVENT, handleFooterAction as EventListener);
     return () => {
       window.removeEventListener(FOOTER_ACTION_EVENT, handleFooterAction as EventListener);
     };
-  }, [submitting, selectedOrder, canPerform, rmDuplicateMode, requestPINVerification]);
+  }, [submitting, selectedOrder, canPerformOrDuplicate, rmDuplicateMode, requestPINVerification]);
 
   useEffect(() => {
     loadOrders();
@@ -194,10 +204,11 @@ export function SurgeryWorkstation({
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await orderApi.getAll({
-        target_visit_id: visitId,
-        order_type: "surgery",
-      });
+      const res = await orderApi.getAll(
+        rmDuplicateMode
+          ? { source_visit_id: visitId, order_type: "surgery" }
+          : { target_visit_id: visitId, order_type: "surgery" },
+      );
       const data = res.data || [];
       setOrders(data);
 
@@ -324,7 +335,10 @@ export function SurgeryWorkstation({
   const renderInlineInput = (item: ProcedureOrderItem, param: ProcedureParameter) => {
     const itemId = item.id || 0;
     const value = inlineResults[itemId]?.[param.id] || "";
-    const isEditable = selectedOrder?.status === "in_progress" && canPerform;
+    const isEditable =
+      (rmDuplicateMode
+        ? selectedOrder?.status !== "cancelled"
+        : selectedOrder?.status === "in_progress") && canPerformOrDuplicate;
 
     if (!isEditable) {
       return <span className="text-sm">{value || "-"}</span>;
@@ -550,7 +564,7 @@ export function SurgeryWorkstation({
 
   return (
     <div className="space-y-4">
-      {!rmDuplicateMode && orders.length > 1 && (
+      {orders.length > 1 && (
         <div className="border border-border/70 bg-background">
           <div className="p-3">
             <Select
@@ -566,7 +580,7 @@ export function SurgeryWorkstation({
               <SelectContent>
                 {orders.map((order) => (
                   <SelectItem key={order.id} value={order.id.toString()}>
-                    {order.order_number} - {getStatusBadge(order.status)}
+                    {formatCleanOrderNumber(order.order_number)} - {getStatusBadge(order.status)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -686,7 +700,7 @@ export function SurgeryWorkstation({
                   </tr>
                   <tr className="border-b">
                     <td className="py-1.5 text-muted-foreground w-28 align-top">No. Order</td>
-                    <td className="py-1.5 font-medium break-words">{selectedOrder.order_number || "-"}</td>
+                    <td className="py-1.5 font-medium break-words">{formatCleanOrderNumber(selectedOrder.order_number)}</td>
                   </tr>
                   <tr className="border-b">
                     <td className="py-1.5 text-muted-foreground align-top">Jumlah Item</td>

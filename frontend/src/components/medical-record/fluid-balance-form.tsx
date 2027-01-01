@@ -647,9 +647,9 @@ export function FluidBalanceForm({
             <Droplets className="h-4 w-4 opacity-60 shrink-0" />
             <span>
               {readOnly
-                ? "Belum ada catatan balance cairan pada RM duplikat."
+                ? "Belum ada catatan balance cairan."
                 : useExternalData
-                ? "Tidak ada data balance cairan pada RM asli."
+                ? "Tidak ada data balance cairan."
                 : "Belum ada catatan balance cairan — klik Tambah Balance untuk mulai mencatat."}
             </span>
           </div>

@@ -947,7 +947,7 @@ export function NursingCareForm({
             <HeartPulse className="h-4 w-4 opacity-60 shrink-0" />
             <span>
               {readOnly
-                ? "Belum ada catatan asuhan keperawatan pada RM duplikat."
+                ? "Belum ada catatan asuhan keperawatan."
                 : "Belum ada catatan asuhan keperawatan — klik Tambah Asuhan untuk mulai mencatat."}
             </span>
           </div>

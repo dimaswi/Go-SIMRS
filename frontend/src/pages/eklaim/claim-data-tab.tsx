@@ -28,9 +28,9 @@ import {
   kondisiBayiOptions,
   shkLokasiOptions,
   shkAlasanOptions,
-} from '@/lib/api/eklaim-local';
-import { eklaimLocalApi } from '@/lib/api/eklaim-local';
-import type { EKlaimLocal, OriginalRM } from '@/lib/api/eklaim-local';
+} from '@/lib/api/eklaim';
+import { eklaimApi } from '@/lib/api/eklaim';
+import type { EKlaim, OriginalRM } from '@/lib/api/eklaim';
 import {
   Plus,
   Trash2,
@@ -112,7 +112,7 @@ const emptyTarifRS = (): TarifRSValues => ({
   sewa_alat: 0,
 });
 
-function extractTarifFromDetail(d?: EKlaimLocal): TarifRSValues {
+function extractTarifFromDetail(d?: EKlaim): TarifRSValues {
   const rm = d?.rm_duplicate;
   if (!rm) return emptyTarifRS();
   return {
@@ -168,7 +168,7 @@ const emptyDelivery = (): DeliveryEntry => ({
 });
 
 interface ClaimDataTabProps {
-  detail: EKlaimLocal;
+  detail: EKlaim;
   originalRM?: OriginalRM;
   onBuildPayload: (builder: () => Record<string, any>) => void;
   onRefresh?: () => void;
@@ -482,7 +482,7 @@ export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRef
   useEffect(() => {
     const loadDefaults = async () => {
       try {
-        const defaults = await eklaimLocalApi.getDefaults();
+        const defaults = await eklaimApi.getDefaults();
         // Only fill if the field is still empty (detail didn't provide a value)
         if (defaults.coder_nik && !detail.coder_nik) {
           setCoderNik(defaults.coder_nik);
@@ -653,14 +653,14 @@ export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRef
     setSavingTarif(true);
     try {
       try {
-        await eklaimLocalApi.updateTarifRS(detail.id, tarifRS as unknown as Record<string, number>);
+        await eklaimApi.updateTarifRS(detail.id, tarifRS as unknown as Record<string, number>);
       } catch (primaryErr: any) {
         // Fallback ke PUT /:id/rm-duplicate bila server backend belum direstart untuk route baru /:id/tarif-rs
         if (primaryErr?.response?.status === 404 && detail.rm_duplicate) {
           const rm = detail.rm_duplicate as Record<string, any>;
           const {
             id: _id,
-            eklaim_local_id: _eid,
+            eklaim_id: _eid,
             visit_id: _vid,
             total_tarif: _tt,
             duplicated_at: _da,
@@ -683,7 +683,7 @@ export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRef
             pharmacy_orders: _po,
             ...scalarFields
           } = rm;
-          await eklaimLocalApi.updateRMDuplicate(detail.id, {
+          await eklaimApi.updateRMDuplicate(detail.id, {
             ...scalarFields,
             rm_discharge_status: rm.discharge_status || '',
             tarif_prosedur_non_bedah: tarifRS.prosedur_non_bedah,
@@ -1022,7 +1022,7 @@ export default function ClaimDataTab({ detail, originalRM, onBuildPayload, onRef
                       e.stopPropagation();
                       setSyncingTarif(true);
                       try {
-                        await eklaimLocalApi.syncBillingTarif(detail.id);
+                        await eklaimApi.syncBillingTarif(detail.id);
                         setTarifDirty(false);
                         onRefresh?.();
                         toast({ variant: 'success', title: 'Berhasil', description: 'Tarif RS berhasil disinkronisasi dari billing.' });

@@ -30,15 +30,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-  eklaimLocalApi,
-  eklaimLocalStatusLabels,
-  eklaimLocalStatusColors,
-} from '@/lib/api/eklaim-local';
+  eklaimApi,
+  eklaimStatusLabels,
+  eklaimStatusColors,
+} from '@/lib/api/eklaim';
 import type {
-  EKlaimLocal,
-  EKlaimLocalStatus,
+  EKlaim,
+  EKlaimStatus,
   OriginalRM,
-} from '@/lib/api/eklaim-local';
+} from '@/lib/api/eklaim';
 import CetakanTab from './cetakan-tab';
 import ClaimDataTab from './claim-data-tab';
 import IDRGCodingTab from './idrg-coding-tab';
@@ -76,7 +76,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [detail, setDetail] = useState<EKlaimLocal | null>(null);
+  const [detail, setDetail] = useState<EKlaim | null>(null);
   const [originalRM, setOriginalRM] = useState<OriginalRM>({});
   const hasSyncedClaimDataOnLoadRef = useRef(false);
   const mainStickyHeaderRef = useRef<HTMLDivElement | null>(null);
@@ -116,8 +116,8 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
     if (!id) return;
     if (showLoading) setLoading(true);
     try {
-      const response = await eklaimLocalApi.getDetail(Number(id));
-      const d: EKlaimLocal = response.data || response;
+      const response = await eklaimApi.getDetail(Number(id));
+      const d: EKlaim = response.data || response;
       const orm: OriginalRM = response.original_rm || {};
 
       // Merge buttons from response into detail (for workflow action visibility)
@@ -232,7 +232,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
       if (!shouldSyncFromEKlaim) return;
 
       try {
-        await eklaimLocalApi.syncClaimDataFromEKlaim(Number(id));
+        await eklaimApi.syncClaimDataFromEKlaim(Number(id));
         await loadData(false);
       } catch {
         // Silent fail to avoid interrupting page load UX.
@@ -250,36 +250,36 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
       let response: any;
       switch (action) {
         case 'new_claim':
-          response = await eklaimLocalApi.sendNewClaim(Number(id));
+          response = await eklaimApi.sendNewClaim(Number(id));
           break;
         case 'update_patient':
-          response = await eklaimLocalApi.sendUpdatePatient(Number(id), actionData);
+          response = await eklaimApi.sendUpdatePatient(Number(id), actionData);
           setUpdatePatientOpen(false);
           break;
         case 'set_claim_data': {
           const payload = claimPayloadBuilderRef.current ? claimPayloadBuilderRef.current() : {};
-          response = await eklaimLocalApi.sendSetClaimData(Number(id), payload);
+          response = await eklaimApi.sendSetClaimData(Number(id), payload);
           break;
         }
         case 'grouper':
-          response = await eklaimLocalApi.sendGrouper(Number(id));
+          response = await eklaimApi.sendGrouper(Number(id));
           break;
         case 'final':
-          response = await eklaimLocalApi.sendFinal(Number(id));
+          response = await eklaimApi.sendFinal(Number(id));
           break;
         case 'claim_send':
-          response = await eklaimLocalApi.sendClaimSend(Number(id));
+          response = await eklaimApi.sendClaimSend(Number(id));
           break;
         case 'claim_reedit':
-          response = await eklaimLocalApi.sendClaimReedit(Number(id));
+          response = await eklaimApi.sendClaimReedit(Number(id));
           break;
         case 'cancel':
-          response = await eklaimLocalApi.sendCancel(Number(id), actionData?.reason);
+          response = await eklaimApi.sendCancel(Number(id), actionData?.reason);
           setCancelDialogOpen(false);
           setCancelReason('');
           break;
         case 'delete':
-          response = await eklaimLocalApi.deleteClaim(Number(id));
+          response = await eklaimApi.deleteClaim(Number(id));
           setDeleteDialogOpen(false);
           break;
         default:
@@ -290,10 +290,10 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
     } catch (err: any) {
       const errData = err?.response?.data;
       toast({ variant: 'destructive', title: 'Error!', description: errData?.error || `Gagal menjalankan ${action}.` });
-      // If error response includes saved eklaim_local (e.g. form data saved but E-Klaim server failed),
+      // If error response includes saved eklaim (e.g. form data saved but E-Klaim server failed),
       // update detail immediately so form shows the saved values
-      if (errData?.eklaim_local) {
-        setDetail(errData.eklaim_local);
+      if (errData?.eklaim) {
+        setDetail(errData.eklaim);
       }
       refreshData();
     } finally {
@@ -306,7 +306,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
 
     setSubmitting(true);
     try {
-      const res = await eklaimLocalApi.getClaimPrint(Number(id));
+      const res = await eklaimApi.getClaimPrint(Number(id));
       const rawData = res?.response?.data;
       if (!rawData || typeof rawData !== 'string') {
         throw new Error('Data PDF tidak ditemukan dari response claim_print.');
@@ -375,7 +375,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
     );
   }
 
-  const status = detail.status as EKlaimLocalStatus;
+  const status = detail.status as EKlaimStatus;
 
   return (
     <PageShell>
@@ -390,8 +390,8 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
               description={`${detail.nama_pasien} · ${detail.no_sep}`}
               onBack={() => navigate('/eklaim/data-klaim')}
               badges={
-                <Badge className={`rounded-[4px] px-2 py-0.5 text-[10px] font-semibold ${eklaimLocalStatusColors[status] || ''}`}>
-                  {eklaimLocalStatusLabels[status] || status}
+                <Badge className={`rounded-[4px] px-2 py-0.5 text-[10px] font-semibold ${eklaimStatusColors[status] || ''}`}>
+                  {eklaimStatusLabels[status] || status}
                 </Badge>
               }
               actions={
@@ -948,7 +948,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
               Hapus Klaim
             </DialogTitle>
             <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
-              Klaim akan dihapus permanen dari server E-Klaim lokal.
+              Klaim akan dihapus permanen dari server E-Klaim.
             </DialogDescription>
           </DialogHeader>
           <div className="bg-[var(--subtle)] px-5 py-4 text-xs text-[var(--ink-2)]">

@@ -7,9 +7,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// EKlaimLocal represents a local E-Klaim record created after successful new_claim to eklaim server.
-// This stores the response from eklaim local server and tracks the claim lifecycle.
-type EKlaimLocal struct {
+// EKlaim represents an E-Klaim record created after successful new_claim to eklaim server.
+// This stores the response from eklaim server and tracks the claim lifecycle.
+type EKlaim struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
@@ -205,28 +205,28 @@ type EKlaimLocal struct {
 	CreatedBy   *User `gorm:"foreignKey:CreatedByID" json:"created_by,omitempty"`
 
 	// Relations
-	RMDuplicate *EKlaimRMDuplicate `gorm:"foreignKey:EKlaimLocalID" json:"rm_duplicate,omitempty"`
-	Logs        []EKlaimLocalLog   `gorm:"foreignKey:EKlaimLocalID" json:"logs,omitempty"`
+	RMDuplicate *EKlaimRMDuplicate `gorm:"foreignKey:EKlaimID" json:"rm_duplicate,omitempty"`
+	Logs        []EKlaimLog        `gorm:"foreignKey:EKlaimID" json:"logs,omitempty"`
 }
 
-func (EKlaimLocal) TableName() string {
+func (EKlaim) TableName() string {
 	return "eklaim_locals"
 }
 
 // ==================== Workflow Helper Methods ====================
 
 // CanDoIDRGCoding checks if iDRG diagnosa/procedure coding can be performed
-func (e *EKlaimLocal) CanDoIDRGCoding() bool {
+func (e *EKlaim) CanDoIDRGCoding() bool {
 	return e.SetClaimDataSuccess && !e.IDRGFinalSuccess
 }
 
 // CanGroupIDRG checks if iDRG grouping can be performed
-func (e *EKlaimLocal) CanGroupIDRG() bool {
+func (e *EKlaim) CanGroupIDRG() bool {
 	return e.SetClaimDataSuccess && !e.IDRGFinalSuccess
 }
 
 // IsUngroupableIDRG checks if iDRG result is ungroupable, unrelated, failed, or an X-error code
-func (e *EKlaimLocal) IsUngroupableIDRG() bool {
+func (e *EKlaim) IsUngroupableIDRG() bool {
 	code := strings.ToUpper(strings.TrimSpace(e.IDRGCode))
 	desc := strings.ToLower(strings.TrimSpace(e.IDRGDescription))
 	if strings.HasPrefix(code, "X-") || strings.HasSuffix(code, "-X") || code == "X" {
@@ -241,33 +241,33 @@ func (e *EKlaimLocal) IsUngroupableIDRG() bool {
 }
 
 // CanFinalIDRG checks if iDRG can be finalized
-func (e *EKlaimLocal) CanFinalIDRG() bool {
+func (e *EKlaim) CanFinalIDRG() bool {
 	statusCd := strings.ToLower(strings.TrimSpace(e.IDRGStatusCd))
 	return e.IDRGGrouperSuccess && (statusCd == "normal" || statusCd == "final") && !e.IsUngroupableIDRG() && !e.IDRGFinalSuccess
 }
 
 // CanReeditIDRG checks if iDRG can be re-edited (unfinalized)
-func (e *EKlaimLocal) CanReeditIDRG() bool {
+func (e *EKlaim) CanReeditIDRG() bool {
 	return e.IDRGFinalSuccess && !e.ClaimFinalSuccess
 }
 
 // IsINACBGVisible checks if INACBG section should be visible
-func (e *EKlaimLocal) IsINACBGVisible() bool {
+func (e *EKlaim) IsINACBGVisible() bool {
 	return e.IDRGFinalSuccess
 }
 
 // CanDoINACBGCoding checks if INACBG diagnosa/procedure coding can be performed
-func (e *EKlaimLocal) CanDoINACBGCoding() bool {
+func (e *EKlaim) CanDoINACBGCoding() bool {
 	return e.IDRGFinalSuccess && !e.INACBGFinalSuccess
 }
 
 // CanGroupINACBG checks if INACBG grouping can be performed
-func (e *EKlaimLocal) CanGroupINACBG() bool {
+func (e *EKlaim) CanGroupINACBG() bool {
 	return e.IDRGFinalSuccess && !e.INACBGFinalSuccess
 }
 
 // IsFailedINACBG checks if INACBG grouper result is an X-error code (e.g. X-0-99-X) or failed/ungroupable description
-func (e *EKlaimLocal) IsFailedINACBG() bool {
+func (e *EKlaim) IsFailedINACBG() bool {
 	code := strings.ToUpper(strings.TrimSpace(e.INACBGCBGCode))
 	desc := strings.ToLower(strings.TrimSpace(e.INACBGCBGDescription))
 	if strings.HasPrefix(code, "X-") || strings.HasSuffix(code, "-X") || code == "X" {
@@ -282,44 +282,44 @@ func (e *EKlaimLocal) IsFailedINACBG() bool {
 }
 
 // CanFinalINACBG checks if INACBG can be finalized
-func (e *EKlaimLocal) CanFinalINACBG() bool {
+func (e *EKlaim) CanFinalINACBG() bool {
 	grouped := e.INACBGGrouperStage1Success || e.INACBGGrouperStage2Success
 	statusCd := strings.ToLower(strings.TrimSpace(e.INACBGStatusCd))
 	return grouped && (statusCd == "normal" || statusCd == "final") && !e.IsFailedINACBG() && !e.INACBGFinalSuccess
 }
 
 // CanReeditINACBG checks if INACBG can be re-edited (unfinalized)
-func (e *EKlaimLocal) CanReeditINACBG() bool {
+func (e *EKlaim) CanReeditINACBG() bool {
 	return e.INACBGFinalSuccess && !e.ClaimFinalSuccess
 }
 
 // CanClaimFinal checks if claim can be finalized
-func (e *EKlaimLocal) CanClaimFinal() bool {
+func (e *EKlaim) CanClaimFinal() bool {
 	return e.INACBGFinalSuccess && !e.ClaimFinalSuccess
 }
 
 // CanClaimSend checks if claim can be sent to BPJS
-func (e *EKlaimLocal) CanClaimSend() bool {
+func (e *EKlaim) CanClaimSend() bool {
 	return e.ClaimFinalSuccess && !e.ClaimSendSuccess
 }
 
 // CanReeditClaim checks if finalized claim can be re-edited
-func (e *EKlaimLocal) CanReeditClaim() bool {
+func (e *EKlaim) CanReeditClaim() bool {
 	return e.ClaimFinalSuccess && !e.ClaimSendSuccess
 }
 
 // CanPrintClaim checks if claim can be printed
-func (e *EKlaimLocal) CanPrintClaim() bool {
+func (e *EKlaim) CanPrintClaim() bool {
 	return e.ClaimFinalSuccess
 }
 
 // IsFormDisabled checks if claim data form should be disabled (after iDRG final)
-func (e *EKlaimLocal) IsFormDisabled() bool {
+func (e *EKlaim) IsFormDisabled() bool {
 	return e.IDRGFinalSuccess
 }
 
 // GetButtonVisibility returns visibility/enabled state for all workflow buttons
-func (e *EKlaimLocal) GetButtonVisibility() map[string]bool {
+func (e *EKlaim) GetButtonVisibility() map[string]bool {
 	return map[string]bool{
 		"idrg_coding":     e.CanDoIDRGCoding(),
 		"grouping_idrg":   e.CanGroupIDRG(),
@@ -339,7 +339,7 @@ func (e *EKlaimLocal) GetButtonVisibility() map[string]bool {
 }
 
 // ResetIDRGState resets all iDRG final state (used when re-editing iDRG)
-func (e *EKlaimLocal) ResetIDRGState() {
+func (e *EKlaim) ResetIDRGState() {
 	e.IDRGFinalSentAt = nil
 	e.IDRGFinalSuccess = false
 	if strings.EqualFold(strings.TrimSpace(e.IDRGStatusCd), "final") {
@@ -350,7 +350,7 @@ func (e *EKlaimLocal) ResetIDRGState() {
 }
 
 // ResetINACBGState resets all INACBG state (used when re-editing INACBG or cascaded from iDRG reedit)
-func (e *EKlaimLocal) ResetINACBGState() {
+func (e *EKlaim) ResetINACBGState() {
 	e.INACBGDiagnosa = ""
 	e.INACBGProcedure = ""
 	e.INACBGDiagnosaResponse = ""
@@ -376,7 +376,7 @@ func (e *EKlaimLocal) ResetINACBGState() {
 }
 
 // ResetClaimFinalState resets claim final and send state
-func (e *EKlaimLocal) ResetClaimFinalState() {
+func (e *EKlaim) ResetClaimFinalState() {
 	e.ClaimFinalSentAt = nil
 	e.ClaimFinalResponse = ""
 	e.ClaimFinalSuccess = false
@@ -393,8 +393,8 @@ type EKlaimRMDuplicate struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 
-	EKlaimLocalID uint         `gorm:"not null;uniqueIndex" json:"eklaim_local_id"`
-	EKlaimLocal   *EKlaimLocal `gorm:"foreignKey:EKlaimLocalID" json:"eklaim_local,omitempty"`
+	EKlaimID uint    `gorm:"column:e_klaim_local_id;not null;uniqueIndex" json:"eklaim_id"`
+	EKlaim   *EKlaim `gorm:"foreignKey:EKlaimID" json:"eklaim,omitempty"`
 	VisitID       uint         `gorm:"not null;index" json:"visit_id"`
 	Visit         *Visit       `gorm:"foreignKey:VisitID" json:"visit,omitempty"`
 
@@ -1038,12 +1038,12 @@ func (EKlaimRMBillingItem) TableName() string {
 	return "eklaim_rm_billing_items"
 }
 
-// EKlaimLocalLog tracks all E-Klaim local server communication
-type EKlaimLocalLog struct {
+// EKlaimLog tracks all E-Klaim server communication
+type EKlaimLog struct {
 	ID        uint      `gorm:"primarykey" json:"id"`
 	CreatedAt time.Time `json:"created_at"`
 
-	EKlaimLocalID uint `gorm:"column:e_klaim_local_id;not null;index" json:"eklaim_local_id"`
+	EKlaimID uint `gorm:"column:e_klaim_local_id;not null;index" json:"eklaim_id"`
 
 	// Request
 	Method      string `gorm:"size:50;not null" json:"method"` // new_claim, set_claim_data, grouper, etc.
@@ -1063,6 +1063,33 @@ type EKlaimLocalLog struct {
 	User   *User `gorm:"foreignKey:UserID" json:"user,omitempty"`
 }
 
-func (EKlaimLocalLog) TableName() string {
+func (EKlaimLog) TableName() string {
 	return "eklaim_local_logs"
+}
+
+// EKlaimTariffCache caches INA-CBG grouping tariff results keyed by normalized
+// (jenis_rawat, kelas_rawat, kode_tarif, diagnosa, procedure) so repeated visits
+// with the same clinical combination resolve instantaneously without hitting E-Klaim.
+type EKlaimTariffCache struct {
+	ID        uint      `gorm:"primarykey" json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	CacheKey        string  `gorm:"size:512;not null;uniqueIndex" json:"cache_key"`
+	JenisRawat      string  `gorm:"size:5;not null;index" json:"jenis_rawat"`
+	KelasRawat      string  `gorm:"size:5;not null;index" json:"kelas_rawat"`
+	KodeTarif       string  `gorm:"size:20;not null;index" json:"kode_tarif"`
+	Diagnosa        string  `gorm:"type:text;not null" json:"diagnosa"`
+	Procedure       string  `gorm:"type:text" json:"procedure"`
+	CBGCode         string  `gorm:"size:30;index" json:"cbg_code"`
+	CBGDescription  string  `gorm:"size:500" json:"cbg_description"`
+	CBGTariff       float64 `gorm:"type:decimal(15,2);default:0" json:"cbg_tariff"`
+	BaseTariff      float64 `gorm:"type:decimal(15,2);default:0" json:"base_tariff"`
+	IDRGCode        string  `gorm:"size:30" json:"idrg_code"`
+	IDRGDescription string  `gorm:"size:500" json:"idrg_description"`
+	Source          string  `gorm:"size:30;default:'eklaim'" json:"source"` // eklaim, history
+}
+
+func (EKlaimTariffCache) TableName() string {
+	return "eklaim_tariff_caches"
 }

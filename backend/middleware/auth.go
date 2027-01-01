@@ -248,6 +248,51 @@ func PrintAuthMiddleware() gin.HandlerFunc {
 	}
 }
 
+var casemixAllowedPermissionPrefixes = []string{
+	"medical_records.",
+	"visits.",
+	"pharmacy.",
+	"procedure_orders.",
+	"medicine_orders.",
+	"billing.",
+	"inpatient.",
+	"nutrition.",
+	"patients.view",
+	"rooms.view",
+	"medicines.view",
+	"procedures.view",
+	"employees.view",
+	"icd.view",
+}
+
+func isCasemixWorkflowPermission(permission string) bool {
+	for _, prefix := range casemixAllowedPermissionPrefixes {
+		if strings.HasSuffix(prefix, ".") {
+			if strings.HasPrefix(permission, prefix) {
+				return true
+			}
+		} else if permission == prefix {
+			return true
+		}
+	}
+	return false
+}
+
+func hasCasemixContextOverride(c *gin.Context, perms map[string]bool, required ...string) bool {
+	if c.Query("is_casemix") != "true" && c.Query("casemix_eklaim_id") == "" {
+		return false
+	}
+	if !perms["eklaim.edit"] && !perms["eklaim.create"] {
+		return false
+	}
+	for _, perm := range required {
+		if isCasemixWorkflowPermission(perm) {
+			return true
+		}
+	}
+	return false
+}
+
 func RequirePermission(permission string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		roleID, exists := c.Get("roleID")
@@ -265,7 +310,7 @@ func RequirePermission(permission string) gin.HandlerFunc {
 			return
 		}
 
-		if !perms[permission] {
+		if !perms[permission] && !hasCasemixContextOverride(c, perms, permission) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
 			c.Abort()
 			return
@@ -301,7 +346,7 @@ func RequireAnyPermission(permissions ...string) gin.HandlerFunc {
 			}
 		}
 
-		if !hasPermission {
+		if !hasPermission && !hasCasemixContextOverride(c, perms, permissions...) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
 			c.Abort()
 			return

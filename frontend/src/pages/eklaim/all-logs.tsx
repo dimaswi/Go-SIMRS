@@ -21,8 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { eklaimLocalApi } from '@/lib/api/eklaim-local';
-import type { EKlaimLocalLog } from '@/lib/api/eklaim-local';
+import { eklaimApi } from '@/lib/api/eklaim';
+import type { EKlaimLog } from '@/lib/api/eklaim';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
@@ -45,7 +45,7 @@ import {
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 
-interface LogEntry extends EKlaimLocalLog {
+interface LogEntry extends EKlaimLog {
   no_sep?: string;
   nama_pasien?: string;
 }
@@ -108,7 +108,7 @@ export default function AllEklaimLogsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await eklaimLocalApi.getAllLogs({
+      const response = await eklaimApi.getAllLogs({
         page,
         per_page: perPage,
         method: method || undefined,
@@ -272,13 +272,13 @@ export default function AllEklaimLogsPage() {
               <Eye className="h-3.5 w-3.5" />
             </Button>
           </SimpleTooltip>
-          {row.original.eklaim_local_id && (
+          {row.original.eklaim_id && (
             <SimpleTooltip content="Buka Detail Klaim">
               <Button
                 variant="outline"
                 size="icon"
                 className="h-7 w-7 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                onClick={() => navigate(`/eklaim/data-klaim/${row.original.eklaim_local_id}`)}
+                onClick={() => navigate(`/eklaim/data-klaim/${row.original.eklaim_id}`)}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
@@ -302,7 +302,7 @@ export default function AllEklaimLogsPage() {
       <PageHeader
         icon={ScrollText}
         title="Log Integrasi E-Klaim"
-        description="Riwayat request & response komunikasi ke server E-Klaim lokal"
+        description="Riwayat request & response komunikasi ke server E-Klaim"
         count={total}
         actions={
           <SimpleTooltip content="Muat ulang log">
@@ -555,13 +555,13 @@ export default function AllEklaimLogsPage() {
 
           <div className="flex shrink-0 items-center justify-between border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
             <div>
-              {selectedLog?.eklaim_local_id && (
+              {selectedLog?.eklaim_id && (
                 <Button
                   variant="outline"
                   size="sm"
                   className="h-8 gap-1.5 rounded-[5px] text-xs"
                   onClick={() => {
-                    const targetId = selectedLog.eklaim_local_id;
+                    const targetId = selectedLog.eklaim_id;
                     setSelectedLog(null);
                     navigate(`/eklaim/data-klaim/${targetId}`);
                   }}

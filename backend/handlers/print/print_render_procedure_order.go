@@ -71,7 +71,8 @@ func PrintProcedureOrderResult(c *gin.Context) {
 	if order.OrderType == models.ProcedureOrderTypeSurgery {
 		title = "CATATAN OPERASI"
 	}
-	addHeader(pdf, hospitalInfo, title, order.OrderNumber)
+	orderNo := sanitizePrintedOrderNumber(order.OrderNumber)
+	addHeader(pdf, hospitalInfo, title, orderNo)
 
 	// Identitas pasien dan order
 	addTableHeader(pdf, "INFORMASI PASIEN")
@@ -85,7 +86,7 @@ func PrintProcedureOrderResult(c *gin.Context) {
 	if order.SourceVisit != nil {
 		addTableRow(pdf, "No. Kunjungan", safeString(order.SourceVisit.VisitNumber), 40)
 	}
-	addTableRow(pdf, "No. Order", safeString(order.OrderNumber), 40)
+	addTableRow(pdf, "No. Order", safeString(orderNo), 40)
 	addTableRow(pdf, "Tanggal Order", formatDateTimeIndonesian(order.CreatedAt), 40)
 	if order.CompletedAt != nil {
 		addTableRow(pdf, "Tanggal Selesai", formatDateTimeIndonesian(*order.CompletedAt), 40)
@@ -237,9 +238,9 @@ func PrintProcedureOrderResult(c *gin.Context) {
 		addTableEnd(pdf)
 	}
 
-	if order.ClinicalNotes != "" {
+	if clinicalNotes := sanitizePrintedNotes(order.ClinicalNotes); clinicalNotes != "" {
 		addTableHeader(pdf, "CATATAN KLINIS")
-		addTableFullRow(pdf, order.ClinicalNotes, false)
+		addTableFullRow(pdf, clinicalNotes, false)
 		addTableEnd(pdf)
 	}
 
@@ -268,9 +269,10 @@ func PrintProcedureOrderResult(c *gin.Context) {
 	}
 	if order.OrderType == models.ProcedureOrderTypeConsultation {
 		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID,
+			sigLookupFromQuery(c),
 			signatureLookup{DocType: models.DocTypeOperativeReport, DocID: order.ID})
 	} else {
-		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID)
+		addDualSignature(pdf, hospitalInfo.City, doctorName, docType, order.ID, sigLookupFromQuery(c))
 	}
 
 	var buf bytes.Buffer
@@ -283,7 +285,7 @@ func PrintProcedureOrderResult(c *gin.Context) {
 	if order.OrderType == models.ProcedureOrderTypeSurgery {
 		filePrefix = "Laporan_Operasi"
 	}
-	filename := fmt.Sprintf("%s_%s.pdf", filePrefix, order.OrderNumber)
+	filename := fmt.Sprintf("%s_%s.pdf", filePrefix, orderNo)
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filename))
 	c.Data(http.StatusOK, "application/pdf", buf.Bytes())

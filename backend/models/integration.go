@@ -177,10 +177,12 @@ var BPJSAplicareConfigKeys = createBPJSConfigKeysCustomURL(IntegrationTypeBPJSAp
 
 // E-Klaim Config Keys
 var EKlaimConfigKeys = []IntegrationConfigKey{
-	{Integration: IntegrationTypeEKlaim, Key: "eklaim_local_url", Description: "URL E-Klaim Local Server (contoh: http://192.168.56.101/E-Klaim/ws.php)", IsEncrypted: false, IsSecret: false, Default: "http://localhost/E-Klaim/ws.php"},
+	{Integration: IntegrationTypeEKlaim, Key: "eklaim_local_url", Description: "URL Server E-Klaim (contoh: http://192.168.56.101/E-Klaim/ws.php)", IsEncrypted: false, IsSecret: false, Default: "http://localhost/E-Klaim/ws.php"},
 	{Integration: IntegrationTypeEKlaim, Key: "eklaim_secret_key", Description: "Secret Key Enkripsi (64 karakter hex dari BPJS)", IsEncrypted: false, IsSecret: true, Default: ""},
 	{Integration: IntegrationTypeEKlaim, Key: "eklaim_coder_nik", Description: "NIK Koder Default", IsEncrypted: false, IsSecret: false, Default: ""},
 	{Integration: IntegrationTypeEKlaim, Key: "eklaim_kode_tarif", Description: "Kode Tarif RS Default (contoh: BP, CS, dll)", IsEncrypted: false, IsSecret: false, Default: ""},
+	{Integration: IntegrationTypeEKlaim, Key: "eklaim_simulation_sep", Description: "Nomor SEP Dummy khusus untuk simulasi estimasi tarif INA-CBG (tidak disimpan ke tabel SEP/klaim pasien)", IsEncrypted: false, IsSecret: false, Default: "0000S0000000V000001"},
+	{Integration: IntegrationTypeEKlaim, Key: "eklaim_simulation_auto_delete", Description: "Hapus klaim simulasi di server E-Klaim otomatis setelah selesai grouping (true/false)", IsEncrypted: false, IsSecret: false, Default: "false"},
 }
 
 // SatuSehat Config Keys - TANPA enkripsi, simpan plain text

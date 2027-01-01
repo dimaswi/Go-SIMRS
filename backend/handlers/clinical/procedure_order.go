@@ -650,14 +650,24 @@ func StartProcedureOrder(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
-	if user.EmployeeID == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
-		return
+	startPerformerID := user.EmployeeID
+	if startPerformerID == nil {
+		if order.IsCasemix {
+			if order.OrderedByID > 0 {
+				oid := order.OrderedByID
+				startPerformerID = &oid
+			}
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
+			return
+		}
 	}
 
 	now := time.Now()
 	order.Status = models.ProcedureOrderStatusInProgress
-	order.PerformedByID = user.EmployeeID
+	if startPerformerID != nil {
+		order.PerformedByID = startPerformerID
+	}
 	order.StartedAt = &now
 
 	if err := database.DB.Save(&order).Error; err != nil {
@@ -718,7 +728,7 @@ func SubmitProcedureResults(c *gin.Context) {
 		return
 	}
 
-	if order.Status != models.ProcedureOrderStatusInProgress && order.Status != models.ProcedureOrderStatusPending {
+	if !order.IsCasemix && order.Status != models.ProcedureOrderStatusInProgress && order.Status != models.ProcedureOrderStatusPending {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Order cannot be modified"})
 		return
 	}
@@ -752,9 +762,19 @@ func SubmitProcedureResults(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
-	if user.EmployeeID == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
-		return
+	performerID := user.EmployeeID
+	if performerID == nil {
+		if order.IsCasemix {
+			if order.PerformedByID != nil {
+				performerID = order.PerformedByID
+			} else if order.OrderedByID > 0 {
+				oid := order.OrderedByID
+				performerID = &oid
+			}
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
+			return
+		}
 	}
 
 	tx := database.DB.Begin()
@@ -770,8 +790,8 @@ func SubmitProcedureResults(c *gin.Context) {
 	order.Status = models.ProcedureOrderStatusCompleted
 	order.CompletedAt = &now
 
-	if order.PerformedByID == nil {
-		order.PerformedByID = user.EmployeeID
+	if order.PerformedByID == nil && performerID != nil {
+		order.PerformedByID = performerID
 		order.StartedAt = &now
 	}
 
@@ -814,7 +834,7 @@ func SubmitProcedureResults(c *gin.Context) {
 			Updates(map[string]interface{}{
 				"status":          models.ProcedureOrderStatusCompleted,
 				"completed_at":    now,
-				"performed_by_id": user.EmployeeID,
+				"performed_by_id": performerID,
 				"notes":           itemInput.Notes,
 			}).Error; err != nil {
 			tx.Rollback()
@@ -945,7 +965,7 @@ func SaveItemResults(c *gin.Context) {
 		return
 	}
 
-	if order.Status != models.ProcedureOrderStatusInProgress && order.Status != models.ProcedureOrderStatusPending {
+	if !order.IsCasemix && order.Status != models.ProcedureOrderStatusInProgress && order.Status != models.ProcedureOrderStatusPending {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Order cannot be modified"})
 		return
 	}
@@ -979,9 +999,19 @@ func SaveItemResults(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
-	if user.EmployeeID == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
-		return
+	savePerformerID := user.EmployeeID
+	if savePerformerID == nil {
+		if order.IsCasemix {
+			if order.PerformedByID != nil {
+				savePerformerID = order.PerformedByID
+			} else if order.OrderedByID > 0 {
+				oid := order.OrderedByID
+				savePerformerID = &oid
+			}
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
+			return
+		}
 	}
 
 	tx := database.DB.Begin()
@@ -998,7 +1028,9 @@ func SaveItemResults(c *gin.Context) {
 	// Auto-start order if pending
 	if order.Status == models.ProcedureOrderStatusPending {
 		order.Status = models.ProcedureOrderStatusInProgress
-		order.PerformedByID = user.EmployeeID
+		if savePerformerID != nil {
+			order.PerformedByID = savePerformerID
+		}
 		order.StartedAt = &now
 
 		// Update target visit status
@@ -1045,7 +1077,7 @@ func SaveItemResults(c *gin.Context) {
 			Updates(map[string]interface{}{
 				"status":          models.ProcedureOrderStatusCompleted,
 				"completed_at":    now,
-				"performed_by_id": user.EmployeeID,
+				"performed_by_id": savePerformerID,
 				"notes":           itemInput.Notes,
 			}).Error; err != nil {
 			tx.Rollback()
@@ -1165,9 +1197,19 @@ func CompleteProcedureOrder(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 		return
 	}
-	if user.EmployeeID == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
-		return
+	completePerformerID := user.EmployeeID
+	if completePerformerID == nil {
+		if order.IsCasemix {
+			if order.PerformedByID != nil {
+				completePerformerID = order.PerformedByID
+			} else if order.OrderedByID > 0 {
+				oid := order.OrderedByID
+				completePerformerID = &oid
+			}
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "User is not linked to an employee"})
+			return
+		}
 	}
 
 	tx := database.DB.Begin()
@@ -1177,8 +1219,8 @@ func CompleteProcedureOrder(c *gin.Context) {
 	// Mark order as completed
 	order.Status = models.ProcedureOrderStatusCompleted
 	order.CompletedAt = &now
-	if order.PerformedByID == nil {
-		order.PerformedByID = user.EmployeeID
+	if order.PerformedByID == nil && completePerformerID != nil {
+		order.PerformedByID = completePerformerID
 	}
 	if order.StartedAt == nil {
 		order.StartedAt = &now
@@ -1199,7 +1241,7 @@ func CompleteProcedureOrder(c *gin.Context) {
 				Updates(map[string]interface{}{
 					"status":          models.ProcedureOrderStatusCompleted,
 					"completed_at":    now,
-					"performed_by_id": user.EmployeeID,
+					"performed_by_id": completePerformerID,
 				})
 		}
 	}
@@ -1229,7 +1271,7 @@ func CancelProcedureOrder(c *gin.Context) {
 		return
 	}
 
-	if order.Status == models.ProcedureOrderStatusCompleted {
+	if !order.IsCasemix && order.Status == models.ProcedureOrderStatusCompleted {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Cannot cancel completed order"})
 		return
 	}
@@ -1660,8 +1702,8 @@ func AddProcedureOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Only allow adding items if order is pending or in_progress
-	if order.Status != "pending" && order.Status != "in_progress" {
+	// Only allow adding items if order is pending or in_progress (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && order.Status != "pending" && order.Status != "in_progress" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menambah item karena order sudah " + order.Status})
 		return
 	}
@@ -1749,8 +1791,8 @@ func UpdateProcedureOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Only allow updating items if order is pending or in_progress
-	if order.Status != "pending" && order.Status != "in_progress" {
+	// Only allow updating items if order is pending or in_progress (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && order.Status != "pending" && order.Status != "in_progress" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah item karena order sudah " + order.Status})
 		return
 	}
@@ -1762,8 +1804,8 @@ func UpdateProcedureOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Only allow updating if item is pending
-	if item.Status != "pending" {
+	// Only allow updating if item is pending (Casemix duplicate items are always editable)
+	if !order.IsCasemix && item.Status != "pending" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah item yang sudah diproses"})
 		return
 	}
@@ -1802,8 +1844,8 @@ func DeleteProcedureOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Only allow deleting items if order is pending or in_progress
-	if order.Status != "pending" && order.Status != "in_progress" {
+	// Only allow deleting items if order is pending or in_progress (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && order.Status != "pending" && order.Status != "in_progress" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus item karena order sudah " + order.Status})
 		return
 	}
@@ -1815,14 +1857,14 @@ func DeleteProcedureOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Only allow deleting if item is pending
-	if item.Status != "pending" {
+	// Only allow deleting if item is pending (Casemix duplicate items are always editable)
+	if !order.IsCasemix && item.Status != "pending" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus item yang sudah diproses"})
 		return
 	}
 
-	// Check if this is the last item
-	if len(order.Items) <= 1 {
+	// Check if this is the last item (Casemix can delete freely)
+	if !order.IsCasemix && len(order.Items) <= 1 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus item terakhir. Gunakan batal order jika ingin membatalkan seluruh order."})
 		return
 	}

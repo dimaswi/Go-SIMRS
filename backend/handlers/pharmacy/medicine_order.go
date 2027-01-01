@@ -734,8 +734,8 @@ func CancelMedicineOrder(c *gin.Context) {
 		return
 	}
 
-	// Only allow cancel if not delivered
-	if order.Status == models.OrderStatusDelivered {
+	// Only allow cancel if not delivered (Casemix duplicate orders can always be cancelled)
+	if !order.IsCasemix && order.Status == models.OrderStatusDelivered {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Cannot cancel delivered order"})
 		return
 	}
@@ -760,8 +760,8 @@ func CancelMedicineOrder(c *gin.Context) {
 		return
 	}
 
-	// Cancel pharmacy visit and queue if exists
-	if order.PharmacyVisitID != nil {
+	// Cancel pharmacy visit and queue if exists (never cancel real visit for casemix duplicate orders)
+	if order.PharmacyVisitID != nil && !order.IsCasemix {
 		if err := tx.Model(&models.Visit{}).
 			Where("id = ?", *order.PharmacyVisitID).
 			Update("status", models.VisitStatusCancelled).Error; err != nil {
@@ -901,8 +901,8 @@ func AddMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow add items while order has not been fully delivered
-	if order.Status == models.OrderStatusDelivered {
+	// Allow add items while order has not been fully delivered (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && order.Status == models.OrderStatusDelivered {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menambah obat, order sudah diserahkan"})
 		return
 	}
@@ -987,6 +987,8 @@ func AddMedicineOrderItem(c *gin.Context) {
 
 	item := models.MedicineOrderItem{
 		MedicineOrderID: order.ID,
+		IsCasemix:       order.IsCasemix,
+		CasemixEklaimID: order.CasemixEklaimID,
 		MedicineID:      input.MedicineID,
 		ItemType:        itemType,
 		RacikanGroup:    racikanGroup,
@@ -1036,8 +1038,8 @@ func UpdateMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow update items while order has not been fully delivered (individual dispensed items are still blocked below)
-	if order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled {
+	// Allow update items while order has not been fully delivered (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && (order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah obat, order sudah selesai atau dibatalkan"})
 		return
 	}
@@ -1048,8 +1050,8 @@ func UpdateMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Cannot update if already dispensed
-	if item.DispensedQty > 0 {
+	// Cannot update if already dispensed (unless Casemix duplicate)
+	if !order.IsCasemix && item.DispensedQty > 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat mengubah item yang sudah diserahkan"})
 		return
 	}
@@ -1222,8 +1224,8 @@ func DeleteMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Allow delete items while order has not been fully delivered (individual dispensed items are still blocked below)
-	if order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled {
+	// Allow delete items while order has not been fully delivered (Casemix duplicate orders are always editable)
+	if !order.IsCasemix && (order.Status == models.OrderStatusDelivered || order.Status == models.OrderStatusCancelled) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus obat, order sudah selesai atau dibatalkan"})
 		return
 	}
@@ -1234,8 +1236,8 @@ func DeleteMedicineOrderItem(c *gin.Context) {
 		return
 	}
 
-	// Cannot delete if already dispensed
-	if item.DispensedQty > 0 {
+	// Cannot delete if already dispensed (unless Casemix duplicate)
+	if !order.IsCasemix && item.DispensedQty > 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak dapat menghapus item yang sudah diserahkan"})
 		return
 	}

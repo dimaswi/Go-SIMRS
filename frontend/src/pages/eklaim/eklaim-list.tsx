@@ -23,11 +23,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  eklaimLocalApi,
-  eklaimLocalStatusLabels,
-  eklaimLocalStatusColors,
-} from '@/lib/api/eklaim-local';
-import type { EKlaimLocal, EKlaimLocalStatus, SEPWithClaim } from '@/lib/api/eklaim-local';
+  eklaimApi,
+  eklaimStatusLabels,
+  eklaimStatusColors,
+} from '@/lib/api/eklaim';
+import type { EKlaim, EKlaimStatus, SEPWithClaim } from '@/lib/api/eklaim';
 import { useToast } from '@/hooks/use-toast';
 import { usePermission } from '@/hooks/usePermission';
 import { setPageTitle } from '@/lib/page-title';
@@ -78,7 +78,7 @@ export default function EklaimListPage() {
   };
 
   // === Tab 1: Data Klaim ===
-  const [claimsData, setClaimsData] = useState<EKlaimLocal[]>([]);
+  const [claimsData, setClaimsData] = useState<EKlaim[]>([]);
   const [claimsLoading, setClaimsLoading] = useState(false);
   const [claimsPageIndex, setClaimsPageIndex] = useState(0);
   const [claimsPageSize, setClaimsPageSize] = useState(20);
@@ -207,7 +207,7 @@ export default function EklaimListPage() {
       if (kelasRawatFilter !== ALL) params.kelas_rawat = kelasRawatFilter;
       if (tglFrom) params.tgl_from = tglFrom;
       if (tglTo) params.tgl_to = tglTo;
-      const response = await eklaimLocalApi.getList(params);
+      const response = await eklaimApi.getList(params);
       setClaimsData(response.data || []);
       setClaimsTotal(response.meta?.total ?? (response.data?.length || 0));
     } catch {
@@ -242,7 +242,7 @@ export default function EklaimListPage() {
       if (sepJnsPelayananFilter !== ALL) params.jns_pelayanan = sepJnsPelayananFilter;
       if (sepTglFrom) params.tgl_from = sepTglFrom;
       if (sepTglTo) params.tgl_to = sepTglTo;
-      const response = await eklaimLocalApi.getListSEP(params);
+      const response = await eklaimApi.getListSEP(params);
       const rawList: SEPWithClaim[] = response.data || [];
       const activeList = rawList.filter((s) => s.status !== 'batal' && s.status !== 'deleted');
       setSepData(activeList);
@@ -273,7 +273,7 @@ export default function EklaimListPage() {
   const loadTabBadgeCounts = useCallback(async () => {
     try {
       if (activeTab === 'claims' && canViewSEP) {
-        const res = await eklaimLocalApi.getListSEP({
+        const res = await eklaimApi.getListSEP({
           page: 1,
           per_page: 100,
           claim_status: 'no_claim',
@@ -282,7 +282,7 @@ export default function EklaimListPage() {
         const activeList = rawList.filter((s) => s.status !== 'batal' && s.status !== 'deleted');
         setUnclaimedTotal(rawList.length !== activeList.length ? activeList.length : (res.meta?.total ?? activeList.length));
       } else if (activeTab === 'unclaimed' && canViewClaims) {
-        const res = await eklaimLocalApi.getList({ page: 1, per_page: 1 });
+        const res = await eklaimApi.getList({ page: 1, per_page: 1 });
         setClaimsTotal(res.meta?.total ?? 0);
       }
     } catch {
@@ -318,7 +318,7 @@ export default function EklaimListPage() {
     if (!createClaimTarget) return;
     setCreatingClaim(true);
     try {
-      const response = await eklaimLocalApi.createClaim(createClaimTarget.id, {
+      const response = await eklaimApi.createClaim(createClaimTarget.id, {
         nomor_kartu: claimNomorKartu,
         nomor_sep: claimNomorSEP,
         nomor_rm: claimNomorRM,
@@ -332,8 +332,8 @@ export default function EklaimListPage() {
         title: 'Klaim Dibuat',
         description: `Klaim untuk SEP ${claimNomorSEP} berhasil dikirim ke server E-Klaim.`,
       });
-      if (response.eklaim_local?.id) {
-        navigate(`/eklaim/data-klaim/${response.eklaim_local.id}`);
+      if (response.eklaim?.id) {
+        navigate(`/eklaim/data-klaim/${response.eklaim.id}`);
       } else {
         loadUnclaimedSEPs();
         loadClaims();
@@ -410,7 +410,7 @@ export default function EklaimListPage() {
     }
   };
 
-  const claimsColumns: ColumnDef<EKlaimLocal>[] = useMemo(
+  const claimsColumns: ColumnDef<EKlaim>[] = useMemo(
     () => [
       {
         accessorKey: 'no_sep',
@@ -467,10 +467,10 @@ export default function EklaimListPage() {
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => {
-          const status = row.original.status as EKlaimLocalStatus;
+          const status = row.original.status as EKlaimStatus;
           return (
-            <Badge className={`${eklaimLocalStatusColors[status] || ''} whitespace-nowrap text-[10px]`}>
-              {eklaimLocalStatusLabels[status] || status}
+            <Badge className={`${eklaimStatusColors[status] || ''} whitespace-nowrap text-[10px]`}>
+              {eklaimStatusLabels[status] || status}
             </Badge>
           );
         },
@@ -655,7 +655,7 @@ export default function EklaimListPage() {
           const isCancelled = sep.status === 'batal' || sep.status === 'deleted';
           return (
             <div className="flex items-center justify-end gap-1">
-              {!isCancelled && !sep.eklaim_local && (
+              {!isCancelled && !sep.eklaim && (
                 <SimpleTooltip content="Buat Klaim Baru (New Claim)">
                   <Button
                     variant="outline"
@@ -798,7 +798,7 @@ export default function EklaimListPage() {
           <div className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">
             <span>Status:</span>
             <Badge variant="outline" className="h-5 rounded-[4px] text-[10px] font-medium">
-              {eklaimLocalStatusLabels[statusFilter as EKlaimLocalStatus] || statusFilter}
+              {eklaimStatusLabels[statusFilter as EKlaimStatus] || statusFilter}
             </Badge>
           </div>
         )}
@@ -1021,7 +1021,7 @@ export default function EklaimListPage() {
               Buat Klaim Baru (New Claim)
             </DialogTitle>
             <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
-              Pastikan identitas SEP & peserta sudah sesuai sebelum dikirim ke server E-Klaim lokal.
+              Pastikan identitas SEP & peserta sudah sesuai sebelum dikirim ke server E-Klaim.
             </DialogDescription>
           </DialogHeader>
 
@@ -1146,7 +1146,7 @@ export default function EklaimListPage() {
             totalRows={claimsTotal}
             globalFilterValue={claimsSearchInput}
             onGlobalFilterValueChange={setClaimsSearchInput}
-            tableId="eklaim-local-list"
+            tableId="eklaim-list"
             hideRowCount
           />
         ) : (

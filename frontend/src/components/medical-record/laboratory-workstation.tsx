@@ -50,7 +50,7 @@ import type {
   Procedure,
 } from "@/lib/api/procedure-orders";
 import type { VisitProcedure } from "@/lib/api/visit-procedures";
-import { formatPatientName } from "@/lib/print-utils";
+import { formatPatientName, formatCleanOrderNumber } from "@/lib/print-utils";
 import { OrderDetailInfoButton } from "./order-detail-info-button";
 import {
   usePINVerification,
@@ -136,7 +136,7 @@ export function LaboratoryWorkstation({
   const [pendingDoctorName, setPendingDoctorName] = useState("");
   const [pendingOrderDate, setPendingOrderDate] = useState("");
   const [orderPickerOpen, setOrderPickerOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<"list" | "editor">("list");
+  const [viewMode, setViewMode] = useState<"list" | "editor">("editor");
   const [createOrderOpen, setCreateOrderOpen] = useState(false);
   const [newOrderDoctorId, setNewOrderDoctorId] = useState<string>("");
   const [newOrderDate, setNewOrderDate] = useState("");
@@ -178,7 +178,10 @@ export function LaboratoryWorkstation({
       customEvent.detail.handled = true;
 
       if (submitting) return;
-      if (!selectedOrder || selectedOrder.status !== "in_progress" || !canPerformOrDuplicate) {
+      const canSaveOrder = rmDuplicateMode
+        ? Boolean(selectedOrder && selectedOrder.status !== "cancelled" && canPerformOrDuplicate)
+        : Boolean(selectedOrder && selectedOrder.status === "in_progress" && canPerformOrDuplicate);
+      if (!canSaveOrder) {
         toast({
           title: "Info",
           description: "Tidak ada data hasil yang dapat disimpan pada order aktif.",
@@ -437,13 +440,13 @@ export function LaboratoryWorkstation({
       setCreateOrderOpen(false);
       toast({
         title: "Berhasil",
-        description: "Order laboratorium duplikat berhasil dibuat",
+        description: "Order laboratorium berhasil dibuat",
       });
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Gagal membuat order",
-        description: error?.response?.data?.error || "Order laboratorium duplikat gagal dibuat.",
+        description: error?.response?.data?.error || "Order laboratorium gagal dibuat.",
       });
     } finally {
       setSubmitting(false);
@@ -705,7 +708,10 @@ export function LaboratoryWorkstation({
     param: ProcedureParameter,
   ) => {
     const value = inlineResults[item.id!]?.[param.id] || "";
-    const isEditable = selectedOrder?.status === "in_progress" && canPerformOrDuplicate;
+    const isEditable =
+      (rmDuplicateMode
+        ? selectedOrder?.status !== "cancelled"
+        : selectedOrder?.status === "in_progress") && canPerformOrDuplicate;
 
     if (!isEditable) {
       const isAbnormal =
@@ -891,96 +897,57 @@ export function LaboratoryWorkstation({
     );
   }
 
+  void viewMode;
   return (
     <div className="space-y-4 min-w-0">
-      {rmDuplicateMode && viewMode === "list" && (
-        <section className="space-y-3 min-w-0">
-          <div className="border-l-2 border-[var(--wa)] pl-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-            Daftar Order Laboratorium Duplikat ({orders.length})
-          </div>
-          <div className="overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
-            <table className="w-full table-fixed border-collapse text-xs">
-              <colgroup>
-                <col className="w-[160px]" />
-                <col className="w-[170px]" />
-                <col />
-                <col className="w-[90px]" />
-                <col className="w-[110px]" />
-                <col className="w-[96px]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
-                  <th className="px-3 py-2.5 text-left">No. Order</th>
-                  <th className="px-3 py-2.5 text-left">Tanggal</th>
-                  <th className="px-3 py-2.5 text-left">Dokter</th>
-                  <th className="px-3 py-2.5 text-left">Item</th>
-                  <th className="px-3 py-2.5 text-left">Status</th>
-                  <th className="px-3 py-2.5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {orders.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-xs text-[var(--ink-3)]">
-                      Belum ada order laboratorium duplikat.
-                    </td>
-                  </tr>
-                )}
-                {orders.map((order) => (
-                  <tr key={order.id} className="transition-colors hover:bg-[var(--subtle)]/60">
-                    <td className="truncate px-3 py-2.5 font-mono font-medium text-[var(--ink)]">{order.order_number}</td>
-                    <td className="truncate px-3 py-2.5 font-mono text-[var(--ink-2)]">
-                      {order.created_at ? new Date(order.created_at).toLocaleString("id-ID") : "-"}
-                    </td>
-                    <td className="truncate px-3 py-2.5 text-[var(--ink)]">{order.ordered_by?.nama_lengkap || "-"}</td>
-                    <td className="px-3 py-2.5 font-mono text-[var(--ink-2)]">{order.items?.length || 0}</td>
-                    <td className="px-3 py-2.5">{getStatusBadge(order.status)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 rounded-[5px] text-xs"
-                        onClick={() => {
-                          setSelectedOrder(cloneOrder(order));
-                          setViewMode("editor");
-                        }}
-                      >
-                        Isi Order
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+      {orders.length === 0 && (
+        <div className="flex flex-col items-center justify-center rounded-[6px] border border-dashed border-[var(--line)] bg-[var(--canvas)] py-10 text-center text-[var(--ink-3)]">
+          <TestTube className="mb-2 h-8 w-8 opacity-40" />
+          <p className="text-xs">Belum ada order laboratorium.</p>
+          {rmDuplicateMode && onCreateDuplicateOrder && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 h-8 rounded-[5px] text-xs gap-1.5"
+              onClick={() => setCreateOrderOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Buat Order Laboratorium
+            </Button>
+          )}
+        </div>
+      )}
+
+      {orders.length > 1 && selectedOrder && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] px-3 py-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+            Pilih Order Laboratorium ({orders.length})
+          </span>
+          <Select
+            value={String(selectedOrder.id)}
+            onValueChange={(value) => {
+              const found = orders.find((o) => String(o.id) === value);
+              if (found) setSelectedOrder(cloneOrder(found));
+            }}
+          >
+            <SelectTrigger className="h-8 w-full sm:w-[320px] rounded-[5px] text-xs font-mono">
+              <SelectValue placeholder="Pilih order" />
+            </SelectTrigger>
+            <SelectContent>
+              {orders.map((order) => (
+                <SelectItem key={order.id} value={String(order.id)} className="text-xs font-mono">
+                  {formatCleanOrderNumber(order.order_number)} — {order.created_at ? new Date(order.created_at).toLocaleDateString("id-ID") : "-"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
 
       {/* Selected Order */}
-      {selectedOrder && (!rmDuplicateMode || viewMode === "editor") && (
+      {selectedOrder && (
         <div className="space-y-4 min-w-0">
-          {rmDuplicateMode && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[5px] text-xs"
-                onClick={() => setViewMode("list")}
-              >
-                Kembali ke List Order
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-[5px] text-xs gap-1.5"
-                disabled={!canEditDuplicate || addingItem}
-                onClick={handleOpenAddItem}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Pemeriksaan
-              </Button>
-            </div>
-          )}
           <div className="min-w-0">
             {/* Flat Header Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] pb-3">
@@ -999,11 +966,23 @@ export function LaboratoryWorkstation({
                     </span>
                   </div>
                   <p className="font-mono text-[11px] text-[var(--ink-3)]">
-                    {selectedOrder.order_number}
+                    {formatCleanOrderNumber(selectedOrder.order_number)}
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {rmDuplicateMode && canEditDuplicate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-[5px] text-xs gap-1.5"
+                    disabled={addingItem}
+                    onClick={handleOpenAddItem}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Tambah Pemeriksaan
+                  </Button>
+                )}
                 {canPerformOrDuplicate && selectedOrder.status === "pending" && (
                   <Button
                     onClick={handleStartOrder}
@@ -1337,7 +1316,7 @@ export function LaboratoryWorkstation({
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 font-mono font-medium text-[var(--ink)]">
                         <span className={cn("h-1.5 w-1.5 rounded-full", getStatusDotClass(order.status))} />
-                        {order.order_number}
+                        {formatCleanOrderNumber(order.order_number)}
                       </span>
                       {getStatusBadge(order.status)}
                     </div>
@@ -1478,7 +1457,7 @@ export function LaboratoryWorkstation({
                   Pilih Dokter Order
                 </DialogTitle>
                 <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
-                  Perbarui dokter pengirim order duplikat
+                  Perbarui dokter pengirim order
                 </DialogDescription>
               </div>
             </DialogHeader>
@@ -1555,7 +1534,7 @@ export function LaboratoryWorkstation({
                   Set Tanggal Order
                 </DialogTitle>
                 <DialogDescription className="mt-0.5 font-mono text-[11px] text-[var(--ink-3)]">
-                  Atur waktu order duplikat
+                  Atur waktu order
                 </DialogDescription>
               </div>
             </DialogHeader>
