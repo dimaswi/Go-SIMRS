@@ -4,6 +4,7 @@ import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -201,26 +202,28 @@ export default function PPKIndexPage() {
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1.5">
           {canUpdate && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
-              title="Edit"
-              onClick={() => openEdit(row.original)}
-            >
-              <Pencil className="size-3.5" />
-            </Button>
+            <SimpleTooltip content="Edit">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                onClick={() => openEdit(row.original)}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
           {canDelete && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-              title="Hapus"
-              onClick={() => setDeleteId(row.original.id)}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
+            <SimpleTooltip content="Hapus">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                onClick={() => setDeleteId(row.original.id)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
       ),

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { type LucideIcon, ArrowLeft, LayoutGrid } from "lucide-react"
+import { SimpleTooltip } from "@/components/ui/tooltip"
 
 // ── PageShell ──────────────────────────────────────────────────────────────
 // Wrapper utama setiap halaman dengan Unified Single Card Container ala Go-Akuntansi
@@ -51,14 +52,15 @@ export function PageHeader({
       <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--canvas)]">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="size-8 p-0 rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] shadow-none flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-              title="Kembali"
-            >
-              <ArrowLeft className="size-3.5" />
-            </button>
+            <SimpleTooltip content="Kembali">
+              <button
+                type="button"
+                onClick={onBack}
+                className="size-8 p-0 rounded-[5px] border border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)] shadow-none flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="size-3.5" />
+              </button>
+            </SimpleTooltip>
           )}
           <div className="size-8 rounded-[6px] bg-[var(--wa-tint)] text-[var(--wa)] border border-[var(--wa)]/15 flex items-center justify-center font-bold text-sm shrink-0">
             <DisplayIcon className="size-4" />

@@ -20,7 +20,7 @@ const (
 	visiteBlueprintFloorsSettingKey  = "visite_blueprint_floors"
 )
 
-// VisiteFloorConfig stores admin-customized floor names, elevations, and custom-added floors.
+// VisiteFloorConfig stores admin-customized floor names, elevations, default flag, and custom-added floors.
 type VisiteFloorConfig struct {
 	Key         string `json:"key"`
 	Label       string `json:"label"`
@@ -29,6 +29,7 @@ type VisiteFloorConfig struct {
 	Description string `json:"description,omitempty"`
 	Custom      bool   `json:"custom,omitempty"`
 	Hidden      bool   `json:"hidden,omitempty"`
+	IsDefault   bool   `json:"is_default,omitempty"`
 	Order       int    `json:"order,omitempty"`
 }
 
@@ -544,6 +545,22 @@ func SaveVisiteBlueprintMappings(c *gin.Context) {
 			fl.Elevation = strings.TrimSpace(fl.Elevation)
 			fl.Description = strings.TrimSpace(fl.Description)
 			cleanedFloors = append(cleanedFloors, fl)
+		}
+
+		// Enforce at most one non-hidden default floor
+		lastDefaultIdx := -1
+		for i := range cleanedFloors {
+			if cleanedFloors[i].Hidden {
+				cleanedFloors[i].IsDefault = false
+			}
+			if cleanedFloors[i].IsDefault {
+				lastDefaultIdx = i
+			}
+		}
+		if lastDefaultIdx >= 0 {
+			for i := range cleanedFloors {
+				cleanedFloors[i].IsDefault = (i == lastDefaultIdx)
+			}
 		}
 
 		floorBytes, err := json.Marshal(cleanedFloors)

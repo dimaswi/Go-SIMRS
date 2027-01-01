@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Eye, Pencil, Trash2 } from "lucide-react";
 import type { Counter } from "@/lib/api/counters";
 import { format } from "date-fns";
@@ -90,36 +91,44 @@ export function createCounterColumns(options: ColumnOptions): ColumnDef<Counter>
         return (
           <div className="flex items-center gap-1.5">
             {hasViewPermission && (
-              <Link to={`/counters/${counter.id}`}>
+              <SimpleTooltip content="Lihat Detail">
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                  className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                  asChild
                 >
-                  <Eye className="size-3.5" />
+                  <Link to={`/counters/${counter.id}`}>
+                    <Eye className="size-3.5" />
+                  </Link>
                 </Button>
-              </Link>
+              </SimpleTooltip>
             )}
             {hasUpdatePermission && (
-              <Link to={`/counters/${counter.id}/edit`}>
+              <SimpleTooltip content="Edit">
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                  className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                  asChild
                 >
-                  <Pencil className="size-3.5" />
+                  <Link to={`/counters/${counter.id}/edit`}>
+                    <Pencil className="size-3.5" />
+                  </Link>
                 </Button>
-              </Link>
+              </SimpleTooltip>
             )}
             {hasDeletePermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => options.onDelete(counter.id)}
-                className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Hapus">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => options.onDelete(counter.id)}
+                  className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );

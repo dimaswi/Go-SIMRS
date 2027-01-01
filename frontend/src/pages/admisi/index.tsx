@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -218,33 +219,57 @@ export default function AdmissionRequestsIndexPage() {
     },
     {
       id: "actions",
-      header: "Aksi",
+      header: () => <div className="text-right">Aksi</div>,
       cell: ({ row }) => {
         const request = row.original;
         if (request.status === "pending") {
           return (
-            <Button size="sm" asChild>
-              <Link to={`/admisi/${request.id}`}>
-                <ArrowRight className="h-4 w-4 mr-1" />
-                Proses
-              </Link>
-            </Button>
+            <div className="flex items-center justify-end gap-1">
+              <SimpleTooltip content="Proses Permintaan Rawat Inap">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                  asChild
+                >
+                  <Link to={`/admisi/${request.id}`}>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
+            </div>
           );
         }
-        return request.inpatient_visit_id ? (
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`/visits/${request.inpatient_visit_id}`}>
-              <Eye className="h-4 w-4 mr-1" />
-              Lihat
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`/admisi/${request.id}`}>
-              <Eye className="h-4 w-4 mr-1" />
-              Detail
-            </Link>
-          </Button>
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {request.inpatient_visit_id ? (
+              <SimpleTooltip content="Lihat Kunjungan Rawat Inap">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  asChild
+                >
+                  <Link to={`/visits/${request.inpatient_visit_id}`}>
+                    <Eye className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
+            ) : (
+              <SimpleTooltip content="Lihat Detail Permintaan">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  asChild
+                >
+                  <Link to={`/admisi/${request.id}`}>
+                    <Eye className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
+            )}
+          </div>
         );
       },
     },
@@ -257,9 +282,11 @@ export default function AdmissionRequestsIndexPage() {
         description="Kelola permintaan rawat inap dari unit rawat jalan dan IGD"
         count={totalRows}
         actions={
-          <Button variant="outline" size="icon" className="h-8 w-8 rounded-none" onClick={fetchRequests}>
-            <RefreshCcw className="h-4 w-4" />
-          </Button>
+          <SimpleTooltip content="Muat Ulang Data">
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-[5px]" onClick={fetchRequests}>
+              <RefreshCcw className="h-3.5 w-3.5" />
+            </Button>
+          </SimpleTooltip>
         }
       />
       <PageToolbar>

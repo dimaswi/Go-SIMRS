@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Pencil, Trash2 } from "lucide-react";
 import {
   type RoomMedicine,
@@ -170,23 +171,28 @@ export function createRoomMedicineColumns({
       cell: ({ row }) => (
         <div className="flex justify-center gap-1">
           {hasEditPermission && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onEdit(row.original)}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
+            <SimpleTooltip content="Edit Obat">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                onClick={() => onEdit(row.original)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
           {hasDeletePermission && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-destructive hover:text-destructive"
-              onClick={() => onDelete(row.original.id)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <SimpleTooltip content="Hapus Obat">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => onDelete(row.original.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
       ),

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
 import {
@@ -31,7 +32,7 @@ import {
   X,
   Copy,
   Check,
-  ArrowUpRight,
+  Eye,
 } from "lucide-react";
 import { bpjsApi, type BPJSSyncLog } from "@/lib/api/bpjs";
 import { BPJSPageFrame } from "./shared-page-chrome";
@@ -257,18 +258,19 @@ export default function BPJSLogsPage() {
     },
     {
       id: "actions",
-      header: () => <div className="text-right">Inspeksi</div>,
+      header: () => <div className="text-right">Aksi</div>,
       cell: ({ row }) => (
-        <div className="text-right">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-none px-2.5 text-[11px] font-semibold"
-            onClick={() => setSelectedLog(row.original)}
-          >
-            Detail
-            <ArrowUpRight className="h-3 w-3 ml-1" />
-          </Button>
+        <div className="flex items-center justify-end gap-1">
+          <SimpleTooltip content="Inspeksi Detail Log">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-7 w-7 rounded-[5px]"
+              onClick={() => setSelectedLog(row.original)}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+          </SimpleTooltip>
         </div>
       ),
     },

@@ -58,7 +58,7 @@ export function TablePageSkeleton({
   columns?: number;
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+    <div className="flex flex-1 w-full max-w-full min-w-0 flex-col gap-4 p-4 sm:p-5">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -118,7 +118,7 @@ export function TablePageSkeleton({
  */
 export function MedicalRecordSkeleton() {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+    <div className="flex flex-1 w-full max-w-full min-w-0 flex-col gap-4 p-4 sm:p-5">
       {/* Patient Identity Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background p-3.5">
         <div className="flex items-center gap-3">
@@ -189,7 +189,7 @@ export function MedicalRecordSkeleton() {
  */
 export function DashboardSkeleton() {
   return (
-    <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6">
+    <div className="flex flex-1 w-full max-w-full min-w-0 flex-col gap-5 p-4 sm:p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1.5">
@@ -236,30 +236,54 @@ export function DashboardSkeleton() {
  */
 export function DetailFormSkeleton() {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6 max-w-5xl w-full mx-auto">
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-9 w-9" />
-        <div className="space-y-1.5">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-3.5 w-64" />
+    <div className="flex flex-1 w-full max-w-full min-w-0 flex-col gap-4 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 rounded-[5px]" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-3.5 w-64" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-8 w-24 rounded-[5px]" />
+          <Skeleton className="h-8 w-28 rounded-[5px]" />
         </div>
       </div>
-      <div className="rounded-md border bg-background p-5 space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
+      <div className="w-full max-w-full rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] p-5 space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {Array.from({ length: 9 }).map((_, idx) => (
             <div key={idx} className="space-y-1.5">
-              <Skeleton className="h-3.5 w-32" />
-              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-full rounded-[5px]" />
             </div>
           ))}
         </div>
-        <div className="flex justify-end gap-2 pt-3 border-t">
-          <Skeleton className="h-9 w-24" />
-          <Skeleton className="h-9 w-32" />
+        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--line)]">
+          <Skeleton className="h-8 w-24 rounded-[5px]" />
+          <Skeleton className="h-8 w-32 rounded-[5px]" />
         </div>
       </div>
     </div>
   );
+}
+
+/**
+ * Inner-content Suspense skeleton for use inside AppLayout (sidebar & header already visible).
+ */
+export function RouteContentSkeleton({ pathname }: { pathname?: string }) {
+  const path = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
+
+  if (/^\/visits\/\d+/.test(path)) {
+    return <MedicalRecordSkeleton />;
+  }
+  if (path === "/" || path.startsWith("/dashboard") || path.startsWith("/logistics")) {
+    return <DashboardSkeleton />;
+  }
+  if (/\/(create|edit)$/.test(path) || /\/\d+$/.test(path) || /\/show\/\d+$/.test(path)) {
+    return <DetailFormSkeleton />;
+  }
+  return <TablePageSkeleton />;
 }
 
 /**
@@ -300,34 +324,25 @@ export function RouteSuspenseSkeleton() {
   }
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
-      {/* Subtle sidebar placeholder on desktop */}
-      <div className="hidden md:flex w-60 shrink-0 flex-col border-r bg-background p-4 gap-4">
-        <div className="flex items-center gap-2.5 pb-2 border-b">
-          <Skeleton className="h-8 w-8 rounded-md" />
-          <div className="space-y-1">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-2.5 w-32" />
-          </div>
-        </div>
-        <div className="space-y-2.5">
+    <div className="flex min-h-screen w-full max-w-full bg-[var(--subtle)]">
+      {/* Subtle collapsed icon-rail sidebar placeholder on desktop */}
+      <div className="hidden md:flex w-12 shrink-0 flex-col items-center border-r border-[var(--line)] bg-[var(--rail)] py-3 gap-3">
+        <Skeleton className="h-8 w-8 rounded-[6px]" />
+        <div className="space-y-2 pt-2">
           {Array.from({ length: 9 }).map((_, idx) => (
-            <div key={idx} className="flex items-center gap-2.5 py-1">
-              <Skeleton className="h-4 w-4" />
-              <Skeleton className="h-3.5 w-32" />
-            </div>
+            <Skeleton key={idx} className="h-7 w-7 rounded-[5px]" />
           ))}
         </div>
       </div>
 
       {/* Main area with top header placeholder */}
-      <div className="flex flex-1 flex-col min-w-0">
-        <div className="h-14 border-b px-4 flex items-center justify-between">
+      <div className="flex flex-1 flex-col min-w-0 w-full max-w-full">
+        <div className="h-12 border-b border-[var(--line)] bg-[var(--canvas)] px-4 flex items-center justify-between">
           <Skeleton className="h-4 w-44" />
           <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-44 hidden sm:block" />
-            <Skeleton className="h-8 w-24" />
-            <Skeleton className="h-8 w-8 rounded-full" />
+            <Skeleton className="h-8 w-44 hidden sm:block rounded-[5px]" />
+            <Skeleton className="h-8 w-24 rounded-[5px]" />
+            <Skeleton className="h-8 w-8 rounded-[5px]" />
           </div>
         </div>
         {body}

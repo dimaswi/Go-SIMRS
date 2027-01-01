@@ -9,11 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -489,7 +485,7 @@ function CategoryNode({
   const someSelected = availableNodes.some((n) => selectedIds.has(n.id));
 
   return (
-    <div className="border border-border/80 rounded-md overflow-hidden bg-card shadow-xs">
+    <div className="overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
       <div
         role="button"
         tabIndex={0}
@@ -500,12 +496,12 @@ function CategoryNode({
             setOpen(!open);
           }
         }}
-        className="flex items-center gap-2.5 w-full text-left px-3.5 py-2.5 bg-muted/40 hover:bg-muted/60 transition-colors cursor-pointer select-none"
+        className="flex w-full cursor-pointer select-none items-center gap-2.5 bg-[var(--subtle)] px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--rail)]/60"
       >
         {open ? (
-          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
         ) : (
-          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
         )}
         <Checkbox
           checked={allSelected ? true : someSelected ? 'indeterminate' : false}
@@ -516,18 +512,22 @@ function CategoryNode({
           onClick={(e) => e.stopPropagation()}
           className="shrink-0"
         />
-        <span className="text-xs font-semibold uppercase tracking-wide text-foreground flex-1">
+        <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
           {category}
         </span>
-        <Badge
-          variant={allSelected ? 'default' : 'outline'}
-          className="text-[10px] h-5 px-1.5 font-mono"
+        <span
+          className={cn(
+            'rounded-[4px] border px-1.5 py-0.5 font-mono text-[10.5px] font-medium',
+            allSelected
+              ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]'
+              : 'border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-3)]'
+          )}
         >
           {availableNodes.filter((n) => selectedIds.has(n.id)).length}/{availableNodes.length}
-        </Badge>
+        </span>
       </div>
       {open && (
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
           {nodes.map((node) => {
             const sigKey = `${node.documentType}:${node.documentId}`;
             const sigStatus = signatureStatuses.get(sigKey);
@@ -636,45 +636,39 @@ function CategoryNode({
                       </Button>
                     )}
 
-                    <div className="h-4 w-px bg-border mx-0.5" />
+                    <div className="mx-0.5 h-4 w-px bg-[var(--line)]" />
 
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-                          disabled={isLoading}
-                          onClick={() => onPreview(node)}
-                        >
-                          {isLoading ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Eye className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Preview dokumen</TooltipContent>
-                    </Tooltip>
+                    <SimpleTooltip content="Preview dokumen">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7 shrink-0 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        disabled={isLoading}
+                        onClick={() => onPreview(node)}
+                      >
+                        {isLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    </SimpleTooltip>
 
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-                          disabled={isDownloading}
-                          onClick={() => onDownload(node)}
-                        >
-                          {isDownloading ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Download className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Download dokumen</TooltipContent>
-                    </Tooltip>
+                    <SimpleTooltip content="Download dokumen">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7 shrink-0 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                        disabled={isDownloading}
+                        onClick={() => onDownload(node)}
+                      >
+                        {isDownloading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    </SimpleTooltip>
                   </div>
                 )}
                 {!node.available && (
@@ -1068,20 +1062,20 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
   return (
     <div className="space-y-3">
       {/* Compact Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/80 bg-muted/25 px-3.5 py-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           {!hideTitle ? (
             <div>
-              <h3 className="text-sm font-semibold">Cetakan Rekam Medis (PDF)</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)]">Cetakan Rekam Medis (PDF)</h3>
+              <p className="mt-0.5 text-xs text-[var(--ink-3)]">
                 Pilih dokumen, atur TTD, dan urutkan dengan drag &amp; drop untuk digabung menjadi 1 PDF.
               </p>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+            <div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--wa)]" />
               <span>
-                Tersedia <strong className="text-foreground">{totalAvailableCount}</strong> dokumen siap cetak
+                Tersedia <strong className="text-[var(--ink)]">{totalAvailableCount}</strong> dokumen siap cetak
               </span>
             </div>
           )}
@@ -1091,7 +1085,7 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
             <Button
               variant="outline"
               size="sm"
-              className="h-7 px-2.5 text-xs gap-1.5"
+              className="h-7 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 text-xs"
               onClick={handleSelectAllAvailable}
             >
               <CheckSquare className="h-3.5 w-3.5" />
@@ -1100,9 +1094,9 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
           )}
           {selectedCount > 0 && (
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="h-7 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+              className="h-7 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink-2)] hover:text-[var(--ink)]"
               onClick={handleDeselectAll}
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -1154,32 +1148,39 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
         </div>
 
         {/* Right: Selected order (Drag & Drop) & actions */}
-        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-2 space-y-3">
-          <div className="border border-border/80 rounded-md bg-card shadow-xs overflow-hidden">
-            <div className="flex items-center justify-between border-b bg-muted/40 px-3.5 py-2.5">
+        <div className="space-y-3 lg:sticky lg:top-2 lg:col-span-5 xl:col-span-4">
+          <div className="overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]">
+            <div className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--subtle)] px-3.5 py-2.5">
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wide">Urutan Cetakan</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">Urutan Cetakan</h4>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-3)]">
                   Tarik (drag &amp; drop) untuk mengatur urutan halaman
                 </p>
               </div>
-              <Badge variant={selectedCount > 0 ? 'default' : 'secondary'} className="text-[11px] shrink-0">
+              <span
+                className={cn(
+                  'shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold',
+                  selectedCount > 0
+                    ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]'
+                    : 'border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-3)]'
+                )}
+              >
                 {selectedCount} dipilih
-              </Badge>
+              </span>
             </div>
 
             <div className="p-3 space-y-3">
               {orderedIds.length === 0 ? (
-                <div className="rounded-md border border-dashed py-8 px-4 text-center">
-                  <FileText className="h-6 w-6 mx-auto text-muted-foreground/50 mb-1.5" />
-                  <p className="text-xs text-muted-foreground">
+                <div className="rounded-[6px] border border-dashed border-[var(--line-strong)] bg-[var(--subtle)]/40 px-4 py-8 text-center">
+                  <FileText className="mx-auto mb-1.5 h-6 w-6 text-[var(--ink-3)]/60" />
+                  <p className="text-xs text-[var(--ink-3)]">
                     Belum ada dokumen yang dipilih.
                     <br />
                     Centang dokumen di sebelah kiri untuk mulai menyusun urutan PDF.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-0.5">
+                <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-0.5">
                   {orderedIds.map((id, idx) => {
                     const node = nodeMap.get(id);
                     if (!node) return null;
@@ -1219,59 +1220,65 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
                           setDragOverId(null);
                         }}
                         className={cn(
-                          'flex items-center gap-2 px-2.5 py-2 rounded-md border bg-background text-xs transition-all select-none group',
-                          'cursor-grab active:cursor-grabbing hover:border-primary/40 hover:bg-muted/20',
-                          isDragging && 'opacity-45 border-dashed border-primary',
-                          isDragOver && 'border-primary ring-2 ring-primary/20 bg-primary/5',
+                          'group flex select-none items-center gap-2 rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-1.5 text-xs transition-all',
+                          'cursor-grab active:cursor-grabbing hover:border-[var(--line-strong)] hover:bg-[var(--subtle)]/50',
+                          isDragging && 'opacity-45 border-dashed border-[var(--wa)]',
+                          isDragOver && 'border-[var(--wa)] ring-2 ring-[var(--wa)]/20 bg-[var(--wa-tint)]/40',
                         )}
                       >
-                        <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-foreground shrink-0" />
-                        <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded bg-muted font-mono text-[10px] font-semibold text-foreground">
+                        <GripVertical className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)] group-hover:text-[var(--ink)]" />
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] bg-[var(--subtle)] font-mono text-[10px] font-semibold text-[var(--ink)]">
                           {idx + 1}
                         </span>
-                        <span className="text-muted-foreground shrink-0">{node.icon}</span>
-                        <span className="flex-1 truncate font-medium" title={node.label}>
-                          {node.label}
-                        </span>
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                            onClick={() => handlePreview(node)}
-                            title="Preview dokumen"
-                          >
-                            <Eye className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                            onClick={() => handleMoveUp(id)}
-                            disabled={idx === 0}
-                            title="Geser naik"
-                          >
-                            <ArrowUp className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                            onClick={() => handleMoveDown(id)}
-                            disabled={idx === orderedIds.length - 1}
-                            title="Geser turun"
-                          >
-                            <ArrowDown className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                            onClick={() => handleRemove(id)}
-                            title="Hapus dari daftar"
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
+                        <span className="shrink-0 text-[var(--ink-3)]">{node.icon}</span>
+                        <SimpleTooltip content={node.label}>
+                          <span className="flex-1 truncate font-medium text-[var(--ink)]">
+                            {node.label}
+                          </span>
+                        </SimpleTooltip>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <SimpleTooltip content="Preview dokumen">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-6 w-6 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                              onClick={() => handlePreview(node)}
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
+                          </SimpleTooltip>
+                          <SimpleTooltip content="Geser naik">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-6 w-6 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                              onClick={() => handleMoveUp(id)}
+                              disabled={idx === 0}
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </Button>
+                          </SimpleTooltip>
+                          <SimpleTooltip content="Geser turun">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-6 w-6 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                              onClick={() => handleMoveDown(id)}
+                              disabled={idx === orderedIds.length - 1}
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </Button>
+                          </SimpleTooltip>
+                          <SimpleTooltip content="Hapus dari daftar">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-6 w-6 rounded-[4px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:border-destructive/40 hover:text-destructive"
+                              onClick={() => handleRemove(id)}
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </SimpleTooltip>
                         </div>
                       </div>
                     );
@@ -1283,14 +1290,16 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
 
               <div className="flex flex-col gap-2">
                 <Button
+                  variant="brand"
+                  size="sm"
                   onClick={handleMerge}
                   disabled={isListDisabled || selectedCount === 0 || merging}
-                  className="w-full"
+                  className="h-8 w-full gap-1.5 rounded-[5px] text-xs"
                 >
                   {merging ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Eye className="mr-2 h-4 w-4" />
+                    <Eye className="h-3.5 w-3.5" />
                   )}
                   Preview {selectedCount > 1 ? `& Merge (${selectedCount})` : `(${selectedCount})`}
                 </Button>
@@ -1300,47 +1309,48 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
 
           {/* Preview area — modal */}
           <Dialog open={!!(previewUrl || loadingPreview)} onOpenChange={(open) => { if (!open) closePreview(); }}>
-            <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-0 gap-0">
-              <DialogHeader className="px-4 py-3 border-b shrink-0">
+            <DialogContent className="flex h-[90vh] w-[95vw] max-w-5xl flex-col gap-0 overflow-hidden border-[var(--line)] bg-[var(--canvas)] p-0">
+              <DialogHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
                 <div className="flex items-center justify-between pr-8">
-                  <DialogTitle className="text-sm font-medium truncate pr-4">
+                  <DialogTitle className="truncate pr-4 text-sm font-bold text-[var(--ink)]">
                     {previewLabel || 'Preview PDF'}
                   </DialogTitle>
                   {previewBlob && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 items-center gap-2">
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-xs"
+                        className="h-7 gap-1.5 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-xs"
                         onClick={() => {
                           if (previewUrl) window.open(previewUrl, '_blank');
                         }}
                       >
-                        <FileText className="mr-1.5 h-3.5 w-3.5" />
+                        <FileText className="h-3.5 w-3.5" />
                         Buka Tab
                       </Button>
                       <Button
+                        variant="brand"
                         size="sm"
-                        className="h-7 text-xs"
+                        className="h-7 gap-1.5 rounded-[5px] text-xs"
                         onClick={handleDownloadPreview}
                       >
-                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        <Download className="h-3.5 w-3.5" />
                         Download
                       </Button>
                     </div>
                   )}
                 </div>
               </DialogHeader>
-              <div className="flex-1 min-h-0">
+              <div className="min-h-0 flex-1">
                 {loadingPreview ? (
-                  <div className="flex flex-col items-center justify-center h-full gap-3">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">Memuat dokumen...</p>
+                  <div className="flex h-full flex-col items-center justify-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-[var(--ink-3)]" />
+                    <p className="text-xs text-[var(--ink-3)]">Memuat dokumen...</p>
                   </div>
                 ) : previewUrl ? (
                   <iframe
                     src={previewUrl}
-                    className="w-full h-full border-0"
+                    className="h-full w-full border-0"
                     title="PDF Preview"
                   />
                 ) : null}
@@ -1349,15 +1359,15 @@ export default function CetakanTab({ detail, originalRM, hideTitle = false }: Ce
           </Dialog>
 
           <Dialog open={!!missingPdfLabel} onOpenChange={(open) => { if (!open) setMissingPdfLabel(null); }}>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle className="text-base">PDF Belum Tersedia</DialogTitle>
-                <DialogDescription className="text-sm">
+            <DialogContent className="max-w-md gap-0 overflow-hidden border-[var(--line)] bg-[var(--canvas)] p-0">
+              <DialogHeader className="border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
+                <DialogTitle className="text-sm font-bold text-[var(--ink)]">PDF Belum Tersedia</DialogTitle>
+                <DialogDescription className="text-xs text-[var(--ink-3)]">
                   {missingPdfLabel ? `Dokumen "${missingPdfLabel}" belum bisa dipreview karena data RM Duplicate belum terisi.` : ''}
                 </DialogDescription>
               </DialogHeader>
-              <div className="flex justify-end">
-                <Button size="sm" onClick={() => setMissingPdfLabel(null)}>
+              <div className="flex justify-end bg-[var(--canvas)] px-5 py-3">
+                <Button variant="brand" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => setMissingPdfLabel(null)}>
                   Mengerti
                 </Button>
               </div>

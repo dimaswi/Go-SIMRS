@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Loader2, Receipt, ShoppingCart } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Combobox } from "@/components/ui/combobox";
 import { PageShell, PageHeader, FilterBar, FilterPill, PageContent } from "@/components/layout/page-shell";
@@ -263,15 +264,16 @@ export default function PurchasePayablesIndex() {
         header: () => <div className="text-right">Aksi</div>,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-              onClick={() => navigate(`/purchases/${row.original.id}`)}
-              title="Detail"
-            >
-              <Eye className="size-3.5" />
-            </Button>
+            <SimpleTooltip content="Lihat Detail">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                onClick={() => navigate(`/purchases/${row.original.id}`)}
+              >
+                <Eye className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         ),
       },

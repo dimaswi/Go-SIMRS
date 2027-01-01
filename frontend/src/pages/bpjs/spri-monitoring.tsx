@@ -27,12 +27,7 @@ import {
 } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import {
   Sheet,
   SheetContent,
@@ -514,64 +509,39 @@ export default function SPRIMonitoringPage() {
         const spri = row.original;
         return (
           <div className="flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleOpenDetail(spri)}>
-                    <Eye className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Detail SPRI</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <SimpleTooltip content="Detail SPRI">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenDetail(spri)}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
             {spri.status === "active" && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className={cn("h-7 w-7", spri.is_bpjs ? "text-amber-600 hover:text-amber-700 hover:bg-amber-50" : "text-orange-600 hover:text-orange-700 hover:bg-orange-50")} onClick={() => handleOpenEdit(spri)}>
-                      {spri.is_bpjs ? <Pencil className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{spri.is_bpjs ? "Edit SPRI" : "Edit & Kirim ke BPJS"}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content={spri.is_bpjs ? "Edit SPRI" : "Edit & Kirim ke BPJS"}>
+                <Button variant="outline" size="icon" className={cn("h-7 w-7 rounded-[5px]", spri.is_bpjs ? "border-amber-200 text-amber-600 hover:text-amber-700 hover:bg-amber-50" : "border-orange-200 text-orange-600 hover:text-orange-700 hover:bg-orange-50")} onClick={() => handleOpenEdit(spri)}>
+                  {spri.is_bpjs ? <Pencil className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+                </Button>
+              </SimpleTooltip>
             )}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className={cn("h-7 w-7", isSpriSigned(spri) ? "text-green-600 hover:text-green-700 hover:bg-green-50" : "text-purple-600 hover:text-purple-700 hover:bg-purple-50")}
-                    onClick={() => handleSign(spri)}
-                  >
-                    <PenTool className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{isSpriSigned(spri) ? "Sudah Ditandatangani" : "Tanda Tangan SPRI"}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handlePrint(spri)} disabled={printingId === spri.id}>
-                    {printingId === spri.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Cetak SPRI</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <SimpleTooltip content={isSpriSigned(spri) ? "Sudah Ditandatangani" : "Tanda Tangan SPRI"}>
+              <Button
+                variant="outline"
+                size="icon"
+                className={cn("h-7 w-7 rounded-[5px]", isSpriSigned(spri) ? "border-emerald-200 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" : "border-purple-200 text-purple-600 hover:text-purple-700 hover:bg-purple-50")}
+                onClick={() => handleSign(spri)}
+              >
+                <PenTool className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Cetak SPRI">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handlePrint(spri)} disabled={printingId === spri.id}>
+                {printingId === spri.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+              </Button>
+            </SimpleTooltip>
             {spri.status === "active" && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-red-50" onClick={() => handleConfirmDelete(spri)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{spri.is_bpjs ? "Hapus SPRI dari BPJS" : "Hapus SPRI Lokal"}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content={spri.is_bpjs ? "Hapus SPRI dari BPJS" : "Hapus SPRI Lokal"}>
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => handleConfirmDelete(spri)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );
@@ -648,31 +618,35 @@ export default function SPRIMonitoringPage() {
         const item = row.original;
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => handleOpenBPJSDetail(item.noSuratKontrol)} title="Detail BPJS">
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-none text-amber-600 hover:text-amber-700"
-              onClick={() => handleOpenEditBPJS(item)}
-              title="Edit SPRI di BPJS"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
-              onClick={() => {
-                setDeletingSPRI(null);
-                setBpjsDeletingNo(item.noSuratKontrol);
-                setDeleteOpen(true);
-              }}
-              title="Hapus SPRI dari BPJS"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <SimpleTooltip content="Detail BPJS">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenBPJSDetail(item.noSuratKontrol)}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Edit SPRI di BPJS">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                onClick={() => handleOpenEditBPJS(item)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Hapus SPRI dari BPJS">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => {
+                  setDeletingSPRI(null);
+                  setBpjsDeletingNo(item.noSuratKontrol);
+                  setDeleteOpen(true);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         );
       },

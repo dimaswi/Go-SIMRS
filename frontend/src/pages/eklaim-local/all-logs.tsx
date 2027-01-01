@@ -1,11 +1,12 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PageShell, PageHeader, PageContent } from '@/components/layout/page-shell';
 import { DataTable } from '@/components/ui/data-table';
-import { Badge } from '@/components/ui/badge';
+import { TablePageSkeleton } from '@/components/ui/page-skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -24,18 +25,22 @@ import { eklaimLocalApi } from '@/lib/api/eklaim-local';
 import type { EKlaimLocalLog } from '@/lib/api/eklaim-local';
 import { useToast } from '@/hooks/use-toast';
 import { setPageTitle } from '@/lib/page-title';
+import { cn } from '@/lib/utils';
 import {
-  Loader2,
+  ScrollText,
   Eye,
   Search,
   RefreshCw,
-  CheckCircle,
+  CheckCircle2,
   XCircle,
   ExternalLink,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  RotateCcw,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
@@ -46,23 +51,25 @@ interface LogEntry extends EKlaimLocalLog {
 }
 
 const methodOptions = [
-  { value: '', label: 'Semua Method' },
+  { value: '_all', label: 'Semua Method' },
   { value: 'new_claim', label: 'new_claim' },
   { value: 'update_patient', label: 'update_patient' },
   { value: 'set_claim_data', label: 'set_claim_data' },
+  { value: 'idrg_diagnosa_set', label: 'idrg_diagnosa_set' },
+  { value: 'idrg_procedure_set', label: 'idrg_procedure_set' },
   { value: 'grouper', label: 'grouper' },
+  { value: 'idrg_grouper_final', label: 'idrg_grouper_final' },
+  { value: 'idrg_to_inacbg_import', label: 'idrg_to_inacbg_import' },
+  { value: 'inacbg_diagnosa_set', label: 'inacbg_diagnosa_set' },
+  { value: 'inacbg_procedure_set', label: 'inacbg_procedure_set' },
+  { value: 'inacbg_grouper_final', label: 'inacbg_grouper_final' },
   { value: 'claim_final', label: 'claim_final' },
-  { value: 'delete_claim', label: 'delete_claim' },
+  { value: 'send_claim_individual', label: 'send_claim_individual' },
   { value: 'reedit_claim', label: 'reedit_claim' },
+  { value: 'delete_claim', label: 'delete_claim' },
   { value: 'get_claim_data', label: 'get_claim_data' },
   { value: 'claim_print', label: 'claim_print' },
   { value: 'get_claim_status', label: 'get_claim_status' },
-];
-
-const statusOptions = [
-  { value: '', label: 'Semua Status' },
-  { value: 'success', label: 'Sukses' },
-  { value: 'failed', label: 'Gagal' },
 ];
 
 export default function AllEklaimLogsPage() {
@@ -70,23 +77,33 @@ export default function AllEklaimLogsPage() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
   const [perPage, setPerPage] = useState(Number(searchParams.get('per_page')) || 20);
   const [selectedLog, setSelectedLog] = useState<LogEntry | null>(null);
-  const [filterDialogOpen, setFilterDialogOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<'req' | 'res' | null>(null);
 
   // Filters
+  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [method, setMethod] = useState(searchParams.get('method') || '');
   const [status, setStatus] = useState(searchParams.get('status') || '');
-  const [draftSearch, setDraftSearch] = useState(searchParams.get('search') || '');
-  const [draftMethod, setDraftMethod] = useState(searchParams.get('method') || '');
-  const [draftStatus, setDraftStatus] = useState(searchParams.get('status') || '');
 
   const hasActiveFilters = search !== '' || method !== '' || status !== '';
+
+  // Debounce search input
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (searchInput !== search) {
+        setSearch(searchInput);
+        setPage(1);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput, search]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -101,9 +118,10 @@ export default function AllEklaimLogsPage() {
       setLogs(response.data || []);
       setTotal(response.meta?.total || 0);
     } catch {
-      toast({ variant: 'destructive', title: 'Error!', description: 'Gagal memuat log.' });
+      toast({ variant: 'destructive', title: 'Gagal', description: 'Gagal memuat log integrasi E-Klaim.' });
     } finally {
       setLoading(false);
+      setInitialLoaded(true);
     }
   }, [page, perPage, method, status, search, toast]);
 
@@ -112,7 +130,6 @@ export default function AllEklaimLogsPage() {
     loadData();
   }, [loadData]);
 
-  // Update URL params when filters change
   useEffect(() => {
     const params: Record<string, string> = {};
     if (page > 1) params.page = String(page);
@@ -123,18 +140,10 @@ export default function AllEklaimLogsPage() {
     setSearchParams(params, { replace: true });
   }, [page, perPage, method, status, search, setSearchParams]);
 
-  useEffect(() => {
-    if (!filterDialogOpen) return;
-
-    setDraftSearch(search);
-    setDraftMethod(method);
-    setDraftStatus(status);
-  }, [filterDialogOpen, search, method, status]);
-
   const formatDate = (dateString?: string) => {
     if (!dateString) return '-';
     try {
-      return format(new Date(dateString), 'dd MMM yyyy HH:mm:ss', { locale: localeId });
+      return format(new Date(dateString), 'dd MMM yy HH:mm:ss', { locale: localeId });
     } catch {
       return dateString;
     }
@@ -149,26 +158,50 @@ export default function AllEklaimLogsPage() {
     }
   };
 
+  const handleCopyJson = async (key: 'req' | 'res', raw?: string) => {
+    if (!raw) return;
+    try {
+      await navigator.clipboard.writeText(formatJson(raw));
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      toast({ variant: 'destructive', title: 'Gagal', description: 'Tidak dapat menyalin JSON.' });
+    }
+  };
+
+  const pageStats = useMemo(() => {
+    const ok = logs.filter((l) => l.is_success).length;
+    const fail = logs.length - ok;
+    const avgMs = logs.length > 0
+      ? Math.round(logs.reduce((s, l) => s + (l.response_time_ms || 0), 0) / logs.length)
+      : 0;
+    return { ok, fail, avgMs };
+  }, [logs]);
+
   const columns: ColumnDef<LogEntry>[] = [
     {
       accessorKey: 'created_at',
       header: 'Waktu',
       cell: ({ row }) => (
-        <span className="text-xs whitespace-nowrap">{formatDate(row.original.created_at)}</span>
+        <span className="whitespace-nowrap font-mono text-xs text-[var(--ink-2)]">
+          {formatDate(row.original.created_at)}
+        </span>
       ),
     },
     {
       accessorKey: 'no_sep',
       header: 'No. SEP',
       cell: ({ row }) => (
-        <span className="font-mono text-xs">{row.original.no_sep || '-'}</span>
+        <span className="whitespace-nowrap font-mono text-xs font-medium text-[var(--ink)]">
+          {row.original.no_sep || '-'}
+        </span>
       ),
     },
     {
       accessorKey: 'nama_pasien',
       header: 'Pasien',
       cell: ({ row }) => (
-        <span className="text-sm truncate max-w-[150px] block">
+        <span className="block max-w-[160px] truncate text-xs font-medium text-[var(--ink)]">
           {row.original.nama_pasien || '-'}
         </span>
       ),
@@ -177,306 +210,371 @@ export default function AllEklaimLogsPage() {
       accessorKey: 'method',
       header: 'Method',
       cell: ({ row }) => (
-        <Badge variant="outline" className="font-mono text-xs">
+        <span className="inline-flex rounded-[4px] border border-[var(--line-strong)] bg-[var(--subtle)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--ink)]">
           {row.original.method}
-        </Badge>
+        </span>
       ),
     },
     {
       accessorKey: 'is_success',
       header: 'Status',
       cell: ({ row }) => (
-        <Badge className={row.original.is_success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
-          {row.original.is_success ? (
-            <><CheckCircle className="h-3 w-3 mr-1" /> Sukses</>
-          ) : (
-            <><XCircle className="h-3 w-3 mr-1" /> Gagal</>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold',
+            row.original.is_success
+              ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]'
+              : 'border-rose-300/70 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300'
           )}
-        </Badge>
+        >
+          {row.original.is_success ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+          {row.original.is_success ? 'Sukses' : 'Gagal'}
+        </span>
       ),
     },
     {
       accessorKey: 'response_code',
       header: 'Kode',
       cell: ({ row }) => (
-        <span className="font-mono text-xs">{row.original.response_code || '-'}</span>
+        <span className="font-mono text-xs text-[var(--ink-2)]">{row.original.response_code || '-'}</span>
       ),
     },
     {
       accessorKey: 'response_time_ms',
-      header: 'Waktu (ms)',
+      header: () => <div className="text-right">Latensi</div>,
       cell: ({ row }) => (
-        <span className="font-mono text-xs">{row.original.response_time_ms || 0} ms</span>
+        <div className="text-right font-mono text-xs tabular-nums text-[var(--ink-2)]">
+          {row.original.response_time_ms || 0} ms
+        </div>
       ),
     },
     {
       accessorKey: 'error_message',
       header: 'Error',
       cell: ({ row }) => (
-        <span className="text-xs text-destructive truncate max-w-[180px] block">
-          {row.original.error_message || '-'}
+        <span className="block max-w-[200px] truncate text-xs text-destructive">
+          {row.original.error_message || <span className="text-[var(--ink-3)]">-</span>}
         </span>
       ),
     },
     {
       id: 'actions',
-      header: '',
+      header: () => <div className="text-right">Aksi</div>,
       cell: ({ row }) => (
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelectedLog(row.original)}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          {row.original.eklaim_local_id && (
+        <div className="flex justify-end gap-1">
+          <SimpleTooltip content="Lihat Payload Request & Response">
             <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(`/eklaim/data-klaim/${row.original.eklaim_local_id}`)}
-              title="Lihat detail klaim"
+              variant="outline"
+              size="icon"
+              className="h-7 w-7 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+              onClick={() => setSelectedLog(row.original)}
             >
-              <ExternalLink className="h-4 w-4" />
+              <Eye className="h-3.5 w-3.5" />
             </Button>
+          </SimpleTooltip>
+          {row.original.eklaim_local_id && (
+            <SimpleTooltip content="Buka Detail Klaim">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                onClick={() => navigate(`/eklaim/data-klaim/${row.original.eklaim_local_id}`)}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
       ),
     },
   ];
 
-  const totalPages = Math.ceil(total / perPage);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const startRow = total === 0 ? 0 : (page - 1) * perPage + 1;
+  const endRow = Math.min(page * perPage, total);
+
+  if (!initialLoaded && loading) {
+    return <TablePageSkeleton columns={8} rows={10} />;
+  }
 
   return (
     <PageShell>
       <PageHeader
-        title="Log E-Klaim"
-        description="Riwayat request dan response seluruh integrasi e-klaim lokal"
+        icon={ScrollText}
+        title="Log Integrasi E-Klaim"
+        description="Riwayat request & response komunikasi ke server E-Klaim lokal"
         count={total}
         actions={
-          <div className="flex items-center gap-2">
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 text-muted-foreground"
-                onClick={() => {
-                  setSearch('');
-                  setMethod('');
-                  setStatus('');
-                  setPage(1);
-                }}
-              >
-                Reset
-              </Button>
-            )}
-            <Button variant={filterDialogOpen ? 'secondary' : 'outline'} size="sm" className="h-9" onClick={() => setFilterDialogOpen(true)}>
-              <Search className="mr-2 h-4 w-4" />
-              Filter
-              {hasActiveFilters && <span className="ml-2 h-1.5 w-1.5 rounded-full bg-primary" />}
+          <SimpleTooltip content="Muat ulang log">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-[5px]"
+              onClick={loadData}
+              disabled={loading}
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             </Button>
-            <Button variant="outline" size="sm" onClick={loadData}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-          </div>
+          </SimpleTooltip>
         }
       />
 
-      <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>
-        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
-          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
-            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
-              Filter Log E-Klaim
+      {/* Flush 4-Column Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--line)] border-b border-[var(--line)] bg-[var(--subtle)]">
+        <div className="px-4 py-3">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Total Log</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--ink)]">{total.toLocaleString('id-ID')}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Sukses (Halaman Ini)</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--wa)]">{pageStats.ok}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Gagal (Halaman Ini)</p>
+          <p className={cn('mt-1 font-mono text-lg font-bold tabular-nums', pageStats.fail > 0 ? 'text-destructive' : 'text-[var(--ink-3)]')}>
+            {pageStats.fail}
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Rata-rata Latensi</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--ink)]">{pageStats.avgMs} ms</p>
+        </div>
+      </div>
+
+      {/* Inline Search & Filter Toolbar */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--canvas)] px-4 py-2.5">
+        <div className="relative min-w-[220px] flex-1 max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
+          <Input
+            placeholder="Cari No. SEP, pasien, atau error..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="h-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] pl-8 text-xs"
+          />
+        </div>
+
+        <Select
+          value={method || '_all'}
+          onValueChange={(v) => {
+            setMethod(v === '_all' ? '' : v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="h-8 w-[195px] rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] font-mono text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {methodOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value} className="font-mono text-xs">
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {/* Segmented Status Toggle */}
+        <div className="inline-flex h-8 items-center rounded-[6px] border border-[var(--line)] bg-[var(--rail)] p-0.5 text-xs">
+          {[
+            { value: '', label: 'Semua' },
+            { value: 'success', label: 'Sukses' },
+            { value: 'failed', label: 'Gagal' },
+          ].map((opt) => (
+            <button
+              key={opt.value || 'all'}
+              type="button"
+              onClick={() => {
+                setStatus(opt.value);
+                setPage(1);
+              }}
+              className={cn(
+                'h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors',
+                status === opt.value
+                  ? 'bg-[var(--canvas)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(24,23,21,0.06)]'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {hasActiveFilters && (
+          <SimpleTooltip content="Reset filter log">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-[5px] text-[var(--ink-2)]"
+              onClick={() => {
+                setSearchInput('');
+                setSearch('');
+                setMethod('');
+                setStatus('');
+                setPage(1);
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          </SimpleTooltip>
+        )}
+      </div>
+
+      <PageContent>
+        <DataTable
+          columns={columns}
+          data={logs}
+          pageSize={perPage}
+          showPagination={false}
+          showSearch={false}
+        />
+
+        {/* Warm Paper Server Pagination Footer */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3 text-xs text-[var(--ink-2)]">
+          <div className="flex items-center gap-2">
+            <span>Baris</span>
+            <Select value={String(perPage)} onValueChange={(v) => { setPerPage(Number(v)); setPage(1); }}>
+              <SelectTrigger className="h-7 w-[68px] rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] font-mono text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent side="top">
+                {[10, 20, 30, 50, 100].map((size) => (
+                  <SelectItem key={size} value={String(size)}>{size}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="font-mono text-[11px] text-[var(--ink-3)]">
+              {startRow}–{endRow} dari {total.toLocaleString('id-ID')}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] text-[var(--ink-3)]">
+              Hal {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="hidden h-7 w-7 rounded-[5px] sm:inline-flex" onClick={() => setPage(1)} disabled={page <= 1}>
+                <ChevronsLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="outline" size="icon" className="hidden h-7 w-7 rounded-[5px] sm:inline-flex" onClick={() => setPage(totalPages)} disabled={page >= totalPages}>
+                <ChevronsRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </PageContent>
+
+      {/* 3-Band Warm Paper Detail Log Modal */}
+      <Dialog open={!!selectedLog} onOpenChange={(o) => !o && setSelectedLog(null)}>
+        <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden border-[var(--line)] bg-[var(--canvas)] p-0">
+          <DialogHeader className="shrink-0 border-b border-[var(--line)] bg-[var(--subtle)] px-5 py-4">
+            <DialogTitle className="text-sm font-bold text-[var(--ink)]">
+              Detail Log — {selectedLog?.method}
             </DialogTitle>
-            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
-              Saring log berdasarkan kata kunci, method request, dan status hasil integrasi.
+            <DialogDescription className="font-mono text-xs text-[var(--ink-3)]">
+              {selectedLog
+                ? `${selectedLog.no_sep || 'Tanpa SEP'} · ${formatDate(selectedLog.created_at)} · ${selectedLog.response_time_ms || 0} ms`
+                : ''}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
-            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Pencarian</p>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-3)]" />
-                <Input
-                  placeholder="Cari no. SEP, pasien, atau error..."
-                  value={draftSearch}
-                  onChange={(e) => setDraftSearch(e.target.value)}
-                  className="h-8 pl-8 rounded-[5px] bg-[var(--canvas)] text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Method</p>
-              <Select value={draftMethod || '_all'} onValueChange={(v) => setDraftMethod(v === '_all' ? '' : v)}>
-                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {methodOptions.map((opt) => (
-                    <SelectItem key={opt.value || '_all'} value={opt.value || '_all'}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-3 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Status</p>
-              <Select value={draftStatus || '_all'} onValueChange={(v) => setDraftStatus(v === '_all' ? '' : v)}>
-                <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusOptions.map((opt) => (
-                    <SelectItem key={opt.value || '_all'} value={opt.value || '_all'}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 rounded-[5px] px-2.5 text-xs text-[var(--ink-3)] hover:text-[var(--ink)]"
-              onClick={() => {
-                setDraftSearch('');
-                setDraftMethod('');
-                setDraftStatus('');
-              }}
-            >
-              Reset Filter
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setFilterDialogOpen(false)}>
-                Batal
-              </Button>
-              <Button
-                variant="brand"
-                size="sm"
-                className="h-8 rounded-[5px] px-3.5 text-xs"
-                onClick={() => {
-                  setSearch(draftSearch);
-                  setMethod(draftMethod);
-                  setStatus(draftStatus);
-                  setPage(1);
-                  setFilterDialogOpen(false);
-                }}
-              >
-                Terapkan
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <PageContent>
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          <>
-            <DataTable
-              columns={columns}
-              data={logs}
-              pageSize={perPage}
-              showPagination={false}
-              showSearch={false}
-            />
-            <div className="flex items-center justify-between space-x-2 py-4">
-              <div className="flex items-center space-x-2">
-                <p className="text-sm text-muted-foreground">Baris per halaman</p>
-                <Select value={String(perPage)} onValueChange={(v) => { setPerPage(Number(v)); setPage(1); }}>
-                  <SelectTrigger className="h-8 w-[70px] rounded-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent side="top" className="rounded-none">
-                    {[10, 20, 30, 50, 100].map((size) => (
-                      <SelectItem key={size} value={String(size)}>{size}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center space-x-6 lg:space-x-8">
-                <div className="flex w-[100px] items-center justify-center text-sm text-muted-foreground">
-                  Halaman {page} dari {Math.max(1, totalPages)}
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Button variant="outline" className="hidden h-8 w-8 rounded-none p-0 lg:flex" onClick={() => setPage(1)} disabled={page <= 1}>
-                    <ChevronsLeft className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" className="h-8 w-8 rounded-none p-0" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" className="h-8 w-8 rounded-none p-0" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" className="hidden h-8 w-8 rounded-none p-0 lg:flex" onClick={() => setPage(totalPages)} disabled={page >= totalPages}>
-                    <ChevronsRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-      </PageContent>
-
-      {/* Detail Dialog */}
-      <Dialog open={!!selectedLog} onOpenChange={(o) => !o && setSelectedLog(null)}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Detail Log</DialogTitle>
-          </DialogHeader>
           {selectedLog && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <span className="text-muted-foreground">No. SEP</span>
-                <span className="font-mono">{selectedLog.no_sep || '-'}</span>
-                <span className="text-muted-foreground">Pasien</span>
-                <span>{selectedLog.nama_pasien || '-'}</span>
-                <span className="text-muted-foreground">Method</span>
-                <Badge variant="outline" className="w-fit font-mono">{selectedLog.method}</Badge>
-                <span className="text-muted-foreground">Waktu</span>
-                <span>{formatDate(selectedLog.created_at)}</span>
-                <span className="text-muted-foreground">Status</span>
-                <Badge className={selectedLog.is_success ? 'bg-green-100 text-green-800 w-fit' : 'bg-red-100 text-red-800 w-fit'}>
-                  {selectedLog.is_success ? 'Sukses' : 'Gagal'}
-                </Badge>
-                <span className="text-muted-foreground">Response Code</span>
-                <span className="font-mono">{selectedLog.response_code || '-'}</span>
-                <span className="text-muted-foreground">Response Time</span>
-                <span>{selectedLog.response_time_ms} ms</span>
-                <span className="text-muted-foreground">User</span>
-                <span>{selectedLog.user?.name || '-'}</span>
-              </div>
-              {selectedLog.error_message && (
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 text-xs sm:grid-cols-4">
                 <div>
-                  <p className="text-xs text-muted-foreground mb-1">Error</p>
-                  <p className="text-sm text-destructive bg-destructive/10 p-2 rounded">{selectedLog.error_message}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Status</p>
+                  <p className={cn('mt-0.5 font-semibold', selectedLog.is_success ? 'text-[var(--wa)]' : 'text-destructive')}>
+                    {selectedLog.is_success ? 'Sukses' : 'Gagal'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Pasien</p>
+                  <p className="mt-0.5 truncate font-medium text-[var(--ink)]">{selectedLog.nama_pasien || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">Response Code</p>
+                  <p className="mt-0.5 font-mono font-medium text-[var(--ink)]">{selectedLog.response_code || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">User</p>
+                  <p className="mt-0.5 truncate font-medium text-[var(--ink)]">{selectedLog.user?.name || '-'}</p>
+                </div>
+              </div>
+
+              {selectedLog.error_message && (
+                <div className="rounded-[6px] border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <span className="font-semibold">Error: </span>
+                  {selectedLog.error_message}
                 </div>
               )}
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Request Body</p>
-                <pre className="text-xs bg-muted p-3 rounded overflow-x-auto max-h-[200px] overflow-y-auto">
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">Request Body</p>
+                  <SimpleTooltip content="Salin Request JSON">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-6 w-6 rounded-[4px]"
+                      onClick={() => handleCopyJson('req', selectedLog.request_body)}
+                    >
+                      {copiedKey === 'req' ? <Check className="h-3 w-3 text-[var(--wa)]" /> : <Copy className="h-3 w-3" />}
+                    </Button>
+                  </SimpleTooltip>
+                </div>
+                <pre className="max-h-[200px] overflow-auto rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] text-[var(--ink)]">
                   {formatJson(selectedLog.request_body)}
                 </pre>
               </div>
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Response Body</p>
-                <pre className="text-xs bg-muted p-3 rounded overflow-x-auto max-h-[200px] overflow-y-auto">
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">Response Body</p>
+                  <SimpleTooltip content="Salin Response JSON">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-6 w-6 rounded-[4px]"
+                      onClick={() => handleCopyJson('res', selectedLog.response_body)}
+                    >
+                      {copiedKey === 'res' ? <Check className="h-3 w-3 text-[var(--wa)]" /> : <Copy className="h-3 w-3" />}
+                    </Button>
+                  </SimpleTooltip>
+                </div>
+                <pre className="max-h-[220px] overflow-auto rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] text-[var(--ink)]">
                   {formatJson(selectedLog.response_body)}
                 </pre>
               </div>
             </div>
           )}
+
+          <div className="flex shrink-0 items-center justify-between border-t border-[var(--line)] bg-[var(--subtle)] px-5 py-3">
+            <div>
+              {selectedLog?.eklaim_local_id && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-[5px] text-xs"
+                  onClick={() => {
+                    const targetId = selectedLog.eklaim_local_id;
+                    setSelectedLog(null);
+                    navigate(`/eklaim/data-klaim/${targetId}`);
+                  }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Buka Detail Klaim
+                </Button>
+              )}
+            </div>
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => setSelectedLog(null)}>
+              Tutup
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </PageShell>

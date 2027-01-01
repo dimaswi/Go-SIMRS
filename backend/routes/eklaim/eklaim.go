@@ -52,6 +52,7 @@ func RegisterEKlaimRoutes(r *gin.RouterGroup) {
 		eklaimLocal.POST("/:id/sync-procedure-order-from-visit", middleware.RequirePermission("eklaim.edit"), eklaimHandlers.SyncSingleProcedureOrderFromVisit)
 		eklaimLocal.POST("/:id/sync-pharmacy-from-visit", middleware.RequirePermission("eklaim.edit"), eklaimHandlers.SyncPharmacyFromVisit)
 		eklaimLocal.POST("/:id/sync-billing-tarif", middleware.RequirePermission("eklaim.edit"), eklaimHandlers.SyncBillingTarif)
+		eklaimLocal.PUT("/:id/tarif-rs", middleware.RequirePermission("eklaim.edit"), eklaimHandlers.UpdateTarifRS)
 
 		// E-Klaim Local Server API calls
 		eklaimLocal.POST("/:id/new-claim", middleware.RequirePermission("eklaim.create"), eklaimHandlers.SendNewClaim)

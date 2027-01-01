@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { usePermission } from "@/hooks/usePermission";
@@ -37,7 +38,6 @@ import {
   BedDouble,
   UserCheck,
   X,
-  Compass,
   Plus,
   RotateCcw,
   Save,
@@ -50,16 +50,36 @@ import {
   Trash2,
   Eraser,
   Pencil,
+  Star,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const GRID_SNAP = 4;
+const SNAP_THRESHOLD = 6;
+const CANVAS_CENTER_X = 560;
+const CANVAS_CENTER_Y = 360;
 const MIN_SLOT_W = 44;
 const MIN_SLOT_H = 40;
 const MIN_ZONE_W = 32;
 const MIN_ZONE_H = 24;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4.0;
+const DEFAULT_FLOOR_STORAGE_KEY = "visite_default_floor_key";
+
+interface SnapGuideLine {
+  orientation: "v" | "h";
+  pos: number;
+  isCenter?: boolean;
+}
+
+interface LiveGeomState {
+  id: string;
+  itemType: "slot" | "zone" | "svg";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
@@ -72,6 +92,7 @@ interface EffectiveFloor {
   zones: BlueprintZone[];
   slots: BlueprintSlot[];
   isCustom: boolean;
+  isDefault: boolean;
 }
 
 interface CameraState {
@@ -279,13 +300,26 @@ export default function VisitePage() {
   const [refreshing, setRefreshing] = useState(false);
 
   // View & Filter state
-  const [activeFloorKey, setActiveFloorKey] = useState<string>("lt1");
+  const [activeFloorKey, setActiveFloorKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(DEFAULT_FLOOR_STORAGE_KEY) || "lt1";
+    } catch {
+      return "lt1";
+    }
+  });
+  const [localDefaultFloorKey, setLocalDefaultFloorKey] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(DEFAULT_FLOOR_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const hasInitializedDefaultFloorRef = useRef(false);
   const [viewMode, setViewMode] = useState<"map" | "grid">("map");
   const [editMode, setEditMode] = useState(false);
   const [onlyMyPatients, setOnlyMyPatients] = useState(false);
   const [onlyUnvisited, setOnlyUnvisited] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [showUnmappedPanel, setShowUnmappedPanel] = useState(false);
 
   // Infinite Canvas Viewport & Camera State
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
@@ -294,6 +328,57 @@ export default function VisitePage() {
   const [camera, setCamera] = useState<CameraState>({ x: -40, y: -10, zoom: 1 });
   const cameraRef = useRef<CameraState>(camera);
   cameraRef.current = camera;
+  const camAnimRafRef = useRef<number | null>(null);
+
+  const cancelCameraAnimation = useCallback(() => {
+    if (camAnimRafRef.current !== null) {
+      cancelAnimationFrame(camAnimRafRef.current);
+      camAnimRafRef.current = null;
+    }
+  }, []);
+
+  const animateCameraTo = useCallback(
+    (target: CameraState, durationMs = 260) => {
+      cancelCameraAnimation();
+      const from = cameraRef.current;
+      const clampedTarget: CameraState = {
+        x: target.x,
+        y: target.y,
+        zoom: clamp(Math.round(target.zoom * 1000) / 1000, MIN_ZOOM, MAX_ZOOM),
+      };
+      if (
+        durationMs <= 0 ||
+        (Math.abs(from.x - clampedTarget.x) < 0.5 &&
+          Math.abs(from.y - clampedTarget.y) < 0.5 &&
+          Math.abs(from.zoom - clampedTarget.zoom) < 0.002)
+      ) {
+        setCamera(clampedTarget);
+        return;
+      }
+
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const rawT = Math.min(1, (now - startTime) / durationMs);
+        const ease = 1 - Math.pow(1 - rawT, 3);
+        setCamera({
+          x: from.x + (clampedTarget.x - from.x) * ease,
+          y: from.y + (clampedTarget.y - from.y) * ease,
+          zoom: Math.round((from.zoom + (clampedTarget.zoom - from.zoom) * ease) * 1000) / 1000,
+        });
+        if (rawT < 1) {
+          camAnimRafRef.current = requestAnimationFrame(step);
+        } else {
+          camAnimRafRef.current = null;
+        }
+      };
+      camAnimRafRef.current = requestAnimationFrame(step);
+    },
+    [cancelCameraAnimation]
+  );
+
+  useEffect(() => {
+    return () => cancelCameraAnimation();
+  }, [cancelCameraAnimation]);
 
   // Pointer & Multi-Touch Gesture Refs
   const dragRef = useRef<ActiveDragState | null>(null);
@@ -314,6 +399,9 @@ export default function VisitePage() {
     pasteCount: number;
   } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [liveGeom, setLiveGeom] = useState<LiveGeomState | null>(null);
+  const liveGeomRef = useRef<LiveGeomState | null>(null);
+  const [snapGuides, setSnapGuides] = useState<SnapGuideLine[]>([]);
   const [hoveredEditId, setHoveredEditId] = useState<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
 
@@ -363,12 +451,48 @@ export default function VisitePage() {
         const res = await visiteApi.getBoard();
         const data = res.data?.data;
         const loadedMappings = data?.slot_mappings || {};
+        const loadedFloors = data?.floors || [];
         setRooms(data?.rooms || []);
         setSavedMappings(loadedMappings);
         setSlotMappings(loadedMappings);
-        setFloorConfigs(data?.floors || []);
+        setFloorConfigs(loadedFloors);
         setLayoutDirty(false);
         setCurrentEmployeeId(data?.current_employee_id ?? null);
+
+        if (!hasInitializedDefaultFloorRef.current) {
+          hasInitializedDefaultFloorRef.current = true;
+          const hiddenKeys = new Set(loadedFloors.filter((f) => f.hidden).map((f) => f.key));
+          const allVisibleKeys = new Set<string>([
+            ...BLUEPRINT_FLOORS.filter((f) => !hiddenKeys.has(f.key)).map((f) => f.key),
+            ...loadedFloors.filter((f) => f.custom && !f.hidden).map((f) => f.key),
+          ]);
+
+          const explicitDefault = loadedFloors.find((f) => f.is_default && !f.hidden);
+          if (explicitDefault) {
+            setActiveFloorKey(explicitDefault.key);
+            setLocalDefaultFloorKey(explicitDefault.key);
+            try {
+              localStorage.setItem(DEFAULT_FLOOR_STORAGE_KEY, explicitDefault.key);
+            } catch {
+              // ignore storage errors
+            }
+          } else {
+            let storedKey: string | null = null;
+            try {
+              storedKey = localStorage.getItem(DEFAULT_FLOOR_STORAGE_KEY);
+            } catch {
+              storedKey = null;
+            }
+            if (storedKey && allVisibleKeys.has(storedKey)) {
+              setActiveFloorKey(storedKey);
+            } else if (allVisibleKeys.has("lt1")) {
+              setActiveFloorKey("lt1");
+            } else {
+              const firstVisible = Array.from(allVisibleKeys)[0];
+              if (firstVisible) setActiveFloorKey(firstVisible);
+            }
+          }
+        }
       } catch (err: any) {
         toast({
           title: "Gagal memuat papan visite",
@@ -400,28 +524,54 @@ export default function VisitePage() {
   }, []);
 
   // Zoom centered around a screen point (sx, sy relative to canvas container)
-  const zoomAtScreenPoint = useCallback((targetZoom: number, sx: number, sy: number) => {
-    setCamera((prev) => {
+  const zoomAtScreenPoint = useCallback(
+    (targetZoom: number, sx: number, sy: number, animate = false) => {
+      cancelCameraAnimation();
+      const prev = cameraRef.current;
       const nextZoom = clamp(Math.round(targetZoom * 1000) / 1000, MIN_ZOOM, MAX_ZOOM);
-      if (nextZoom === prev.zoom) return prev;
+      if (nextZoom === prev.zoom) return;
       const worldX = prev.x + sx / prev.zoom;
       const worldY = prev.y + sy / prev.zoom;
-      return {
+      const nextCam = {
         x: worldX - sx / nextZoom,
         y: worldY - sy / nextZoom,
         zoom: nextZoom,
       };
-    });
-  }, []);
+      if (animate) animateCameraTo(nextCam, 200);
+      else setCamera(nextCam);
+    },
+    [cancelCameraAnimation, animateCameraTo]
+  );
 
   const zoomAtCenter = useCallback(
     (factorOrZoom: number, isDelta = false) => {
       const sx = viewport.w / 2;
       const sy = viewport.h / 2;
       const nextZ = isDelta ? cameraRef.current.zoom * factorOrZoom : factorOrZoom;
-      zoomAtScreenPoint(nextZ, sx, sy);
+      zoomAtScreenPoint(nextZ, sx, sy, true);
     },
     [viewport.w, viewport.h, zoomAtScreenPoint]
+  );
+
+  const focusBoxOnCanvas = useCallback(
+    (box: { x: number; y: number; w: number; h: number }) => {
+      const targetZoom = clamp(
+        Math.min((viewport.w * 0.5) / Math.max(90, box.w), (viewport.h * 0.5) / Math.max(90, box.h)),
+        1.35,
+        2.5
+      );
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      animateCameraTo(
+        {
+          x: cx - viewport.w / targetZoom / 2,
+          y: cy - viewport.h / targetZoom / 2,
+          zoom: targetZoom,
+        },
+        260
+      );
+    },
+    [viewport.w, viewport.h, animateCameraTo]
   );
 
   // Non-passive wheel listener for smooth Trackpad 2-finger pinch (ctrlKey) & 2-finger pan/scroll!
@@ -431,6 +581,7 @@ export default function VisitePage() {
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
+      cancelCameraAnimation();
       const rect = el.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -438,7 +589,7 @@ export default function VisitePage() {
       if (e.ctrlKey || e.metaKey) {
         // Trackpad 2-finger pinch-to-zoom OR Ctrl+Scroll wheel
         const factor = Math.exp(-e.deltaY * 0.008);
-        zoomAtScreenPoint(cameraRef.current.zoom * factor, sx, sy);
+        zoomAtScreenPoint(cameraRef.current.zoom * factor, sx, sy, false);
       } else {
         // Trackpad 2-finger pan OR mouse scroll pan across infinite canvas
         setCamera((prev) => ({
@@ -451,7 +602,7 @@ export default function VisitePage() {
 
     el.addEventListener("wheel", handleWheel, { passive: false });
     return () => el.removeEventListener("wheel", handleWheel);
-  }, [viewMode, loading, zoomAtScreenPoint]);
+  }, [viewMode, loading, zoomAtScreenPoint, cancelCameraAnimation]);
 
   const persistMappings = useCallback(
     async (nextMappings: Record<string, VisiteSlotMapping>, successTitle?: string, successDesc?: string) => {
@@ -552,9 +703,14 @@ export default function VisitePage() {
   // Effective list of visible floors (4 Master Plan defaults with overrides + custom admin-added floors)
   const effectiveFloors = useMemo<EffectiveFloor[]>(() => {
     const configByKey = new Map<string, VisiteFloorConfig>();
+    let backendDefaultKey: string | null = null;
     for (const fc of floorConfigs) {
       configByKey.set(fc.key, fc);
+      if (fc.is_default && !fc.hidden) {
+        backendDefaultKey = fc.key;
+      }
     }
+    const resolvedDefaultKey = backendDefaultKey || localDefaultFloorKey;
 
     const list: EffectiveFloor[] = [];
     for (const base of BLUEPRINT_FLOORS) {
@@ -569,6 +725,7 @@ export default function VisitePage() {
         zones: base.zones,
         slots: base.slots,
         isCustom: false,
+        isDefault: resolvedDefaultKey === base.key,
       });
     }
 
@@ -584,11 +741,12 @@ export default function VisitePage() {
         zones: [],
         slots: [],
         isCustom: true,
+        isDefault: resolvedDefaultKey === fc.key,
       });
     }
 
     return list;
-  }, [floorConfigs]);
+  }, [floorConfigs, localDefaultFloorKey]);
 
   // Keep activeFloorKey valid if a floor was removed/hidden
   useEffect(() => {
@@ -815,6 +973,7 @@ export default function VisitePage() {
       effectiveFloors[0] || {
         ...BLUEPRINT_FLOORS[0],
         isCustom: false,
+        isDefault: false,
       },
     [effectiveFloors, activeFloorKey]
   );
@@ -834,59 +993,56 @@ export default function VisitePage() {
     [activeFloor, resolveFloorSlots]
   );
 
-  // Fit-to-content helper for the infinite canvas
-  const fitCanvasToContent = useCallback(() => {
-    const boxes: { x: number; y: number; w: number; h: number }[] = [];
-    for (const s of activeFloorSvgs) boxes.push(s.item);
-    for (const z of activeFloorZones) boxes.push(z.zone);
-    for (const r of activeFloorSlots) boxes.push(r.slot);
+  // Center camera precisely on the canvas center point (CANVAS_CENTER_X, CANVAS_CENTER_Y)
+  // while scaling zoom down if needed so all rooms remain visible around the center dot.
+  const fitCanvasToContent = useCallback(
+    (animate = false) => {
+      const boxes: { x: number; y: number; w: number; h: number }[] = [];
+      for (const s of activeFloorSvgs) boxes.push(s.item);
+      for (const z of activeFloorZones) boxes.push(z.zone);
+      for (const r of activeFloorSlots) boxes.push(r.slot);
 
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
+      const pad = 48;
+      let halfW = 540 + pad;
+      let halfH = 340 + pad;
 
-    if (boxes.length > 0) {
-      for (const b of boxes) {
-        minX = Math.min(minX, b.x);
-        minY = Math.min(minY, b.y);
-        maxX = Math.max(maxX, b.x + b.w);
-        maxY = Math.max(maxY, b.y + b.h);
+      if (boxes.length > 0) {
+        let maxDx = 0;
+        let maxDy = 0;
+        for (const b of boxes) {
+          maxDx = Math.max(maxDx, Math.abs(b.x - CANVAS_CENTER_X), Math.abs(b.x + b.w - CANVAS_CENTER_X));
+          maxDy = Math.max(maxDy, Math.abs(b.y - CANVAS_CENTER_Y), Math.abs(b.y + b.h - CANVAS_CENTER_Y));
+        }
+        halfW = Math.max(240, maxDx + pad);
+        halfH = Math.max(180, maxDy + pad);
       }
-      // Include West road reference if near default layout
-      if (minX <= 360 && minX >= 60) minX = Math.min(minX, 18);
-      minY = Math.min(minY, 16);
-    } else {
-      minX = 18;
-      minY = 16;
-      maxX = 1100;
-      maxY = 710;
-    }
 
-    const pad = 44;
-    const contentW = Math.max(200, maxX - minX + pad * 2);
-    const contentH = Math.max(200, maxY - minY + pad * 2);
-    const fitZoom = clamp(Math.min(viewport.w / contentW, viewport.h / contentH), 0.35, 1.6);
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
+      const fitZoom = clamp(Math.min(viewport.w / (halfW * 2), viewport.h / (halfH * 2), 1), 0.35, 1);
+      const targetCam: CameraState = {
+        x: CANVAS_CENTER_X - viewport.w / fitZoom / 2,
+        y: CANVAS_CENTER_Y - viewport.h / fitZoom / 2,
+        zoom: Math.round(fitZoom * 1000) / 1000,
+      };
 
-    setCamera({
-      x: centerX - viewport.w / fitZoom / 2,
-      y: centerY - viewport.h / fitZoom / 2,
-      zoom: Math.round(fitZoom * 1000) / 1000,
-    });
-  }, [activeFloorSvgs, activeFloorZones, activeFloorSlots, viewport.w, viewport.h]);
+      if (animate) animateCameraTo(targetCam, 260);
+      else {
+        cancelCameraAnimation();
+        setCamera(targetCam);
+      }
+    },
+    [activeFloorSvgs, activeFloorZones, activeFloorSlots, viewport.w, viewport.h, animateCameraTo, cancelCameraAnimation]
+  );
 
-  // Auto-fit when switching floors or on initial load once viewport is ready
+  // Auto-center on the center dot when switching floors, loading, or resizing viewport
   const hasFittedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || viewMode !== "map" || viewport.w <= 100) return;
-    const key = `${activeFloorKey}-${Math.round(viewport.w / 100)}`;
+    if (loading || viewMode !== "map" || viewport.w <= 100 || viewport.h <= 100) return;
+    const key = `${activeFloorKey}-${Math.round(viewport.w / 20)}x${Math.round(viewport.h / 20)}`;
     if (hasFittedRef.current !== key) {
       hasFittedRef.current = key;
       fitCanvasToContent();
     }
-  }, [loading, viewMode, activeFloorKey, viewport.w, fitCanvasToContent]);
+  }, [loading, viewMode, activeFloorKey, viewport.w, viewport.h, fitCanvasToContent]);
 
   const selectedEditableItem = useMemo<EditableCanvasItem | null>(() => {
     if (!selectedItemId) return null;
@@ -1071,39 +1227,6 @@ export default function VisitePage() {
     toast,
   ]);
 
-  const mappedTargets = useMemo(() => {
-    const mappedUnitIds = new Set<number>();
-    const mappedRoomIds = new Set<number>();
-    for (const m of Object.values(slotMappings)) {
-      if (m.hidden || m.item_type === "zone" || m.item_type === "svg") continue;
-      if (m.room_unit_id) mappedUnitIds.add(m.room_unit_id);
-      else if (m.room_id) mappedRoomIds.add(m.room_id);
-    }
-    return { mappedUnitIds, mappedRoomIds };
-  }, [slotMappings]);
-
-  const unmappedUnits = useMemo(() => {
-    const list: { room: VisiteRoomData; unit: VisiteUnitData }[] = [];
-    for (const room of rooms) {
-      if (mappedTargets.mappedRoomIds.has(room.id)) continue;
-      for (const unit of room.units || []) {
-        if (mappedTargets.mappedUnitIds.has(unit.id)) continue;
-        if ((unit.beds || []).length === 0) continue;
-        list.push({ room, unit });
-      }
-    }
-    return list;
-  }, [rooms, mappedTargets]);
-
-  const unmappedOccupiedCount = useMemo(
-    () =>
-      unmappedUnits.reduce(
-        (acc, { unit }) => acc + (unit.beds || []).filter((b) => b.current_patient).length,
-        0
-      ),
-    [unmappedUnits]
-  );
-
   const navigablePatients = useMemo(() => {
     const seen = new Set<number>();
     const list: VisiteBedPatient[] = [];
@@ -1191,9 +1314,15 @@ export default function VisitePage() {
     // Cancel single-finger drag or pan when entering 2-finger pinch
     dragRef.current = null;
     panRef.current = null;
+    liveGeomRef.current = null;
+    setLiveGeom(null);
+    setSnapGuides([]);
     setDraggingId(null);
     setIsPanning(false);
   }, [clientToWorld]);
+
+  // Snapshot of other visible boxes on current floor for magnetic alignment snapping
+  const snapTargetsRef = useRef<{ x: number; y: number; w: number; h: number }[]>([]);
 
   const startItemInteraction = (
     e: React.PointerEvent,
@@ -1213,7 +1342,22 @@ export default function VisitePage() {
     }
 
     e.stopPropagation();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    // Capture pointer on the stable <svg> root so pointermove never drops or jitters
+    svgRef.current?.setPointerCapture?.(e.pointerId);
+
+    // Cache sibling boxes once at drag start (zero recomputation during drag)
+    const others: { x: number; y: number; w: number; h: number }[] = [];
+    for (const s of activeFloorSvgs) {
+      if (s.item.id !== item.id) others.push(s.item);
+    }
+    for (const z of activeFloorZones) {
+      if (z.zone.id !== item.id) others.push(z.zone);
+    }
+    for (const r of activeFloorSlots) {
+      if (r.slot.id !== item.id) others.push(r.slot);
+    }
+    snapTargetsRef.current = others;
+
     const worldPt = clientToWorld(e.clientX, e.clientY);
     dragRef.current = {
       action,
@@ -1230,11 +1374,15 @@ export default function VisitePage() {
       origH: item.h,
       moved: false,
     };
+    liveGeomRef.current = null;
+    setLiveGeom(null);
+    setSnapGuides([]);
     setDraggingId(item.id);
     setSelectedItemId(item.id);
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    cancelCameraAnimation();
     activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
 
@@ -1288,11 +1436,11 @@ export default function VisitePage() {
       return;
     }
 
-    // 2. Unbounded Item Move / 8-Direction Resize on Infinite Grid
+    // 2. Smooth 60fps Unbounded Item Move / 8-Direction Resize with Magnetic Snap Guides
     const d = dragRef.current;
     if (d) {
       const dist = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
-      if (dist >= 4) {
+      if (dist >= 2) {
         d.moved = true;
       }
       if (!d.moved) return;
@@ -1302,58 +1450,158 @@ export default function VisitePage() {
       const dy = cur.y - d.startSvgY;
       const minW = d.itemType === "slot" ? MIN_SLOT_W : MIN_ZONE_W;
       const minH = d.itemType === "slot" ? MIN_SLOT_H : MIN_ZONE_H;
+      const freehand = e.altKey;
 
       let nextX = d.origX;
       let nextY = d.origY;
       let nextW = d.origW;
       let nextH = d.origH;
+      const guides: SnapGuideLine[] = [];
 
       if (d.action === "move") {
-        nextX = snap(d.origX + dx);
-        nextY = snap(d.origY + dy);
+        let rawX = d.origX + dx;
+        let rawY = d.origY + dy;
+
+        if (!freehand) {
+          // Check magnetic alignment on X (left, center, right) & Y (top, center, bottom)
+          let bestDx = SNAP_THRESHOLD + 1;
+          let snapGuideX: SnapGuideLine | null = null;
+          let bestDy = SNAP_THRESHOLD + 1;
+          let snapGuideY: SnapGuideLine | null = null;
+
+          const xCandidates: { pos: number; isCenter: boolean }[] = [
+            { pos: CANVAS_CENTER_X, isCenter: true },
+          ];
+          const yCandidates: { pos: number; isCenter: boolean }[] = [
+            { pos: CANVAS_CENTER_Y, isCenter: true },
+          ];
+
+          for (const t of snapTargetsRef.current) {
+            xCandidates.push(
+              { pos: t.x, isCenter: false },
+              { pos: t.x + t.w / 2, isCenter: true },
+              { pos: t.x + t.w, isCenter: false }
+            );
+            yCandidates.push(
+              { pos: t.y, isCenter: false },
+              { pos: t.y + t.h / 2, isCenter: true },
+              { pos: t.y + t.h, isCenter: false }
+            );
+          }
+
+          const myXPoints = [
+            { val: rawX, offset: 0, isCenter: false },
+            { val: rawX + d.origW / 2, offset: d.origW / 2, isCenter: true },
+            { val: rawX + d.origW, offset: d.origW, isCenter: false },
+          ];
+          for (const mp of myXPoints) {
+            for (const c of xCandidates) {
+              const diff = Math.abs(mp.val - c.pos);
+              if (diff < bestDx) {
+                bestDx = diff;
+                rawX = c.pos - mp.offset;
+                snapGuideX = { orientation: "v", pos: c.pos, isCenter: mp.isCenter && c.isCenter };
+              }
+            }
+          }
+
+          const myYPoints = [
+            { val: rawY, offset: 0, isCenter: false },
+            { val: rawY + d.origH / 2, offset: d.origH / 2, isCenter: true },
+            { val: rawY + d.origH, offset: d.origH, isCenter: false },
+          ];
+          for (const mp of myYPoints) {
+            for (const c of yCandidates) {
+              const diff = Math.abs(mp.val - c.pos);
+              if (diff < bestDy) {
+                bestDy = diff;
+                rawY = c.pos - mp.offset;
+                snapGuideY = { orientation: "h", pos: c.pos, isCenter: mp.isCenter && c.isCenter };
+              }
+            }
+          }
+
+          nextX = snapGuideX ? Math.round(rawX) : snap(rawX);
+          nextY = snapGuideY ? Math.round(rawY) : snap(rawY);
+          if (snapGuideX) guides.push(snapGuideX);
+          if (snapGuideY) guides.push(snapGuideY);
+        } else {
+          nextX = Math.round(rawX);
+          nextY = Math.round(rawY);
+        }
       } else if (d.dir) {
         const origRight = d.origX + d.origW;
         const origBottom = d.origY + d.origH;
 
+        const snapEdge = (val: number, axis: "v" | "h") => {
+          if (freehand) return Math.round(val);
+          let best = SNAP_THRESHOLD + 1;
+          let matched: { pos: number; isCenter: boolean } | null = null;
+          const centerPos = axis === "v" ? CANVAS_CENTER_X : CANVAS_CENTER_Y;
+          if (Math.abs(val - centerPos) < best) {
+            best = Math.abs(val - centerPos);
+            matched = { pos: centerPos, isCenter: true };
+          }
+          for (const t of snapTargetsRef.current) {
+            const edges =
+              axis === "v"
+                ? [t.x, t.x + t.w / 2, t.x + t.w]
+                : [t.y, t.y + t.h / 2, t.y + t.h];
+            for (let i = 0; i < edges.length; i++) {
+              const diff = Math.abs(val - edges[i]);
+              if (diff < best) {
+                best = diff;
+                matched = { pos: edges[i], isCenter: i === 1 };
+              }
+            }
+          }
+          if (matched) {
+            guides.push({ orientation: axis, pos: matched.pos, isCenter: matched.isCenter });
+            return Math.round(matched.pos);
+          }
+          return snap(val);
+        };
+
         if (d.dir.includes("e")) {
-          nextW = Math.max(minW, snap(d.origW + dx));
+          const right = snapEdge(origRight + dx, "v");
+          nextW = Math.max(minW, right - d.origX);
         }
         if (d.dir.includes("w")) {
-          nextX = Math.min(origRight - minW, snap(d.origX + dx));
+          const left = snapEdge(d.origX + dx, "v");
+          nextX = Math.min(origRight - minW, left);
           nextW = origRight - nextX;
         }
         if (d.dir.includes("s")) {
-          nextH = Math.max(minH, snap(d.origH + dy));
+          const bottom = snapEdge(origBottom + dy, "h");
+          nextH = Math.max(minH, bottom - d.origY);
         }
         if (d.dir.includes("n")) {
-          nextY = Math.min(origBottom - minH, snap(d.origY + dy));
+          const top = snapEdge(d.origY + dy, "h");
+          nextY = Math.min(origBottom - minH, top);
           nextH = origBottom - nextY;
         }
       }
 
-      setSlotMappings((prev) => {
-        const existing = prev[d.itemId] || {};
-        if (
-          existing.x === nextX &&
-          existing.y === nextY &&
-          existing.w === nextW &&
-          existing.h === nextH
-        ) {
-          return prev;
-        }
-        return {
-          ...prev,
-          [d.itemId]: {
-            ...existing,
-            item_type: existing.item_type || d.itemType,
-            x: nextX,
-            y: nextY,
-            w: nextW,
-            h: nextH,
-          },
+      const prevLive = liveGeomRef.current;
+      if (
+        !prevLive ||
+        prevLive.x !== nextX ||
+        prevLive.y !== nextY ||
+        prevLive.w !== nextW ||
+        prevLive.h !== nextH
+      ) {
+        const nextLive: LiveGeomState = {
+          id: d.itemId,
+          itemType: d.itemType,
+          x: nextX,
+          y: nextY,
+          w: nextW,
+          h: nextH,
         };
-      });
-      setLayoutDirty(true);
+        liveGeomRef.current = nextLive;
+        setLiveGeom(nextLive);
+        setSnapGuides(guides);
+      }
       return;
     }
 
@@ -1379,15 +1627,46 @@ export default function VisitePage() {
 
     const d = dragRef.current;
     if (d) {
-      // Single click in Edit Mode only selects for move/resize; modal opens on double-click only.
+      // Commit smooth live drag geometry once on pointerup (zero thrashing during drag!)
+      const committed = liveGeomRef.current;
+      if (d.moved && committed) {
+        setSlotMappings((prev) => {
+          const existing = prev[committed.id] || {};
+          return {
+            ...prev,
+            [committed.id]: {
+              ...existing,
+              item_type: existing.item_type || committed.itemType,
+              x: committed.x,
+              y: committed.y,
+              w: committed.w,
+              h: committed.h,
+            },
+          };
+        });
+        setLayoutDirty(true);
+      }
       dragRef.current = null;
+      liveGeomRef.current = null;
+      setLiveGeom(null);
+      setSnapGuides([]);
       setDraggingId(null);
       return;
     }
 
     if (panRef.current && panRef.current.pointerId === e.pointerId) {
+      const movedDist = Math.hypot(
+        e.clientX - panRef.current.startClientX,
+        e.clientY - panRef.current.startClientY
+      );
       panRef.current = null;
       setIsPanning(false);
+
+      // In normal Visite mode, clicking empty canvas background smoothly zooms back to center overview
+      if (!editMode && movedDist < 4 && (selectedItemId || cameraRef.current.zoom > 1.08)) {
+        setSelectedItemId(null);
+        fitCanvasToContent(true);
+      }
     }
   };
 
@@ -1606,6 +1885,7 @@ export default function VisitePage() {
       elevation: floor.elevation,
       description: floor.description,
       isCustom: floor.isCustom,
+      isDefault: floor.isDefault,
     });
     setFloorDialogOpen(true);
   };
@@ -1615,11 +1895,17 @@ export default function VisitePage() {
     label: string;
     elevation: string;
     description: string;
+    isDefault: boolean;
   }) => {
     try {
       setSavingMapping(true);
       let nextFloors: VisiteFloorConfig[];
       let switchKey: string | null = null;
+
+      // Clear previous default flag on all other floors if this floor is marked default
+      const baseFloors = payload.isDefault
+        ? floorConfigs.map((f) => ({ ...f, is_default: false }))
+        : [...floorConfigs];
 
       if (floorDialogMode === "create") {
         const slug = payload.shortLabel
@@ -1635,11 +1921,12 @@ export default function VisitePage() {
           elevation: payload.elevation,
           description: payload.description,
           custom: true,
+          is_default: payload.isDefault,
         };
-        nextFloors = [...floorConfigs, newFloor];
+        nextFloors = [...baseFloors, newFloor];
         switchKey = newKey;
       } else if (floorDialogTarget) {
-        const existingIdx = floorConfigs.findIndex((f) => f.key === floorDialogTarget.key);
+        const existingIdx = baseFloors.findIndex((f) => f.key === floorDialogTarget.key);
         const updated: VisiteFloorConfig = {
           key: floorDialogTarget.key,
           short_label: payload.shortLabel,
@@ -1648,11 +1935,12 @@ export default function VisitePage() {
           description: payload.description,
           custom: floorDialogTarget.isCustom,
           hidden: false,
+          is_default: payload.isDefault,
         };
         if (existingIdx >= 0) {
-          nextFloors = floorConfigs.map((f, i) => (i === existingIdx ? updated : f));
+          nextFloors = baseFloors.map((f, i) => (i === existingIdx ? updated : f));
         } else {
-          nextFloors = [...floorConfigs, updated];
+          nextFloors = [...baseFloors, updated];
         }
       } else {
         return;
@@ -1670,6 +1958,25 @@ export default function VisitePage() {
         return;
       }
 
+      const targetKey = switchKey || floorDialogTarget?.key || null;
+      const backendSavedDefault = persistedFloors.some((f) => f.is_default);
+
+      if (payload.isDefault && targetKey) {
+        setLocalDefaultFloorKey(targetKey);
+        try {
+          localStorage.setItem(DEFAULT_FLOOR_STORAGE_KEY, targetKey);
+        } catch {
+          // ignore
+        }
+      } else if (!payload.isDefault && targetKey && localDefaultFloorKey === targetKey) {
+        setLocalDefaultFloorKey(null);
+        try {
+          localStorage.removeItem(DEFAULT_FLOOR_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+      }
+
       setFloorConfigs(persistedFloors);
       setSavedMappings(slotMappings);
       setLayoutDirty(false);
@@ -1680,13 +1987,21 @@ export default function VisitePage() {
         setEditMode(true);
         setSelectedItemId(null);
       }
-      toast({
-        title: floorDialogMode === "create" ? "Lantai baru ditambahkan" : "Nama lantai diperbarui",
-        description:
-          floorDialogMode === "create"
-            ? `${payload.shortLabel} siap diatur. Gunakan tombol + Kamar, + Area, atau + SVG di toolbar.`
-            : `Lantai berhasil diubah menjadi "${payload.shortLabel}".`,
-      });
+
+      if (payload.isDefault && !backendSavedDefault) {
+        toast({
+          title: "Lantai default aktif (restart backend diperlukan)",
+          description: `"${payload.shortLabel}" sudah menjadi default di browser ini. Restart backend Go agar berlaku untuk semua user/perangkat.`,
+        });
+      } else {
+        toast({
+          title: floorDialogMode === "create" ? "Lantai baru ditambahkan" : "Nama lantai diperbarui",
+          description:
+            floorDialogMode === "create"
+              ? `${payload.shortLabel} siap diatur. Gunakan tombol + Kamar, + Area, atau + SVG di toolbar.`
+              : `Lantai berhasil diubah menjadi "${payload.shortLabel}".`,
+        });
+      }
     } catch (err: any) {
       toast({
         title: "Gagal menyimpan lantai",
@@ -1803,23 +2118,12 @@ export default function VisitePage() {
 
   const handleSlotNormalClick = (resolved: ResolvedSlotData) => {
     if (editMode) return;
+    // Outside Edit Mode, clicking any room only zooms smoothly into it (never opens layout config modal)
+    focusBoxOnCanvas(resolved.slot);
     const isMapped = Boolean(resolved.mapping?.room_id || resolved.mapping?.room_unit_id);
-    if (!isMapped) {
-      if (canEditLayout) {
-        setEditingItem(resolved.slot);
-        setMappingDialogOpen(true);
-      }
-      return;
-    }
-
-    const occupiedBeds = resolved.beds.filter((b) => b.current_patient);
-    if (occupiedBeds.length === 1 && occupiedBeds[0].current_patient) {
-      openPatientDrawer(occupiedBeds[0].current_patient);
+    if (isMapped) {
       setSelectedItemId(resolved.slot.id);
-      return;
     }
-
-    setSelectedItemId((prev) => (prev === resolved.slot.id ? null : resolved.slot.id));
   };
 
   const selectedSlotData = useMemo(
@@ -1858,17 +2162,18 @@ export default function VisitePage() {
       {/* Slim Fullscreen Top Bar */}
       <header className="h-12 shrink-0 bg-[var(--subtle)] border-b border-[var(--line)] px-3 flex items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-2 min-w-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/visits")}
-            className="h-8 px-2.5 text-[12px] rounded-[5px] bg-[var(--canvas)] shrink-0"
-            title="Kembali ke menu SIMRS"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 sm:mr-1" />
-            <span className="hidden sm:inline">Kembali</span>
-          </Button>
+          <SimpleTooltip content="Kembali ke menu SIMRS">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/visits")}
+              className="h-8 px-2.5 text-[12px] rounded-[5px] bg-[var(--canvas)] shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 sm:mr-1" />
+              <span className="hidden sm:inline">Kembali</span>
+            </Button>
+          </SimpleTooltip>
 
           <div className="hidden md:flex items-center gap-2 pr-2 border-r border-[var(--line)]">
             <span className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)]">
@@ -1905,6 +2210,15 @@ export default function VisitePage() {
                     }}
                     className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 text-[11.5px] font-medium whitespace-nowrap"
                   >
+                    {floor.isDefault && (
+                      <Star
+                        className={cn(
+                          "h-3 w-3 shrink-0",
+                          active ? "fill-white/90 text-white" : "fill-[var(--wa)]/20 text-[var(--wa)]"
+                        )}
+                        aria-label="Lantai default"
+                      />
+                    )}
                     <span>{floor.shortLabel}</span>
                     {st.occupied > 0 && (
                       <span
@@ -1922,32 +2236,34 @@ export default function VisitePage() {
                     )}
                   </button>
                   {canEditLayout && active && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEditFloorDialog(floor);
-                      }}
-                      className="pr-1.5 pl-0.5 py-1 text-white/80 hover:text-white transition-colors"
-                      title={`Edit nama ${floor.shortLabel}`}
-                      aria-label={`Edit nama ${floor.shortLabel}`}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
+                    <SimpleTooltip content={`Edit nama ${floor.shortLabel}`}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditFloorDialog(floor);
+                        }}
+                        className="pr-1.5 pl-0.5 py-1 text-white/80 hover:text-white transition-colors"
+                        aria-label={`Edit nama ${floor.shortLabel}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    </SimpleTooltip>
                   )}
                 </div>
               );
             })}
             {canEditLayout && (
-              <button
-                type="button"
-                onClick={openCreateFloorDialog}
-                className="inline-flex items-center justify-center h-6 w-6 ml-0.5 rounded-[4px] text-[var(--ink-2)] hover:text-[var(--wa)] hover:bg-[var(--wa-tint)] transition-colors shrink-0"
-                title="Tambah Lantai Baru"
-                aria-label="Tambah Lantai Baru"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+              <SimpleTooltip content="Tambah Lantai Baru">
+                <button
+                  type="button"
+                  onClick={openCreateFloorDialog}
+                  className="inline-flex items-center justify-center h-6 w-6 ml-0.5 rounded-[4px] text-[var(--ink-2)] hover:text-[var(--wa)] hover:bg-[var(--wa-tint)] transition-colors shrink-0"
+                  aria-label="Tambah Lantai Baru"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </SimpleTooltip>
             )}
           </div>
         </div>
@@ -2005,37 +2321,39 @@ export default function VisitePage() {
           </div>
 
           <div className="inline-flex items-center rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode("map")}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors",
-                viewMode === "map"
-                  ? "bg-[var(--subtle)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-              )}
-              title="Denah Klinik"
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Denah</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("grid");
-                setEditMode(false);
-              }}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors",
-                viewMode === "grid"
-                  ? "bg-[var(--subtle)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-              )}
-              title="Grid Kamar"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Grid</span>
-            </button>
+            <SimpleTooltip content="Denah Klinik">
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors",
+                  viewMode === "map"
+                    ? "bg-[var(--subtle)] text-[var(--ink)] shadow-xs"
+                    : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                )}
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Denah</span>
+              </button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Grid Kamar">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("grid");
+                  setEditMode(false);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors",
+                  viewMode === "grid"
+                    ? "bg-[var(--subtle)] text-[var(--ink)] shadow-xs"
+                    : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Grid</span>
+              </button>
+            </SimpleTooltip>
           </div>
 
           {canEditLayout && viewMode === "map" && (
@@ -2052,17 +2370,21 @@ export default function VisitePage() {
             </Button>
           )}
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 w-8 p-0 rounded-[5px] bg-[var(--canvas)]"
-            onClick={() => fetchBoard(true)}
-            disabled={refreshing || loading}
-            title="Segarkan data visite"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-          </Button>
+          <SimpleTooltip content="Segarkan data visite">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 w-8 p-0 rounded-[5px] bg-[var(--canvas)]"
+              onClick={() => {
+                fetchBoard(true);
+                fitCanvasToContent(true);
+              }}
+              disabled={refreshing || loading}
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+            </Button>
+          </SimpleTooltip>
         </div>
       </header>
 
@@ -2083,114 +2405,126 @@ export default function VisitePage() {
 
           {/* Icon-only action cluster */}
           <div className="flex items-center gap-1 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleAddCustomSlot}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
-              title="Tambah Kamar Pasien"
-              aria-label="Tambah Kamar Pasien"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleAddCustomZone}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
-              title="Tambah Area Umum (Koridor / Nurse Station / Poli / dll.)"
-              aria-label="Tambah Area Umum"
-            >
-              <SquarePlus className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => setAddSvgOpen(true)}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)] border-[var(--wa)]/40 text-[var(--wa)] hover:bg-[var(--wa-tint)]"
-              title="Tambah Elemen / Upload Denah SVG"
-              aria-label="Tambah SVG"
-            >
-              <ImagePlus className="h-3.5 w-3.5" />
-            </Button>
+            <SimpleTooltip content="Tambah Kamar Pasien">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleAddCustomSlot}
+                className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
+                aria-label="Tambah Kamar Pasien"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Tambah Area Umum (Koridor / Nurse Station / Poli / dll.)">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleAddCustomZone}
+                className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
+                aria-label="Tambah Area Umum"
+              >
+                <SquarePlus className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Tambah Elemen / Upload Denah SVG">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setAddSvgOpen(true)}
+                className="h-7 w-7 rounded-[5px] bg-[var(--canvas)] border-[var(--wa)]/40 text-[var(--wa)] hover:bg-[var(--wa-tint)]"
+                aria-label="Tambah SVG"
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
 
             <div className="h-4 w-px bg-[var(--wa)]/20 mx-0.5" />
 
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!selectedEditableItem}
-              onClick={() => selectedEditableItem && deleteItemInDraft(selectedEditableItem)}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)] text-rose-700 border-rose-200 hover:bg-rose-50 disabled:opacity-40"
-              title={
+            <SimpleTooltip
+              content={
                 selectedEditableItem
                   ? `Hapus Terpilih (${selectedEditableItem.defaultLabel})`
                   : "Pilih kotak/area untuk menghapus"
               }
-              aria-label="Hapus Terpilih"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleClearActiveFloor}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
-              title="Kosongkan Kanvas Lantai Ini"
-              aria-label="Kosongkan Lantai"
-            >
-              <Eraser className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleResetActiveFloor}
-              className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
-              title="Reset Tata Letak ke Master Plan"
-              aria-label="Reset Lantai"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </Button>
-
-            {layoutDirty && (
-              <>
-                <div className="h-4 w-px bg-[var(--wa)]/20 mx-0.5" />
+              <span tabIndex={0}>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  disabled={savingMapping}
-                  onClick={handleCancelEditMode}
-                  className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
-                  title="Batalkan Perubahan"
-                  aria-label="Batalkan Perubahan"
+                  disabled={!selectedEditableItem}
+                  onClick={() => selectedEditableItem && deleteItemInDraft(selectedEditableItem)}
+                  className="h-7 w-7 rounded-[5px] bg-[var(--canvas)] text-rose-700 border-rose-200 hover:bg-rose-50 disabled:opacity-40"
+                  aria-label="Hapus Terpilih"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="brand"
-                  size="icon"
-                  disabled={savingMapping}
-                  onClick={() =>
-                    persistMappings(
-                      slotMappings,
-                      "Tata letak tersimpan",
-                      "Semua perubahan posisi, ukuran, dan SVG berhasil disimpan."
-                    )
-                  }
-                  className="h-7 w-7 rounded-[5px]"
-                  title="Simpan Perubahan Denah"
-                  aria-label="Simpan Perubahan"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                </Button>
+              </span>
+            </SimpleTooltip>
+            <SimpleTooltip content="Kosongkan Kanvas Lantai Ini">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleClearActiveFloor}
+                className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
+                aria-label="Kosongkan Lantai"
+              >
+                <Eraser className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Reset Tata Letak ke Master Plan">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleResetActiveFloor}
+                className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
+                aria-label="Reset Lantai"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+
+            {layoutDirty && (
+              <>
+                <div className="h-4 w-px bg-[var(--wa)]/20 mx-0.5" />
+                <SimpleTooltip content="Batalkan Perubahan">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={savingMapping}
+                    onClick={handleCancelEditMode}
+                    className="h-7 w-7 rounded-[5px] bg-[var(--canvas)]"
+                    aria-label="Batalkan Perubahan"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content="Simpan Perubahan Denah">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={savingMapping}
+                    onClick={() =>
+                      persistMappings(
+                        slotMappings,
+                        "Tata letak tersimpan",
+                        "Semua perubahan posisi, ukuran, dan SVG berhasil disimpan."
+                      )
+                    }
+                    className="h-7 w-7 rounded-[5px] bg-[var(--canvas)] border-[var(--wa)]/40 text-[var(--wa)] hover:bg-[var(--wa-tint)]"
+                    aria-label="Simpan Perubahan"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
               </>
             )}
           </div>
@@ -2237,8 +2571,8 @@ export default function VisitePage() {
                 <path
                   d="M 120 0 L 0 0 0 120"
                   fill="none"
-                  stroke={editMode ? "#D8D2C6" : "#E5E0D6"}
-                  strokeWidth={1 / Math.max(0.5, Math.min(1.5, camera.zoom))}
+                  stroke={editMode ? "#CFC8BC" : "#E2DDD2"}
+                  strokeWidth={1.15 / Math.max(0.5, Math.min(1.5, camera.zoom))}
                 />
               </pattern>
             </defs>
@@ -2251,6 +2585,32 @@ export default function VisitePage() {
               height={vbH + 240}
               fill="url(#visite-grid-major)"
             />
+
+            {/* Thicker Center Axis Lines (Garis Tengah Kanvas Lebih Tebal) */}
+            <g pointerEvents="none">
+              <line
+                x1={CANVAS_CENTER_X}
+                y1={vbY - 120}
+                x2={CANVAS_CENTER_X}
+                y2={vbY + vbH + 120}
+                stroke={editMode ? "#B5ADA0" : "#D6CFC3"}
+                strokeWidth={2.2 / Math.max(0.4, Math.min(2, camera.zoom))}
+              />
+              <line
+                x1={vbX - 120}
+                y1={CANVAS_CENTER_Y}
+                x2={vbX + vbW + 120}
+                y2={CANVAS_CENTER_Y}
+                stroke={editMode ? "#B5ADA0" : "#D6CFC3"}
+                strokeWidth={2.2 / Math.max(0.4, Math.min(2, camera.zoom))}
+              />
+              <circle
+                cx={CANVAS_CENTER_X}
+                cy={CANVAS_CENTER_Y}
+                r={3.5 / Math.max(0.5, Math.min(1.8, camera.zoom))}
+                fill={editMode ? "#059669" : "#BDB5A8"}
+              />
+            </g>
 
             {/* Optional Reference Landmarks (West Road + Floor Title + North Compass) */}
             {hasAnyDefaultItems && (
@@ -2311,7 +2671,11 @@ export default function VisitePage() {
 
             {/* Layer 1: Custom Uploaded / Pasted SVG Elements */}
             {activeFloorSvgs.map((rs) => {
-              const { item, dataUri, label, preserveAspect } = rs;
+              const { item: baseItem, dataUri, label, preserveAspect } = rs;
+              const item =
+                liveGeom && liveGeom.id === baseItem.id
+                  ? { ...baseItem, x: liveGeom.x, y: liveGeom.y, w: liveGeom.w, h: liveGeom.h }
+                  : baseItem;
               const isSelected = selectedItemId === item.id;
               const isDragging = draggingId === item.id;
               const isHovered = hoveredEditId === item.id;
@@ -2403,7 +2767,11 @@ export default function VisitePage() {
 
             {/* Layer 2: Architectural Zones */}
             {activeFloorZones.map((rz) => {
-              const { zone, kind, label, sublabel } = rz;
+              const { zone: baseZone, kind, label, sublabel } = rz;
+              const zone =
+                liveGeom && liveGeom.id === baseZone.id
+                  ? { ...baseZone, x: liveGeom.x, y: liveGeom.y, w: liveGeom.w, h: liveGeom.h }
+                  : baseZone;
               const pal = getZonePalette(kind);
               const cx = zone.x + zone.w / 2;
               const cy = zone.y + zone.h / 2;
@@ -2512,7 +2880,11 @@ export default function VisitePage() {
 
             {/* Layer 3: Interactive Patient Room Slots */}
             {activeFloorSlots.map((resolved) => {
-              const { slot, mapping, displayName, beds, occupiedCount, unvisitedCount } = resolved;
+              const { slot: baseSlot, mapping, displayName, beds, occupiedCount, unvisitedCount } = resolved;
+              const slot =
+                liveGeom && liveGeom.id === baseSlot.id
+                  ? { ...baseSlot, x: liveGeom.x, y: liveGeom.y, w: liveGeom.w, h: liveGeom.h }
+                  : baseSlot;
               const isMapped = Boolean(mapping?.room_id || mapping?.room_unit_id);
               const isSelected = selectedItemId === slot.id;
               const isDragging = draggingId === slot.id;
@@ -2583,7 +2955,16 @@ export default function VisitePage() {
                 <g
                   key={slot.id}
                   className={editMode ? "cursor-move" : isMapped || canEditLayout ? "cursor-pointer" : "cursor-default"}
-                  onPointerDown={editMode ? (e) => startItemInteraction(e, slot, "move") : undefined}
+                  onPointerDown={
+                    editMode
+                      ? (e) => startItemInteraction(e, slot, "move")
+                      : (e) => {
+                          // Prevent <svg> pan pointerCapture from swallowing room click
+                          if (activePointersRef.current.size === 0) {
+                            e.stopPropagation();
+                          }
+                        }
+                  }
                   onDoubleClick={
                     editMode
                       ? (e) => {
@@ -2742,11 +3123,10 @@ export default function VisitePage() {
                           onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
+                            focusBoxOnCanvas(slot);
+                            setSelectedItemId(slot.id);
                             if (pat) {
-                              setSelectedItemId(slot.id);
                               openPatientDrawer(pat);
-                            } else {
-                              setSelectedItemId(slot.id);
                             }
                           }}
                           onMouseEnter={() => {
@@ -2807,43 +3187,78 @@ export default function VisitePage() {
                 </g>
               );
             })}
+
+            {/* Layer 4: Live Magnetic Snap & Center Alignment Guide Lines */}
+            {editMode && snapGuides.length > 0 && (
+              <g pointerEvents="none">
+                {snapGuides.map((g, idx) =>
+                  g.orientation === "v" ? (
+                    <line
+                      key={`v-${idx}`}
+                      x1={g.pos}
+                      y1={vbY - 120}
+                      x2={g.pos}
+                      y2={vbY + vbH + 120}
+                      stroke={g.isCenter ? "#E11D48" : "#059669"}
+                      strokeWidth={(g.isCenter ? 2 : 1.3) / Math.max(0.4, Math.min(2, camera.zoom))}
+                      strokeDasharray={g.isCenter ? undefined : "5 3"}
+                    />
+                  ) : (
+                    <line
+                      key={`h-${idx}`}
+                      x1={vbX - 120}
+                      y1={g.pos}
+                      x2={vbX + vbW + 120}
+                      y2={g.pos}
+                      stroke={g.isCenter ? "#E11D48" : "#059669"}
+                      strokeWidth={(g.isCenter ? 2 : 1.3) / Math.max(0.4, Math.min(2, camera.zoom))}
+                      strokeDasharray={g.isCenter ? undefined : "5 3"}
+                    />
+                  )
+                )}
+              </g>
+            )}
           </svg>
 
           {/* Floating Bottom-Left: Zoom Controls + Legend */}
           <div className="absolute left-3 bottom-3 z-20 flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center rounded-[6px] border border-[var(--line-strong)] bg-[var(--canvas)]/95 backdrop-blur-xs shadow-xs overflow-hidden">
-              <button
-                type="button"
-                onClick={() => zoomAtCenter(1 / 1.2, true)}
-                className="h-7 w-7 flex items-center justify-center text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
-                title="Perkecil (Ctrl + Scroll / Cubit 2 Jari)"
-              >
-                <ZoomOut className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => zoomAtCenter(1, false)}
-                className="px-2 h-7 text-[11px] font-mono text-[var(--ink)] border-x border-[var(--line)] hover:bg-[var(--hover)]"
-                title="Set 100%"
-              >
-                {Math.round(camera.zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                onClick={() => zoomAtCenter(1.2, true)}
-                className="h-7 w-7 flex items-center justify-center text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
-                title="Perbesar (Ctrl + Scroll / Cubit 2 Jari)"
-              >
-                <ZoomIn className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={fitCanvasToContent}
-                className="h-7 px-2 flex items-center justify-center text-[11px] text-[var(--ink-2)] border-l border-[var(--line)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
-                title="Paskan seluruh denah ke layar"
-              >
-                <Maximize2 className="h-3 w-3" />
-              </button>
+              <SimpleTooltip content="Perkecil (Ctrl + Scroll / Cubit 2 Jari)">
+                <button
+                  type="button"
+                  onClick={() => zoomAtCenter(1 / 1.2, true)}
+                  className="h-7 w-7 flex items-center justify-center text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Set 100%">
+                <button
+                  type="button"
+                  onClick={() => zoomAtCenter(1, false)}
+                  className="px-2 h-7 text-[11px] font-mono text-[var(--ink)] border-x border-[var(--line)] hover:bg-[var(--hover)]"
+                >
+                  {Math.round(camera.zoom * 100)}%
+                </button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Perbesar (Ctrl + Scroll / Cubit 2 Jari)">
+                <button
+                  type="button"
+                  onClick={() => zoomAtCenter(1.2, true)}
+                  className="h-7 w-7 flex items-center justify-center text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Paskan seluruh denah ke layar">
+                <button
+                  type="button"
+                  onClick={() => fitCanvasToContent(true)}
+                  className="h-7 px-2 flex items-center justify-center text-[11px] text-[var(--ink-2)] border-l border-[var(--line)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                >
+                  <Maximize2 className="h-3 w-3" />
+                </button>
+              </SimpleTooltip>
             </div>
 
             <div className="hidden md:inline-flex items-center gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--canvas)]/95 backdrop-blur-xs px-3 h-7 text-[11px] text-[var(--ink-2)] shadow-xs">
@@ -2865,94 +3280,6 @@ export default function VisitePage() {
               </span>
             </div>
           </div>
-
-          {/* Floating Top-Right: Unmapped Rooms Drawer Trigger */}
-          {unmappedUnits.length > 0 && (
-            <div className="absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowUnmappedPanel((v) => !v)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-[6px] border px-3 h-8 text-[11.5px] font-medium shadow-xs transition-colors",
-                  showUnmappedPanel
-                    ? "border-[var(--wa)] bg-[var(--wa-tint)] text-[var(--wa)]"
-                    : "border-[var(--line-strong)] bg-[var(--canvas)]/95 text-[var(--ink)] hover:bg-[var(--subtle)]"
-                )}
-              >
-                <Compass className="h-3.5 w-3.5" />
-                <span>Belum Dipetakan ({unmappedUnits.length})</span>
-                {unmappedOccupiedCount > 0 && (
-                  <span className="rounded-[3px] bg-amber-100 px-1.5 py-0.2 font-mono text-[10.5px] font-semibold text-amber-800">
-                    {unmappedOccupiedCount} pasien
-                  </span>
-                )}
-              </button>
-
-              {showUnmappedPanel && (
-                <div className="w-[340px] max-w-[calc(100vw-24px)] max-h-[65vh] flex flex-col rounded-[8px] border border-[var(--line-strong)] bg-[var(--canvas)] shadow-[0_14px_34px_rgba(24,23,21,0.16)] overflow-hidden">
-                  <div className="bg-[var(--subtle)] border-b border-[var(--line)] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-bold text-[var(--ink)]">
-                      Kamar Belum Dipetakan ({unmappedUnits.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowUnmappedPanel(false)}
-                      className="text-[var(--ink-3)] hover:text-[var(--ink)]"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="overflow-y-auto divide-y divide-[var(--line)]">
-                    {unmappedUnits.map(({ room, unit }) => {
-                      const visibleBeds = hasActiveFilter
-                        ? (unit.beds || []).filter((b) => matchesPatientFilter(b.current_patient))
-                        : unit.beds || [];
-                      if (hasActiveFilter && visibleBeds.length === 0) return null;
-
-                      return (
-                        <div key={unit.id} className="px-3.5 py-2.5 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 text-[12px]">
-                            <span className="font-semibold text-[var(--ink)] truncate">
-                              {room.name} — {unit.name}
-                            </span>
-                            <span className="font-mono text-[10.5px] text-[var(--ink-3)] shrink-0">
-                              {unit.beds.filter((b) => b.current_patient).length}/{unit.beds.length}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {visibleBeds.map((bed) => {
-                              const pat = bed.current_patient;
-                              return (
-                                <button
-                                  key={bed.id}
-                                  type="button"
-                                  disabled={!pat}
-                                  onClick={() => pat && openPatientDrawer(pat)}
-                                  className={cn(
-                                    "inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] transition-colors",
-                                    pat
-                                      ? pat.visited_today
-                                        ? "border-[var(--wa)]/40 bg-[var(--wa-tint)] text-[var(--ink)] hover:border-[var(--wa)]"
-                                        : "border-amber-300 bg-amber-50 text-[var(--ink)] hover:border-amber-500"
-                                      : "border-[var(--line)] bg-[var(--subtle)] text-[var(--ink-3)] cursor-default"
-                                  )}
-                                >
-                                  <span className="font-mono font-bold">{bed.bed_number}</span>
-                                  {pat && (
-                                    <span className="max-w-[115px] truncate">{pat.name}</span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Floating Bottom-Right: Hover Patient Quick Tooltip */}
           {hoveredBed?.bed.current_patient && !editMode && (

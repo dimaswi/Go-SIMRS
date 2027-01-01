@@ -91,6 +91,7 @@ export interface VisiteFloorConfig {
   description?: string;
   custom?: boolean;
   hidden?: boolean;
+  is_default?: boolean;
   order?: number;
 }
 

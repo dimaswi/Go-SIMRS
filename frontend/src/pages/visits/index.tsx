@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -227,6 +228,7 @@ const VISIT_STATUS_OPTIONS = [
 ];
 
 export default function VisitsIndex() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
@@ -358,6 +360,7 @@ export default function VisitsIndex() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (location.pathname !== "/visits") return;
     const nextParams = new URLSearchParams(searchParams);
 
     if (activeTab !== VISIT_DEFAULT_TAB) nextParams.set("tab", activeTab);
@@ -381,7 +384,7 @@ export default function VisitsIndex() {
     sessionStorage.setItem("visits_status", selectedStatus);
     sessionStorage.setItem("visits_date", selectedDate);
     sessionStorage.setItem("visits_my_patients", showMyPatientsOnly.toString());
-  }, [activeTab, searchParams, selectedDate, selectedRoom, selectedStatus, showMyPatientsOnly, setSearchParams]);
+  }, [activeTab, location.pathname, searchParams, selectedDate, selectedRoom, selectedStatus, showMyPatientsOnly, setSearchParams]);
 
   useEffect(() => {
     if (!filterDialogOpen) {
@@ -830,24 +833,28 @@ export default function VisitsIndex() {
               Filter
               {hasActiveFilters && <span className="ml-1.5 h-1.5 w-1.5 rounded-full bg-primary" />}
             </Button>
-            <Button
-              variant={displayPanelOpen ? "secondary" : "outline"}
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setDisplayPanelOpen(!displayPanelOpen)}
-            >
-              <ScreenShare className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => {
-                loadVisits();
-              }}
-            >
-              <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
-            </Button>
+            <SimpleTooltip content="Display Antrean Ruangan">
+              <Button
+                variant={displayPanelOpen ? "secondary" : "outline"}
+                size="icon"
+                className="h-8 w-8 rounded-[5px]"
+                onClick={() => setDisplayPanelOpen(!displayPanelOpen)}
+              >
+                <ScreenShare className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Muat Ulang Data">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-[5px]"
+                onClick={() => {
+                  loadVisits();
+                }}
+              >
+                <RefreshCcw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              </Button>
+            </SimpleTooltip>
           </div>
         }
       />

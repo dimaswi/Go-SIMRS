@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -146,33 +147,40 @@ export const createBillingColumns = ({
   },
   {
     id: "actions",
-    header: "Aksi",
+    header: () => <div className="text-right">Aksi</div>,
     cell: ({ row }) => {
       const billing = row.original;
       const canPay = billing.status === "pending" || billing.status === "partial";
 
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => onView(billing)}>
-              <Eye className="mr-2 h-4 w-4" />
-              Detail
-            </DropdownMenuItem>
-            {canPay && (
-              <DropdownMenuItem onClick={() => onPayment(billing)}>
-                <CreditCard className="mr-2 h-4 w-4" />
-                Pembayaran
+        <div className="flex items-center justify-end gap-1">
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]">
+                    <span className="sr-only">Aksi Lainnya</span>
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Aksi Lainnya</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => onView(billing)}>
+                <Eye className="mr-2 h-4 w-4" />
+                Detail
               </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {canPay && (
+                <DropdownMenuItem onClick={() => onPayment(billing)}>
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  Pembayaran
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       );
     },
   },

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Check, X, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Popover,
   PopoverContent,
@@ -57,21 +58,26 @@ export function NotificationBell() {
         }
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative h-8 w-8 rounded-[5px] text-[var(--ink-2)] hover:text-[var(--ink)]"
-        >
-          <Bell className="h-4 w-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B91C1C] px-1 font-mono text-[10px] font-semibold leading-none text-white">
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-          <span className="sr-only">Notifikasi</span>
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="relative h-8 w-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B91C1C] px-1 font-mono text-[10px] font-semibold leading-none text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+              <span className="sr-only">Notifikasi</span>
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Notifikasi</TooltipContent>
+      </Tooltip>
 
       <PopoverContent
         align="end"
@@ -159,17 +165,18 @@ export function NotificationBell() {
                         {!notification.is_read && (
                           <span className="size-1.5 rounded-full bg-[var(--wa)] group-hover:hidden" />
                         )}
-                        <button
-                          type="button"
-                          title="Hapus notifikasi"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void deleteNotification(notification.id);
-                          }}
-                          className="hidden h-5 w-5 items-center justify-center rounded-[4px] text-[var(--ink-3)] transition-colors hover:bg-[var(--line)]/60 hover:text-[var(--ink)] group-hover:inline-flex"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
+                        <SimpleTooltip content="Hapus notifikasi">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void deleteNotification(notification.id);
+                            }}
+                            className="hidden h-5 w-5 items-center justify-center rounded-[4px] text-[var(--ink-3)] transition-colors hover:bg-[var(--line)]/60 hover:text-[var(--ink)] group-hover:inline-flex"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </SimpleTooltip>
                       </div>
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--ink-2)]">

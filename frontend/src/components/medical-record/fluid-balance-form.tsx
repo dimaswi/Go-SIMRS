@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useImmer } from "use-immer";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -110,16 +111,17 @@ function FluidBalanceCollapsibleRow({
         </td>
         <td className="px-3 py-2.5 text-right whitespace-nowrap">
           {!readOnly && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-none text-muted-foreground hover:text-foreground"
-              title="Edit"
-              onClick={() => onEdit(balance)}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
+            <SimpleTooltip content="Edit">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                onClick={() => onEdit(balance)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </td>
       </tr>

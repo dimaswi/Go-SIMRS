@@ -36,12 +36,7 @@ import {
 import { Combobox } from "@/components/ui/combobox";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import {
@@ -629,65 +624,51 @@ export default function RujukanMonitoringPage() {
           const item = row.original;
           return (
             <div className="flex items-center justify-end gap-1">
-              <TooltipProvider delayDuration={150}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => handleOpenDetailLocal(item)}>
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Detail Rujukan</TooltipContent>
-                </Tooltip>
-                {item.visit_id && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 rounded-none"
-                        disabled={printingVisitId === item.visit_id}
-                        onClick={() => handlePrintRujukan(item.visit_id!)}
-                      >
-                        {printingVisitId === item.visit_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Cetak Surat Rujukan</TooltipContent>
-                  </Tooltip>
-                )}
-                {item.status !== "cancelled" && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 rounded-none text-amber-600 hover:text-amber-700"
-                        onClick={() => handleOpenEditLocal(item)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Edit Rujukan BPJS</TooltipContent>
-                  </Tooltip>
-                )}
-                {item.status !== "cancelled" && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
-                        onClick={() => {
-                          setDeletingNoRujukan(item.no_rujukan);
-                          setDeleteOpen(true);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Hapus Rujukan BPJS</TooltipContent>
-                  </Tooltip>
-                )}
-              </TooltipProvider>
+              <SimpleTooltip content="Detail Rujukan">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenDetailLocal(item)}>
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+              {item.visit_id && (
+                <SimpleTooltip content="Cetak Surat Rujukan">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                    disabled={printingVisitId === item.visit_id}
+                    onClick={() => handlePrintRujukan(item.visit_id!)}
+                  >
+                    {printingVisitId === item.visit_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                  </Button>
+                </SimpleTooltip>
+              )}
+              {item.status !== "cancelled" && (
+                <SimpleTooltip content="Edit Rujukan BPJS">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                    onClick={() => handleOpenEditLocal(item)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+              )}
+              {item.status !== "cancelled" && (
+                <SimpleTooltip content="Hapus Rujukan BPJS">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    onClick={() => {
+                      setDeletingNoRujukan(item.no_rujukan);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+              )}
             </div>
           );
         },
@@ -752,45 +733,34 @@ export default function RujukanMonitoringPage() {
           const item = row.original;
           return (
             <div className="flex items-center justify-end gap-1">
-              <TooltipProvider delayDuration={150}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => handleOpenDetailBPJS(item.noRujukan)}>
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Detail Rujukan (VClaim)</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 rounded-none text-amber-600 hover:text-amber-700"
-                      onClick={() => handleOpenEditBPJS(item)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Edit Rujukan BPJS</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
-                      onClick={() => {
-                        setDeletingNoRujukan(item.noRujukan);
-                        setDeleteOpen(true);
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Hapus Rujukan BPJS</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content="Detail Rujukan (VClaim)">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenDetailBPJS(item.noRujukan)}>
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Edit Rujukan BPJS">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                  onClick={() => handleOpenEditBPJS(item)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Hapus Rujukan BPJS">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  onClick={() => {
+                    setDeletingNoRujukan(item.noRujukan);
+                    setDeleteOpen(true);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             </div>
           );
         },

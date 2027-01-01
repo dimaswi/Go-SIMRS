@@ -417,12 +417,12 @@ export function BillingReportView({
     return (
       <div>
         <ReportKpiStrip items={kpiItems} />
-        <div className="flex flex-col lg:flex-row min-h-[500px] divide-y lg:divide-y-0 lg:divide-x divide-border/70">
+        <div className="flex flex-col lg:flex-row min-h-[500px] divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)]">
           {/* Left: Shift list */}
-          <div className="w-full lg:w-[270px] shrink-0 flex flex-col bg-muted/10">
-            <div className="p-3 space-y-2 border-b border-border/70">
+          <div className="w-full lg:w-[270px] shrink-0 flex flex-col bg-[var(--subtle)]">
+            <div className="p-3 space-y-2 border-b border-[var(--line)]">
               <Select value={shiftPaymentMethod} onValueChange={setShiftPaymentMethod}>
-                <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectTrigger className="h-8 text-xs bg-[var(--canvas)] rounded-[5px]">
                   <SelectValue placeholder="Cara Bayar" />
                 </SelectTrigger>
                 <SelectContent>
@@ -433,7 +433,7 @@ export function BillingReportView({
                 </SelectContent>
               </Select>
               <Select value={selectedCashierId} onValueChange={setSelectedCashierId}>
-                <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectTrigger className="h-8 text-xs bg-[var(--canvas)] rounded-[5px]">
                   <SelectValue placeholder="Semua Kasir" />
                 </SelectTrigger>
                 <SelectContent>
@@ -446,13 +446,13 @@ export function BillingReportView({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1 overflow-y-auto max-h-[560px] divide-y divide-border/60">
+            <div className="flex-1 overflow-y-auto max-h-[560px] divide-y divide-[var(--line)]">
               {loading ? (
-                <div className="flex items-center justify-center py-8 text-xs text-muted-foreground gap-2">
+                <div className="flex items-center justify-center py-8 text-xs text-[var(--ink-3)] gap-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Memuat shift...
                 </div>
               ) : shiftsList.length === 0 ? (
-                <div className="p-4 text-center text-xs text-muted-foreground">
+                <div className="p-4 text-center text-xs text-[var(--ink-3)]">
                   Tidak ada shift kasir pada periode ini.
                 </div>
               ) : (
@@ -470,22 +470,22 @@ export function BillingReportView({
                       className={cn(
                         'w-full text-left px-3 py-2.5 transition-colors flex items-start justify-between gap-2',
                         isSelected
-                          ? 'bg-primary/10 border-l-2 border-l-primary'
-                          : 'hover:bg-muted/40',
+                          ? 'bg-[var(--wa-tint)] border-l-2 border-l-[var(--wa)]'
+                          : 'hover:bg-[var(--hover)]',
                       )}
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="text-xs font-bold text-foreground">Shift #{s.shift_id}</div>
-                        <div className="text-[11px] font-medium text-foreground/80 truncate">{s.nama_kasir}</div>
-                        <div className="text-[10px] font-mono text-muted-foreground">{s.waktu_mulai}</div>
-                        <div className="text-[10px] font-mono text-muted-foreground">
+                        <div className="text-xs font-bold text-[var(--ink)]">Shift #{s.shift_id}</div>
+                        <div className="text-[11px] font-medium text-[var(--ink-2)] truncate">{s.nama_kasir}</div>
+                        <div className="text-[10px] font-mono text-[var(--ink-3)]">{s.waktu_mulai}</div>
+                        <div className="text-[10px] font-mono text-[var(--ink-3)]">
                           {s.waktu_selesai || 'Masih Aktif'}
                         </div>
                       </div>
                       <span
                         className={cn(
                           'text-[11px] font-medium shrink-0',
-                          s.status === 'active' ? 'text-emerald-600' : 'text-muted-foreground',
+                          s.status === 'active' ? 'text-[var(--wa)]' : 'text-[var(--ink-3)]',
                         )}
                       >
                         {s.status === 'active' ? 'Buka' : 'Tutup'}
@@ -498,8 +498,8 @@ export function BillingReportView({
           </div>
 
           {/* Right: Shift deposit breakdown */}
-          <div className="flex-1 min-w-0 flex flex-col bg-background">
-            <div className="border-b border-border/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-muted/10">
+          <div className="flex-1 min-w-0 flex flex-col bg-[var(--canvas)]">
+            <div className="border-b border-[var(--line)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--subtle)]">
               <div className="flex flex-wrap items-center gap-1">
                 {[
                   { value: 'all', label: 'Setoran Per Pasien' },
@@ -512,8 +512,8 @@ export function BillingReportView({
                     key={rt.value}
                     type="button"
                     size="sm"
-                    variant={shiftReportType === rt.value ? 'default' : 'outline'}
-                    className="h-7 text-[11px] px-2.5"
+                    variant={shiftReportType === rt.value ? 'brand' : 'outline'}
+                    className="h-7 text-[11px] px-2.5 rounded-[5px]"
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     onClick={() => setShiftReportType(rt.value as any)}
                   >

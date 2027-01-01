@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -263,29 +264,39 @@ function NursingCareCollapsibleRow({
         <td className="px-3 py-2.5 text-right whitespace-nowrap">
           <div className="flex items-center justify-end gap-1">
             {canVerify && !record.is_verified && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none text-emerald-600 hover:bg-emerald-50" title="Verifikasi" onClick={() => onVerify(record.id)}>
-                <CheckCircle className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Verifikasi">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700" onClick={() => onVerify(record.id)}>
+                  <CheckCircle className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canEdit && !record.is_verified && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" title="Edit" onClick={() => onEdit(record)}>
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Edit">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700" onClick={() => onEdit(record)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canDelete && !record.is_verified && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none text-destructive hover:bg-destructive/10" title="Hapus" onClick={() => onDelete(record.id)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Hapus">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => onDelete(record.id)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {onSetCreatedBy && staffOptions && staffOptions.length > 0 && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" title="Set Pembuat" onClick={() => openStaffModal("pembuat")}>
-                <User className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Set Pembuat">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => openStaffModal("pembuat")}>
+                  <User className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {onSetApprovedBy && staffOptions && staffOptions.length > 0 && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" title="Set Approval" onClick={() => openStaffModal("approval")}>
-                <UserCheck className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Set Approval">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => openStaffModal("approval")}>
+                  <UserCheck className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
 

@@ -62,7 +62,17 @@ func GetListSEP(c *gin.Context) {
 	}
 
 	if status != "" {
-		query = query.Where("status = ?", status)
+		switch status {
+		case "aktif", "active":
+			query = query.Where("status IN ?", []string{"active", "aktif"})
+		case "batal", "deleted":
+			query = query.Where("status IN ?", []string{"batal", "deleted"})
+		default:
+			query = query.Where("status = ?", status)
+		}
+	} else {
+		// Default: tampilkan semua SEP aktif & pulang (jangan tampilkan SEP batal/deleted)
+		query = query.Where("status NOT IN ?", []string{"batal", "deleted"})
 	}
 
 	if tglFrom != "" {
@@ -1415,6 +1425,9 @@ func UpdateRMDuplicate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal update RM: " + err.Error()})
 		return
 	}
+
+	// Sinkronkan total tarif_rs pada eklaim_local
+	_ = tx.Model(&eklaimLocal).Update("tarif_rs", rmDup.TotalTarif).Error
 
 	// Update EKlaimLocal tanggal masuk/pulang jika belum set_claim_data_success
 	// Ini penting untuk sinkronisasi data klaim
@@ -2863,12 +2876,62 @@ func SendSetClaimData(c *gin.Context) {
 			req.Diastole = rm.Diastolic
 		}
 
-		// Build tarif_rs from RM Duplicate breakdown
+		// Build tarif_rs from RM Duplicate breakdown ONLY when request did not supply tarif_rs
 		if req.TarifRS == nil {
-			req.TarifRS = &eklaimSvc.TarifRSDetail{}
-		}
-		// Only fill tarif_rs breakdown if all zeros (not yet set from request)
-		if req.TarifRS.ProsedurNonBedah == "" || req.TarifRS.ProsedurNonBedah == "0" {
+			req.TarifRS = &eklaimSvc.TarifRSDetail{
+				ProsedurNonBedah: fmt.Sprintf("%.0f", rm.TarifProsedurNonBedah),
+				ProsedurBedah:    fmt.Sprintf("%.0f", rm.TarifProsedurBedah),
+				Konsultasi:       fmt.Sprintf("%.0f", rm.TarifKonsultasi),
+				TenagaAhli:       fmt.Sprintf("%.0f", rm.TarifTenagaAhli),
+				Keperawatan:      fmt.Sprintf("%.0f", rm.TarifKeperawatan),
+				Penunjang:        fmt.Sprintf("%.0f", rm.TarifPenunjang),
+				Radiologi:        fmt.Sprintf("%.0f", rm.TarifRadiologi),
+				Laboratorium:     fmt.Sprintf("%.0f", rm.TarifLaboratorium),
+				PelayananDarah:   fmt.Sprintf("%.0f", rm.TarifPelayananDarah),
+				Rehabilitasi:     fmt.Sprintf("%.0f", rm.TarifRehabilitasi),
+				Kamar:            fmt.Sprintf("%.0f", rm.TarifKamar),
+				RawatIntensif:    fmt.Sprintf("%.0f", rm.TarifRawatIntensif),
+				Obat:             fmt.Sprintf("%.0f", rm.TarifObat),
+				ObatKronis:       fmt.Sprintf("%.0f", rm.TarifObatKronis),
+				ObatKemoterapi:   fmt.Sprintf("%.0f", rm.TarifObatKemoterapi),
+				Alkes:            fmt.Sprintf("%.0f", rm.TarifAlkes),
+				BMHP:             fmt.Sprintf("%.0f", rm.TarifBMHP),
+				SewaAlat:         fmt.Sprintf("%.0f", rm.TarifSewaAlat),
+			}
+		} else {
+			// Request supplied edited tarif_rs breakdown — normalize empty values and sync back to RM Duplicate
+			parseTarifVal := func(s string) float64 {
+				v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+				if err != nil || v < 0 {
+					return 0
+				}
+				return v
+			}
+			rm.TarifProsedurNonBedah = parseTarifVal(req.TarifRS.ProsedurNonBedah)
+			rm.TarifProsedurBedah = parseTarifVal(req.TarifRS.ProsedurBedah)
+			rm.TarifKonsultasi = parseTarifVal(req.TarifRS.Konsultasi)
+			rm.TarifTenagaAhli = parseTarifVal(req.TarifRS.TenagaAhli)
+			rm.TarifKeperawatan = parseTarifVal(req.TarifRS.Keperawatan)
+			rm.TarifPenunjang = parseTarifVal(req.TarifRS.Penunjang)
+			rm.TarifRadiologi = parseTarifVal(req.TarifRS.Radiologi)
+			rm.TarifLaboratorium = parseTarifVal(req.TarifRS.Laboratorium)
+			rm.TarifPelayananDarah = parseTarifVal(req.TarifRS.PelayananDarah)
+			rm.TarifRehabilitasi = parseTarifVal(req.TarifRS.Rehabilitasi)
+			rm.TarifKamar = parseTarifVal(req.TarifRS.Kamar)
+			rm.TarifRawatIntensif = parseTarifVal(req.TarifRS.RawatIntensif)
+			rm.TarifObat = parseTarifVal(req.TarifRS.Obat)
+			rm.TarifObatKronis = parseTarifVal(req.TarifRS.ObatKronis)
+			rm.TarifObatKemoterapi = parseTarifVal(req.TarifRS.ObatKemoterapi)
+			rm.TarifAlkes = parseTarifVal(req.TarifRS.Alkes)
+			rm.TarifBMHP = parseTarifVal(req.TarifRS.BMHP)
+			rm.TarifSewaAlat = parseTarifVal(req.TarifRS.SewaAlat)
+			rm.TotalTarif = rm.TarifProsedurNonBedah + rm.TarifProsedurBedah + rm.TarifKonsultasi +
+				rm.TarifTenagaAhli + rm.TarifKeperawatan + rm.TarifPenunjang +
+				rm.TarifRadiologi + rm.TarifLaboratorium + rm.TarifPelayananDarah +
+				rm.TarifRehabilitasi + rm.TarifKamar + rm.TarifRawatIntensif +
+				rm.TarifObat + rm.TarifObatKronis + rm.TarifObatKemoterapi +
+				rm.TarifAlkes + rm.TarifBMHP + rm.TarifSewaAlat
+
 			req.TarifRS.ProsedurNonBedah = fmt.Sprintf("%.0f", rm.TarifProsedurNonBedah)
 			req.TarifRS.ProsedurBedah = fmt.Sprintf("%.0f", rm.TarifProsedurBedah)
 			req.TarifRS.Konsultasi = fmt.Sprintf("%.0f", rm.TarifKonsultasi)
@@ -2887,6 +2950,29 @@ func SendSetClaimData(c *gin.Context) {
 			req.TarifRS.Alkes = fmt.Sprintf("%.0f", rm.TarifAlkes)
 			req.TarifRS.BMHP = fmt.Sprintf("%.0f", rm.TarifBMHP)
 			req.TarifRS.SewaAlat = fmt.Sprintf("%.0f", rm.TarifSewaAlat)
+
+			_ = database.DB.Model(&models.EKlaimRMDuplicate{}).Where("id = ?", rm.ID).Updates(map[string]interface{}{
+				"tarif_prosedur_non_bedah": rm.TarifProsedurNonBedah,
+				"tarif_prosedur_bedah":     rm.TarifProsedurBedah,
+				"tarif_konsultasi":         rm.TarifKonsultasi,
+				"tarif_tenaga_ahli":        rm.TarifTenagaAhli,
+				"tarif_keperawatan":        rm.TarifKeperawatan,
+				"tarif_penunjang":          rm.TarifPenunjang,
+				"tarif_radiologi":          rm.TarifRadiologi,
+				"tarif_laboratorium":       rm.TarifLaboratorium,
+				"tarif_pelayanan_darah":    rm.TarifPelayananDarah,
+				"tarif_rehabilitasi":       rm.TarifRehabilitasi,
+				"tarif_kamar":              rm.TarifKamar,
+				"tarif_rawat_intensif":     rm.TarifRawatIntensif,
+				"tarif_obat":               rm.TarifObat,
+				"tarif_obat_kronis":        rm.TarifObatKronis,
+				"tarif_obat_kemoterapi":    rm.TarifObatKemoterapi,
+				"tarif_alkes":              rm.TarifAlkes,
+				"tarif_bmhp":               rm.TarifBMHP,
+				"tarif_sewa_alat":          rm.TarifSewaAlat,
+				"total_tarif":              rm.TotalTarif,
+			}).Error
+			eklaimLocal.TarifRS = rm.TotalTarif
 		}
 
 		// Store diagnosa/procedure comma-separated for eklaim_local reference
@@ -2947,6 +3033,35 @@ func SendSetClaimData(c *gin.Context) {
 		"alteplase_ind":        req.AlteplaseInd,
 		"diagnosa":             eklaimLocal.Diagnosa,
 		"procedure":            eklaimLocal.Procedure,
+	}
+
+	if req.TarifRS != nil {
+		parseTarifVal := func(s string) float64 {
+			v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+			if err != nil || v < 0 {
+				return 0
+			}
+			return v
+		}
+		totalTarif := parseTarifVal(req.TarifRS.ProsedurNonBedah) +
+			parseTarifVal(req.TarifRS.ProsedurBedah) +
+			parseTarifVal(req.TarifRS.Konsultasi) +
+			parseTarifVal(req.TarifRS.TenagaAhli) +
+			parseTarifVal(req.TarifRS.Keperawatan) +
+			parseTarifVal(req.TarifRS.Penunjang) +
+			parseTarifVal(req.TarifRS.Radiologi) +
+			parseTarifVal(req.TarifRS.Laboratorium) +
+			parseTarifVal(req.TarifRS.PelayananDarah) +
+			parseTarifVal(req.TarifRS.Rehabilitasi) +
+			parseTarifVal(req.TarifRS.Kamar) +
+			parseTarifVal(req.TarifRS.RawatIntensif) +
+			parseTarifVal(req.TarifRS.Obat) +
+			parseTarifVal(req.TarifRS.ObatKronis) +
+			parseTarifVal(req.TarifRS.ObatKemoterapi) +
+			parseTarifVal(req.TarifRS.Alkes) +
+			parseTarifVal(req.TarifRS.BMHP) +
+			parseTarifVal(req.TarifRS.SewaAlat)
+		formFields["tarif_rs"] = totalTarif
 	}
 
 	// Ventilator detail
@@ -4827,6 +4942,124 @@ func SyncBillingTarif(c *gin.Context) {
 		"message":      "Tarif berhasil disinkronkan dari billing duplikat",
 		"rm_duplicate": rm,
 		"total_tarif":  rm.TotalTarif,
+	})
+}
+
+// UpdateTarifRS updates the 18 E-Klaim hospital tariff breakdown fields directly from the Data Klaim tab.
+// PUT /eklaim-local/:id/tarif-rs
+func UpdateTarifRS(c *gin.Context) {
+	eklaimID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
+		return
+	}
+
+	var eklaimLocal models.EKlaimLocal
+	if err := database.DB.Preload("RMDuplicate").First(&eklaimLocal, eklaimID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Eklaim local tidak ditemukan"})
+		return
+	}
+
+	if eklaimLocal.IDRGFinalSuccess {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tarif terkunci karena iDRG sudah di-finalisasi. Lakukan Edit Ulang iDRG terlebih dahulu."})
+		return
+	}
+
+	var req struct {
+		ProsedurNonBedah float64 `json:"prosedur_non_bedah"`
+		ProsedurBedah    float64 `json:"prosedur_bedah"`
+		Konsultasi       float64 `json:"konsultasi"`
+		TenagaAhli       float64 `json:"tenaga_ahli"`
+		Keperawatan      float64 `json:"keperawatan"`
+		Penunjang        float64 `json:"penunjang"`
+		Radiologi        float64 `json:"radiologi"`
+		Laboratorium     float64 `json:"laboratorium"`
+		PelayananDarah   float64 `json:"pelayanan_darah"`
+		Rehabilitasi     float64 `json:"rehabilitasi"`
+		Kamar            float64 `json:"kamar"`
+		RawatIntensif    float64 `json:"rawat_intensif"`
+		Obat             float64 `json:"obat"`
+		ObatKronis       float64 `json:"obat_kronis"`
+		ObatKemoterapi   float64 `json:"obat_kemoterapi"`
+		Alkes            float64 `json:"alkes"`
+		BMHP             float64 `json:"bmhp"`
+		SewaAlat         float64 `json:"sewa_alat"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format tarif tidak valid: " + err.Error()})
+		return
+	}
+
+	clamp := func(v float64) float64 {
+		if v < 0 {
+			return 0
+		}
+		return v
+	}
+
+	totalTarif := clamp(req.ProsedurNonBedah) + clamp(req.ProsedurBedah) + clamp(req.Konsultasi) +
+		clamp(req.TenagaAhli) + clamp(req.Keperawatan) + clamp(req.Penunjang) +
+		clamp(req.Radiologi) + clamp(req.Laboratorium) + clamp(req.PelayananDarah) +
+		clamp(req.Rehabilitasi) + clamp(req.Kamar) + clamp(req.RawatIntensif) +
+		clamp(req.Obat) + clamp(req.ObatKronis) + clamp(req.ObatKemoterapi) +
+		clamp(req.Alkes) + clamp(req.BMHP) + clamp(req.SewaAlat)
+
+	if rm := eklaimLocal.RMDuplicate; rm != nil {
+		rm.TarifProsedurNonBedah = clamp(req.ProsedurNonBedah)
+		rm.TarifProsedurBedah = clamp(req.ProsedurBedah)
+		rm.TarifKonsultasi = clamp(req.Konsultasi)
+		rm.TarifTenagaAhli = clamp(req.TenagaAhli)
+		rm.TarifKeperawatan = clamp(req.Keperawatan)
+		rm.TarifPenunjang = clamp(req.Penunjang)
+		rm.TarifRadiologi = clamp(req.Radiologi)
+		rm.TarifLaboratorium = clamp(req.Laboratorium)
+		rm.TarifPelayananDarah = clamp(req.PelayananDarah)
+		rm.TarifRehabilitasi = clamp(req.Rehabilitasi)
+		rm.TarifKamar = clamp(req.Kamar)
+		rm.TarifRawatIntensif = clamp(req.RawatIntensif)
+		rm.TarifObat = clamp(req.Obat)
+		rm.TarifObatKronis = clamp(req.ObatKronis)
+		rm.TarifObatKemoterapi = clamp(req.ObatKemoterapi)
+		rm.TarifAlkes = clamp(req.Alkes)
+		rm.TarifBMHP = clamp(req.BMHP)
+		rm.TarifSewaAlat = clamp(req.SewaAlat)
+		rm.TotalTarif = totalTarif
+
+		if err := database.DB.Model(&models.EKlaimRMDuplicate{}).Where("id = ?", rm.ID).Updates(map[string]interface{}{
+			"tarif_prosedur_non_bedah": rm.TarifProsedurNonBedah,
+			"tarif_prosedur_bedah":     rm.TarifProsedurBedah,
+			"tarif_konsultasi":         rm.TarifKonsultasi,
+			"tarif_tenaga_ahli":        rm.TarifTenagaAhli,
+			"tarif_keperawatan":        rm.TarifKeperawatan,
+			"tarif_penunjang":          rm.TarifPenunjang,
+			"tarif_radiologi":          rm.TarifRadiologi,
+			"tarif_laboratorium":       rm.TarifLaboratorium,
+			"tarif_pelayanan_darah":    rm.TarifPelayananDarah,
+			"tarif_rehabilitasi":       rm.TarifRehabilitasi,
+			"tarif_kamar":              rm.TarifKamar,
+			"tarif_rawat_intensif":     rm.TarifRawatIntensif,
+			"tarif_obat":               rm.TarifObat,
+			"tarif_obat_kronis":        rm.TarifObatKronis,
+			"tarif_obat_kemoterapi":    rm.TarifObatKemoterapi,
+			"tarif_alkes":              rm.TarifAlkes,
+			"tarif_bmhp":               rm.TarifBMHP,
+			"tarif_sewa_alat":          rm.TarifSewaAlat,
+			"total_tarif":              rm.TotalTarif,
+		}).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan rincian tarif RS: " + err.Error()})
+			return
+		}
+	}
+
+	if err := database.DB.Model(&eklaimLocal).Update("tarif_rs", totalTarif).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan total tarif RS: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":      "Tarif RS berhasil diperbarui",
+		"rm_duplicate": eklaimLocal.RMDuplicate,
+		"total_tarif":  totalTarif,
 	})
 }
 
@@ -7028,6 +7261,9 @@ func validatePrimaryDiagnosaAccPdx(diagnosa string) error {
 	primaryCode := ""
 	for _, p := range parts {
 		code := strings.TrimSpace(p)
+		if idx := strings.Index(code, "+"); idx >= 0 {
+			code = strings.TrimSpace(code[:idx])
+		}
 		if code != "" {
 			primaryCode = code
 			break

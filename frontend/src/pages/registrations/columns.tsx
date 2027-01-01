@@ -11,8 +11,8 @@ import {
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
+  SimpleTooltip,
 } from "@/components/ui/tooltip";
 import {
   Eye,
@@ -300,81 +300,77 @@ export function createRegistrationColumns(
         const isPrinting = isPrintingQueue || isPrintingLabel;
 
         return (
-          <TooltipProvider delayDuration={300}>
-            <div className="flex items-center justify-end gap-1">
-              {isMjknPending && mjknQueue && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="icon"
-                      onClick={() => options.onActivateMjkn(reg, mjknQueue.id)}
-                      disabled={options.activatingCheckin === mjknQueue.id}
-                      className="bg-blue-600 hover:bg-blue-700 h-7 w-7 rounded-[5px]"
-                    >
-                      {options.activatingCheckin === mjknQueue.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle className="h-3.5 w-3.5" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Aktivasi MJKN</TooltipContent>
-                </Tooltip>
-              )}
+          <div className="flex items-center justify-end gap-1">
+            {isMjknPending && mjknQueue && (
+              <SimpleTooltip content="Aktivasi MJKN">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => options.onActivateMjkn(reg, mjknQueue.id)}
+                  disabled={options.activatingCheckin === mjknQueue.id}
+                  className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                >
+                  {options.activatingCheckin === mjknQueue.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
+            )}
 
-              {reg.status === "scheduled" && !isMjknPending && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="brand"
-                      size="icon"
-                      onClick={() => options.onCheckInScheduled(reg)}
-                      disabled={options.activatingCheckin === regId}
-                      className="h-7 w-7 rounded-[5px]"
-                    >
-                      {options.activatingCheckin === regId ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle className="h-3.5 w-3.5" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Check-in Kunjungan</TooltipContent>
-                </Tooltip>
-              )}
+            {reg.status === "scheduled" && !isMjknPending && (
+              <SimpleTooltip content="Check-in Kunjungan">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => options.onCheckInScheduled(reg)}
+                  disabled={options.activatingCheckin === regId}
+                  className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                >
+                  {options.activatingCheckin === regId ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
+            )}
 
-              {options.hasViewPermission && reg.status !== "scheduled" && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
+            {options.hasViewPermission && reg.status !== "scheduled" && (
+              <SimpleTooltip content="Lihat Detail">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => options.onView(regId)}
+                  className="h-7 w-7 rounded-[5px]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+            )}
+
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => options.onView(regId)}
+                      disabled={isPrinting}
                       className="h-7 w-7 rounded-[5px]"
                     >
-                      <Eye className="h-3.5 w-3.5" />
+                      {isPrinting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <MoreHorizontal className="h-3.5 w-3.5" />
+                      )}
                     </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Lihat Detail</TooltipContent>
-                </Tooltip>
-              )}
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    disabled={isPrinting}
-                    className="h-7 w-7 rounded-[5px]"
-                  >
-                    {isPrinting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <MoreHorizontal className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-[6px]">
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Aksi Lainnya</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="w-52 rounded-[6px]">
                   {isBPJS && (
                     <DropdownMenuItem onClick={() => options.onOpenBPJSDocs(reg)}>
                       <Shield className="h-3.5 w-3.5 mr-2 text-blue-600" />
@@ -436,10 +432,9 @@ export function createRegistrationColumns(
                       </DropdownMenuItem>
                     </>
                   )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </TooltipProvider>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         );
       },
     },

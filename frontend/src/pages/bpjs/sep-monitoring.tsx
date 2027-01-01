@@ -21,12 +21,7 @@ import {
 } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { setPageTitle } from "@/lib/page-title";
 import {
@@ -378,76 +373,62 @@ export default function SEPMonitoringPage() {
         const item = row.original;
         const isDeleted = item.status === "deleted" || item.status === "cancelled";
         return (
-          <TooltipProvider>
-            <div className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-none"
-                    onClick={() => openDrawer(item, false)}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Detail SEP</TooltipContent>
-              </Tooltip>
+          <div className="flex items-center justify-end gap-1">
+            <SimpleTooltip content="Detail SEP">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px]"
+                onClick={() => openDrawer(item, false)}
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-none"
-                    onClick={() => openDrawer(item, true)}
-                    disabled={isDeleted}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Edit SEP (Drawer)</TooltipContent>
-              </Tooltip>
+            <SimpleTooltip content="Edit SEP">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                onClick={() => openDrawer(item, true)}
+                disabled={isDeleted}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-none"
-                    onClick={() => handlePrint(item)}
-                    disabled={printingId === item.id || isDeleted}
-                  >
-                    {printingId === item.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Printer className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Cetak SEP</TooltipContent>
-              </Tooltip>
+            <SimpleTooltip content="Cetak SEP">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                onClick={() => handlePrint(item)}
+                disabled={printingId === item.id || isDeleted}
+              >
+                {printingId === item.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            </SimpleTooltip>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(item)}
-                    disabled={isDeleted}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Hapus SEP</TooltipContent>
-              </Tooltip>
-            </div>
-          </TooltipProvider>
+            <SimpleTooltip content="Hapus SEP">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => setDeleteTarget(item)}
+                disabled={isDeleted}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+          </div>
         );
       },
     },

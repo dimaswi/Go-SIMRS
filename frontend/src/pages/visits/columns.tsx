@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Eye, PhoneCall, Loader2, UserCheck, XCircle } from "lucide-react";
 import { formatPatientName } from "@/lib/print-utils";
@@ -480,80 +481,86 @@ export const createVisitColumns = ({
           visit.status !== "cancelled";
 
         return (
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-1">
             {canCall && (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => onCallQueue(visit)}
-                disabled={callingId === visit.id}
-              >
-                {callingId === visit.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <PhoneCall className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
+              <SimpleTooltip content="Panggil Antrean">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => onCallQueue(visit)}
+                  disabled={callingId === visit.id}
+                >
+                  {callingId === visit.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             )}
             {canRecall && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onRecallQueue(visit)}
-                disabled={recallingId === visit.id}
-              >
-                {recallingId === visit.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <PhoneCall className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
+              <SimpleTooltip content="Panggil Ulang Antrean">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                  onClick={() => onRecallQueue(visit)}
+                  disabled={recallingId === visit.id}
+                >
+                  {recallingId === visit.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             )}
             {canAccept && (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => onAcceptPatient(visit)}
-                disabled={acceptingId === visit.id}
-                className="bg-green-600 hover:bg-green-700"
-              >
-                {acceptingId === visit.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <UserCheck className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
+              <SimpleTooltip content="Terima & Layani Pasien">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                  onClick={() => onAcceptPatient(visit)}
+                  disabled={acceptingId === visit.id}
+                >
+                  {acceptingId === visit.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <UserCheck className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             )}
             {canViewDetail && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onViewDetail(visit)}
-              >
-                <Eye className="h-4 w-4" />
-              </Button>
+              <SimpleTooltip content="Lihat Detail Kunjungan">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  onClick={() => onViewDetail(visit)}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canCancel && (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => onCancelVisit(visit)}
-                disabled={cancellingId === visit.id}
-              >
-                {cancellingId === visit.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <XCircle className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
+              <SimpleTooltip content="Batalkan Kunjungan">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  onClick={() => onCancelVisit(visit)}
+                  disabled={cancellingId === visit.id}
+                >
+                  {cancellingId === visit.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <XCircle className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );

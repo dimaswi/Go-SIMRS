@@ -61,7 +61,6 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
@@ -80,12 +79,6 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 const LOGISTICS_ACCESS_PERMISSIONS = [
   'medicines.view',
@@ -104,6 +97,7 @@ interface MenuItem {
   label: string;
   icon: LucideIcon;
   permission?: string;
+  anyPermissions?: string[];
   exact?: boolean;
   submenu?: MenuItem[];
   target?: string;
@@ -145,8 +139,7 @@ const menuItems: MenuItem[] = [
     icon: FileCheck,
     submenu: [
       { path: '/eklaim', label: 'Dashboard', icon: Monitor, permission: 'eklaim.dashboard.view', exact: true },
-      { path: '/eklaim/list-sep', label: 'List SEP', icon: FileText, permission: 'eklaim.sep.view' },
-      { path: '/eklaim/data-klaim', label: 'Data Klaim', icon: FileCheck, permission: 'eklaim.klaim.view' },
+      { path: '/eklaim/data-klaim', label: 'Data Klaim', icon: FileCheck, anyPermissions: ['eklaim.klaim.view', 'eklaim.sep.view'] },
       { path: '/eklaim/report', label: 'Laporan', icon: BarChart3, permission: 'eklaim.report.view' },
       { path: '/eklaim/log', label: 'Log', icon: ScrollText, permission: 'eklaim.log.view' },
     ]
@@ -314,6 +307,10 @@ function hasMenuItemAccess(item: MenuItem, hasPermission: (permission: string) =
     return hasLogisticsMenuAccess(hasPermission);
   }
 
+  if (item.anyPermissions && item.anyPermissions.length > 0) {
+    return item.anyPermissions.some((permission) => hasPermission(permission));
+  }
+
   if (!item.permission) {
     return true;
   }
@@ -373,25 +370,18 @@ function DirectMenuLink({
 
   if (isCollapsed) {
     return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Link
-              to={item.path}
-              target={item.target}
-              className={cn(
-                "flex size-8 items-center justify-center rounded-md transition-colors",
-                isActive
-                  ? "bg-primary/10 text-primary"
-                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
-            >
-              <Icon className="size-4" />
-            </Link>
-          </TooltipTrigger>
-          <TooltipContent side="right">{item.label}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Link
+        to={item.path}
+        target={item.target}
+        className={cn(
+          "flex size-8 items-center justify-center rounded-md transition-colors",
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        )}
+      >
+        <Icon className="size-4" />
+      </Link>
     );
   }
 
@@ -449,71 +439,20 @@ function TreeParent({
     return hasMenuItemAccess(sub, hasPermission);
   }) ?? [];
 
-  // Collapsed sidebar: icon with dropdown
+  // Collapsed icon rail item (sidebar expands smoothly on hover)
   if (isCollapsed) {
     return (
-      <DropdownMenu>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    "flex h-9 w-9 items-center justify-center rounded-md transition-colors",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  )}
-                >
-                  <Icon className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="right">{item.label}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        <DropdownMenuContent side="right" align="start" className="min-w-[220px] border-border/70 p-1.5">
-          <div className="mb-1 flex items-center gap-2 px-2.5 py-2">
-            <div className={cn(
-              "flex size-7 items-center justify-center rounded-md",
-              isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-            )}>
-              <Icon className="size-3.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{item.label}</div>
-              <div className="text-[11px] text-muted-foreground">{visibleSubmenu.length} menu</div>
-            </div>
-          </div>
-          {visibleSubmenu.map(subItem => {
-            const SubIcon = subItem.icon;
-            const isSubActive = subItem.exact ? location.pathname === subItem.path : isPathActive(location.pathname, subItem.path);
-            return (
-              <DropdownMenuItem key={subItem.path} asChild className="py-0 px-0">
-                <Link
-                  to={subItem.path}
-                  target={subItem.target}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors",
-                    isSubActive
-                      ? "bg-primary/10 text-primary font-medium"
-                      : "text-foreground/80 hover:bg-accent hover:text-accent-foreground"
-                  )}
-                >
-                  <div className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-md",
-                    isSubActive ? "bg-primary/15 text-primary" : "text-muted-foreground"
-                  )}>
-                    <SubIcon className="size-3.5" />
-                  </div>
-                  <span className="truncate">{subItem.label}</span>
-                  {isSubActive && <div className="ml-auto size-1.5 rounded-full bg-primary" />}
-                </Link>
-              </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <button
+        type="button"
+        className={cn(
+          "flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        )}
+      >
+        <Icon className="size-4" />
+      </button>
     );
   }
 
@@ -565,7 +504,7 @@ function TreeParent({
 export function AppSidebar() {
   const location = useLocation();
   const { user, token, login, logout } = useAuthStore();
-  const { state } = useSidebar();
+  const { state, setHoverLocked } = useSidebar();
   const { hasPermission } = usePermission();
   const [savedAccounts, setSavedAccounts] = useState<SavedAuthAccount[]>([]);
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
@@ -678,54 +617,54 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader>
+      <SidebarHeader className={cn(isCollapsed ? "px-1 py-2" : "p-2")}>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild className="h-auto p-0 data-[state=open]:bg-transparent hover:bg-transparent">
-              <button
-                type="button"
-                onClick={() => {
-                  refreshSavedAccounts();
-                  setShowAccountSwitcher(true);
-                }}
-                className="w-full text-left"
+            <button
+              type="button"
+              onClick={() => {
+                refreshSavedAccounts();
+                setShowAccountSwitcher(true);
+              }}
+              className="w-full text-left"
+            >
+              <div
+                className={cn(
+                  "border border-sidebar-border/70 bg-background transition-colors",
+                  isCollapsed
+                    ? "mx-auto flex size-9 items-center justify-center rounded-lg p-0"
+                    : "w-full min-w-[240px] rounded-md px-2.5 py-2"
+                )}
               >
-                <div
-                  className={cn(
-                    "border border-sidebar-border/70 bg-background transition-colors",
-                    isCollapsed
-                      ? "mx-auto flex size-10 items-center justify-center rounded-lg p-0"
-                      : "rounded-md px-2.5 py-2"
-                  )}
-                >
-                  <div className={cn("relative flex gap-3", isCollapsed ? "items-center justify-center" : "items-start")}>
-                    <div
-                      className={cn(
-                        "flex shrink-0 items-center justify-center overflow-hidden border bg-background",
-                        isCollapsed ? "size-8 rounded-lg" : "size-8 rounded-md"
-                      )}
-                    >
-                      {appLogo ? (
-                        <img
-                          src={appLogo.startsWith('http') ? appLogo : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/api$/, '')}${appLogo}`}
-                          alt="Logo"
-                          width={24}
-                          height={24}
-                          decoding="async"
-                          className={cn("object-contain", isCollapsed ? "size-6" : "size-6")}
-                        />
-                      ) : (
-                        <Building2 className="size-3.5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+                <div className={cn("relative flex gap-3", isCollapsed ? "items-center justify-center" : "items-start")}>
+                  <div
+                    className={cn(
+                      "flex shrink-0 items-center justify-center overflow-hidden border bg-background",
+                      isCollapsed ? "size-7 rounded-md" : "size-8 rounded-md"
+                    )}
+                  >
+                    {appLogo ? (
+                      <img
+                        src={appLogo.startsWith('http') ? appLogo : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/api$/, '')}${appLogo}`}
+                        alt="Logo"
+                        width={24}
+                        height={24}
+                        decoding="async"
+                        className="size-6 object-contain"
+                      />
+                    ) : (
+                      <Building2 className="size-3.5" />
+                    )}
+                  </div>
+                  {!isCollapsed && (
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">{appName}</div>
                       <div className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-sidebar-foreground/55">{appSubtitle}</div>
                     </div>
-                  </div>
+                  )}
                 </div>
-              </button>
-            </SidebarMenuButton>
+              </div>
+            </button>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -767,16 +706,16 @@ export function AppSidebar() {
               ))}
             </div>
           ) : (
-            <div className="flex h-full flex-col gap-3 overflow-y-auto px-3 pb-3 pt-2">
+            <div className="flex h-full w-[16rem] flex-col gap-3 overflow-y-auto px-3 pb-3 pt-2">
               {visibleSections.map((section) => (
                 <section key={section.id} className="space-y-2">
                   <div className="px-2">
                     <div className="flex items-center gap-2">
-                      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/35">{section.title}</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/35 whitespace-nowrap">{section.title}</div>
                       <div className="h-px flex-1 bg-sidebar-border/70" />
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <ul className="list-none space-y-1">
                     {section.items.map((item) => {
                       const isActive = isPathActive(location.pathname, item.path) ||
                         (item.submenu?.some((sub) => isPathActive(location.pathname, sub.path)) ?? false);
@@ -791,10 +730,12 @@ export function AppSidebar() {
                           isCollapsed={false}
                         />
                       ) : (
-                        <DirectMenuLink key={item.path} item={item} isActive={isActive} isCollapsed={false} />
+                        <li key={item.path}>
+                          <DirectMenuLink item={item} isActive={isActive} isCollapsed={false} />
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 </section>
               ))}
             </div>
@@ -802,32 +743,36 @@ export function AppSidebar() {
         </div>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className={cn(isCollapsed ? "px-1 py-2" : "p-2")}>
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={setHoverLocked}>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
+                <button
+                  type="button"
                   className={cn(
-                    "border border-border/70 bg-background hover:bg-sidebar-accent/60",
+                    "flex items-center gap-2 border border-border/70 bg-background text-left transition-colors hover:bg-sidebar-accent/60",
                     isCollapsed
-                      ? "mx-auto flex size-10 items-center justify-center rounded-lg p-0"
-                      : "h-auto rounded-md p-2"
+                      ? "mx-auto size-9 justify-center rounded-lg p-0"
+                      : "w-full min-w-[240px] rounded-md p-2"
                   )}
                 >
                   <div className={cn(
-                    "flex aspect-square items-center justify-center bg-primary text-sm font-semibold text-primary-foreground",
-                    isCollapsed ? "size-8 rounded-lg" : "size-8 rounded-md"
+                    "flex aspect-square shrink-0 items-center justify-center bg-primary text-sm font-semibold text-primary-foreground",
+                    isCollapsed ? "size-7 rounded-md" : "size-8 rounded-md"
                   )}>
                     {user?.full_name?.charAt(0).toUpperCase() || 'U'}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 leading-none overflow-hidden group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-semibold">{user?.full_name}</span>
-                    <span className="truncate text-[11px] text-muted-foreground">{user?.role?.name || user?.email}</span>
-                  </div>
-                  <ChevronUp className="ml-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                </SidebarMenuButton>
+                  {!isCollapsed && (
+                    <>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1 leading-none overflow-hidden">
+                        <span className="truncate text-sm font-semibold text-sidebar-foreground">{user?.full_name}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">{user?.role?.name || user?.email}</span>
+                      </div>
+                      <ChevronUp className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                    </>
+                  )}
+                </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" className="w-[--radix-popper-anchor-width] rounded-2xl border-border/70 bg-background/96 p-2 shadow-2xl backdrop-blur-xl">
                 <div className="px-2 py-1.5 mb-1">

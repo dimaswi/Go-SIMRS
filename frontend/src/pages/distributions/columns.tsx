@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Eye, CheckCircle, ArrowUpDown } from "lucide-react";
 import { type StockDistribution } from "@/lib/api/stock-requests";
 
@@ -115,25 +116,27 @@ export function createDistributionColumns(options: ColumnOptions): ColumnDef<Sto
         const distribution = row.original;
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-              onClick={() => onView(distribution.id)}
-              title="Lihat Detail"
-            >
-              <Eye className="size-3.5" />
-            </Button>
-            {(distribution.status === "pending" || distribution.status === "delivered") && hasReceivePermission && (
+            <SimpleTooltip content="Lihat Detail">
               <Button
                 variant="outline"
                 size="icon"
-                className="rounded-none border border-emerald-200 text-emerald-600 bg-emerald-50/20 hover:bg-emerald-100/50 size-7 p-0 shadow-none"
-                onClick={() => onReceive(distribution.id)}
-                title="Terima Distribusi"
+                className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                onClick={() => onView(distribution.id)}
               >
-                <CheckCircle className="size-3.5" />
+                <Eye className="size-3.5" />
               </Button>
+            </SimpleTooltip>
+            {(distribution.status === "pending" || distribution.status === "delivered") && hasReceivePermission && (
+              <SimpleTooltip content="Terima Distribusi">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-[5px] border border-emerald-200 text-emerald-600 bg-emerald-50/20 hover:bg-emerald-100/50 size-7 p-0 shadow-none"
+                  onClick={() => onReceive(distribution.id)}
+                >
+                  <CheckCircle className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );

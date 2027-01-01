@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -192,17 +193,18 @@ export default function NotificationsPage() {
                 Hapus Semua
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => void loadAll()}
-              disabled={loading}
-              title="Muat ulang"
-              className="h-8 w-8 rounded-[5px]"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            </Button>
+            <SimpleTooltip content="Muat Ulang Data">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => void loadAll()}
+                disabled={loading}
+                className="h-8 w-8 rounded-[5px]"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              </Button>
+            </SimpleTooltip>
           </div>
         }
       />
@@ -365,48 +367,51 @@ export default function NotificationsPage() {
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
                           {targetUrl && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              title="Buka halaman terkait"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleOpenItem(item);
-                              }}
-                              className="h-7 w-7 rounded-[5px] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                            >
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Button>
+                            <SimpleTooltip content="Buka halaman terkait">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleOpenItem(item);
+                                }}
+                                className="h-7 w-7 rounded-[5px]"
+                              >
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              </Button>
+                            </SimpleTooltip>
                           )}
                           {!item.is_read && (
+                            <SimpleTooltip content="Tandai sudah dibaca">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleMarkSingleRead(item.id);
+                                }}
+                                className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </Button>
+                            </SimpleTooltip>
+                          )}
+                          <SimpleTooltip content="Hapus notifikasi">
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="icon"
-                              title="Tandai sudah dibaca"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                void handleMarkSingleRead(item.id);
+                                void handleDeleteSingle(item.id);
                               }}
-                              className="h-7 w-7 rounded-[5px] text-[var(--wa)] hover:bg-[var(--wa-tint)]"
+                              className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                             >
-                              <Check className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            title="Hapus notifikasi"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleDeleteSingle(item.id);
-                            }}
-                            className="h-7 w-7 rounded-[5px] text-[var(--ink-3)] hover:bg-red-50 hover:text-red-700"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          </SimpleTooltip>
                         </div>
                       </TableCell>
                     </TableRow>

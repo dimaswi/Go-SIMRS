@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import type { RoomProcedure } from "@/lib/api/procedures";
@@ -143,14 +144,16 @@ export function createProcedureColumns(
 
         return (
           <div className="flex items-center justify-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              onClick={() => onRemove(row.original.id)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <SimpleTooltip content="Hapus Tindakan">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => onRemove(row.original.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         );
       },

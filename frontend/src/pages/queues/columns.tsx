@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Phone, SkipForward, XCircle, UserPlus, Volume2 } from "lucide-react";
 import type { Queue } from "@/lib/api/queue";
 import { queueStatusLabels, queueTypeLabels, parseKioskNotes } from "@/lib/api/queue";
@@ -122,57 +123,71 @@ export function createQueueColumns(options: ColumnOptions): ColumnDef<Queue>[] {
       cell: ({ row }) => {
         const queue = row.original;
         return (
-          <div className="flex justify-end gap-1">
+          <div className="flex items-center justify-end gap-1">
             {queue.status === "waiting" && options.hasCallPermission && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => options.onCall(queue.id)}
-              >
-                <Phone className="h-4 w-4" />
-              </Button>
+              <SimpleTooltip content="Panggil Antrean">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => options.onCall(queue.id)}
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {queue.status === "called" && (
               <>
                 {options.hasCallPermission && (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => options.onRecall(queue.id)}
-                    className="bg-yellow-500 hover:bg-yellow-600"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </Button>
+                  <SimpleTooltip content="Panggil Ulang Antrean">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                      onClick={() => options.onRecall(queue.id)}
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </SimpleTooltip>
                 )}
                 {options.hasRegisterPermission && (
-                  <Button
-                    size="sm"
-                    onClick={() => options.onRegister(queue)}
-                  >
-                    <UserPlus className="mr-1 h-4 w-4" />
-                    Daftar
-                  </Button>
+                  <SimpleTooltip content="Daftarkan Pasien">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                      onClick={() => options.onRegister(queue)}
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                    </Button>
+                  </SimpleTooltip>
                 )}
                 {options.hasCallPermission && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => options.onSkip(queue.id)}
-                  >
-                    <SkipForward className="h-4 w-4" />
-                  </Button>
+                  <SimpleTooltip content="Lewati Antrean">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 rounded-[5px]"
+                      onClick={() => options.onSkip(queue.id)}
+                    >
+                      <SkipForward className="h-3.5 w-3.5" />
+                    </Button>
+                  </SimpleTooltip>
                 )}
               </>
             )}
             {(queue.status === "waiting" || queue.status === "skipped") &&
               options.hasDeletePermission && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => options.onCancel(queue.id)}
-                >
-                  <XCircle className="h-4 w-4 text-destructive" />
-                </Button>
+                <SimpleTooltip content="Batalkan Antrean">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    onClick={() => options.onCancel(queue.id)}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
               )}
           </div>
         );

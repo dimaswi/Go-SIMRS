@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -738,66 +739,71 @@ export function BPJSControlSection({
 
             {isRawatInap && spriResult && (
               <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={startEditSPRI}
-                  disabled={isDisabled || deletingExisting || unlinkingExisting}
-                  title="Edit SPRI"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-destructive hover:text-destructive"
-                  onClick={handleDeleteSPRI}
-                  disabled={isDisabled || deletingExisting || unlinkingExisting}
-                  title="Hapus / Batalkan SPRI"
-                >
-                  {deletingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                </Button>
+                <SimpleTooltip content="Edit SPRI">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                    onClick={startEditSPRI}
+                    disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content="Hapus / Batalkan SPRI">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    onClick={handleDeleteSPRI}
+                    disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  >
+                    {deletingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  </Button>
+                </SimpleTooltip>
               </div>
             )}
 
             {!isRawatInap && suratKontrolResult && (
               <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={startEditSuratKontrol}
-                  disabled={isDisabled || deletingExisting || unlinkingExisting}
-                  title="Edit Surat Kontrol"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-destructive hover:text-destructive"
-                  onClick={handleDeleteSuratKontrol}
-                  disabled={isDisabled || deletingExisting || unlinkingExisting}
-                  title="Hapus Surat Kontrol"
-                >
-                  {deletingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={handleUnlinkSuratKontrol}
-                  disabled={isDisabled || deletingExisting || unlinkingExisting}
-                  title="Putuskan Tautan"
-                >
-                  {unlinkingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink2 className="h-3.5 w-3.5" />}
-                </Button>
+                <SimpleTooltip content="Edit Surat Kontrol">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                    onClick={startEditSuratKontrol}
+                    disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content="Hapus Surat Kontrol">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    onClick={handleDeleteSuratKontrol}
+                    disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  >
+                    {deletingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content="Putuskan Tautan">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 rounded-[5px]"
+                    onClick={handleUnlinkSuratKontrol}
+                    disabled={isDisabled || deletingExisting || unlinkingExisting}
+                  >
+                    {unlinkingExisting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink2 className="h-3.5 w-3.5" />}
+                  </Button>
+                </SimpleTooltip>
               </div>
             )}
           </div>

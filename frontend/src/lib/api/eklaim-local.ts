@@ -1253,6 +1253,11 @@ export const eklaimLocalApi = {
     return response.data;
   },
 
+  updateTarifRS: async (id: number, data: Record<string, number>) => {
+    const response = await api.put(`/eklaim-local/${id}/tarif-rs`, data);
+    return response.data;
+  },
+
   recalculateRMDuplicateBilling: async (eklaimId: number, rmDuplicateId: number) => {
     const response = await api.post(`/eklaim-local/${eklaimId}/rm-duplicate/${rmDuplicateId}/recalculate-billing`);
     return response.data;

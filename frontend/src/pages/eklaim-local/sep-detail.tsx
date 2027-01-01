@@ -169,16 +169,16 @@ export default function SEPDetailPage() {
         icon={FileText}
         title="Detail SEP"
         description={sep.no_sep}
-        onBack={() => navigate('/eklaim/list-sep')}
+        onBack={() => navigate('/eklaim/data-klaim?tab=unclaimed')}
         actions={
           <div className="flex items-center gap-2">
             {eklaimLocal ? (
-              <Button size="sm" className="h-8 rounded-none text-xs" onClick={() => navigate(`/eklaim/data-klaim/${eklaimLocal.id}`)}>
+              <Button variant="brand" size="sm" className="h-8 rounded-[5px] text-xs" onClick={() => navigate(`/eklaim/data-klaim/${eklaimLocal.id}`)}>
                 <Send className="mr-1.5 h-3.5 w-3.5" />
                 Buka E-Klaim
               </Button>
             ) : (
-              <Button size="sm" className="h-8 rounded-none text-xs" onClick={handleOpenClaimDialog} disabled={submitting}>
+              <Button variant="brand" size="sm" className="h-8 rounded-[5px] text-xs" onClick={handleOpenClaimDialog} disabled={submitting}>
                 {submitting ? (
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                 ) : (

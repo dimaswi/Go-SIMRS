@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, PackageCheck, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
   purchasePaymentMethodLabels,
@@ -171,47 +172,51 @@ export function createPurchaseColumns({
 
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-              onClick={() => onView(purchase.id)}
-              title="Lihat Detail"
-            >
-              <Eye className="size-3.5" />
-            </Button>
-            {canReceive && (
+            <SimpleTooltip content="Lihat Detail">
               <Button
                 variant="outline"
                 size="icon"
-                className="rounded-none border border-emerald-200 text-emerald-600 bg-emerald-50/20 hover:bg-emerald-100/50 size-7 p-0 shadow-none"
-                onClick={() => onReceive(purchase.id)}
-                title={receiveLabel}
+                className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                onClick={() => onView(purchase.id)}
               >
-                <PackageCheck className="size-3.5" />
+                <Eye className="size-3.5" />
               </Button>
+            </SimpleTooltip>
+            {canReceive && (
+              <SimpleTooltip content={receiveLabel}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-[5px] border border-emerald-200 text-emerald-600 bg-emerald-50/20 hover:bg-emerald-100/50 size-7 p-0 shadow-none"
+                  onClick={() => onReceive(purchase.id)}
+                >
+                  <PackageCheck className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canEdit && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
-                onClick={() => onEdit(purchase.id)}
-                title="Edit"
-              >
-                <Pencil className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Edit">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                  onClick={() => onEdit(purchase.id)}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canDelete && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-                onClick={() => onDelete(purchase.id)}
-                title="Hapus"
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Hapus">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                  onClick={() => onDelete(purchase.id)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );

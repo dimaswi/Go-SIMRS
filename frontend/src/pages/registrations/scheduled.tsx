@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { registrationApi, type ScheduledRegistration } from "@/lib/api/queue";
 import { roomsApi, type Room, schedulesApi } from "@/lib/api/rooms";
 import { usePermission } from "@/hooks/usePermission";
@@ -448,63 +448,47 @@ export default function ScheduledRegistrationsPage() {
         const canCancelReg = reg.status === "scheduled";
 
         return (
-          <div className="flex items-center justify-end gap-2">
-            <TooltipProvider delayDuration={300}>
-              {showCheckIn && hasPermission("registrations.update") && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    {/* Span wrapper needed for Tooltip on disabled button */}
-                    <span tabIndex={0}>
-                      <Button
-                        size="sm"
-                        disabled={!isDateToday}
-                        onClick={() => openCheckInDrawer(regId)}
-                        className="bg-green-600 hover:bg-green-700 disabled:opacity-50"
-                      >
-                        <UserCheck className="h-4 w-4" />
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{!isDateToday ? "Hanya dapat Check-in pada hari H sesuai jadwal" : "Check-in"}</p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-              {canReschedule && hasPermission("registrations.update") && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={actionLoading}
-                      onClick={() => handleRescheduleClick(reg)}
-                    >
-                      <CalendarClock className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Reschedule / Edit</p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-              {canCancelReg && hasPermission("registrations.delete") && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                      onClick={() => setCancelId(regId)}
-                    >
-                      <XCircle className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Batalkan Jadwal</p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </TooltipProvider>
+          <div className="flex items-center justify-end gap-1">
+            {showCheckIn && hasPermission("registrations.update") && (
+              <SimpleTooltip content={!isDateToday ? "Hanya dapat Check-in pada hari H sesuai jadwal" : "Check-in Kunjungan"}>
+                <span tabIndex={0}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={!isDateToday}
+                    onClick={() => openCheckInDrawer(regId)}
+                    className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)] disabled:opacity-50"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" />
+                  </Button>
+                </span>
+              </SimpleTooltip>
+            )}
+            {canReschedule && hasPermission("registrations.update") && (
+              <SimpleTooltip content="Reschedule / Edit">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                  disabled={actionLoading}
+                  onClick={() => handleRescheduleClick(reg)}
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+            )}
+            {canCancelReg && hasPermission("registrations.delete") && (
+              <SimpleTooltip content="Batalkan Jadwal">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                  onClick={() => setCancelId(regId)}
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+            )}
             {reg.checked_in_at && (
               <span className="text-sm text-green-600 flex items-center gap-1">
                 <CheckCircle2 className="h-4 w-4" />

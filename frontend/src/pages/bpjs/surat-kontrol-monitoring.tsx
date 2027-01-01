@@ -28,12 +28,7 @@ import {
 } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import {
   Sheet,
   SheetContent,
@@ -548,67 +543,42 @@ export default function SuratKontrolMonitoringPage() {
         const item = row.original;
         return (
           <div className="flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleOpenDetail(item)}>
-                    <Eye className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Detail Surat Kontrol</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <SimpleTooltip content="Detail Surat Kontrol">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenDetail(item)}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
             {item.status === "active" && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-7 w-7 text-amber-600 hover:text-amber-700 hover:bg-amber-50" onClick={() => handleOpenEdit(item)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{item.source_type === "simrs" ? "Reschedule Kontrol SIMRS" : "Edit Surat Kontrol"}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content={item.source_type === "simrs" ? "Reschedule Kontrol SIMRS" : "Edit Surat Kontrol"}>
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:text-amber-700 hover:bg-amber-50" onClick={() => handleOpenEdit(item)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {item.status === "active" && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-7 w-7 text-purple-600 hover:text-purple-700 hover:bg-purple-50" onClick={() => handleSign(item)}>
-                      <PenTool className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Tandatangani Dokumen</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content="Tandatangani Dokumen">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-purple-200 text-purple-600 hover:text-purple-700 hover:bg-purple-50" onClick={() => handleSign(item)}>
+                  <PenTool className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-7 w-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                    onClick={() => handlePrint(item)}
-                    disabled={printingKey === getPrintKey(item)}
-                  >
-                    {printingKey === getPrintKey(item) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{item.source_type === "simrs" ? "Cetak Kontrol SIMRS" : "Cetak Surat Kontrol"}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <SimpleTooltip content={item.source_type === "simrs" ? "Cetak Kontrol SIMRS" : "Cetak Surat Kontrol"}>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                onClick={() => handlePrint(item)}
+                disabled={printingKey === getPrintKey(item)}
+              >
+                {printingKey === getPrintKey(item) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+              </Button>
+            </SimpleTooltip>
             {item.status === "active" && item.source_type !== "simrs" && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-red-50" onClick={() => handleConfirmDelete(item)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Hapus Surat Kontrol</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <SimpleTooltip content="Hapus Surat Kontrol">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => handleConfirmDelete(item)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );
@@ -722,31 +692,35 @@ export default function SuratKontrolMonitoringPage() {
         const item = row.original;
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-none" onClick={() => handleOpenBPJSDetail(item.noSuratKontrol)} title="Detail BPJS">
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-none text-amber-600 hover:text-amber-700"
-              onClick={() => handleOpenEditBPJS(item)}
-              title="Edit Kontrol di BPJS"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
-              onClick={() => {
-                setDeletingItem(null);
-                setBpjsDeletingNo(item.noSuratKontrol);
-                setDeleteOpen(true);
-              }}
-              title="Hapus Kontrol dari BPJS"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <SimpleTooltip content="Detail BPJS">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => handleOpenBPJSDetail(item.noSuratKontrol)}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Edit Kontrol di BPJS">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                onClick={() => handleOpenEditBPJS(item)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Hapus Kontrol dari BPJS">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => {
+                  setDeletingItem(null);
+                  setBpjsDeletingNo(item.noSuratKontrol);
+                  setDeleteOpen(true);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         );
       },

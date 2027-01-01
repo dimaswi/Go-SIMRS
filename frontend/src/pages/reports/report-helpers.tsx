@@ -1,16 +1,15 @@
 import { jsPDF } from 'jspdf';
-import { Badge } from '@/components/ui/badge';
 import type { DatePresetId, ReportColumn } from './report-types';
 
 export const CHART_COLORS = [
-  '#2563eb',
-  '#0f766e',
+  '#059669',
+  '#0284c7',
   '#d97706',
-  '#dc2626',
+  '#e11d48',
   '#7c3aed',
-  '#db2777',
-  '#0891b2',
+  '#0d9488',
   '#ea580c',
+  '#475569',
 ];
 
 export const formatCurrency = (v: unknown): string => {
@@ -64,6 +63,11 @@ export function getDateRangeForPreset(preset: Exclude<DatePresetId, 'custom'>): 
       s.setDate(s.getDate() - 6);
       return { startDate: toISODate(s), endDate: toISODate(today) };
     }
+    case '30d': {
+      const s = new Date(today);
+      s.setDate(s.getDate() - 29);
+      return { startDate: toISODate(s), endDate: toISODate(today) };
+    }
     case 'this_month': {
       const s = new Date(today.getFullYear(), today.getMonth(), 1);
       return { startDate: toISODate(s), endDate: toISODate(today) };
@@ -72,6 +76,11 @@ export function getDateRangeForPreset(preset: Exclude<DatePresetId, 'custom'>): 
       const s = new Date(today.getFullYear(), today.getMonth() - 1, 1);
       const e = new Date(today.getFullYear(), today.getMonth(), 0);
       return { startDate: toISODate(s), endDate: toISODate(e) };
+    }
+    case 'this_quarter': {
+      const qStartMonth = Math.floor(today.getMonth() / 3) * 3;
+      const s = new Date(today.getFullYear(), qStartMonth, 1);
+      return { startDate: toISODate(s), endDate: toISODate(today) };
     }
     case 'this_year': {
       const s = new Date(today.getFullYear(), 0, 1);
@@ -168,65 +177,65 @@ export function renderReportBadge(value: string | number | null | undefined, key
 
   if (key === 'status' || key === 'state') {
     if (normalized.includes('paid') || normalized.includes('completed') || normalized.includes('selesai')) {
-      return <Badge className="rounded-sm bg-emerald-600 hover:bg-emerald-600 text-[11px] font-medium">Selesai</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--wa)]">Selesai</span>;
     }
     if (normalized.includes('ideal') || normalized.includes('active') || normalized.includes('aktif') || normalized.includes('success') || normalized.includes('final')) {
-      return <Badge className="rounded-sm bg-emerald-600 hover:bg-emerald-600 text-[11px] font-medium">{titleized}</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--wa)]">{titleized}</span>;
     }
     if (normalized.includes('partial') || normalized.includes('pending') || normalized.includes('draft')) {
-      return <Badge variant="secondary" className="rounded-sm text-[11px] font-medium">{titleized}</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">{titleized}</span>;
     }
     if (normalized.includes('warning') || normalized.includes('low') || normalized.includes('minimum') || normalized.includes('segera')) {
-      return <Badge variant="secondary" className="rounded-sm border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50 text-[11px] font-medium">{titleized}</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">{titleized}</span>;
     }
     if (normalized.includes('expired') || normalized.includes('critical') || normalized.includes('kritis') || normalized.includes('habis')) {
-      return <Badge variant="destructive" className="rounded-sm text-[11px] font-medium">{titleized}</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">{titleized}</span>;
     }
     if (normalized.includes('cancel') || normalized.includes('batal')) {
-      return <Badge variant="destructive" className="rounded-sm text-[11px] font-medium">Batal</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">Batal</span>;
     }
-    return <Badge variant="outline" className="rounded-sm text-[11px] font-medium">{titleized}</Badge>;
+    return <span className="inline-flex items-center rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">{titleized}</span>;
   }
 
   if (key === 'metode_bayar' || key === 'payment_method') {
     if (normalized.includes('bpjs')) {
-      return <Badge variant="secondary" className="rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 text-[11px] font-medium">BPJS</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--wa)]">BPJS</span>;
     }
     if (normalized.includes('cash') || normalized.includes('umum') || normalized.includes('tunai')) {
-      return <Badge variant="secondary" className="rounded-sm text-[11px] font-medium">{titleized}</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">{titleized}</span>;
     }
     if (normalized.includes('asuransi') || normalized.includes('insurance')) {
-      return <Badge variant="secondary" className="rounded-sm border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-50 text-[11px] font-medium">Asuransi</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">Asuransi</span>;
     }
   }
 
   if (key === 'jenis_kelamin' || key === 'jk') {
     if (normalized === 'l' || normalized.includes('laki')) {
-      return <Badge variant="secondary" className="rounded-sm border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-50 text-[11px] font-medium">L</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">L</span>;
     }
     if (normalized === 'p' || normalized.includes('perempuan') || normalized.includes('wanita')) {
-      return <Badge variant="secondary" className="rounded-sm border border-pink-200 bg-pink-50 text-pink-700 hover:bg-pink-50 text-[11px] font-medium">P</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">P</span>;
     }
   }
 
   if (key === 'service_type') {
-    return <Badge variant="outline" className="rounded-sm text-[11px] font-normal">{titleized}</Badge>;
+    return <span className="inline-flex items-center rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-2)]">{titleized}</span>;
   }
 
   if (key === 'order_type') {
     if (normalized.includes('lab')) {
-      return <Badge variant="secondary" className="rounded-sm border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-50 text-[11px] font-medium">Laboratorium</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">Laboratorium</span>;
     }
     if (normalized.includes('rad')) {
-      return <Badge variant="secondary" className="rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 text-[11px] font-medium">Radiologi</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-[var(--wa)]/30 bg-[var(--wa-tint)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--wa)]">Radiologi</span>;
     }
     if (normalized.includes('consult')) {
-      return <Badge variant="secondary" className="rounded-sm border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50 text-[11px] font-medium">Konsultasi</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">Konsultasi</span>;
     }
     if (normalized.includes('surg') || normalized.includes('oper')) {
-      return <Badge variant="destructive" className="rounded-sm text-[11px] font-medium">Operasi</Badge>;
+      return <span className="inline-flex items-center rounded-[4px] border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">Operasi</span>;
     }
-    return <Badge variant="outline" className="rounded-sm text-[11px] font-normal">{titleized}</Badge>;
+    return <span className="inline-flex items-center rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-2)]">{titleized}</span>;
   }
 
   return null;
@@ -259,17 +268,21 @@ export function exportReportTableToPdf({
   const colWidths = columns.map((c) => (parseWeight(c.width) / totalWeight) * usableWidth);
 
   const drawDocHeader = () => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text('KLINIK RAWAT INAP UTAMA MUHAMMADIYAH KEDUNGADEM', marginX, 9.5);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(17, 24, 39);
-    doc.text(title, marginX, 13);
+    doc.text(title, marginX, 14.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(75, 85, 99);
     const meta = [subtitle, `Total baris: ${formatNumber(data.length)}`, `Dicetak: ${new Date().toLocaleString('id-ID')}`]
       .filter(Boolean)
       .join('  |  ');
-    doc.text(meta, marginX, 18.5);
+    doc.text(meta, marginX, 19.2);
   };
 
   const drawTableHeader = (y: number) => {
@@ -450,6 +463,7 @@ export function printReportTable({
 <body>
   <div class="header">
     <div>
+      <div class="meta" style="font-weight:600;letter-spacing:0.04em;margin-bottom:2px">KLINIK RAWAT INAP UTAMA MUHAMMADIYAH KEDUNGADEM</div>
       <h1>${escapeHtml(title)}</h1>
       <div class="meta">${escapeHtml([subtitle, `Total baris: ${formatNumber(data.length)}`].filter(Boolean).join(' • '))}</div>
     </div>
@@ -469,4 +483,61 @@ export function printReportTable({
   w.document.open();
   w.document.write(html);
   w.document.close();
+}
+
+export function exportReportTableToCsv({
+  filename,
+  columns,
+  data,
+}: {
+  filename: string;
+  columns: ReportColumn[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any[];
+}) {
+  const escapeCsv = (val: string) => {
+    const str = String(val ?? '');
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const lines: string[] = [];
+  lines.push(['No', ...columns.map((c) => escapeCsv(c.label))].join(','));
+
+  data.forEach((row, idx) => {
+    const vals = columns.map((col) => {
+      const raw = row?.[col.key];
+      const formatted = col.format
+        ? col.format(raw, row)
+        : raw != null && raw !== ''
+          ? String(raw)
+          : '';
+      return escapeCsv(formatted);
+    });
+    lines.push([String(idx + 1), ...vals].join(','));
+  });
+
+  const summaries = columns.map((col) => computeColumnSummary(col, data));
+  if (summaries.some((s) => s !== null)) {
+    const totalVals = columns.map((_, idx) => {
+      const s = summaries[idx];
+      return escapeCsv(idx === 0 && !s ? 'TOTAL' : s || '');
+    });
+    lines.push(['', ...totalVals].join(','));
+  }
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = filename.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  a.href = url;
+  a.download = `${safeName || 'laporan'}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

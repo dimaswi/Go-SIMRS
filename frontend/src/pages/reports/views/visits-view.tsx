@@ -332,7 +332,7 @@ export function VisitsReportView({
     const extraFilter =
       activeSubTab === 'regions' ? (
         <Select value={regionLevel} onValueChange={setRegionLevel}>
-          <SelectTrigger className="h-7 w-[140px] text-xs bg-background">
+          <SelectTrigger className="h-8 w-[144px] text-[12px] rounded-[5px] bg-[var(--canvas)]">
             <SelectValue placeholder="Level wilayah" />
           </SelectTrigger>
           <SelectContent>

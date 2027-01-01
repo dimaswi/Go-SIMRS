@@ -4,6 +4,7 @@ import { formatPatientName } from "@/lib/print-utils";
 import { Button } from "@/components/ui/button";
 import { Eye, Pencil, Trash2, ArrowUpDown, CheckCircle, XCircle, Smartphone, Mars, Venus } from "lucide-react";
 import {
+  SimpleTooltip,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -230,36 +231,39 @@ export const createPatientColumns = ({
     header: () => <div className="text-right">Aksi</div>,
     cell: ({ row }) => (
       <div className="flex items-center justify-end gap-1">
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-7 rounded-[5px] border border-blue-200 text-blue-600 bg-blue-50/30 hover:bg-blue-100/60 p-0 shadow-none"
-          title="Lihat Detail"
-          onClick={() => onView(row.original)}
-        >
-          <Eye className="size-3.5" />
-        </Button>
-        {canEdit && (
+        <SimpleTooltip content="Lihat Detail">
           <Button
             variant="outline"
             size="icon"
-            className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/30 hover:bg-amber-100/60 p-0 shadow-none"
-            title="Edit"
-            onClick={() => onEdit(row.original)}
+            className="size-7 rounded-[5px] border border-blue-200 text-blue-600 bg-blue-50/30 hover:bg-blue-100/60 p-0 shadow-none"
+            onClick={() => onView(row.original)}
           >
-            <Pencil className="size-3.5" />
+            <Eye className="size-3.5" />
           </Button>
+        </SimpleTooltip>
+        {canEdit && (
+          <SimpleTooltip content="Edit Pasien">
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/30 hover:bg-amber-100/60 p-0 shadow-none"
+              onClick={() => onEdit(row.original)}
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
         )}
         {canDelete && (
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-7 rounded-[5px] border border-rose-200 text-rose-600 bg-rose-50/30 hover:bg-rose-100/60 p-0 shadow-none"
-            title="Hapus"
-            onClick={() => onDelete(row.original)}
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
+          <SimpleTooltip content="Hapus Pasien">
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-7 rounded-[5px] border border-rose-200 text-rose-600 bg-rose-50/30 hover:bg-rose-100/60 p-0 shadow-none"
+              onClick={() => onDelete(row.original)}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
         )}
       </div>
     ),

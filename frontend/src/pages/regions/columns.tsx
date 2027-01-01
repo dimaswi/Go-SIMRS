@@ -1,5 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { Eye, ArrowUpDown } from 'lucide-react';
 import { type Province } from '@/lib/api';
 
@@ -40,15 +41,16 @@ export const createProvinceColumns = ({
 
       return (
         <div className="flex items-center justify-end gap-1.5">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-            onClick={() => onView(province.id)}
-            title="Lihat Detail"
-          >
-            <Eye className="size-3.5" />
-          </Button>
+          <SimpleTooltip content="Lihat Detail">
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+              onClick={() => onView(province.id)}
+            >
+              <Eye className="size-3.5" />
+            </Button>
+          </SimpleTooltip>
         </div>
       );
     },

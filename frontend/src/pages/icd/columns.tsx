@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { ArrowUpDown, Eye, Pencil, Trash2 } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -101,36 +102,39 @@ export const createColumns = ({
       header: () => <div className="text-right">Aksi</div >,
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5 justify-end">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-            onClick={() => onView(row.original.code)}
-            title="Lihat"
-          >
-            <Eye className="size-3.5" />
-          </Button>
-          {canUpdate && (
+          <SimpleTooltip content="Lihat Detail">
             <Button
               variant="outline"
               size="icon"
-              className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
-              onClick={() => onEdit(row.original.id)}
-              title="Edit"
+              className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+              onClick={() => onView(row.original.code)}
             >
-              <Pencil className="size-3.5" />
+              <Eye className="size-3.5" />
             </Button>
+          </SimpleTooltip>
+          {canUpdate && (
+            <SimpleTooltip content="Edit">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                onClick={() => onEdit(row.original.id)}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
           {canDelete && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-              onClick={() => onDelete(row.original.id)}
-              title="Hapus"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
+            <SimpleTooltip content="Hapus">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                onClick={() => onDelete(row.original.id)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
       ),

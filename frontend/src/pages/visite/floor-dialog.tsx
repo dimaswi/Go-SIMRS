@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Check, Trash2 } from "lucide-react";
 
 export interface FloorEditTarget {
@@ -19,6 +20,7 @@ export interface FloorEditTarget {
   elevation: string;
   description: string;
   isCustom: boolean;
+  isDefault: boolean;
 }
 
 interface FloorDialogProps {
@@ -33,6 +35,7 @@ interface FloorDialogProps {
     label: string;
     elevation: string;
     description: string;
+    isDefault: boolean;
   }) => Promise<void> | void;
   onDelete?: (floorKey: string, isCustom: boolean) => Promise<void> | void;
 }
@@ -52,6 +55,7 @@ export function FloorDialog({
   const [labelTouched, setLabelTouched] = useState(false);
   const [elevation, setElevation] = useState("");
   const [description, setDescription] = useState("");
+  const [isDefault, setIsDefault] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -61,12 +65,14 @@ export function FloorDialog({
       setLabelTouched(Boolean(floor.label && floor.shortLabel && floor.label !== floor.shortLabel));
       setElevation(floor.elevation || "");
       setDescription(floor.description || "");
+      setIsDefault(Boolean(floor.isDefault));
     } else {
       setShortLabel("");
       setLabel("");
       setLabelTouched(false);
       setElevation("");
       setDescription("");
+      setIsDefault(false);
     }
   }, [open, mode, floor]);
 
@@ -81,6 +87,7 @@ export function FloorDialog({
       label: (labelTouched ? label.trim() : trimmedShort) || trimmedShort,
       elevation: elevation.trim(),
       description: description.trim(),
+      isDefault,
     });
   };
 
@@ -178,6 +185,19 @@ export function FloorDialog({
                 maxLength={120}
               />
             </div>
+
+            <label className="flex items-start gap-2.5 rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] px-3 py-2.5 cursor-pointer select-none">
+              <Checkbox
+                checked={isDefault}
+                onCheckedChange={(checked) => setIsDefault(Boolean(checked))}
+                className="mt-0.5"
+              />
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)]">
+                  <span>Jadikan lantai default saat membuka Visite</span>
+                </div>
+              </div>
+            </label>
           </div>
 
           <DialogFooter className="bg-[var(--subtle)] border-t border-[var(--line)] px-5 py-3 flex items-center justify-between sm:justify-between gap-2">

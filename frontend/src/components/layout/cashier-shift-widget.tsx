@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Banknote, AlertCircle, PlayCircle, StopCircle, RefreshCw } from 'lucide-react';
+import { Banknote, AlertCircle, StopCircle, RefreshCw } from 'lucide-react';
 import { cashierShiftApi } from '@/lib/api/cashier-shifts';
 import type { CashierShift } from '@/lib/api/cashier-shifts';
 import { useToast } from '@/hooks/use-toast';
@@ -22,13 +22,13 @@ export function CashierShiftWidget() {
   const { user } = useAuthStore();
   const { toast } = useToast();
   const { hasAnyPermission, hasPermission } = usePermission();
-  
+
   const [shift, setShift] = useState<CashierShift | null>(null);
   const [loading, setLoading] = useState(true);
-  
+
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
-  
+
   const [openingBalance, setOpeningBalance] = useState(0);
   const [actualBalance, setActualBalance] = useState(0);
   const [notes, setNotes] = useState('');
@@ -137,23 +137,31 @@ export function CashierShiftWidget() {
   };
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(val);
   };
 
   return (
     <>
       <Button
-        variant={shift ? "outline" : "destructive"}
+        variant={shift ? 'outline' : 'destructive'}
         size="sm"
-        className={`h-8 gap-1.5 rounded-full px-3 text-xs font-semibold ${shift ? 'border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800' : ''}`}
-        onClick={() => shift ? setCloseModalOpen(true) : setOpenModalOpen(true)}
+        className={`h-8 gap-1.5 rounded-full px-3 text-xs font-semibold ${
+          shift
+            ? 'border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-800'
+            : ''
+        }`}
+        onClick={() => (shift ? setCloseModalOpen(true) : setOpenModalOpen(true))}
         disabled={loading || (!shift && !canOpenShift) || (!!shift && !canCloseShift)}
       >
         {loading ? (
           <RefreshCw className="h-3.5 w-3.5 animate-spin" />
         ) : shift ? (
           <>
-            <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             Shift Aktif
           </>
         ) : (
@@ -165,113 +173,207 @@ export function CashierShiftWidget() {
       </Button>
 
       {/* MODAL BUKA SHIFT */}
-      <Dialog open={openModalOpen} onOpenChange={setOpenModalOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <PlayCircle className="h-5 w-5 text-primary" />
+      <Dialog
+        open={openModalOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setOpeningBalance(0);
+            setNotes('');
+          }
+          setOpenModalOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px] p-0 gap-0 overflow-hidden bg-[var(--canvas)] border-[var(--line-strong)]">
+          <DialogHeader className="bg-[var(--subtle)] border-b border-[var(--line)] px-5 py-3.5">
+            <DialogTitle className="text-[14px] font-bold text-[var(--ink)]">
               Buka Shift Kasir
             </DialogTitle>
-            <DialogDescription>
-              Masukkan modal awal kasir untuk memulai shift Anda.
+            <DialogDescription className="text-[12px] text-[var(--ink-2)]">
+              Masukkan saldo modal awal tunai di laci kasir untuk memulai shift transaksi.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Modal Awal (Tunai di Laci Kasir)</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-medium">Rp</span>
+
+          <div className="px-5 py-4 space-y-4">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="opening-balance"
+                className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-3)]"
+              >
+                Modal Awal (Tunai di Laci Kasir)
+              </Label>
+              <div className="flex items-center rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden focus-within:border-[var(--wa)] transition-colors">
+                <span className="h-9 px-3 flex items-center bg-[var(--subtle)] border-r border-[var(--line)] text-[12px] font-semibold text-[var(--ink-2)] select-none">
+                  Rp
+                </span>
                 <Input
+                  id="opening-balance"
                   type="number"
-                  className="pl-9 font-mono"
+                  min={0}
+                  className="h-9 border-0 rounded-none font-mono text-[13px] bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
                   value={openingBalance || ''}
-                  onChange={(e) => setOpeningBalance(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setOpeningBalance(Math.max(0, parseFloat(e.target.value) || 0))}
                   placeholder="0"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">{formatCurrency(openingBalance)}</p>
+              <p className="text-[11.5px] font-mono text-[var(--ink-3)]">
+                {formatCurrency(openingBalance)}
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label>Catatan Tambahan</Label>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="opening-notes"
+                className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-3)]"
+              >
+                Catatan Tambahan (Opsional)
+              </Label>
               <Textarea
-                placeholder="Misal: Laci kasir kuncinya agak macet..."
+                id="opening-notes"
+                placeholder="Misal: Kondisi laci kasir atau catatan serah terima..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                rows={2}
+                rows={3}
+                className="text-[12.5px] rounded-[5px] resize-none"
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenModalOpen(false)}>Batal</Button>
-            <Button onClick={handleOpenShift} disabled={submitting || !canOpenShift}>
-              {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Banknote className="mr-2 h-4 w-4" />}
-              Buka Transaksi
+
+          <DialogFooter className="bg-[var(--subtle)] border-t border-[var(--line)] px-5 py-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-[12px] rounded-[5px]"
+              onClick={() => setOpenModalOpen(false)}
+              disabled={submitting}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              className="h-8 px-3.5 text-[12px] rounded-[5px]"
+              onClick={handleOpenShift}
+              disabled={submitting || !canOpenShift}
+            >
+              {submitting ? (
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Banknote className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              <span>Buka Transaksi</span>
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* MODAL TUTUP SHIFT */}
-      <Dialog open={closeModalOpen} onOpenChange={(open) => {
-        if (open && shift) {
-          // Preset the actual balance to expected by default for convenience, or 0 to force count
-          setActualBalance(0);
-          setNotes('');
-        }
-        setCloseModalOpen(open);
-      }}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <StopCircle className="h-5 w-5" />
+      <Dialog
+        open={closeModalOpen}
+        onOpenChange={(open) => {
+          if (open && shift) {
+            setActualBalance(0);
+            setNotes('');
+          }
+          setCloseModalOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px] p-0 gap-0 overflow-hidden bg-[var(--canvas)] border-[var(--line-strong)]">
+          <DialogHeader className="bg-[var(--subtle)] border-b border-[var(--line)] px-5 py-3.5">
+            <DialogTitle className="text-[14px] font-bold text-[var(--ink)]">
               Tutup Shift Kasir
             </DialogTitle>
-            <DialogDescription>
-              Anda akan mengakhiri shift kasir saat ini. Hitung uang fisik di laci dan masukkan totalnya.
+            <DialogDescription className="text-[12px] text-[var(--ink-2)]">
+              Hitung uang fisik aktual di laci kasir lalu masukkan totalnya sebelum mengakhiri shift.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="rounded-lg bg-muted/50 p-3 flex flex-col gap-1.5 border">
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Waktu Buka:</span>
-                <span className="font-medium">{shift ? new Date(shift.start_time).toLocaleString('id-ID') : '-'}</span>
+
+          <div className="px-5 py-4 space-y-4">
+            <div className="rounded-[6px] border border-[var(--line)] bg-[var(--subtle)] divide-y divide-[var(--line)] text-[12px]">
+              <div className="flex items-center justify-between px-3 py-2">
+                <span className="text-[var(--ink-3)]">Waktu Buka</span>
+                <span className="font-mono font-medium text-[var(--ink)]">
+                  {shift ? new Date(shift.start_time).toLocaleString('id-ID') : '-'}
+                </span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Modal Awal:</span>
-                <span className="font-mono font-medium">{shift ? formatCurrency(shift.opening_balance) : '-'}</span>
+              <div className="flex items-center justify-between px-3 py-2">
+                <span className="text-[var(--ink-3)]">Modal Awal</span>
+                <span className="font-mono font-semibold text-[var(--ink)]">
+                  {shift ? formatCurrency(shift.opening_balance) : '-'}
+                </span>
               </div>
             </div>
 
-            <div className="space-y-2 pt-2">
-              <Label className="text-primary font-bold">Uang Fisik Aktual (Hitungan Kasir)</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-medium">Rp</span>
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="actual-balance"
+                className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-3)]"
+              >
+                Uang Fisik Aktual (Hitungan Kasir)
+              </Label>
+              <div className="flex items-center rounded-[5px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden focus-within:border-[var(--wa)] transition-colors">
+                <span className="h-9 px-3 flex items-center bg-[var(--subtle)] border-r border-[var(--line)] text-[12px] font-semibold text-[var(--ink-2)] select-none">
+                  Rp
+                </span>
                 <Input
+                  id="actual-balance"
                   type="number"
-                  className="pl-9 font-mono border-primary/50 focus-visible:ring-primary"
+                  min={0}
+                  className="h-9 border-0 rounded-none font-mono text-[13px] bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
                   value={actualBalance || ''}
-                  onChange={(e) => setActualBalance(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setActualBalance(Math.max(0, parseFloat(e.target.value) || 0))}
                   placeholder="0"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">{formatCurrency(actualBalance)}</p>
+              <p className="text-[11.5px] font-mono text-[var(--ink-3)]">
+                {formatCurrency(actualBalance)}
+              </p>
             </div>
-            
-            <div className="space-y-2">
-              <Label>Catatan Penutupan</Label>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="closing-notes"
+                className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-3)]"
+              >
+                Catatan Penutupan (Opsional)
+              </Label>
               <Textarea
-                placeholder="Tambahkan keterangan jika ada selisih uang atau masalah lainnya..."
+                id="closing-notes"
+                placeholder="Tambahkan keterangan jika ada selisih uang atau kendala lainnya..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                rows={2}
+                rows={3}
+                className="text-[12.5px] rounded-[5px] resize-none"
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCloseModalOpen(false)}>Kembali</Button>
-            <Button variant="destructive" onClick={handleCloseShift} disabled={submitting || !canCloseShift}>
-              {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <StopCircle className="mr-2 h-4 w-4" />}
-              Tutup Shift
+
+          <DialogFooter className="bg-[var(--subtle)] border-t border-[var(--line)] px-5 py-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-[12px] rounded-[5px]"
+              onClick={() => setCloseModalOpen(false)}
+              disabled={submitting}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="h-8 px-3.5 text-[12px] rounded-[5px]"
+              onClick={handleCloseShift}
+              disabled={submitting || !canCloseShift}
+            >
+              {submitting ? (
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <StopCircle className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              <span>Tutup Shift</span>
             </Button>
           </DialogFooter>
         </DialogContent>

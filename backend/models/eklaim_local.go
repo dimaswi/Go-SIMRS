@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -224,9 +225,25 @@ func (e *EKlaimLocal) CanGroupIDRG() bool {
 	return e.SetClaimDataSuccess && !e.IDRGFinalSuccess
 }
 
+// IsUngroupableIDRG checks if iDRG result is ungroupable, unrelated, failed, or an X-error code
+func (e *EKlaimLocal) IsUngroupableIDRG() bool {
+	code := strings.ToUpper(strings.TrimSpace(e.IDRGCode))
+	desc := strings.ToLower(strings.TrimSpace(e.IDRGDescription))
+	if strings.HasPrefix(code, "X-") || strings.HasSuffix(code, "-X") || code == "X" {
+		return true
+	}
+	for _, kw := range []string{"ungroupable", "unrelated", "failed:", "gagal:", "empty result"} {
+		if strings.Contains(desc, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 // CanFinalIDRG checks if iDRG can be finalized
 func (e *EKlaimLocal) CanFinalIDRG() bool {
-	return e.IDRGGrouperSuccess && e.IDRGStatusCd == "normal" && !e.IDRGFinalSuccess
+	statusCd := strings.ToLower(strings.TrimSpace(e.IDRGStatusCd))
+	return e.IDRGGrouperSuccess && (statusCd == "normal" || statusCd == "final") && !e.IsUngroupableIDRG() && !e.IDRGFinalSuccess
 }
 
 // CanReeditIDRG checks if iDRG can be re-edited (unfinalized)
@@ -249,10 +266,26 @@ func (e *EKlaimLocal) CanGroupINACBG() bool {
 	return e.IDRGFinalSuccess && !e.INACBGFinalSuccess
 }
 
+// IsFailedINACBG checks if INACBG grouper result is an X-error code (e.g. X-0-99-X) or failed/ungroupable description
+func (e *EKlaimLocal) IsFailedINACBG() bool {
+	code := strings.ToUpper(strings.TrimSpace(e.INACBGCBGCode))
+	desc := strings.ToLower(strings.TrimSpace(e.INACBGCBGDescription))
+	if strings.HasPrefix(code, "X-") || strings.HasSuffix(code, "-X") || code == "X" {
+		return true
+	}
+	for _, kw := range []string{"failed:", "gagal:", "empty result", "ungroupable", "unrelated"} {
+		if strings.Contains(desc, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 // CanFinalINACBG checks if INACBG can be finalized
 func (e *EKlaimLocal) CanFinalINACBG() bool {
 	grouped := e.INACBGGrouperStage1Success || e.INACBGGrouperStage2Success
-	return grouped && e.INACBGStatusCd == "normal" && !e.INACBGFinalSuccess
+	statusCd := strings.ToLower(strings.TrimSpace(e.INACBGStatusCd))
+	return grouped && (statusCd == "normal" || statusCd == "final") && !e.IsFailedINACBG() && !e.INACBGFinalSuccess
 }
 
 // CanReeditINACBG checks if INACBG can be re-edited (unfinalized)
@@ -309,6 +342,9 @@ func (e *EKlaimLocal) GetButtonVisibility() map[string]bool {
 func (e *EKlaimLocal) ResetIDRGState() {
 	e.IDRGFinalSentAt = nil
 	e.IDRGFinalSuccess = false
+	if strings.EqualFold(strings.TrimSpace(e.IDRGStatusCd), "final") {
+		e.IDRGStatusCd = "normal"
+	}
 	// Also reset all INACBG state since iDRG changed
 	e.ResetINACBGState()
 }

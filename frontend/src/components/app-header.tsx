@@ -16,12 +16,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { PatientSearch } from '@/components/patient-search';
 import { NotificationBell } from '@/components/notification-bell';
 import { useBreadcrumb } from '@/contexts/breadcrumb-context';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { CashierShiftWidget } from '@/components/layout/cashier-shift-widget';
 
 // Route label mapping for better breadcrumb display
@@ -216,24 +211,17 @@ export function AppHeader() {
       {/* Quick Actions */}
       <div className="flex items-center gap-2">
         {hasPermission('patients.create') && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => navigate('/patients/create')}
-                  className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
-                >
-                  <UserPlus className="size-3.5" />
-                  <span className="sr-only">Registrasi Pasien Baru</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Registrasi Pasien Baru</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <SimpleTooltip content="Registrasi Pasien Baru">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => navigate('/patients/create')}
+              className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
+            >
+              <UserPlus className="size-3.5" />
+              <span className="sr-only">Registrasi Pasien Baru</span>
+            </Button>
+          </SimpleTooltip>
         )}
 
         {/* Cashier Shift Widget */}
@@ -243,20 +231,21 @@ export function AppHeader() {
         <NotificationBell />
 
         {/* Theme Toggle */}
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleTheme}
-          className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
-          title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-        >
-          {theme === 'light' ? (
-            <Moon className="size-3.5" />
-          ) : (
-            <Sun className="size-3.5" />
-          )}
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+        <SimpleTooltip content={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={toggleTheme}
+            className="size-8 rounded-[5px] border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-2)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
+          >
+            {theme === 'light' ? (
+              <Moon className="size-3.5" />
+            ) : (
+              <Sun className="size-3.5" />
+            )}
+            <span className="sr-only">Toggle theme</span>
+          </Button>
+        </SimpleTooltip>
       </div>
     </header>
   );

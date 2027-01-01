@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from './lib/store';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute as PermissionGuard } from './components/protected-route';
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as SonnerToaster } from '@/components/ui/sonner';
 import { NotificationProvider } from '@/contexts/notification-context';
+import { TooltipProvider, NativeTitleTooltipBridge } from '@/components/ui/tooltip';
 import { RouteSuspenseSkeleton } from './components/ui/page-skeleton';
 import { EmployeeRoutes, RegionRoutes, MasterDataRoutes, RoomRoutes, ProcedureRoutes, PatientRoutes, InventoryRoutes, MedicineRoutes, StockRequestRoutes, DistributionRoutes, PurchaseRoutes, LogisticsRoutes, StockOpnameRoutes, SupplierRoutes, RoomStockRoutes, QueueRoutes, RegistrationRoutes, IntegrationsRoutes, NutritionRoutes, ClinicalPackageRoutes } from './routes';
 import { KioskRoutes } from './routes/KioskRoutes';
@@ -13,12 +14,12 @@ import { QueueDisplayRoutes } from './routes/QueueDisplayRoutes';
 import { CounterRoutes } from './routes/CounterRoutes';
 import { RoomQueueRoutes } from './routes/RoomQueueRoutes';
 
-// Lazy load heavy route modules so they don't bloat the main index.js bundle
-const VisitRoutes = lazy(() => import('./routes/VisitRoutes'));
-const BillingRoutes = lazy(() => import('./routes/BillingRoutes'));
-const ICDRoutes = lazy(() => import('./routes/ICDRoutes').then((m) => ({ default: m.ICDRoutes })));
-const EKlaimRoutes = lazy(() => import('./routes/EKlaimRoutes'));
-const ReportRoutes = lazy(() => import('./routes/ReportRoutes'));
+// Route modules (each module already lazy-loads its own page components internally)
+import VisitRoutes from './routes/VisitRoutes';
+import BillingRoutes from './routes/BillingRoutes';
+import { ICDRoutes } from './routes/ICDRoutes';
+import EKlaimRoutes from './routes/EKlaimRoutes';
+import ReportRoutes from './routes/ReportRoutes';
 
 // Lazy load pages
 const LoginPage = lazy(() => import('./pages/auth/login'));
@@ -107,12 +108,19 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function FullscreenProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore();
+  const location = useLocation();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  return <div className="h-screen w-screen bg-background">{children}</div>;
+  return (
+    <div className="h-screen w-screen bg-background">
+      <Suspense key={location.pathname} fallback={<LoadingFallback />}>
+        {children}
+      </Suspense>
+    </div>
+  );
 }
 
 function App() {
@@ -127,8 +135,9 @@ function App() {
   }, []);
 
   return (
-    <NotificationProvider>
-      <BrowserRouter>
+    <TooltipProvider delayDuration={150} skipDelayDuration={100}>
+      <NotificationProvider>
+        <BrowserRouter>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
             {/* Public Kiosk Route */}
@@ -457,8 +466,10 @@ function App() {
         </Suspense>
         <Toaster />
         <SonnerToaster position="top-right" richColors visibleToasts={1} />
+        <NativeTitleTooltipBridge />
       </BrowserRouter>
     </NotificationProvider>
+    </TooltipProvider>
   );
 }
 

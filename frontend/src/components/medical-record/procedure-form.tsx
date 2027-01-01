@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -772,79 +773,85 @@ export function ProcedureForm({
 
                             <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                               {canDelete && vp.status === "pending" && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-destructive"
-                                  title="Hapus Tindakan"
-                                  onClick={() => {
-                                    setProcedureToDelete(vp.id);
-                                    setDeleteDialogOpen(true);
-                                  }}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Hapus Tindakan">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                    onClick={() => {
+                                      setProcedureToDelete(vp.id);
+                                      setDeleteDialogOpen(true);
+                                    }}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                               {canEdit && !isDisabled && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-blue-600"
-                                  title="Pengaturan Diskon"
-                                  onClick={() => openDiscountDialog(vp.id)}
-                                >
-                                  <Tag className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Pengaturan Diskon">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                                    onClick={() => openDiscountDialog(vp.id)}
+                                  >
+                                    <Tag className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                               {canEdit && vp.status !== "completed" && vp.status !== "cancelled" && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-orange-600"
-                                  title="Batalkan Tindakan"
-                                  onClick={() => handleSaveResults(vp.id, "cancelled")}
-                                >
-                                  <XCircle className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Batalkan Tindakan">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-orange-200 text-orange-600 hover:bg-orange-50 hover:text-orange-700"
+                                    onClick={() => handleSaveResults(vp.id, "cancelled")}
+                                  >
+                                    <XCircle className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                               {canEdit && (vp.status === "pending" || vp.status === "in_progress") && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-emerald-600"
-                                  title="Selesaikan Tindakan"
-                                  onClick={() => handleSaveResults(vp.id, "completed")}
-                                >
-                                  <CheckCircle className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Selesaikan Tindakan">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                                    onClick={() => handleSaveResults(vp.id, "completed")}
+                                  >
+                                    <CheckCircle className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                               {canEdit && vp.status === "completed" && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-blue-600"
-                                  title="Ubah ke Proses"
-                                  onClick={() => handleSaveResults(vp.id, "in_progress")}
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Ubah ke Proses">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                                    onClick={() => handleSaveResults(vp.id, "in_progress")}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                               {canEdit && vp.status === "cancelled" && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-none text-emerald-600"
-                                  title="Aktifkan Kembali"
-                                  onClick={() => handleSaveResults(vp.id, "pending")}
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                </Button>
+                                <SimpleTooltip content="Aktifkan Kembali">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[5px] border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                                    onClick={() => handleSaveResults(vp.id, "pending")}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                  </Button>
+                                </SimpleTooltip>
                               )}
                             </div>
                           </div>

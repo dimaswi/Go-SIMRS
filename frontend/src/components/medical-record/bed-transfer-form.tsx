@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
@@ -399,8 +398,7 @@ export function BedTransferForm({
                         {selectedUnit.name} — Lantai {selectedUnit.floor || 1}
                       </div>
                       <div className="p-3.5">
-                        <TooltipProvider delayDuration={200}>
-                          <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-2">
                             {bedsInUnit.map((bed) => {
                               const isAvailable = bed.status === "available";
                               const isSelected = selectedBedId === bed.id;
@@ -433,7 +431,7 @@ export function BedTransferForm({
                                       {isSelected && <Check className="h-3 w-3 mt-0.5" />}
                                     </button>
                                   </TooltipTrigger>
-                                  <TooltipContent side="top" className="max-w-xs rounded-none">
+                                  <TooltipContent side="top" className="max-w-xs">
                                     <div className="space-y-1">
                                       <p className="font-semibold">Bed {bed.bed_number}</p>
                                       {isCurrent ? (
@@ -467,7 +465,6 @@ export function BedTransferForm({
                               );
                             })}
                           </div>
-                        </TooltipProvider>
                         {bedsInUnit.length === 0 && (
                           <p className="text-center text-xs text-muted-foreground py-4">
                             Tidak ada bed di kamar ini

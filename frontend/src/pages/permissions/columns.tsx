@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
+import { SimpleTooltip } from "@/components/ui/tooltip"
 import { Eye, Edit, Trash2, ArrowUpDown } from "lucide-react"
 import { createSelectColumn } from "@/components/ui/data-table-utils"
 
@@ -89,40 +90,43 @@ export function createPermissionColumns({
         return (
           <div className="flex items-center justify-end gap-1.5">
             {hasViewPermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-                title="View permission"
-                onClick={() => onView(permission.id)}
-              >
-                <Eye className="size-3.5" />
-                <span className="sr-only">View permission</span>
-              </Button>
+              <SimpleTooltip content="Lihat Detail">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                  onClick={() => onView(permission.id)}
+                >
+                  <Eye className="size-3.5" />
+                  <span className="sr-only">View permission</span>
+                </Button>
+              </SimpleTooltip>
             )}
             {hasEditPermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
-                title="Edit permission"
-                onClick={() => onEdit(permission.id)}
-              >
-                <Edit className="size-3.5" />
-                <span className="sr-only">Edit permission</span>
-              </Button>
+              <SimpleTooltip content="Edit">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                  onClick={() => onEdit(permission.id)}
+                >
+                  <Edit className="size-3.5" />
+                  <span className="sr-only">Edit permission</span>
+                </Button>
+              </SimpleTooltip>
             )}
             {hasDeletePermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-                title="Delete permission"
-                onClick={() => onDelete(permission.id)}
-              >
-                <Trash2 className="size-3.5" />
-                <span className="sr-only">Delete permission</span>
-              </Button>
+              <SimpleTooltip content="Hapus">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                  onClick={() => onDelete(permission.id)}
+                >
+                  <Trash2 className="size-3.5" />
+                  <span className="sr-only">Delete permission</span>
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         )

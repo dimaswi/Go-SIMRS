@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Pencil, Trash2, Eye, Flame } from "lucide-react";
 import { type NutritionPackage, nutritionDietTypeLabels, nutritionMealTimeLabels } from "@/lib/api/nutrition";
 
@@ -80,33 +81,36 @@ export function createNutritionPackageColumns(actions: ColumnActions): ColumnDef
         const pkg = row.original;
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
-              onClick={() => actions.onView(pkg.id)}
-              title="Detail"
-            >
-              <Eye className="size-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
-              onClick={() => actions.onEdit(pkg.id)}
-              title="Edit"
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-7 rounded-none border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
-              onClick={() => actions.onDelete(pkg.id)}
-              title="Hapus"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
+            <SimpleTooltip content="Lihat Detail">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-blue-200 text-blue-500 bg-blue-50/20 hover:bg-blue-100/50 hover:text-blue-600 p-0 shadow-none"
+                onClick={() => actions.onView(pkg.id)}
+              >
+                <Eye className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Edit">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/20 hover:bg-amber-100/50 hover:text-amber-700 p-0 shadow-none"
+                onClick={() => actions.onEdit(pkg.id)}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content="Hapus">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-7 rounded-[5px] border border-rose-200 text-rose-500 bg-rose-50/20 hover:bg-rose-100/50 hover:text-rose-600 p-0 shadow-none"
+                onClick={() => actions.onDelete(pkg.id)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         );
       },

@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
+import { SimpleTooltip } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Eye, Edit, Trash2, ArrowUpDown, Lock } from "lucide-react"
@@ -190,48 +191,52 @@ export function createEmployeeColumns({
         return (
           <div className="flex items-center justify-end gap-1">
             {hasCreateUserPermission && !employee.user && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => onCreateUser(employee)}
-                className="size-7 rounded-[5px] border border-indigo-200 text-indigo-600 bg-indigo-50/30 hover:bg-indigo-100/60 p-0 shadow-none"
-                title="Buat Akun Pegawai"
-              >
-                <Lock className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Buat Akun Pegawai">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => onCreateUser(employee)}
+                  className="size-7 rounded-[5px] border border-indigo-200 text-indigo-600 bg-indigo-50/30 hover:bg-indigo-100/60 p-0 shadow-none"
+                >
+                  <Lock className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {hasViewPermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => onView(employee.id)}
-                className="size-7 rounded-[5px] border border-blue-200 text-blue-600 bg-blue-50/30 hover:bg-blue-100/60 p-0 shadow-none"
-                title="Lihat Detail Pegawai"
-              >
-                <Eye className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Lihat Detail Pegawai">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => onView(employee.id)}
+                  className="size-7 rounded-[5px] border border-blue-200 text-blue-600 bg-blue-50/30 hover:bg-blue-100/60 p-0 shadow-none"
+                >
+                  <Eye className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {hasEditPermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => onEdit(employee.id)}
-                className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/30 hover:bg-amber-100/60 p-0 shadow-none"
-                title="Edit Pegawai"
-              >
-                <Edit className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Edit Pegawai">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => onEdit(employee.id)}
+                  className="size-7 rounded-[5px] border border-amber-200 text-amber-600 bg-amber-50/30 hover:bg-amber-100/60 p-0 shadow-none"
+                >
+                  <Edit className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {hasDeletePermission && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => onDelete(employee.id)}
-                className="size-7 rounded-[5px] border border-rose-200 text-rose-600 bg-rose-50/30 hover:bg-rose-100/60 p-0 shadow-none"
-                title="Hapus Pegawai"
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
+              <SimpleTooltip content="Hapus Pegawai">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => onDelete(employee.id)}
+                  className="size-7 rounded-[5px] border border-rose-200 text-rose-600 bg-rose-50/30 hover:bg-rose-100/60 p-0 shadow-none"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         )

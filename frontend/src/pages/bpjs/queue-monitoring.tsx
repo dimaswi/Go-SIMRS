@@ -18,9 +18,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  SimpleTooltip,
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
@@ -49,7 +49,7 @@ import {
   X,
   ClipboardList,
   ListOrdered,
-  ArrowUpRight,
+  Eye,
 } from "lucide-react";
 import {
   bpjsApi,
@@ -472,48 +472,46 @@ export default function BPJSQueueMonitoringPage() {
                 const st = getTaskStatus(queue, t.num);
                 const shortTime = st.sent && st.time ? format(new Date(st.time), "HH:mm") : null;
                 return (
-                  <TooltipProvider key={t.num}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          onClick={() => openTaskDrawer(queue, t.num, t.name)}
-                          className={cn(
-                            "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[11px] font-semibold border transition-colors",
-                            st.sent
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                              : st.failed
-                                ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-                                : "border-neutral-300 bg-neutral-50 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
-                          )}
-                        >
-                          {st.sent ? (
-                            <CheckCircle className="h-3 w-3 shrink-0" />
-                          ) : st.failed ? (
-                            <XCircle className="h-3 w-3 shrink-0" />
-                          ) : (
-                            <Clock className="h-3 w-3 shrink-0" />
-                          )}
-                          <span>T{t.num}</span>
-                          {shortTime && (
-                            <span className="text-[10px] font-normal opacity-80">{shortTime}</span>
-                          )}
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent className="rounded-none text-xs">
-                        <p className="font-semibold">
-                          Task {t.num}: {t.name}
-                        </p>
-                        {st.sent ? (
-                          <p className="text-emerald-600 font-mono">Terkirim {formatTime(st.time!)}</p>
-                        ) : st.failed ? (
-                          <p className="text-red-600 max-w-[220px] break-words">Gagal: {st.error}</p>
-                        ) : (
-                          <p className="text-muted-foreground">Belum terkirim · Klik untuk kirim</p>
+                  <Tooltip key={t.num}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => openTaskDrawer(queue, t.num, t.name)}
+                        className={cn(
+                          "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[11px] font-semibold border transition-colors",
+                          st.sent
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            : st.failed
+                              ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                              : "border-neutral-300 bg-neutral-50 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
                         )}
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+                      >
+                        {st.sent ? (
+                          <CheckCircle className="h-3 w-3 shrink-0" />
+                        ) : st.failed ? (
+                          <XCircle className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <Clock className="h-3 w-3 shrink-0" />
+                        )}
+                        <span>T{t.num}</span>
+                        {shortTime && (
+                          <span className="text-[10px] font-normal opacity-80">{shortTime}</span>
+                        )}
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="font-semibold">
+                        Task {t.num}: {t.name}
+                      </p>
+                      {st.sent ? (
+                        <p className="text-emerald-300 font-mono">Terkirim {formatTime(st.time!)}</p>
+                      ) : st.failed ? (
+                        <p className="text-rose-300 max-w-[220px] break-words">Gagal: {st.error}</p>
+                      ) : (
+                        <p className="opacity-80">Belum terkirim · Klik untuk kirim</p>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
                 );
               })}
               {queue.farmasi_ready_at && !queue.task6_at && (
@@ -552,16 +550,17 @@ export default function BPJSQueueMonitoringPage() {
         id: "actions",
         header: () => <div className="text-right">Aksi</div>,
         cell: ({ row }) => (
-          <div className="text-right">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 rounded-none px-2.5 text-[11px] font-semibold"
-              onClick={() => setSelectedQueueDetail(row.original)}
-            >
-              Detail
-              <ArrowUpRight className="h-3 w-3 ml-1" />
-            </Button>
+          <div className="flex items-center justify-end gap-1">
+            <SimpleTooltip content="Lihat Detail Antrian">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px]"
+                onClick={() => setSelectedQueueDetail(row.original)}
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         ),
       },
@@ -688,38 +687,42 @@ export default function BPJSQueueMonitoringPage() {
         cell: ({ row }) => {
           const item = row.original;
           return (
-            <div className="flex items-center gap-1.5 justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-none px-2 text-[11px] font-semibold"
-                onClick={() => handleOpenAntreanDrawer(item.kodebooking, "tasks")}
-              >
-                <ClipboardList className="h-3 w-3 mr-1" />
-                Task
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-none px-2 text-[11px] font-semibold"
-                onClick={() => handleOpenAntreanDrawer(item.kodebooking, "detail")}
-              >
-                Detail
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-none px-2 text-[11px] text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 dark:border-red-900"
-                disabled={antreanCancelling === item.kodebooking}
-                onClick={() => setAntreanCancelConfirm(item)}
-                title="Batalkan Antrean"
-              >
-                {antreanCancelling === item.kodebooking ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <X className="h-3 w-3" />
-                )}
-              </Button>
+            <div className="flex items-center gap-1 justify-end">
+              <SimpleTooltip content="Lihat Riwayat Task ID">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => handleOpenAntreanDrawer(item.kodebooking, "tasks")}
+                >
+                  <ClipboardList className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Lihat Detail Antrean">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  onClick={() => handleOpenAntreanDrawer(item.kodebooking, "detail")}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Batalkan Antrean">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                  disabled={antreanCancelling === item.kodebooking}
+                  onClick={() => setAntreanCancelConfirm(item)}
+                >
+                  {antreanCancelling === item.kodebooking ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <X className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             </div>
           );
         },

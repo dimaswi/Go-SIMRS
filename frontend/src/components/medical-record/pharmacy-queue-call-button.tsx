@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
@@ -164,41 +163,38 @@ export function PharmacyQueueCallButton({
   if (iconOnly) {
     const iconOnlyVariant = variant || "outline";
     return (
-      <TooltipProvider delayDuration={150}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant={iconOnlyVariant}
-              size="icon"
-              onClick={handleCall}
-              disabled={calling}
-              className={cn(
-                "h-8 w-8 rounded-none transition-colors",
-                isCalled
-                  ? "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950"
-                  : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50",
-                className,
-              )}
-              title={isCalled ? `Panggil Ulang Antrean (${queue.queue_number})` : `Panggil Antrean (${queue.queue_number})`}
-              aria-label={isCalled ? `Panggil Ulang Antrean (${queue.queue_number})` : `Panggil Antrean (${queue.queue_number})`}
-            >
-              {calling ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : isCalled ? (
-                <PhoneCall className="h-4 w-4 text-amber-500" />
-              ) : (
-                <Volume2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            {isCalled
-              ? `Nomor antrean ${queue.queue_number} sudah dipanggil. Klik untuk memanggil ulang.`
-              : `Panggil antrean ${queue.queue_number} ke loket farmasi.`}
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={iconOnlyVariant}
+            size="icon"
+            onClick={handleCall}
+            disabled={calling}
+            className={cn(
+              "h-8 w-8 rounded-[5px] transition-colors",
+              isCalled
+                ? "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950"
+                : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50",
+              className,
+            )}
+            aria-label={isCalled ? `Panggil Ulang Antrean (${queue.queue_number})` : `Panggil Antrean (${queue.queue_number})`}
+          >
+            {calling ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : isCalled ? (
+              <PhoneCall className="h-4 w-4 text-amber-500" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          {isCalled
+            ? `Nomor antrean ${queue.queue_number} sudah dipanggil. Klik untuk memanggil ulang.`
+            : `Panggil antrean ${queue.queue_number} ke loket farmasi.`}
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -217,34 +213,31 @@ export function PharmacyQueueCallButton({
   );
 
   return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant={buttonVariant}
-            size={size}
-            onClick={handleCall}
-            disabled={calling}
-            className={cn(
-              "font-medium transition-colors",
-              isCalled
-                ? "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950"
-                : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm",
-              className,
-            )}
-            title={isCalled ? "Panggil Ulang Antrean" : "Panggil Antrean Pasien"}
-          >
-            {calling && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            {buttonText}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">
-          {isCalled
-            ? `Nomor antrean ${queue.queue_number} sudah dipanggil. Klik untuk memanggil ulang.`
-            : `Panggil nomor antrean ${queue.queue_number} ke loket farmasi.`}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant={buttonVariant}
+          size={size}
+          onClick={handleCall}
+          disabled={calling}
+          className={cn(
+            "font-medium transition-colors",
+            isCalled
+              ? "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950"
+              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm",
+            className,
+          )}
+        >
+          {calling && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+          {buttonText}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {isCalled
+          ? `Nomor antrean ${queue.queue_number} sudah dipanggil. Klik untuk memanggil ulang.`
+          : `Panggil nomor antrean ${queue.queue_number} ke loket farmasi.`}
+      </TooltipContent>
+    </Tooltip>
   );
 }

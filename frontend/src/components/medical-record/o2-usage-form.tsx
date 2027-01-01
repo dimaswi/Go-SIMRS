@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { Plus, Loader2, Trash2, ChevronRight, ChevronDown, Wind, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -301,28 +302,30 @@ export function O2UsageForm({ visitId, readOnly = false, isPatientDischarged = f
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           {isActive && !isFormDisabled && !useExternalData && (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              className="h-7 px-2 text-[10px] rounded-none gap-1"
-                              onClick={() => openStopModal(r)}
-                            >
-                              <Square className="h-3 w-3" />
-                              Stop
-                            </Button>
+                            <SimpleTooltip content="Hentikan Pemakaian O2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                onClick={() => openStopModal(r)}
+                              >
+                                <Square className="h-3.5 w-3.5" />
+                              </Button>
+                            </SimpleTooltip>
                           )}
                           {!isFormDisabled && !useExternalData && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-destructive hover:bg-destructive/10 rounded-none"
-                              title="Hapus"
-                              onClick={() => handleDelete(r.id)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <SimpleTooltip content="Hapus">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                onClick={() => handleDelete(r.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </SimpleTooltip>
                           )}
                         </div>
                       </td>

@@ -1,9 +1,8 @@
 import { lazy } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { ProtectedRoute as PermissionGuard } from '@/components/protected-route';
+import { ProtectedRoute as PermissionGuard, AnyPermissionRoute } from '@/components/protected-route';
 
 const EKlaimDashboard = lazy(() => import('@/pages/eklaim'));
-const ListSEP = lazy(() => import('@/pages/eklaim-local/list-sep'));
 const SEPDetail = lazy(() => import('@/pages/eklaim-local/sep-detail'));
 const EklaimList = lazy(() => import('@/pages/eklaim-local/eklaim-list'));
 const EklaimDetail = lazy(() => import('@/pages/eklaim-local/eklaim-detail'));
@@ -22,10 +21,10 @@ export default function EKlaimRoutes() {
     <Routes>
       {/* Dashboard */}
       <Route index element={<PermissionGuard permission="eklaim.dashboard.view"><EKlaimDashboard /></PermissionGuard>} />
-      {/* E-Klaim Local Server */}
-      <Route path="list-sep" element={<PermissionGuard permission="eklaim.sep.view"><ListSEP /></PermissionGuard>} />
+      {/* E-Klaim Local Server (List SEP merged into tabbed Data Klaim) */}
+      <Route path="list-sep" element={<Navigate to="/eklaim/data-klaim?tab=unclaimed" replace />} />
       <Route path="list-sep/:sepId" element={<PermissionGuard permission="eklaim.sep.view"><SEPDetail /></PermissionGuard>} />
-      <Route path="data-klaim" element={<PermissionGuard permission="eklaim.klaim.view"><EklaimList /></PermissionGuard>} />
+      <Route path="data-klaim" element={<AnyPermissionRoute permissions={['eklaim.klaim.view', 'eklaim.sep.view']}><EklaimList /></AnyPermissionRoute>} />
       <Route path="data-klaim/:id" element={<PermissionGuard permission="eklaim.klaim.view"><EklaimDetail /></PermissionGuard>} />
       <Route path="data-klaim/:id/rekam-medis" element={<PermissionGuard permission="eklaim.klaim.view"><RMCasemixPage /></PermissionGuard>} />
       <Route path="data-klaim/:id/cetakan" element={<PermissionGuard permission="eklaim.klaim.view"><CetakanRedirect /></PermissionGuard>} />

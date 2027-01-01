@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { SimpleTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -14,13 +15,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -63,7 +62,10 @@ import {
   UserPen,
   ChevronDown,
   ChevronRight,
+  Clock,
+  Lock,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 
@@ -378,110 +380,115 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
   return (
     <PageShell>
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 w-full flex-1 flex-col">
+      <Tabs variant="inline" value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 w-full flex-1 flex-col">
         {!mode && (
-          <div
-            ref={mainStickyHeaderRef}
-            className="border-b border-neutral-200 dark:border-neutral-800 bg-background"
-          >
+          <div ref={mainStickyHeaderRef} className="bg-[var(--canvas)]">
             {/* Header */}
             <PageHeader
               icon={FileText}
               title="Detail E-Klaim"
-              description={`${detail.nama_pasien} - ${detail.no_sep}`}
+              description={`${detail.nama_pasien} · ${detail.no_sep}`}
               onBack={() => navigate('/eklaim/data-klaim')}
               badges={
-                <Badge className={`rounded-none px-2.5 py-0.5 text-xs ${eklaimLocalStatusColors[status] || ''}`}>
+                <Badge className={`rounded-[4px] px-2 py-0.5 text-[10px] font-semibold ${eklaimLocalStatusColors[status] || ''}`}>
                   {eklaimLocalStatusLabels[status] || status}
                 </Badge>
               }
               actions={
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 rounded-none"
-                    onClick={() => setShowHeaderPanels((prev) => !prev)}
-                  >
-                    {showHeaderPanels ? (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </Button>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <SimpleTooltip content={showHeaderPanels ? 'Sembunyikan Ringkasan Progres' : 'Tampilkan Ringkasan Progres'}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-[5px]"
+                      onClick={() => setShowHeaderPanels((prev) => !prev)}
+                    >
+                      {showHeaderPanels ? (
+                        <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-2)]" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-2)]" />
+                      )}
+                    </Button>
+                  </SimpleTooltip>
 
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-none text-xs"
+                    className="h-8 rounded-[5px] text-xs"
                     onClick={() => navigate(`/eklaim/data-klaim/${id}/rekam-medis`)}
                   >
                     <FileText className="mr-1.5 h-3.5 w-3.5" />
-                    Rekam Medis Casemix
+                    RM Casemix
                   </Button>
 
                   {/* Workflow action buttons */}
                   {status === 'draft' && (
                     <Button
+                      variant="brand"
                       size="sm"
-                      className="h-8 rounded-none text-xs"
+                      className="h-8 rounded-[5px] text-xs"
                       disabled={submitting}
                       onClick={() => handleAction('new_claim')}
                     >
-                      {submitting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Play className="mr-1 h-4 w-4" />}
+                      {submitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-1.5 h-3.5 w-3.5" />}
                       Buat Klaim
                     </Button>
                   )}
                   {detail.buttons?.final_claim && (
                     <Button
+                      variant="brand"
                       size="sm"
-                      className="h-8 rounded-none text-xs"
+                      className="h-8 rounded-[5px] text-xs"
                       disabled={submitting}
                       onClick={() => handleAction('final')}
                     >
-                      {submitting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-1 h-4 w-4" />}
+                      {submitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="mr-1.5 h-3.5 w-3.5" />}
                       Finalisasi Klaim
                     </Button>
                   )}
                   {detail.buttons?.send_claim && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 rounded-none text-xs"
-                      disabled={submitting || !detail.claim_final_success}
-                      onClick={handlePrintClaim}
-                    >
-                      {submitting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />}
-                      Cetak Berkas Klaim
-                    </Button>
+                    <SimpleTooltip content="Cetak Berkas Klaim">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-8 w-8 rounded-[5px]"
+                        disabled={submitting || !detail.claim_final_success}
+                        onClick={handlePrintClaim}
+                      >
+                        {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                      </Button>
+                    </SimpleTooltip>
                   )}
                   {detail.buttons?.send_claim && (
                     <Button
+                      variant="brand"
                       size="sm"
-                      variant="outline"
-                      className="h-8 rounded-none text-xs"
+                      className="h-8 rounded-[5px] text-xs"
                       disabled={submitting}
                       onClick={() => handleAction('claim_send')}
                     >
-                      {submitting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}
+                      {submitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
                       Kirim Klaim
                     </Button>
                   )}
 
                   {/* Secondary actions dropdown */}
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-none">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="rounded-none">
-                      <DropdownMenuItem
-                        onClick={() => navigate(`/eklaim/data-klaim/${id}/logs`)}
-                      >
-                        <ScrollText className="mr-2 h-4 w-4" />
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-[5px]">
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent>Aksi Lainnya</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" className="w-48 rounded-[6px]">
+                      <DropdownMenuItem onClick={() => navigate(`/eklaim/data-klaim/${id}/logs`)}>
+                        <ScrollText className="mr-2 h-3.5 w-3.5" />
                         Lihat Log
                       </DropdownMenuItem>
                       {status !== 'draft' && (
@@ -503,25 +510,19 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
                           }}
                           disabled={submitting}
                         >
-                          <UserPen className="mr-2 h-4 w-4" />
+                          <UserPen className="mr-2 h-3.5 w-3.5" />
                           Update Pasien
                         </DropdownMenuItem>
                       )}
                       {detail.buttons?.reedit_claim && (
-                        <DropdownMenuItem
-                          onClick={() => handleAction('claim_reedit')}
-                          disabled={submitting}
-                        >
-                          <RotateCcw className="mr-2 h-4 w-4" />
+                        <DropdownMenuItem onClick={() => handleAction('claim_reedit')} disabled={submitting}>
+                          <RotateCcw className="mr-2 h-3.5 w-3.5" />
                           Edit Ulang Klaim
                         </DropdownMenuItem>
                       )}
                       {status !== 'draft' && (
-                        <DropdownMenuItem
-                          onClick={() => setCancelDialogOpen(true)}
-                          disabled={submitting}
-                        >
-                          <XCircle className="mr-2 h-4 w-4" />
+                        <DropdownMenuItem onClick={() => setCancelDialogOpen(true)} disabled={submitting}>
+                          <XCircle className="mr-2 h-3.5 w-3.5" />
                           Batal Klaim
                         </DropdownMenuItem>
                       )}
@@ -531,7 +532,7 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
                           disabled={submitting}
                           className="text-destructive focus:text-destructive"
                         >
-                          <Trash2 className="mr-2 h-4 w-4" />
+                          <Trash2 className="mr-2 h-3.5 w-3.5" />
                           Hapus Klaim
                         </DropdownMenuItem>
                       )}
@@ -541,132 +542,140 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
               }
             />
 
-      {/* Error Banner */}
-      {showHeaderPanels && detail.last_error && (
-        <div className="mx-4 mt-3 flex items-start gap-2 border border-destructive/20 bg-destructive/10 p-3 md:mx-6">
-          <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-destructive">Error terakhir</p>
-            <p className="text-sm text-destructive/80">{detail.last_error}</p>
-            {detail.last_error_at && (
-              <p className="text-xs text-muted-foreground mt-1">{formatDate(detail.last_error_at)}</p>
-            )}
-          </div>
-        </div>
-      )}
+            {/* Collapsible Progress & Grouper Summary Band (no card-in-card) */}
+            {showHeaderPanels && (
+              <div className="border-b border-[var(--line)] bg-[var(--subtle)] divide-y divide-[var(--line)]">
+                {detail.last_error && (
+                  <div className="flex items-start gap-2.5 bg-rose-50/70 px-5 py-2.5 text-xs text-rose-800 dark:bg-rose-950/20 dark:text-rose-200">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-rose-600" />
+                    <div className="min-w-0 flex-1">
+                      <span className="font-semibold">Error terakhir: </span>
+                      <span>{detail.last_error}</span>
+                      {detail.last_error_at && (
+                        <span className="ml-2 font-mono text-[10.5px] opacity-75">({formatDate(detail.last_error_at)})</span>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-      {/* Progress Timeline - compact, DRY */}
-      {showHeaderPanels && (
-      <div className="px-4 py-3 md:px-6">
-      {(() => {
-        const ORDER: EKlaimLocalStatus[] = ['draft', 'new_claim', 'set_claim_data', 'idrg_coded', 'idrg_grouped', 'idrg_final', 'inacbg_imported', 'inacbg_coded', 'inacbg_grouped', 'inacbg_final', 'claim_final', 'claim_sent'];
-        const currentIdx = ORDER.indexOf(status);
-        const stepIsActive = (s: EKlaimLocalStatus) => ORDER.indexOf(s) <= currentIdx;
-        const allSteps: EKlaimLocalStatus[] = [
-          'draft', 'new_claim', 'set_claim_data',
-          'idrg_coded', 'idrg_grouped', 'idrg_final',
-          'inacbg_imported', 'inacbg_coded', 'inacbg_grouped', 'inacbg_final',
-          'claim_final', 'claim_sent',
-        ];
-        return (
-          <div className="space-y-2 border border-border/70 bg-background/95 p-3 shadow-sm">
-            {/* Progress steps - single flow */}
-            <div className="flex flex-wrap items-center gap-1">
-              {allSteps.map((s, i) => (
-                <div key={s} className="flex items-center gap-1">
-                  {i > 0 && <span className="text-muted-foreground text-[8px]">-&gt;</span>}
-                  <Badge variant={stepIsActive(s) ? 'default' : 'outline'} className={`text-[10px] px-1.5 py-0 h-5 ${stepIsActive(s) ? eklaimLocalStatusColors[s] : ''}`}>
-                    {eklaimLocalStatusLabels[s]}
-                  </Badge>
+                <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+                  {/* Compact 6-stage pipeline */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: 'New Claim', done: detail.new_claim_success },
+                      { label: 'Data Klaim', done: detail.set_claim_data_success },
+                      { label: 'iDRG Final', done: detail.idrg_final_success },
+                      { label: 'INA-CBG Final', done: detail.inacbg_final_success },
+                      { label: 'Klaim Final', done: detail.claim_final_success },
+                      { label: 'Terkirim', done: detail.claim_send_success },
+                    ].map((step, idx) => (
+                      <div key={step.label} className="inline-flex items-center gap-1.5">
+                        {idx > 0 && <span className="text-[10px] text-[var(--ink-3)]">/</span>}
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium',
+                            step.done
+                              ? 'border-[var(--wa)]/30 bg-[var(--wa-tint)] text-[var(--wa)]'
+                              : 'border-[var(--line)] bg-[var(--canvas)] text-[var(--ink-3)]'
+                          )}
+                        >
+                          {step.done ? <CheckCircle className="h-3 w-3" /> : <Clock className="h-3 w-3 opacity-60" />}
+                          {step.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Inline KPI Strip */}
+                  {(detail.idrg_code || detail.inacbg_cbg_code || detail.cbg_code) && (
+                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                      {detail.idrg_code && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">iDRG</span>
+                          <span className="font-mono font-bold text-[var(--ink)]">{detail.idrg_code}</span>
+                          {detail.idrg_cost_weight && (
+                            <span className="font-mono text-[11px] text-[var(--ink-3)]">(CW {detail.idrg_cost_weight})</span>
+                          )}
+                        </div>
+                      )}
+                      {detail.inacbg_cbg_code && (
+                        <div className="flex items-center gap-2 border-l border-[var(--line)] pl-4">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">INA-CBG</span>
+                          <span className="font-mono font-bold text-[var(--ink)]">{detail.inacbg_cbg_code}</span>
+                          <span className="font-mono font-semibold text-[var(--wa)]">
+                            {formatCurrency(parseFloat(detail.inacbg_tariff) || 0)}
+                          </span>
+                        </div>
+                      )}
+                      {detail.cbg_code && !detail.idrg_code && !detail.inacbg_cbg_code && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">CBG</span>
+                          <span className="font-mono font-bold text-[var(--ink)]">{detail.cbg_code}</span>
+                          <span className="font-mono font-semibold text-[var(--wa)]">{formatCurrency(detail.cbg_tariff)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-
-            {/* Result summaries */}
-            {(detail.idrg_code || detail.inacbg_cbg_code || (detail.cbg_code && !detail.idrg_code && !detail.inacbg_cbg_code)) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {/* iDRG result */}
-                {detail.idrg_code && (
-                  <div className="border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs dark:border-indigo-900/60 dark:bg-indigo-950/20">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[10px] uppercase">iDRG Result</span>
-                      <Badge variant={detail.idrg_status_cd === 'normal' ? 'default' : 'destructive'} className="text-[10px] px-1.5 py-0 h-4">
-                        {detail.idrg_status_cd || '-'}
-                      </Badge>
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">{detail.idrg_code}</span>
-                      <span className="text-muted-foreground truncate">{detail.idrg_description || '-'}</span>
-                    </div>
-                    <div className="text-muted-foreground mt-0.5">
-                      Cost Weight: <span className="font-mono font-medium text-foreground">{detail.idrg_cost_weight || '-'}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* INACBG result */}
-                {detail.inacbg_cbg_code && (
-                  <div className="border border-orange-100 bg-orange-50 px-3 py-2 text-xs dark:border-orange-900/60 dark:bg-orange-950/20">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-orange-600 dark:text-orange-400 font-semibold text-[10px] uppercase">INACBG Result</span>
-                      <span className="font-mono font-medium text-green-700 dark:text-green-400">{formatCurrency(parseFloat(detail.inacbg_tariff) || 0)}</span>
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono font-bold text-orange-700 dark:text-orange-300">{detail.inacbg_cbg_code}</span>
-                      <span className="text-muted-foreground truncate">{detail.inacbg_cbg_description || '-'}</span>
-                    </div>
-                    <div className="text-muted-foreground mt-0.5">
-                      Base Tarif: <span className="font-mono text-foreground">{formatCurrency(parseFloat(detail.inacbg_base_tariff) || 0)}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Legacy CBG */}
-                {detail.cbg_code && !detail.idrg_code && !detail.inacbg_cbg_code && (
-                  <div className="border border-border/70 bg-muted/50 px-3 py-2 text-xs">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono font-bold">{detail.cbg_code}</span>
-                      <span className="text-muted-foreground truncate">{detail.cbg_description || '-'}</span>
-                    </div>
-                    <div className="flex gap-4 mt-0.5 text-muted-foreground">
-                      <span>Tarif CBG: <span className="font-mono font-medium text-green-700">{formatCurrency(detail.cbg_tariff)}</span></span>
-                      <span>Tarif RS: <span className="font-mono text-foreground">{formatCurrency(detail.hospital_tariff)}</span></span>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
+
+            {/* Underlined Warm Paper Tabs (single flush hairline — zero double border) */}
+            <TabsList className="gap-6 overflow-x-auto bg-[var(--canvas)] px-5">
+              <TabsTrigger
+                value="claim-data"
+                className="px-0 py-2.5 text-[var(--ink-2)] data-[state=active]:text-[var(--wa)]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  Data Klaim
+                  {detail.set_claim_data_success && <span className="size-1.5 rounded-full bg-[var(--wa)]" />}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="idrg"
+                className="px-0 py-2.5 text-[var(--ink-2)] data-[state=active]:text-[var(--wa)]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  Coding iDRG
+                  {detail.idrg_final_success && <span className="size-1.5 rounded-full bg-[var(--wa)]" />}
+                </span>
+              </TabsTrigger>
+              {detail.idrg_final_success && (
+                <TabsTrigger
+                  value="inacbg"
+                  className="px-0 py-2.5 text-[var(--ink-2)] data-[state=active]:text-[var(--wa)]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    Coding INA-CBG
+                    {detail.inacbg_final_success && <span className="size-1.5 rounded-full bg-[var(--wa)]" />}
+                  </span>
+                </TabsTrigger>
+              )}
+              <TabsTrigger
+                value="cetakan"
+                className="px-0 py-2.5 text-[var(--ink-2)] data-[state=active]:text-[var(--wa)]"
+              >
+                Cetakan Berkas
+              </TabsTrigger>
+              <TabsTrigger
+                value="status"
+                className="px-0 py-2.5 text-[var(--ink-2)] data-[state=active]:text-[var(--wa)]"
+              >
+                Status &amp; Riwayat
+              </TabsTrigger>
+            </TabsList>
           </div>
-        );
-      })()}
-      </div>
-      )}
-
-        {!mode && (
-          <TabsList className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-0 bg-background px-4 py-3 md:px-6">
-            <TabsTrigger value="claim-data" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Data Klaim</TabsTrigger>
-            <TabsTrigger value="idrg" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Coding iDRG</TabsTrigger>
-            {detail.idrg_final_success && (
-              <TabsTrigger value="inacbg" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Coding INACBG</TabsTrigger>
-            )}
-            <TabsTrigger value="cetakan" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Cetakan Berkas</TabsTrigger>
-            <TabsTrigger value="status" className="rounded-none border border-border/70 bg-background px-3 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none">Status</TabsTrigger>
-          </TabsList>
-        )}
-        </div>
         )}
 
-
-
-        {/* Mode: Cetakan */}
-        {(mode === 'cetakan' || activeTab === 'cetakan') && (
-          <div className="px-4 py-4 md:px-6">
+        {/* Standalone Mode: Cetakan */}
+        {mode === 'cetakan' && (
+          <div className="p-5">
             <CetakanTab detail={detail} originalRM={originalRM} />
           </div>
         )}
 
-        {/* Tab: Claim Data */}
-        <TabsContent value="claim-data" className="mt-0 space-y-4 px-4 py-4 md:px-6">
+        {/* Tab: Claim Data (flush Warm Paper bands — zero card-in-card) */}
+        <TabsContent value="claim-data" className="mt-0 p-0">
           <ClaimDataTab
             detail={detail}
             originalRM={originalRM}
@@ -678,284 +687,288 @@ export default function EklaimDetailPage({ mode }: { mode?: 'rekam-medis' | 'cet
           />
         </TabsContent>
 
-        {/* Tab: Coding iDRG */}
-        <TabsContent value="idrg" className="mt-0 space-y-6 px-4 py-4 md:px-6">
+        {/* Tab: Coding iDRG (flush workbench) */}
+        <TabsContent value="idrg" className="mt-0 p-0">
           <IDRGCodingTab detail={detail} onRefresh={refreshData} />
         </TabsContent>
 
-        {/* Tab: Coding INACBG */}
+        {/* Tab: Coding INACBG (flush workbench) */}
         {detail.idrg_final_success && (
-          <TabsContent value="inacbg" className="mt-0 space-y-6 px-4 py-4 md:px-6">
+          <TabsContent value="inacbg" className="mt-0 p-0">
             <INACBGCodingTab detail={detail} onRefresh={refreshData} />
           </TabsContent>
         )}
 
         {/* Tab: Cetakan */}
-        <TabsContent value="cetakan" className="mt-0 space-y-6 px-4 py-4 md:px-6">
+        <TabsContent value="cetakan" className="mt-0 p-5">
           <CetakanTab detail={detail} originalRM={originalRM} />
         </TabsContent>
 
-        {/* Tab: Status (tracking only) */}
-        <TabsContent value="status" className="mt-0 space-y-6 px-4 py-4 md:px-6">
-          <div className="space-y-3">
-            <div>
-              <h3 className="text-sm font-medium">Tracking Status Klaim</h3>
-              <p className="text-xs text-muted-foreground">Alur: New Claim -&gt; Set Claim Data -&gt; Coding iDRG -&gt; Coding INACBG -&gt; Claim Final -&gt; Kirim Klaim</p>
+        {/* Tab: Status & Riwayat (flush hairline ledger) */}
+        <TabsContent value="status" className="mt-0 p-0">
+          <div className="divide-y divide-[var(--line)]">
+            <div className="bg-[var(--subtle)] px-5 py-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">Tahapan Proses Klaim</h3>
+                <p className="text-[11px] text-[var(--ink-3)] mt-0.5">
+                  New Claim → Set Claim Data → Coding iDRG → Coding INA-CBG → Claim Final → Kirim Klaim
+                </p>
+              </div>
+              {detail.idrg_final_success && (
+                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--line)] bg-[var(--canvas)] px-2 py-0.5 text-[11px] text-[var(--ink-2)]">
+                  <Lock className="h-3 w-3 text-amber-600" />
+                  iDRG Final
+                </span>
+              )}
             </div>
 
-            {/* Step tracking items (read-only status) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="text-xs">1</Badge>
-                  <div>
-                    <p className="text-sm font-medium">New Claim</p>
-                    <p className="text-xs text-muted-foreground">
-                      {detail.new_claim_sent_at
-                        ? `Dikirim: ${formatDate(detail.new_claim_sent_at)}`
-                        : 'Belum dikirim'}
-                    </p>
+            {[
+              {
+                step: '01',
+                title: 'New Claim',
+                done: detail.new_claim_success,
+                meta: detail.new_claim_sent_at ? `Dikirim ${formatDate(detail.new_claim_sent_at)}` : 'Belum dikirim',
+              },
+              {
+                step: '02',
+                title: 'Set Claim Data',
+                done: detail.set_claim_data_success,
+                meta: detail.set_claim_data_sent_at ? `Dikirim ${formatDate(detail.set_claim_data_sent_at)}` : 'Belum dikirim',
+              },
+              {
+                step: '03',
+                title: 'Coding & Grouper iDRG',
+                done: detail.idrg_final_success,
+                meta: detail.idrg_code
+                  ? `${detail.idrg_code}${detail.idrg_cost_weight ? ` · CW ${detail.idrg_cost_weight}` : ''}${detail.idrg_final_success ? ' · Final' : ' · Draft'}`
+                  : 'Belum dilakukan grouping iDRG',
+              },
+              {
+                step: '04',
+                title: 'Coding & Grouper INA-CBG',
+                done: detail.inacbg_final_success,
+                meta: detail.inacbg_cbg_code
+                  ? `${detail.inacbg_cbg_code} · ${formatCurrency(parseFloat(detail.inacbg_tariff) || 0)}${detail.inacbg_final_success ? ' · Final' : ' · Draft'}`
+                  : 'Belum dilakukan grouping INA-CBG',
+              },
+              {
+                step: '05',
+                title: 'Claim Final',
+                done: detail.claim_final_success,
+                meta: detail.claim_final_sent_at ? `Difinalisasi ${formatDate(detail.claim_final_sent_at)}` : 'Belum difinalisasi',
+              },
+              {
+                step: '06',
+                title: 'Kirim Klaim',
+                done: detail.claim_send_success,
+                meta: detail.claim_send_sent_at
+                  ? `Dikirim ${formatDate(detail.claim_send_sent_at)}${detail.claim_data_last_sync_at ? ` · Sinkron ${formatDate(detail.claim_data_last_sync_at)}` : ''}`
+                  : 'Belum dikirim',
+              },
+            ].map((row) => (
+              <div key={row.step} className="flex items-center justify-between gap-4 bg-[var(--canvas)] px-5 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)] w-6 shrink-0">{row.step}</span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--ink)]">{row.title}</p>
+                    <p className="text-[11px] font-mono text-[var(--ink-3)] truncate">{row.meta}</p>
                   </div>
                 </div>
-                {detail.new_claim_success && <CheckCircle className="h-4 w-4 text-green-600" />}
+                {row.done ? (
+                  <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--wa-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--wa)] shrink-0">
+                    <CheckCircle className="h-3 w-3" />
+                    Selesai
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--line)] bg-[var(--subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-3)] shrink-0">
+                    Menunggu
+                  </span>
+                )}
               </div>
+            ))}
 
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="text-xs">2</Badge>
-                  <div>
-                    <p className="text-sm font-medium">Set Claim Data</p>
-                    <p className="text-xs text-muted-foreground">
-                      {detail.set_claim_data_sent_at
-                        ? `Dikirim: ${formatDate(detail.set_claim_data_sent_at)}`
-                        : 'Belum dikirim'}
-                    </p>
-                  </div>
+            {(detail.new_claim_response || detail.set_claim_data_response || detail.claim_final_response || detail.claim_send_response || detail.claim_reedit_response) && (
+              <div className="bg-[var(--subtle)] px-5 py-4 space-y-3">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">Response Server Terakhir</h4>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {[
+                    { label: 'New Claim', value: detail.new_claim_response },
+                    { label: 'Set Claim Data', value: detail.set_claim_data_response },
+                    { label: 'Claim Final', value: detail.claim_final_response },
+                    { label: 'Kirim Klaim', value: detail.claim_send_response },
+                    { label: 'Reedit Klaim', value: detail.claim_reedit_response },
+                  ]
+                    .filter((item) => Boolean(item.value))
+                    .map((item) => (
+                      <div key={item.label} className="rounded-[6px] border border-[var(--line)] bg-[var(--canvas)] overflow-hidden">
+                        <div className="border-b border-[var(--line)] bg-[var(--rail)] px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
+                          {item.label}
+                        </div>
+                        <pre className="p-3 font-mono text-[11px] text-[var(--ink-2)] overflow-x-auto max-h-36">
+                          {item.value}
+                        </pre>
+                      </div>
+                    ))}
                 </div>
-                {detail.set_claim_data_success && <CheckCircle className="h-4 w-4 text-green-600" />}
               </div>
-
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="text-xs">3-4</Badge>
-                  <div>
-                    <p className="text-sm font-medium">Coding iDRG & INACBG</p>
-                    <div className="flex gap-2 mt-1">
-                      {detail.idrg_final_success ? (
-                        <Badge className="bg-indigo-100 text-indigo-800 text-xs">iDRG Final</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-xs">iDRG: Belum</Badge>
-                      )}
-                      {detail.inacbg_final_success ? (
-                        <Badge className="bg-orange-100 text-orange-800 text-xs">INACBG Final</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-xs">INACBG: Belum</Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {detail.inacbg_final_success && <CheckCircle className="h-4 w-4 text-green-600" />}
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="text-xs">5</Badge>
-                  <div>
-                    <p className="text-sm font-medium">Claim Final</p>
-                    <p className="text-xs text-muted-foreground">
-                      {detail.claim_final_sent_at
-                        ? `Dikirim: ${formatDate(detail.claim_final_sent_at)}`
-                        : 'Belum dikirim'}
-                    </p>
-                  </div>
-                </div>
-                {detail.claim_final_success && <CheckCircle className="h-4 w-4 text-green-600" />}
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="text-xs">6</Badge>
-                  <div>
-                    <p className="text-sm font-medium">Kirim Klaim</p>
-                    <p className="text-xs text-muted-foreground">
-                      {detail.claim_send_sent_at
-                        ? `Dikirim: ${formatDate(detail.claim_send_sent_at)}`
-                        : 'Belum dikirim'}
-                    </p>
-                    {detail.claim_data_last_sync_at && (
-                      <p className="text-xs text-muted-foreground">
-                        Sinkron E-Klaim: {formatDate(detail.claim_data_last_sync_at)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {detail.claim_send_success && <CheckCircle className="h-4 w-4 text-green-600" />}
-              </div>
-            </div>
+            )}
           </div>
-
-          {/* Responses */}
-          {(detail.new_claim_response || detail.set_claim_data_response || detail.claim_final_response || detail.claim_send_response) && (
-            <>
-              <Separator />
-              <div className="space-y-3">
-                <h3 className="text-sm font-medium">Response Terakhir</h3>
-                {detail.new_claim_response && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">New Claim</p>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto max-h-32">{detail.new_claim_response}</pre>
-                  </div>
-                )}
-                {detail.set_claim_data_response && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Set Claim Data</p>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto max-h-32">{detail.set_claim_data_response}</pre>
-                  </div>
-                )}
-                {detail.claim_final_response && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Claim Final</p>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto max-h-32">{detail.claim_final_response}</pre>
-                  </div>
-                )}
-                {detail.claim_send_response && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Kirim Klaim</p>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto max-h-32">{detail.claim_send_response}</pre>
-                  </div>
-                )}
-                {detail.claim_reedit_response && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Reedit Klaim</p>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto max-h-32">{detail.claim_reedit_response}</pre>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
         </TabsContent>
       </Tabs>
 
       {/* Cancel Dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Batal Klaim</DialogTitle>
-            <DialogDescription>
-              Masukkan alasan pembatalan klaim. Aksi ini mengirim perintah batal ke E-Klaim server.
+        <DialogContent className="max-w-md p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Batal Klaim
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Masukkan alasan pembatalan untuk dikirim ke server E-Klaim.
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Alasan pembatalan..."
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelDialogOpen(false)}>Batal</Button>
+          <div className="bg-[var(--subtle)] px-5 py-4">
+            <Textarea
+              placeholder="Alasan pembatalan klaim..."
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="min-h-[84px] rounded-[5px] bg-[var(--canvas)] text-xs"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setCancelDialogOpen(false)}>
+              Batal
+            </Button>
             <Button
               variant="destructive"
+              size="sm"
+              className="h-8 rounded-[5px] px-3.5 text-xs"
               disabled={!cancelReason || submitting}
               onClick={() => handleAction('cancel', { reason: cancelReason })}
             >
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Kirim Pembatalan
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* Update Patient Dialog */}
       <Dialog open={updatePatientOpen} onOpenChange={setUpdatePatientOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Update Data Pasien</DialogTitle>
-            <DialogDescription>
-              Perbarui data pasien pada klaim E-Klaim. Pastikan data sudah benar sebelum mengirim.
+        <DialogContent className="max-w-md p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Update Data Pasien
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Perbarui identitas pasien pada server E-Klaim sebelum finalisasi.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="up-nomor-kartu">Nomor Kartu</Label>
-              <Input
-                id="up-nomor-kartu"
-                value={updatePatientForm.nomor_kartu}
-                onChange={(e) => setUpdatePatientForm((f) => ({ ...f, nomor_kartu: e.target.value }))}
-              />
+          <div className="divide-y divide-[var(--line)] bg-[var(--subtle)]">
+            <div className="grid gap-3 px-5 py-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="up-nomor-kartu" className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Nomor Kartu</Label>
+                <Input
+                  id="up-nomor-kartu"
+                  value={updatePatientForm.nomor_kartu}
+                  onChange={(e) => setUpdatePatientForm((f) => ({ ...f, nomor_kartu: e.target.value }))}
+                  className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="up-nomor-rm" className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Nomor RM</Label>
+                <Input
+                  id="up-nomor-rm"
+                  value={updatePatientForm.nomor_rm}
+                  onChange={(e) => setUpdatePatientForm((f) => ({ ...f, nomor_rm: e.target.value }))}
+                  className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="up-nomor-rm">Nomor RM</Label>
-              <Input
-                id="up-nomor-rm"
-                value={updatePatientForm.nomor_rm}
-                onChange={(e) => setUpdatePatientForm((f) => ({ ...f, nomor_rm: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="up-nama">Nama Pasien</Label>
+            <div className="px-5 py-3 space-y-1">
+              <Label htmlFor="up-nama" className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Nama Pasien</Label>
               <Input
                 id="up-nama"
                 value={updatePatientForm.nama_pasien}
                 onChange={(e) => setUpdatePatientForm((f) => ({ ...f, nama_pasien: e.target.value }))}
+                className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="up-tgl-lahir">Tanggal Lahir</Label>
-              <Input
-                id="up-tgl-lahir"
-                type="date"
-                value={updatePatientForm.tgl_lahir}
-                onChange={(e) => setUpdatePatientForm((f) => ({ ...f, tgl_lahir: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Jenis Kelamin</Label>
-              <Select
-                value={String(updatePatientForm.gender)}
-                onValueChange={(v) => setUpdatePatientForm((f) => ({ ...f, gender: Number(v) }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih jenis kelamin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">Laki-laki</SelectItem>
-                  <SelectItem value="2">Perempuan</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="grid gap-3 px-5 py-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="up-tgl-lahir" className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Tanggal Lahir</Label>
+                <Input
+                  id="up-tgl-lahir"
+                  type="date"
+                  value={updatePatientForm.tgl_lahir}
+                  onChange={(e) => setUpdatePatientForm((f) => ({ ...f, tgl_lahir: e.target.value }))}
+                  className="h-8 rounded-[5px] bg-[var(--canvas)] font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">Jenis Kelamin</Label>
+                <Select
+                  value={String(updatePatientForm.gender)}
+                  onValueChange={(v) => setUpdatePatientForm((f) => ({ ...f, gender: Number(v) }))}
+                >
+                  <SelectTrigger className="h-8 rounded-[5px] bg-[var(--canvas)] text-xs">
+                    <SelectValue placeholder="Pilih" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Laki-laki</SelectItem>
+                    <SelectItem value="2">Perempuan</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setUpdatePatientOpen(false)}>Batal</Button>
+          <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setUpdatePatientOpen(false)}>
+              Batal
+            </Button>
             <Button
+              variant="brand"
+              size="sm"
+              className="h-8 rounded-[5px] px-3.5 text-xs"
               disabled={submitting || !updatePatientForm.nama_pasien}
               onClick={() => handleAction('update_patient', updatePatientForm)}
             >
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Kirim Update
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* Delete Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Hapus Klaim</DialogTitle>
-            <DialogDescription>
-              Apakah Anda yakin ingin menghapus klaim ini dari E-Klaim server? Data klaim akan dihapus permanen.
+        <DialogContent className="max-w-md p-0 gap-0 overflow-hidden">
+          <DialogHeader className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--canvas)] space-y-0.5 text-left">
+            <DialogTitle className="text-sm font-bold uppercase tracking-tight text-[var(--ink)]">
+              Hapus Klaim
+            </DialogTitle>
+            <DialogDescription className="text-[11px] font-mono text-[var(--ink-3)]">
+              Klaim akan dihapus permanen dari server E-Klaim lokal.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Batal</Button>
+          <div className="bg-[var(--subtle)] px-5 py-4 text-xs text-[var(--ink-2)]">
+            Apakah Anda yakin ingin menghapus klaim <span className="font-mono font-semibold text-[var(--ink)]">{detail.no_sep}</span>? Tindakan ini tidak dapat dibatalkan.
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3">
+            <Button variant="outline" size="sm" className="h-8 rounded-[5px] px-3 text-xs" onClick={() => setDeleteDialogOpen(false)}>
+              Batal
+            </Button>
             <Button
               variant="destructive"
+              size="sm"
+              className="h-8 rounded-[5px] px-3.5 text-xs"
               disabled={submitting}
               onClick={() => handleAction('delete')}
             >
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Hapus
+              {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Hapus Permanen
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </PageShell>

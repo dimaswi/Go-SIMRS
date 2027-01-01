@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { Plus, Activity, CheckSquare, Trash2, X, AlertTriangle, ChevronRight, ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -266,16 +267,17 @@ function FallRiskCollapsibleRow({
         </td>
         <td className="px-3 py-2.5 text-right whitespace-nowrap">
           {!readOnly && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive rounded-none"
-              title="Hapus"
-              onClick={() => onDelete(record.id)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <SimpleTooltip content="Hapus">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => onDelete(record.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
           )}
         </td>
       </tr>

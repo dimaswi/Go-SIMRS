@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { DataTable } from '@/components/ui/data-table';
 import { type ColumnDef } from '@/components/ui/data-table-utils';
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -131,35 +132,41 @@ export default function ApotekSalesIndex() {
         const canModify = sale.payment_status === 'unpaid' && sale.status !== 'cancelled';
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-7 w-7" title="Lihat Detail" onClick={() => navigate(`/apotek/${sale.id}`)}>
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            {canModify && (
-              <Button variant="ghost" size="icon" className="h-7 w-7" title="Edit Transaksi" onClick={() => navigate(`/apotek/${sale.id}/edit`)}>
-                <Pencil className="h-3.5 w-3.5" />
+            <SimpleTooltip content="Lihat Detail">
+              <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px]" onClick={() => navigate(`/apotek/${sale.id}`)}>
+                <Eye className="h-3.5 w-3.5" />
               </Button>
+            </SimpleTooltip>
+            {canModify && (
+              <SimpleTooltip content="Edit Transaksi">
+                <Button variant="outline" size="icon" className="h-7 w-7 rounded-[5px] border-amber-200 text-amber-600 hover:bg-amber-50 hover:text-amber-700" onClick={() => navigate(`/apotek/${sale.id}/edit`)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {sale.billing_id && sale.status !== 'cancelled' && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-blue-600 hover:text-blue-700"
-                title="Buka di Kasir"
-                onClick={() => navigate(`/billing/${sale.billing_id}?type=otc`)}
-              >
-                <Receipt className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Buka di Kasir">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-blue-200 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => navigate(`/billing/${sale.billing_id}?type=otc`)}
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
             {canModify && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-destructive hover:text-destructive"
-                title="Batalkan Transaksi"
-                onClick={() => setCancelTarget(sale)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              <SimpleTooltip content="Batalkan Transaksi">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  onClick={() => setCancelTarget(sale)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );
@@ -175,16 +182,17 @@ export default function ApotekSalesIndex() {
         icon={Pill}
         actions={
           <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-none"
-              title="Refresh"
-              onClick={() => void loadData()}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </Button>
+            <SimpleTooltip content="Muat Ulang Data">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-[5px]"
+                onClick={() => void loadData()}
+                disabled={loading}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              </Button>
+            </SimpleTooltip>
             <Button size="sm" className="h-8 rounded-none" onClick={() => navigate('/apotek/create')}>
               <Plus className="h-3.5 w-3.5 mr-1.5" />
               Penjualan Baru

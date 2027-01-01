@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SimpleTooltip } from "@/components/ui/tooltip";
 import { PageShell, PageHeader, PageContent } from "@/components/layout/page-shell";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -1416,37 +1417,55 @@ export default function RegistrationIndex() {
     },
     {
       id: "actions",
-      header: () => <div className="w-[100px] text-right">Aksi</div>,
+      header: () => <div className="w-[88px] text-right">Aksi</div>,
       cell: ({ row }) => {
         const request = row.original;
         if (request.status === "pending") {
           return (
-            <div className="flex justify-end">
-              <Button size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
-                <Link to={`/admisi/${request.id}`}>
-                  <ArrowRight className="h-3.5 w-3.5 mr-1" />
-                  Proses
-                </Link>
-              </Button>
+            <div className="flex items-center justify-end gap-1">
+              <SimpleTooltip content="Proses Permintaan Rawat Inap">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px] border-[var(--wa)]/35 text-[var(--wa)] hover:bg-[var(--wa-tint)] hover:text-[var(--wa)]"
+                  asChild
+                >
+                  <Link to={`/admisi/${request.id}`}>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
             </div>
           );
         }
         return (
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-1">
             {request.inpatient_visit_id ? (
-              <Button variant="outline" size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
-                <Link to={`/visits/${request.inpatient_visit_id}`}>
-                  <Eye className="h-3.5 w-3.5 mr-1" />
-                  Kunjungan
-                </Link>
-              </Button>
+              <SimpleTooltip content="Lihat Kunjungan Rawat Inap">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  asChild
+                >
+                  <Link to={`/visits/${request.inpatient_visit_id}`}>
+                    <Eye className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
             ) : (
-              <Button variant="outline" size="sm" className="h-7 rounded-none text-xs px-2.5" asChild>
-                <Link to={`/admisi/${request.id}`}>
-                  <Eye className="h-3.5 w-3.5 mr-1" />
-                  Detail
-                </Link>
-              </Button>
+              <SimpleTooltip content="Lihat Detail Permintaan">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7 rounded-[5px]"
+                  asChild
+                >
+                  <Link to={`/admisi/${request.id}`}>
+                    <Eye className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         );
@@ -1578,21 +1597,23 @@ export default function RegistrationIndex() {
               Filter
               {hasActiveFilters && <span className="ml-1.5 h-1.5 w-1.5 rounded-full bg-primary" />}
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => {
-                if (isAdmissionRequestTab) {
-                  loadAdmissionRequests();
-                  loadSummaryOnly();
-                } else {
-                  loadData();
-                }
-              }}
-            >
-              <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
-            </Button>
+            <SimpleTooltip content="Muat Ulang Data">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => {
+                  if (isAdmissionRequestTab) {
+                    loadAdmissionRequests();
+                    loadSummaryOnly();
+                  } else {
+                    loadData();
+                  }
+                }}
+              >
+                <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
+              </Button>
+            </SimpleTooltip>
           </div>
         }
       />
